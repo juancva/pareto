@@ -85,6 +85,7 @@ const FUNCTIONS: Record<string, Row> = {
     args: ({ orgId }) => ({ p_org_id: orgId }),
   },
   get_public_app_settings: { allowed: EVERYONE },
+  invite_to_app: { allowed: ADMIN, args: () => ({ p_email: "x", p_app_role: "standard" }) },
   invite_to_organization: {
     allowed: ORG_OWNER,
     args: ({ orgId }) => ({ p_org_id: orgId, p_email: "x", p_org_role: "member" }),

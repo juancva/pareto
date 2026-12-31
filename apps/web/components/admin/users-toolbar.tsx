@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, X } from "lucide-react";
+import { Download, UserPlus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
@@ -16,7 +16,12 @@ const STATUS_OPTIONS = [
   { value: "deactivated", label: statusLabel(false) },
 ] as const;
 
-export function UsersToolbar({ table }: { table: UsersTableState }) {
+interface UsersToolbarProps {
+  table: UsersTableState;
+  onInvite: () => void;
+}
+
+export function UsersToolbar({ table, onInvite }: UsersToolbarProps) {
   const { filters, changeFilters } = table;
 
   return (
@@ -24,6 +29,7 @@ export function UsersToolbar({ table }: { table: UsersTableState }) {
       <div className="grid grid-cols-2 items-start gap-2 @min-[28rem]:flex @min-[28rem]:flex-wrap">
         <SearchInput
           key={table.searchBoxKey}
+          initialSearch={table.search}
           onChange={table.changeSearch}
           placeholder="Name, email, or ID..."
           aria-label="Search users"
@@ -58,6 +64,10 @@ export function UsersToolbar({ table }: { table: UsersTableState }) {
         )}
 
         <ExportButton table={table} />
+        <Button onClick={onInvite}>
+          <UserPlus />
+          Invite a user
+        </Button>
       </div>
     </div>
   );
@@ -76,10 +86,10 @@ function ExportButton({ table }: { table: UsersTableState }) {
           onError: (error) => toast.error(errorText(error), { id: "users.export" }),
         })
       }
-      className="last:col-span-2 @min-[44rem]:ml-auto @min-[44rem]:@max-[58rem]:min-w-11"
+      className="@min-[28rem]:@max-[58rem]:min-w-11 @min-[44rem]:ml-auto"
     >
       <Download />
-      <span className="@min-[44rem]:@max-[58rem]:sr-only">Export CSV</span>
+      <span className="@min-[28rem]:@max-[58rem]:sr-only">Export CSV</span>
     </Button>
   );
 }

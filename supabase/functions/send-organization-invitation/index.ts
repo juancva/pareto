@@ -1,7 +1,6 @@
-import { buildFrom } from "../_shared/build-from.ts";
 import { prepareEmail } from "../_shared/emails/compose.ts";
 import { isRecord } from "../_shared/is-record.ts";
-import { sendViaTransport } from "../_shared/send-email-transport.ts";
+import { prepareInvitationSender } from "../_shared/send-invitation.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
 const SOURCE = "send-organization-invitation";
@@ -24,38 +23,6 @@ function isInvitation(data: unknown): data is Invitation {
   return [data.id, data.email, data.code, data.organization_name].every(
     (field) => typeof field === "string",
   );
-}
-
-async function prepareInvitation({ admin, trackError }: UserCall) {
-  return {
-    invitationUrl: new URL("/invitation", Deno.env.get("NEXT_PUBLIC_SITE_URL")),
-    from: buildFrom(),
-    fill: await prepareEmail("organization_invitation", { admin, trackError }),
-  };
-}
-
-type PreparedInvitation = Awaited<ReturnType<typeof prepareInvitation>>;
-
-async function sendInvitation(
-  { invitationUrl, from, fill }: PreparedInvitation,
-  { email, code, organization_name }: Invitation,
-  inviterEmail: string,
-) {
-  const acceptUrl = new URL(invitationUrl);
-  acceptUrl.searchParams.set("token", code);
-  const { subject, html, text } = await fill({
-    secret: acceptUrl.href,
-    organization_name,
-    inviter_email: inviterEmail,
-  });
-  return await sendViaTransport({
-    to: email,
-    subject,
-    html,
-    text,
-    from,
-    template: "organization_invitation",
-  });
 }
 
 async function findOrganization({ supabase }: UserCall, publicId: string): Promise<string | null> {
@@ -81,7 +48,8 @@ async function invite(call: UserCall): Promise<Response> {
   const organizationId = await findOrganization(call, organization_id);
   if (!organizationId) return fail("42501", "Access denied", 403);
 
-  const prepared = await prepareInvitation(call);
+  const send = prepareInvitationSender("organization_invitation");
+  const fill = await prepareEmail("organization_invitation", call);
   const { data, error } = await supabase.rpc("invite_to_organization", {
     p_org_id: organizationId,
     p_email: email,
@@ -101,7 +69,16 @@ async function invite(call: UserCall): Promise<Response> {
 
   if (!isInvitation(data)) throw new Error("invite_to_organization answered without an invitation");
 
-  const sent = await sendInvitation(prepared, data, confirmedEmail);
+  const sent = await send({
+    email: data.email,
+    code: data.code,
+    compose: (secret) =>
+      fill({
+        secret,
+        organization_name: data.organization_name,
+        inviter_email: confirmedEmail,
+      }),
+  });
   if (sent.error) {
     trackError("the invitation email was not sent", { user_id: userId, code: sent.error.code });
     return fail("send_failed", sent.error.message, 502);

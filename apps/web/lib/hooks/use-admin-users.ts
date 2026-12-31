@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
+import { callFunction } from "@repo/db/call-function";
 import { AppError, toAppError, type AppErrorCode } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import {
@@ -12,6 +13,7 @@ import {
   type AdminUsersParams,
 } from "@repo/hooks";
 import type { AppRole } from "@repo/types/auth";
+import type { InviteToAppValues } from "@repo/validators";
 import { toast } from "@/components/ui/sonner";
 import { callAction } from "@/lib/actions/call-action";
 import { usersCsv } from "@/lib/admin/users-csv";
@@ -98,6 +100,12 @@ export const useUpdateUserRole = () =>
       if (error) throw await refusalOf(error, input.userId, "cannot_change_own_role");
       return parseReply(savedUserSchema, data, "update_user_app_role");
     },
+  });
+
+export const useInviteToApp = () =>
+  useUserChange("invite", {
+    mutationFn: ({ email, appRole }: InviteToAppValues) =>
+      callFunction("send-app-invitation", { email, app_role: appRole }),
   });
 
 export const useDeactivateUser = () =>

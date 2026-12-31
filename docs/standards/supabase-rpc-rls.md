@@ -37,7 +37,7 @@ Server code that uses the service role may also read one row by key to decide ac
 ### Profiles and files
 
 - Nobody inserts into `profiles`: the signup trigger creates the row. Clients read it only through functions. Other members come from `get_organization_members()`, which returns only the columns a colleague may see.
-- Roles change only through `update_member_role()` and `update_user_app_role()`.
+- Roles change only through `update_member_role()`, `update_user_app_role()` and an accepted invitation, in `answer_my_invitation()`.
 - Nothing is stored in the `files` bucket without a `user_files` row, or the daily cleanup job deletes it after a day. A `CHECK` keeps that row inside the folder of its owner.
 - A folder in `avatars` is the id of its user. The same job deletes, after a day, each photo in such a folder that is not the current one of that user.
 

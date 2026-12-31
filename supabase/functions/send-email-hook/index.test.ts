@@ -472,7 +472,6 @@ const TEMPLATE_OF: Record<string, EmailKey> = {
   reauthentication: "verification_code",
   recovery: "reset_password",
   magiclink: "sign_in_link",
-  invite: "app_invitation",
   email_change: "confirm_new_email",
   "password change": "password_changed",
   "email changed": "email_changed",
@@ -502,7 +501,7 @@ function assertKeepsItsSecret(
   assertStringIncludes(html, secret ?? link.replace("&", "&amp;"));
 }
 
-for (const [what, payload] of Object.entries(everyEmail)) {
+for (const [what, payload] of Object.entries(everyEmail).filter(([key]) => key in TEMPLATE_OF)) {
   Deno.test(`the ${what} email uses its own template`, async () => {
     const request = freshly(payload);
     const { emails, templateReads } = await deliver(request);
@@ -527,6 +526,25 @@ for (const [failure, answer] of Object.entries(UNUSABLE_TEXTS)) {
     assertKeepsItsSecret("recovery", request, sent.emails[0]);
   });
 }
+
+Deno.test("the dashboard invitation ignores the App invitation that an admin edited", async () => {
+  const request = freshly(everyEmail.invite);
+  const stored = {
+    subject: "Edited",
+    body: { type: "doc", content: [paragraph(ONLY_IN_THE_EDIT), { type: "emailButton" }] },
+    button_label: "Open",
+    button_url: null,
+  };
+  const { emails, errors, templateReads } = await deliver(request, {
+    "/rest/v1/email_template_versions": () => Response.json([stored]),
+  });
+  assertEquals([templateReads, errors], [[], []]);
+  assertEquals(emails[0].subject, `You're invited to ${brand.appName}`);
+  assertKeepsItsSecret("invite", request, emails[0]);
+  assertStringIncludes(emails[0].text, "This invitation expires in 60 minutes.");
+  assertEquals((emails[0].html + emails[0].text).includes(ONLY_IN_THE_EDIT), false);
+  assertEquals(/\{\{|\}\}/.test(emails[0].text), false);
+});
 
 const BLOCK_OF: Record<string, string> = {
   signup: "emailCode",

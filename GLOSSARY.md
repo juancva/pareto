@@ -31,6 +31,10 @@ _Avoid_: Admin on its own, superuser
 A Profile whose App Role is standard: it has no access to platform administration.
 _Avoid_: Regular user, Member
 
+**App Invitation**:
+An offer, sent by email from an App Admin, to open an account with one App Role. Only the person with that confirmed address can accept it, once, within seven days. It joins no Organization and never lowers the App Role of who accepts.
+_Avoid_: Invitation on its own, sign-up link
+
 **Deactivated User**:
 A User an App Admin has blocked from the platform. The Profile and its history stay, and access can be restored.
 _Avoid_: Deleted user, banned user
@@ -46,8 +50,8 @@ The link between one Profile and one Organization, with one Org Role. Closing it
 _Avoid_: Seat, assignment
 
 **Invitation**:
-An offer, sent by email, of a Membership with one Org Role. Only the person with that confirmed address can accept it, once, within seven days. Sending it again replaces its link.
-_Avoid_: Invite link, sign-up link
+An offer, sent by email, of a Membership with one Org Role: only for Organizations. Only the person with that confirmed address can accept it, once, within seven days. Sending it again replaces its link.
+_Avoid_: App Invitation, invite link, sign-up link
 
 **Org Role**:
 What a Profile may do inside one Organization: owner, admin or member. The same Profile can have a different one in each.

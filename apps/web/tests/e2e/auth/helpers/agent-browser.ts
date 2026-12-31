@@ -129,6 +129,10 @@ export async function clickButton(name: string, opts?: RunOptions): Promise<void
   await run(["find", "role", "button", "click", "--name", name, "--exact"], opts);
 }
 
+export async function clickOption(name: string, opts?: RunOptions): Promise<void> {
+  await run(["find", "role", "option", "click", "--name", name, "--exact"], opts);
+}
+
 export async function check(selector: string, opts?: RunOptions): Promise<void> {
   await run(["check", selector], opts);
 }

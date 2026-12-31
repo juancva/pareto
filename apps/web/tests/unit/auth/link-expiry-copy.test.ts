@@ -2,10 +2,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { EMAIL_CATALOG } from "../../../../../supabase/functions/_shared/emails/catalog";
+import {
+  DASHBOARD_INVITATION,
+  EMAIL_CATALOG,
+} from "../../../../../supabase/functions/_shared/emails/catalog";
 
 const ROOT = resolve(__dirname, "../../../../..");
-const INVITE_DIALOG = "apps/web/components/organizations/invite-dialog.tsx";
 const MIGRATIONS = "supabase/migrations";
 const SECONDS = { minute: 60, hour: 3600, day: 86400 };
 
@@ -37,18 +39,25 @@ function intervalInForce(name: string, lifetime: RegExp): number {
   return inSeconds(lifetime.exec(inForce ?? "")?.[1] ?? "");
 }
 
-const lifeOfAnInvitation = () =>
-  intervalInForce("invite_to_organization", /now\(\) \+ interval '([^']+)'/);
+const lifeOfAnInvitationFrom = (issuer: string) => () =>
+  intervalInForce(issuer, /now\(\) \+ interval '([^']+)'/);
+const lifeOfAnOrganizationInvitation = lifeOfAnInvitationFrom("invite_to_organization");
+const lifeOfAnAppInvitation = lifeOfAnInvitationFrom("issue_app_invitation");
+
+const LIFE_IN_INVITE_DIALOG: Record<string, () => number> = {
+  "apps/web/components/organizations/invite-dialog.tsx": lifeOfAnOrganizationInvitation,
+  "apps/web/components/admin/invite-user-dialog.tsx": lifeOfAnAppInvitation,
+};
 
 const LIFE_AT_ITS_SOURCE: Record<string, () => number> = {
   confirm_email: () =>
     intervalInForce("redeem_sign_up_code", /c_lifetime\s+constant interval := interval '([^']+)'/),
-  organization_invitation: lifeOfAnInvitation,
+  organization_invitation: lifeOfAnOrganizationInvitation,
   reset_password: lifeInSupabaseAuth,
   sign_in_link: lifeInSupabaseAuth,
   confirm_new_email: lifeInSupabaseAuth,
   verification_code: lifeInSupabaseAuth,
-  app_invitation: lifeInSupabaseAuth,
+  app_invitation: lifeOfAnAppInvitation,
 };
 
 const emailsWithLinkOrCode = Object.entries(EMAIL_CATALOG).flatMap(([key, email]) =>
@@ -62,18 +71,25 @@ it.each(emailsWithLinkOrCode)(
   },
 );
 
+it("the invitation from the Supabase dashboard says how long its link lasts", () => {
+  expect(inSeconds(DASHBOARD_INVITATION.expires_in)).toBe(lifeInSupabaseAuth());
+});
+
 it("says on every screen how long a link of Supabase Auth lasts", () => {
   const screens = ["auth", "admin"].flatMap((folder) =>
     readdirSync(join(ROOT, "apps/web/components", folder))
       .filter((name) => name.endsWith(".tsx"))
-      .flatMap((name) => promisesOf(`apps/web/components/${folder}/${name}`)),
+      .map((name) => `apps/web/components/${folder}/${name}`)
+      .filter((path) => !(path in LIFE_IN_INVITE_DIALOG))
+      .flatMap(promisesOf),
   );
   expect(screens.length).toBeGreaterThan(0);
   expect(screens.filter(({ seconds }) => seconds !== lifeInSupabaseAuth())).toEqual([]);
 });
 
-it("says how long an invitation lasts where someone invites", () => {
-  expect(promisesOf(INVITE_DIALOG)).toEqual([
-    { path: INVITE_DIALOG, seconds: lifeOfAnInvitation() },
-  ]);
-});
+it.each(Object.entries(LIFE_IN_INVITE_DIALOG))(
+  "%s says how long an invitation lasts",
+  (path, life) => {
+    expect(promisesOf(path)).toEqual([{ path, seconds: life() }]);
+  },
+);
