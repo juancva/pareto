@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -60,14 +60,34 @@ export const readMigrations = () =>
     .filter((name) => name.endsWith(".sql"))
     .map((name) => ({ name, sql: readFileSync(join(MIGRATIONS_DIR, name), "utf8") }));
 
-export const readDeployed = () =>
-  existsSync(DEPLOYED_FILE) ? JSON.parse(readFileSync(DEPLOYED_FILE, "utf8")) : {};
+export function readDeployed() {
+  try {
+    return JSON.parse(readFileSync(DEPLOYED_FILE, "utf8"));
+  } catch (error) {
+    console.error(
+      `Restore supabase/deployed-migrations.json from git: without it nothing protects the migrations that already ran. ${error.message}`,
+    );
+    process.exit(1);
+  }
+}
 
 export const saveDeployed = (deployed) =>
   writeFileSync(
     DEPLOYED_FILE,
     `${JSON.stringify(deployed, Object.keys(deployed).toSorted(), 2)}\n`,
   );
+
+const withoutSeparators = (sql) => sql.replace(/[\s;]+/g, "");
+
+export const explainHistory = (migrations, history) =>
+  history.flatMap(({ version, sql }) => {
+    const file = migrations.find(({ name }) => name.startsWith(`${version}_`));
+    if (!file) {
+      return `${version}: the project ran it and it has no file here. Create supabase/migrations/${version}_<name>.sql with the SQL that supabase_migrations.schema_migrations keeps for it.`;
+    }
+    if (sql === null || withoutSeparators(sql) === withoutSeparators(file.sql)) return [];
+    return `${file.name}: the project ran another version of it, and will not run it again. Restore that version and put the change in a new migration.`;
+  });
 
 export const explainProblems = (migrations, deployed) => [
   ...findMissingMarkers(migrations).map(

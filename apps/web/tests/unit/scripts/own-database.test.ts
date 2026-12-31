@@ -201,57 +201,90 @@ describe("a hosted deploy of migrations", () => {
   const supabase = (args: string) => run(clone, "sh", ["-c", `bash scripts/supabase.sh ${args}`]);
   const check = () => run(clone, "node", ["scripts/check-migration-markers.mjs"]);
 
-  function hostedHistory(versions: string[], deployCommand = "true", listStatus = 0) {
-    const list = JSON.stringify({ migrations: versions.map((remote) => ({ remote })) });
+  const asJson = (value: unknown) => `echo '${JSON.stringify(value)}'`;
+  const listOf = (versions: string[]) =>
+    asJson({ migrations: versions.map((remote) => ({ remote })) });
+
+  function hostedProject({
+    before = {},
+    after = [],
+    deploy = "true",
+    listStatusAfter = 0,
+  }: {
+    before?: Record<string, string>;
+    after?: string[];
+    deploy?: string;
+    listStatusAfter?: number;
+  }) {
+    const deployed = join(sandbox, "deployed");
+    rmSync(deployed, { force: true });
+    const rows = Object.entries(before).map(([version, sql]) => ({ version, sql }));
     fakeCommand(
       bin,
       "npx",
       `echo "$*" >> "${calls}"
-case " $* " in *" migration list "*) echo '${list}'; exit ${listStatus} ;; *) ${deployCommand} ;; esac`,
+case " $* " in
+  *" migration list "*) if [ -e "${deployed}" ]; then ${listOf(after)}; exit ${listStatusAfter}; fi
+    ${listOf(Object.keys(before))} ;;
+  *" db query "*) ${asJson({ rows })} ;;
+  *) touch "${deployed}"; ${deploy} ;;
+esac`,
     );
   }
+  const deployCalls = () => read(calls).match(/ (db push|db reset|migrations? (up|down)) /g);
 
   beforeEach(() => {
-    rmSync(manifest(), { force: true });
+    writeFile(manifest(), "{}\n");
     writeFile(join(migrations(), FIRST), "select 1;");
     writeFile(join(migrations(), SECOND), "select 2;");
   });
 
-  it.each([`db push ${REMOTE}`, `migration up ${REMOTE}`, `migrations up ${REMOTE}`])(
-    "%s records what ran, and the check then refuses an edit",
-    (command) => {
-      hostedHistory(["20260101000000", "20260102000000"]);
-      supabase(command);
-      expect(read(calls)).toMatch(new RegExp(`supabase@${CLI} ${command}\n.* migration list `));
-      expect(recorded()).toEqual([FIRST, SECOND]);
-      check();
-      writeFile(join(migrations(), FIRST), "select 3;");
-      expect(check).toThrow(/20260101000000_first.sql: it already ran in a hosted project/);
-    },
-  );
+  it.each([
+    `db push ${REMOTE}`,
+    `migration up ${REMOTE}`,
+    `migrations up ${REMOTE}`,
+    `db reset --no-seed --last 1 ${REMOTE}`,
+    `migration down --last 1 ${REMOTE}`,
+    `migrations down ${REMOTE}`,
+  ])("%s records what ran, and the check then refuses an edit", (command) => {
+    hostedProject({ after: ["20260101000000", "20260102000000"] });
+    supabase(command);
+    expect(read(calls)).toMatch(
+      new RegExp(`supabase@${CLI} ${command}\n.* migration list ${REMOTE} --output-format`),
+    );
+    expect(recorded()).toEqual([FIRST, SECOND]);
+    check();
+    writeFile(join(migrations(), FIRST), "select 3;");
+    expect(check).toThrow(/20260101000000_first.sql: it already ran in a hosted project/);
+  });
 
   it("needs no database of its own, and asks the history of the same project", () => {
-    hostedHistory([]);
+    hostedProject({ before: { "20260101000000": "select 1" } });
     const command = `db push --include-all ${REMOTE} --password up`;
+    writeFile(join(worktree, "supabase/deployed-migrations.json"), "{}");
     run(worktree, "sh", ["-c", `bash scripts/supabase.sh ${command}`]);
     expect(read(calls)).toContain(`migration list ${REMOTE} --password up --output-format`);
+    expect(read(calls)).toMatch(new RegExp(` db query --read-only ${REMOTE} select `));
   });
 
   it("records the ones that ran before a push failed, as they were when it started", () => {
-    hostedHistory(["20260101000000"], `echo "select 9;" > "${migrations()}/${FIRST}"; exit 3`);
+    hostedProject({
+      after: ["20260101000000"],
+      deploy: `echo "select 9;" > "${migrations()}/${FIRST}"; exit 3`,
+    });
     expect(() => supabase(`db push ${REMOTE}`)).toThrow(expect.objectContaining({ status: 3 }));
     expect(recorded()).toEqual([FIRST]);
     expect(check).toThrow(/already ran/);
   });
 
   it("records the ones that ran before Ctrl-C stopped the push", () => {
-    hostedHistory(["20260101000000"], "kill -INT $PPID; kill -INT $$");
+    hostedProject({ after: ["20260101000000"], deploy: "kill -INT $PPID; kill -INT $$" });
     expect(() => supabase(`db push ${REMOTE}`)).toThrow();
     expect(recorded()).toEqual([FIRST]);
   });
 
   it("deploys nothing when a recorded migration changed", () => {
-    hostedHistory(["20260101000000"]);
+    hostedProject({ after: ["20260101000000"] });
     supabase(`db push ${REMOTE}`);
     rmSync(calls);
     writeFile(join(migrations(), FIRST), "select 3;");
@@ -260,22 +293,56 @@ case " $* " in *" migration list "*) echo '${list}'; exit ${listStatus} ;; *) ${
   });
 
   it("records them all when the push worked and the history cannot be read", () => {
-    hostedHistory(["20260101000000"], `echo "select 9;" > "${migrations()}/${FIRST}"`, 1);
+    hostedProject({ deploy: `echo "select 9;" > "${migrations()}/${FIRST}"`, listStatusAfter: 1 });
     supabase(`db push ${REMOTE}`);
     expect(recorded()).toEqual([FIRST, SECOND]);
     expect(check).toThrow(/already ran/);
   });
 
   it("fails and says what to do when the push failed and the history cannot be read", () => {
-    hostedHistory(["20260101000000"], "exit 3", 1);
-    expect(() => supabase(`db push ${REMOTE}`)).toThrow(/none was recorded/);
-    expect(existsSync(manifest())).toBe(false);
+    hostedProject({ deploy: "exit 3", listStatusAfter: 1 });
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(/none of this run was recorded/);
+    expect(recorded()).toEqual([]);
+  });
+
+  it("records what the project ran before there was a record, even if this deploy then fails", () => {
+    hostedProject({
+      before: { "20260101000000": "\nselect 1" },
+      deploy: "exit 3",
+      listStatusAfter: 1,
+    });
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(/none of this run was recorded/);
+    expect(recorded()).toEqual([FIRST]);
+  });
+
+  it.each([
+    ["was edited after it ran", { "20260101000000": "select 8" }, /_first.sql: the project ran/],
+    ["ran from outside and has no file", { "20260103000000": "x" }, /20260103000000: .*no file/],
+  ])("deploys and records nothing when a migration %s", (_what, before, message) => {
+    hostedProject({ before });
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(message);
+    expect(deployCalls()).toBeNull();
+    expect(recorded()).toEqual([]);
+  });
+
+  it("deploys nothing when the history of the project cannot be read", () => {
+    fakeCommand(bin, "npx", `echo "$*" >> "${calls}"\necho "no access"; exit 1`);
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(/no access[^]*Nothing was deployed/);
+    expect(deployCalls()).toBeNull();
+  });
+
+  it("refuses to check or deploy without the record", () => {
+    hostedProject({});
+    rmSync(manifest());
+    expect(check).toThrow(/Restore supabase\/deployed-migrations.json from git/);
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(/Restore supabase/);
+    expect(existsSync(calls)).toBe(false);
   });
 
   it("records nothing on a dry run or a local push", () => {
-    hostedHistory(["20260101000000"]);
+    hostedProject({ after: ["20260101000000"] });
     supabase(`db push ${REMOTE} --dry-run`);
     supabase("db push");
-    expect(existsSync(manifest())).toBe(false);
+    expect(recorded()).toEqual([]);
   });
 });

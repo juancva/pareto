@@ -25,4 +25,4 @@ Always run `pnpm -w run supabase`, never a bare `supabase`: the CLI on the PATH 
 
 ## Deploys and secrets
 
-Migrations go to local, then preview, then production, by hand: no workflow deploys them.
+Migrations go to local, then preview, then production, by hand: no workflow deploys them. Deploy them only with the command above: SQL that the dashboard or `execute_sql` runs leaves no history, so no check can see it.

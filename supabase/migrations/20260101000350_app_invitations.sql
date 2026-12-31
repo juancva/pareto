@@ -298,7 +298,7 @@ BEGIN
   ),
   page_rows AS (
     SELECT i.id, i.email, i.first_name, i.last_name, i.app_role, i.created_at, i.expires_at,
-      private.is_app_invitation_open(i) AND private.is_active_admin(i.invited_by) AS is_usable
+      private.can_app_invitation_be_used(i) AS is_usable
     FROM page_ids
     JOIN public.app_invitations i ON i.id = page_ids.id
   )

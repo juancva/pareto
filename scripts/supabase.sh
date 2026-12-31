@@ -33,7 +33,7 @@ fi
 deploys_migrations() {
   case " $* " in
     *" --dry-run"* | *" --help "* | *" -h "*) return 1 ;;
-    *" db push "* | *" migration up "* | *" migrations up "*) names_its_target "$@" ;;
+    *" db push "* | *" db reset "* | *" migration up "* | *" migrations up "* | *" migration down "* | *" migrations down "*) names_its_target "$@" ;;
     *) return 1 ;;
   esac
 }
