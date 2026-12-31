@@ -71,6 +71,4 @@ async function answer(call: DatabaseCall): Promise<Response> {
 
 export const handler = databaseEndpoint("send-security-notice", answer);
 
-if (!Deno.env.get("SEND_SECURITY_NOTICE_TEST")) {
-  Deno.serve(handler);
-}
+if (import.meta.main) Deno.serve(handler);

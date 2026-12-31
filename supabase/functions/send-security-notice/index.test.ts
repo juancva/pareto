@@ -1,4 +1,3 @@
-Deno.env.set("SEND_SECURITY_NOTICE_TEST", "1");
 Deno.env.set("ENV", "production");
 Deno.env.delete("ALLOWED_ORIGINS");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");

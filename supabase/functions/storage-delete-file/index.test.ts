@@ -1,4 +1,3 @@
-Deno.env.set("STORAGE_DELETE_FILE_TEST", "1");
 Deno.env.set("ENV", "development");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
