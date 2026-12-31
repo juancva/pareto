@@ -30,7 +30,7 @@ describe("next.config security headers", () => {
 
   it("forces HTTPS on this host only, because a fork's other subdomains may still need HTTP", async () => {
     const hsts = await securityHeader("Strict-Transport-Security");
-    expect(hsts).toMatch(/^max-age=\d+/);
+    expect(hsts).toMatch(/^max-age=[1-9]\d*/);
     expect(hsts).not.toMatch(/includeSubDomains|preload/i);
   });
 });

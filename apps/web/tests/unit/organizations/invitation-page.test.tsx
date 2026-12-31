@@ -39,7 +39,13 @@ it("shows the invitation before the browser has read anything", async () => {
   await open();
   expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
   expect(rpc).toHaveBeenCalledExactlyOnceWith("get_my_invitation", { p_code: "c0de" });
-  expect(requireActiveUser).toHaveBeenCalledOnce();
+});
+
+it("reads no invitation for a session that the app refuses", async () => {
+  const refused = new Error("refused");
+  requireActiveUser.mockRejectedValue(refused);
+  await expect(open()).rejects.toBe(refused);
+  expect(rpc).not.toHaveBeenCalled();
 });
 
 it("explains a refusal instead of failing", async () => {

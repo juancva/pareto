@@ -60,6 +60,7 @@ describe("saveVersioned", () => {
     ["an empty cache", undefined, "v1"],
     ["a row that does not exist", null, "v1"],
   ])("leaves %s as it was", async (_what, cached, expected) => {
-    expect(await cacheAfterSave(cached, expected)).toEqual(cached);
+    const before = structuredClone(cached);
+    expect(await cacheAfterSave(cached, expected)).toEqual(before);
   });
 });

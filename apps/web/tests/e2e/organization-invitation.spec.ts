@@ -153,7 +153,9 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
       await seesInvitation();
       await clickButton("Decline invitation");
       expect(await waitForUrlContains("/portal/o/", 20_000)).not.toContain(publicId);
-      expect((await guestMemberships())?.map(([id]) => id)).not.toContain(publicId);
+      expect(await guestMemberships()).toEqual([
+        [expect.not.stringMatching(organizationId), "owner"],
+      ]);
     },
     E2E_TEST_TIMEOUT_MS,
   );
