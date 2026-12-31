@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { UsersIcon } from "lucide-react";
 
 import { DataTable } from "@/components/data-table/data-table";
 import { columnsFor } from "@/app/(app)/admin/users/columns";
@@ -40,9 +41,16 @@ export function AdminUsersTable({
             data={data?.users ?? []}
             isLoading={isLoading}
             isShowingPreviousRows={isPlaceholderData}
-            emptyMessage={{
-              filtered: "No users match your search or filters.",
-              empty: "No users yet.",
+            emptyStates={{
+              filtered: {
+                title: "No matching users",
+                description: "Try another name or email, or clear the filters.",
+              },
+              empty: {
+                icon: UsersIcon,
+                title: "No users yet",
+                description: "Invite the first person to get started.",
+              },
             }}
             hasActiveFilters={hasActiveFilters}
             onClearFilters={table.clearFilters}

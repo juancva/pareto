@@ -2,6 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronRight } from "lucide-react";
+import { cn } from "@repo/utils";
 import { AuditActor } from "@/components/admin/audit-log/audit-actor";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -22,7 +23,11 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
   {
     id: "user",
     header: "User",
-    cell: ({ row }) => <AuditActor entry={row.original} />,
+    cell: ({ row }) => (
+      <div className="min-w-40">
+        <AuditActor entry={row.original} />
+      </div>
+    ),
   },
   {
     id: "action",
@@ -42,7 +47,9 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
       const needsTruncate = entityId && entityId.length > 12;
       const displayId = needsTruncate ? entityId.slice(0, 12) + "..." : entityId;
       const content = (
-        <div className="flex min-w-0 flex-col gap-0.5">
+        <div
+          className={cn("flex w-fit min-w-0 flex-col gap-0.5", needsTruncate && "relative z-10")}
+        >
           <Badge variant="secondary" className="pointer-events-none w-fit">
             {entityTypeLabel(entityType)}
           </Badge>

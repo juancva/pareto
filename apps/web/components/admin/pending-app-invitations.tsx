@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { UserPlus } from "lucide-react";
+import { MailOpenIcon, UserPlus } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useAppInvitations, type AppInvitation } from "@repo/hooks";
 import type { AppRole } from "@repo/types/auth";
@@ -42,7 +42,7 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
 
   return (
     <>
-      <div className="border-border-divider @container border-b pb-6">
+      <div className="@container">
         <div className="flex flex-col gap-2 @min-[28rem]:flex-row @min-[28rem]:justify-between">
           <SearchInput
             key={searchBoxKey}
@@ -50,7 +50,7 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
               changeSearch(text);
               void setFilters({ "pending-page": null });
             }}
-            placeholder="Email..."
+            placeholder="Name or email..."
             aria-label="Search invitations"
             className="@min-[28rem]:max-w-sm"
           />
@@ -68,9 +68,16 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
             data={data?.invitations ?? []}
             isLoading={isLoading}
             isShowingPreviousRows={isPlaceholderData}
-            emptyMessage={{
-              filtered: "No pending invitations match your search.",
-              empty: "No pending invitations.",
+            emptyStates={{
+              filtered: {
+                title: "No matching invitations",
+                description: "Try another name or email, or clear the search.",
+              },
+              empty: {
+                icon: MailOpenIcon,
+                title: "No pending invitations",
+                description: "Invitations you send stay here until they are accepted.",
+              },
             }}
             hasActiveFilters={search !== ""}
             onClearFilters={clearSearch}
@@ -109,11 +116,12 @@ function columnsFor(
   return [
     {
       id: "email",
-      header: "Email",
+      header: "Invitation",
       enableSorting: false,
       cell: ({ row: { original } }) => (
         <InvitedCell
           invitation={original}
+          onOpen={() => onSendAgain(original)}
           closedText="No longer works. Send it again."
           roleBadge={<AppRoleBadge appRole={original.appRole} />}
         />

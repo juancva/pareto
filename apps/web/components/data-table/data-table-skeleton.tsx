@@ -10,28 +10,39 @@ import {
 
 const ROW_COUNT = 5;
 
-export function DataTableSkeleton({ columnCount }: { columnCount: number }) {
+export type CellClasses = readonly (string | undefined)[];
+
+interface SkeletonRowsProps {
+  cellClasses: CellClasses;
+  rowCount?: number;
+}
+
+export function SkeletonRows({ cellClasses, rowCount = ROW_COUNT }: SkeletonRowsProps) {
+  return Array.from({ length: rowCount }, (_, row) => (
+    <TableRow key={row} suppressHover aria-hidden="true">
+      {cellClasses.map((className, cell) => (
+        <TableCell key={cell} className={className}>
+          <Skeleton className="my-2 h-4 w-full" />
+        </TableCell>
+      ))}
+    </TableRow>
+  ));
+}
+
+export function DataTableSkeleton({ cellClasses }: { cellClasses: CellClasses }) {
   return (
     <TableWithOverflowHint>
       <TableHeader>
         <TableRow suppressHover>
-          {Array.from({ length: columnCount }).map((_, i) => (
-            <TableHead key={i}>
+          {cellClasses.map((className, cell) => (
+            <TableHead key={cell} className={className}>
               <Skeleton className="h-4 w-20" />
             </TableHead>
           ))}
         </TableRow>
       </TableHeader>
       <TableBody>
-        {Array.from({ length: ROW_COUNT }).map((_, rowIndex) => (
-          <TableRow key={rowIndex}>
-            {Array.from({ length: columnCount }).map((_, cellIndex) => (
-              <TableCell key={cellIndex}>
-                <Skeleton className="h-4 w-full" />
-              </TableCell>
-            ))}
-          </TableRow>
-        ))}
+        <SkeletonRows cellClasses={cellClasses} />
       </TableBody>
     </TableWithOverflowHint>
   );

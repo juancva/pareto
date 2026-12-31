@@ -17,44 +17,42 @@ export function AuditLogFilters({ filterState }: { filterState: AuditLogFilterSt
   const { filters } = filterState;
 
   return (
-    <div className="border-border-divider border-b pb-6">
-      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
-        <SearchInput
-          placeholder="Search by user, action, or ID..."
-          aria-label="Search audit logs"
-          key={filterState.searchBoxKey}
-          onChange={filterState.changeSearch}
-          className="lg:max-w-sm lg:flex-1"
+    <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
+      <SearchInput
+        placeholder="Search by user, action, or ID..."
+        aria-label="Search audit logs"
+        key={filterState.searchBoxKey}
+        onChange={filterState.changeSearch}
+        className="lg:max-w-sm lg:flex-1"
+      />
+
+      <div className="grid w-full min-w-0 grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:gap-3">
+        <OptionFilter
+          label="Filter by action"
+          allLabel="All actions"
+          value={filters.action}
+          options={AUDIT_ACTION_OPTIONS}
+          onChange={filterState.changeAction}
+          className="lg:w-44"
         />
-
-        <div className="grid w-full min-w-0 grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:gap-3">
-          <OptionFilter
-            label="Filter by action"
-            allLabel="All actions"
-            value={filters.action}
-            options={AUDIT_ACTION_OPTIONS}
-            onChange={filterState.changeAction}
-            className="lg:w-44"
-          />
-          <OptionFilter
-            label="Filter by entity type"
-            allLabel="All entities"
-            value={filters["entity-type"]}
-            options={ENTITY_TYPE_OPTIONS}
-            onChange={filterState.changeEntityType}
-            className="lg:w-36"
-          />
-        </div>
-
-        <DateRangeFilter range={filterState.dateRange} onChange={filterState.changeDateRange} />
-
-        {filterState.hasActiveFilters && (
-          <Button variant="ghost" size="sm" onClick={filterState.clearFilters}>
-            <X className="mr-1 size-4" />
-            Clear filters
-          </Button>
-        )}
+        <OptionFilter
+          label="Filter by entity type"
+          allLabel="All entities"
+          value={filters["entity-type"]}
+          options={ENTITY_TYPE_OPTIONS}
+          onChange={filterState.changeEntityType}
+          className="lg:w-36"
+        />
       </div>
+
+      <DateRangeFilter range={filterState.dateRange} onChange={filterState.changeDateRange} />
+
+      {filterState.hasActiveFilters && (
+        <Button variant="ghost" size="sm" onClick={filterState.clearFilters}>
+          <X className="mr-1 size-4" />
+          Clear filters
+        </Button>
+      )}
     </div>
   );
 }

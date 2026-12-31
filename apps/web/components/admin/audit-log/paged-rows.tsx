@@ -1,12 +1,11 @@
 import { useRef } from "react";
 import { useAdminAuditLogs } from "@repo/hooks";
 
-import { columns } from "@/app/(app)/admin/audit-logs/columns";
 import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
-import { AuditLogRowsTable } from "@/components/admin/audit-log/rows-table";
+import { AUDIT_LOG_CELL_CLASSES, AuditLogRowsTable } from "@/components/admin/audit-log/rows-table";
 import type { AuditLogFilterState } from "@/components/admin/audit-log/use-audit-log-filters";
 import { useEntryDetail } from "@/components/admin/audit-log/use-entry-detail";
-import { CursorPagination } from "@/components/data-table/cursor-pagination";
+import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { LoadedContent } from "@/components/loaded-content";
 import { useCursorPages } from "@/lib/data-table/use-cursor-pages";
@@ -17,7 +16,7 @@ function useSecondTapOfAPageChange() {
   const changedAt = useRef(-Infinity);
 
   return {
-    beforeChange: (changePage: () => void) => () => {
+    beforeChange: (changePage: () => void) => {
       changedAt.current = performance.now();
       changePage();
     },
@@ -29,6 +28,7 @@ export function AuditLogPagedRows({ filterState }: { filterState: AuditLogFilter
   const { params, filters, hasActiveFilters, clearFilters, changePageSize } = filterState;
   const pages = useCursorPages(JSON.stringify(params));
   const { beforeChange, isSecondTap } = useSecondTapOfAPageChange();
+  const pageSize = filters["page-size"];
   const query = useAdminAuditLogs({ ...params, cursor: pages.cursor });
   const { data, isPlaceholderData } = query;
   const { openEntry, sheet } = useEntryDetail(data?.data);
@@ -36,7 +36,7 @@ export function AuditLogPagedRows({ filterState }: { filterState: AuditLogFilter
   return (
     <>
       <LoadedContent name="the audit log" query={query}>
-        {!data && <DataTableSkeleton columnCount={columns.length} />}
+        {!data && <DataTableSkeleton cellClasses={AUDIT_LOG_CELL_CLASSES} />}
         {data && (
           <>
             <AuditLogRowsTable
@@ -44,21 +44,19 @@ export function AuditLogPagedRows({ filterState }: { filterState: AuditLogFilter
               isShowingPreviousRows={isPlaceholderData}
               hasActiveFilters={hasActiveFilters}
               onClearFilters={clearFilters}
-              onRowOpen={(entry, row) => {
-                if (!isSecondTap()) openEntry(entry, row);
+              onRowOpen={(entry, openedFrom) => {
+                if (!isSecondTap()) openEntry(entry, openedFrom);
               }}
             />
-            <CursorPagination
-              isFirstPage={pages.depth === 0}
-              hasNext={data.hasMore && !isPlaceholderData}
-              onPrevious={beforeChange(pages.goToPrevious)}
-              onNext={beforeChange(() => pages.goToNext(data.nextCursor))}
-              onGoToFirst={beforeChange(pages.goToFirst)}
-              currentCount={data.data.length}
-              totalCount={data.totalCount}
-              isTotalEstimated={!hasActiveFilters}
-              pageSize={filters["page-size"]}
-              onPageSizeChange={changePageSize}
+            <DataTablePagination
+              pagination={{ pageIndex: pages.pageIndex, pageSize }}
+              pageCount={pages.pageIndex + (data.hasMore && !isPlaceholderData ? 2 : 1)}
+              totalCount={data.totalCount ?? pages.countedTotal}
+              shownByCursor={{ rowCount: data.data.length, isTotalEstimated: !hasActiveFilters }}
+              onPaginationChange={(wanted) => {
+                if (wanted.pageSize !== pageSize) changePageSize(wanted.pageSize);
+                else beforeChange(() => pages.goToPage(wanted.pageIndex, data));
+              }}
             />
           </>
         )}

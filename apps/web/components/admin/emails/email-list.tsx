@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { MailIcon } from "lucide-react";
+import { parseAsStringLiteral, useQueryStates } from "nuqs";
+import type { PaginationState } from "@tanstack/react-table";
 import { useEmailTemplates } from "@repo/hooks";
 import { cn } from "@repo/utils";
 import { EmailLink } from "@/components/admin/emails/email-link";
@@ -9,9 +11,10 @@ import { LastEdit } from "@/components/admin/emails/last-edit";
 import { NotInUseBadge } from "@/components/admin/emails/not-in-use-badge";
 import { SendSwitch } from "@/components/admin/emails/send-switch";
 import { LoadedSetting } from "@/components/admin/settings-tabs/loaded-setting";
+import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { OptionFilter } from "@/components/data-table/option-filter";
-import { ResultsTable } from "@/components/data-table/results-table";
+import { ResultsTable, type TableEmptyStates } from "@/components/data-table/results-table";
 import { SearchInput } from "@/components/data-table/search-input";
 import { LoadedContent } from "@/components/loaded-content";
 import { preloadEmailEditor } from "@/components/rich-text-editor";
@@ -25,31 +28,53 @@ import {
   emailTemplate,
   subjectAsSent,
 } from "@/lib/emails/email-templates";
+import { parseAsPage, parseAsPageSize } from "@/lib/data-table/page-size";
 import { env } from "@/lib/env";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 
 const CATEGORY_OPTIONS = EMAIL_CATEGORIES.map((value) => ({ value, label: value }));
-const COLUMN_COUNT = 5;
 const WIDE_ONLY = "hidden xl:table-cell";
+const CELL_CLASSES = [undefined, WIDE_ONLY, WIDE_ONLY, WIDE_ONLY, undefined];
+const EMPTY_STATES: TableEmptyStates = {
+  filtered: {
+    title: "No matching emails",
+    description: "Try another word or pick a different category.",
+  },
+  empty: {
+    icon: MailIcon,
+    title: "No emails yet",
+    description: "The emails that the app sends show up here.",
+  },
+};
 
 const withoutAccents = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function useEmailFilters() {
-  const [category, setCategory] = useQueryState(
-    "category",
-    parseAsStringLiteral(EMAIL_CATEGORIES).withOptions({ history: "replace" }),
+  const [{ category, page, "page-size": pageSize }, setFilters] = useQueryStates(
+    {
+      category: parseAsStringLiteral(EMAIL_CATEGORIES),
+      page: parseAsPage,
+      "page-size": parseAsPageSize,
+    },
+    { history: "replace" },
   );
   const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
   const wanted = withoutAccents(search.trim());
 
   return {
     category,
-    changeCategory: (next: typeof category) => void setCategory(next),
+    changeCategory: (next: typeof category) => void setFilters({ category: next, page: null }),
+    pagination: { pageIndex: page - 1, pageSize },
+    changePagination: ({ pageIndex, pageSize: size }: PaginationState) =>
+      void setFilters({ page: pageIndex + 1, "page-size": size }),
     searchBoxKey,
-    changeSearch,
+    changeSearch: (text: string) => {
+      changeSearch(text);
+      void setFilters({ page: null });
+    },
     clear: () => {
       clearSearch();
-      void setCategory(null);
+      void setFilters({ category: null, page: null });
     },
     matches: ({ key, written }: EmailInUse) => {
       const template = emailTemplate(key);
@@ -66,6 +91,11 @@ export function EmailList() {
   const query = useEmailTemplates();
   const filters = useEmailFilters();
   const found = query.data && emailsInUse(query.data).filter(filters.matches);
+  const { pageSize } = filters.pagination;
+  const pageCount = Math.ceil((found?.length ?? 0) / pageSize);
+  const pageIndex = Math.min(filters.pagination.pageIndex, Math.max(0, pageCount - 1));
+  const pagination = { pageIndex, pageSize };
+  const shown = found?.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize) ?? [];
 
   useEffect(() => void preloadEmailEditor(), []);
 
@@ -95,20 +125,28 @@ export function EmailList() {
       ))}
       <LoadedContent name="the emails" query={query}>
         {found ? (
-          <ResultsTable
-            header={<EmailColumns />}
-            columnCount={COLUMN_COUNT}
-            isShowingPreviousRows={false}
-            noResults={found.length === 0 && "No emails match your search or category."}
-            hasActiveFilters
-            onClearFilters={filters.clear}
-          >
-            {found.map((email) => (
-              <EmailRow key={email.key} email={email} />
-            ))}
-          </ResultsTable>
+          <>
+            <ResultsTable
+              header={<EmailColumns />}
+              cellClasses={CELL_CLASSES}
+              isShowingPreviousRows={false}
+              emptyStates={EMPTY_STATES}
+              hasActiveFilters
+              onClearFilters={filters.clear}
+            >
+              {shown.map((email) => (
+                <EmailRow key={email.key} email={email} />
+              ))}
+            </ResultsTable>
+            <DataTablePagination
+              pagination={pagination}
+              pageCount={pageCount}
+              totalCount={found.length}
+              onPaginationChange={filters.changePagination}
+            />
+          </>
         ) : (
-          <DataTableSkeleton columnCount={COLUMN_COUNT} />
+          <DataTableSkeleton cellClasses={CELL_CLASSES} />
         )}
       </LoadedContent>
     </div>

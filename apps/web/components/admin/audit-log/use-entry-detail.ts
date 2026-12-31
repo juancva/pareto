@@ -4,14 +4,14 @@ import type { AuditLogEntry } from "@repo/hooks";
 export function useEntryDetail(entriesOnPage: AuditLogEntry[] | undefined) {
   const [entry, setEntry] = useState<AuditLogEntry | null>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const openedRow = useRef<HTMLTableRowElement | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
 
   const latest = entriesOnPage?.find(({ id }) => id === entry?.id);
   if (latest && latest !== entry) setEntry(latest);
 
   return {
-    openEntry: (opened: AuditLogEntry, row: HTMLTableRowElement) => {
-      openedRow.current = row;
+    openEntry: (opened: AuditLogEntry, openedFrom: HTMLElement) => {
+      opener.current = openedFrom;
       setEntry(opened);
       setIsOpen(true);
     },
@@ -21,9 +21,9 @@ export function useEntryDetail(entriesOnPage: AuditLogEntry[] | undefined) {
       entry,
       isOnPage: latest !== undefined,
       onCloseAutoFocus: (event: Event) => {
-        if (!openedRow.current?.isConnected) return;
+        if (!opener.current?.isConnected) return;
         event.preventDefault();
-        openedRow.current.focus();
+        opener.current.focus();
       },
     },
   };

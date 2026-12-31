@@ -8,6 +8,7 @@ import { inviteToAppSchema, isSameEmail, type InviteToAppValues } from "@repo/va
 
 import { AccountWarning } from "@/components/admin/account-warning";
 import { AppRoleField } from "@/components/admin/app-role-field";
+import { NameFields } from "@/components/admin/name-fields";
 import { PendingInvitationWarning } from "@/components/admin/pending-invitation-warning";
 import { WarningAlert } from "@/components/admin/warning-alert";
 import { EMAIL_ERRORS, EmailField } from "@/components/auth/email-field";
@@ -44,6 +45,15 @@ const WHAT_THE_REFUSAL_FOUND: Partial<Record<AppErrorCode, KnownAddress["has"]>>
   invitation_not_sent: "pending invitation",
 };
 
+const valuesOf = (sentBefore?: AppInvitation): InviteToAppValues => ({
+  firstName: sentBefore?.firstName ?? "",
+  lastName: sentBefore?.lastName ?? "",
+  email: sentBefore?.email ?? "",
+  appRole: sentBefore?.appRole ?? "standard",
+  repeatedEmail: "",
+  replaces: sentBefore?.id,
+});
+
 interface InviteUserDialogProps {
   sentBefore?: AppInvitation;
   currentUserId: string;
@@ -58,12 +68,7 @@ export function InviteUserDialog({ sentBefore, onClose, ...account }: InviteUser
 
   const submission = useSubmitForm<InviteToAppValues>({
     schema: inviteToAppSchema,
-    defaultValues: {
-      email: sentBefore?.email ?? "",
-      appRole: sentBefore?.appRole ?? "standard",
-      repeatedEmail: "",
-      replaces: sentBefore?.id,
-    },
+    defaultValues: valuesOf(sentBefore),
     fieldOf: ABOUT_THE_ADDRESS,
     onSubmit: async (values) => {
       try {
@@ -97,6 +102,7 @@ export function InviteUserDialog({ sentBefore, onClose, ...account }: InviteUser
       submittingLabel="Sending..."
       onClose={onClose}
     >
+      <NameFields readOnly={isSubmitting} />
       <EmailField
         control={form.control}
         name="email"

@@ -28,7 +28,7 @@ export function useVersionChoice(email: EmailInUse) {
     },
     backToList: () => setIsOpen(false),
     startOver: () => {
-      pages.goToFirst();
+      pages.goToPage(0);
       setPicked(newest);
       setIsOpen(false);
     },
@@ -80,13 +80,13 @@ export function VersionList({ email, choice: { pages, version, isOpen, pick } }:
               Always today&apos;s text in code
             </VersionRow>
           )}
-          {data && (pages.depth > 0 || data.hasMore) && (
+          {data && (pages.pageIndex > 0 || data.hasMore) && (
             <div className="flex shrink-0 justify-between gap-2 pt-2">
               <Button
                 variant="outline"
                 size="sm"
-                disabled={pages.depth === 0}
-                onClick={pages.goToPrevious}
+                disabled={pages.pageIndex === 0}
+                onClick={() => pages.goToPage(pages.pageIndex - 1)}
               >
                 Newer
               </Button>
@@ -94,7 +94,7 @@ export function VersionList({ email, choice: { pages, version, isOpen, pick } }:
                 variant="outline"
                 size="sm"
                 disabled={!data.hasMore || isPlaceholderData}
-                onClick={() => pages.goToNext(data.nextCursor)}
+                onClick={() => pages.goToPage(pages.pageIndex + 1, data)}
               >
                 Older
               </Button>

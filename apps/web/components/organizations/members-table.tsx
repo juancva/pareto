@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
+import { UsersIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useOrganizationMembers, type MyOrganization, type OrganizationMember } from "@repo/hooks";
 
@@ -60,7 +61,17 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
           data={data?.members ?? []}
           isLoading={isLoading}
           isShowingPreviousRows={isPlaceholderData}
-          emptyMessage={{ filtered: "No members match your search.", empty: "No members yet." }}
+          emptyStates={{
+            filtered: {
+              title: "No matching members",
+              description: "Try another name or email.",
+            },
+            empty: {
+              icon: UsersIcon,
+              title: "No members yet",
+              description: "People who join this organization show up here.",
+            },
+          }}
           hasActiveFilters={search !== ""}
           onClearFilters={clearSearch}
           pageCount={data?.totalPages ?? 0}

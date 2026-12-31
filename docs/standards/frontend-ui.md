@@ -37,7 +37,7 @@ The theme comes from CSS variables and `next-themes`, and follows the system by 
 ## 5. Interactive states
 
 - Every control has disabled, loading, error and `focus-visible` states. A disabled one says why in a tooltip when the reason is not evident.
-- `globals.css` gives every enabled button its pointer cursor. Add `cursor-pointer` only to a clickable `<TableRow>` (with `tabIndex={0}` and `onKeyDown`) and to a `<Label>` over a hidden radio or checkbox.
+- `globals.css` gives every enabled button its pointer cursor. Add `cursor-pointer` only to a `<Label>` over a hidden radio or checkbox.
 - `cursor-default` together with `pointer-events-none` does nothing: an element that cannot be hovered never shows its cursor.
 
 ## 6. Dialogs and sheets
@@ -70,10 +70,13 @@ A form whose text takes effort to write renders `UnsavedChangesGuard` (`apps/web
 
 ## 9. Tables
 
-- `DataTable` with `DataTablePagination` for pages, 10 rows by default. It never sorts, filters or pages by itself: the RPC does. Pass `isPlaceholderData` as `isShowingPreviousRows`: the rows of the previous search cannot be used while the new ones load. `CursorPagination` for a table that only grows, such as a log. Sheets and dialogs live outside the table.
+- `DataTable` with `DataTablePagination` for pages, 10 rows by default. It never sorts, filters or pages by itself: the RPC does. Pass `isPlaceholderData` as `isShowingPreviousRows`: the rows of the previous search cannot be used while the new ones load. A table that only grows, such as a log, is read by cursor with `useCursorPages` and passes `shownByCursor` to the same `DataTablePagination`, so every table has the same controls. Sheets and dialogs live outside the table.
 - Copy `admin-users-table.tsx` for pages and `audit-log/paged-rows.tsx` for a cursor, both in `apps/web/components/admin/`. For a list inside an organization, copy `apps/web/app/(app)/portal/o/[organizationId]/organization/page.tsx`.
 - Every table with pages has search. A new search goes back to the first page. How to escape it: [database.md](database.md). Debounce and minimum length: [data-fetching.md](data-fetching.md).
-- One to three filters go inline. With more, move the rest to a sheet.
+- One to three filters go inline. With more, move the rest to a sheet. No divider between the filters and the table: the space and the header of the table already separate them.
+- Never print "Loading results". While a new search loads, the rows on screen stay, dimmed; after 300 ms `ResultsTable` changes them for skeleton rows. Before that, a skeleton only flickers. The text exists only for screen readers.
+- Pass `emptyStates` with both texts: `empty`, when there is nothing yet, with the icon of the object and the action that creates the first one; `filtered`, when nothing matches, which offers "Clear filters". Outside a table, use `EmptyState` (`apps/web/components/empty-state.tsx`). A bare sentence does not say what to do next.
+- A row that opens something does it through `RowButton` (`apps/web/components/row-button.tsx`) around the name, which covers the row. Never an `onClick` on `<tr>`: the keyboard and a screen reader cannot reach it. Any other control or tooltip of the row needs `relative z-10`.
 - Admin tables use `TableWithOverflowHint`, which tells the person that there is more to the side. Hide a scrollbar (`no-scrollbar`) only in navigation, never on data.
 
 ## 10. Admin

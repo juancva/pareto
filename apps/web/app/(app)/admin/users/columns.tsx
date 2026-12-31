@@ -28,7 +28,7 @@ function TimestampCell({ iso, activeNow }: { iso: string | null; activeNow?: boo
     <Tooltip>
       <TooltipTrigger
         type="button"
-        className="text-muted-foreground focus-visible:ring-ring inline-flex cursor-default items-center gap-2 rounded-sm text-sm focus-visible:ring-2 focus-visible:outline-none"
+        className="text-muted-foreground focus-visible:ring-ring relative z-10 inline-flex cursor-default items-center gap-2 rounded-sm text-sm focus-visible:ring-2 focus-visible:outline-none"
       >
         {isActiveNow ? (
           <>
@@ -57,17 +57,6 @@ function StatusBadge({ isActive }: { isActive: boolean }) {
 }
 
 const DATA_COLUMNS: ColumnDef<AdminUser>[] = [
-  {
-    id: "user",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="User" />,
-    accessorFn: (row) => `${row.firstName} ${row.lastName}`,
-    cell: ({ row: { original } }) => (
-      <PersonCell
-        person={original}
-        badgeBelowSm={!original.isActive && <StatusBadge isActive={false} />}
-      />
-    ),
-  },
   {
     id: "role",
     header: ({ column }) => <DataTableColumnHeader column={column} title="Role" />,
@@ -121,6 +110,18 @@ export function columnsFor(
   onAction: (action: UserAction, user: AdminUser) => void,
 ): ColumnDef<AdminUser>[] {
   return [
+    {
+      id: "user",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="User" />,
+      accessorFn: (row) => `${row.firstName} ${row.lastName}`,
+      cell: ({ row: { original } }) => (
+        <PersonCell
+          person={original}
+          onOpen={() => onAction("edit", original)}
+          badgeBelowSm={!original.isActive && <StatusBadge isActive={false} />}
+        />
+      ),
+    },
     ...DATA_COLUMNS,
     {
       id: "actions",

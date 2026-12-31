@@ -15,6 +15,8 @@ export const appInvitationsKeys = {
 const appInvitationSchema = z.object({
   id: z.string(),
   email: z.string(),
+  first_name: z.string().nullable(),
+  last_name: z.string().nullable(),
   app_role: z.enum(APP_ROLES),
   expires_at: z.string(),
   is_usable: z.boolean(),
@@ -32,6 +34,8 @@ function toAppInvitation(raw: z.infer<typeof appInvitationSchema>) {
   return {
     id: raw.id,
     email: raw.email,
+    firstName: raw.first_name,
+    lastName: raw.last_name,
     appRole: raw.app_role,
     expiresAt: raw.expires_at,
     isUsable: raw.is_usable,

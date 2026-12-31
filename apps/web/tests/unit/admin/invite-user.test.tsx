@@ -124,6 +124,24 @@ describe("Invite a user", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("sends the name when the admin writes one, and refuses a single letter", async () => {
+    openDialog();
+    write("First name", "A");
+    invite();
+    expect(await screen.findByText("First name must be at least 2 characters")).toBeVisible();
+    write("First name", " Ana ");
+    write("Last name", "Ruiz");
+    send();
+    await waitFor(() =>
+      expect(callFunction).toHaveBeenCalledExactlyOnceWith("send-app-invitation", {
+        email: GUEST,
+        first_name: "Ana",
+        last_name: "Ruiz",
+        app_role: "standard",
+      }),
+    );
+  });
+
   it("invites an Admin only after a warning and the same address twice", async () => {
     openDialog();
     write("Email", GUEST);
@@ -412,7 +430,7 @@ describe("Pending invitations", () => {
     await screen.findByText(GUEST);
     arePending();
     await readAgain();
-    expect(await screen.findByText("No pending invitations.", { selector: "td *" })).toBeVisible();
+    expect(await screen.findByText("No pending invitations", { selector: "td *" })).toBeVisible();
     expect(screen.getByRole("tab", { name: "Pending invitations" })).toBeInTheDocument();
   });
 
@@ -451,6 +469,16 @@ describe("Pending invitations", () => {
         app_role: "admin",
       }),
     );
+  });
+
+  it("opens the invitation from its row, with the name it carries", async () => {
+    arePending(invitationOf(GUEST, { first_name: "Ana", last_name: "Ruiz" }));
+    open(PENDING_TAB);
+    fireEvent.click(await screen.findByRole("button", { name: "Ana Ruiz" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Send invitation again" }));
+    expect(dialog.getByLabelText("First name")).toHaveValue("Ana");
+    expect(dialog.getByLabelText("Last name")).toHaveValue("Ruiz");
+    expect(dialog.getByLabelText("Email")).toHaveValue(GUEST);
   });
 
   it("never replaces the invitation that another admin sent while the dialog was open", async () => {

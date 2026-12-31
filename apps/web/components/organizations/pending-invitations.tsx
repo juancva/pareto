@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MailOpenIcon } from "lucide-react";
 import { errorText } from "@repo/db/errors";
 import {
   useOrganizationInvitations,
@@ -8,6 +9,7 @@ import {
   type PendingInvitation,
 } from "@repo/hooks";
 
+import { EmptyState } from "@/components/empty-state";
 import { InvitedCell } from "@/components/invited-cell";
 import { LoadedContent } from "@/components/loaded-content";
 import { OrgRoleBadge } from "@/components/organizations/org-role-badge";
@@ -35,7 +37,12 @@ export function PendingInvitations({ organization }: { organization: MyOrganizat
   return (
     <LoadedContent name="the invitations" query={query}>
       {query.data?.length === 0 && (
-        <p className="text-muted-foreground text-sm">No pending invitations.</p>
+        <EmptyState
+          className="border border-solid"
+          icon={MailOpenIcon}
+          title="No pending invitations"
+          description="Invitations you send stay here until they are accepted."
+        />
       )}
       {invitations.length > 0 && (
         <TableWithOverflowHint>

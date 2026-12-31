@@ -8,11 +8,9 @@ export function AdminAuditLogTable() {
   const filterState = useAuditLogFilters();
 
   return (
-    <>
+    <div className="flex min-w-0 flex-col gap-4">
       <AuditLogFilters filterState={filterState} />
-      <div className="flex min-w-0 flex-col gap-4">
-        <AuditLogPagedRows filterState={filterState} />
-      </div>
-    </>
+      <AuditLogPagedRows filterState={filterState} />
+    </div>
   );
 }

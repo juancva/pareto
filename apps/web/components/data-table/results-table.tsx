@@ -1,13 +1,29 @@
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
+import { SearchXIcon, type LucideIcon } from "lucide-react";
 
+import { SkeletonRows, type CellClasses } from "@/components/data-table/data-table-skeleton";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableRow, TableWithOverflowHint } from "@/components/ui/table";
+import { useHasLasted } from "@/lib/hooks/use-has-lasted";
+
+const SHOW_SKELETON_AFTER_MS = 300;
+
+interface EmptyText {
+  title: string;
+  description: string;
+}
+
+export interface TableEmptyStates {
+  filtered: EmptyText;
+  empty: EmptyText & { icon: LucideIcon; action?: ReactNode };
+}
 
 interface ResultsTableProps {
   header: ReactNode;
-  columnCount: number;
+  cellClasses: CellClasses;
   isShowingPreviousRows: boolean;
-  noResults: string | false;
+  emptyStates: TableEmptyStates;
   hasActiveFilters: boolean;
   onClearFilters: () => void;
   children: ReactNode;
@@ -15,43 +31,46 @@ interface ResultsTableProps {
 
 export function ResultsTable({
   header,
-  columnCount,
+  cellClasses,
   isShowingPreviousRows,
-  noResults,
+  emptyStates: { filtered, empty },
   hasActiveFilters,
   onClearFilters,
   children,
 }: ResultsTableProps) {
+  const showsSkeleton = useHasLasted(isShowingPreviousRows, SHOW_SKELETON_AFTER_MS);
+  const rowCount = Children.count(children);
+  const { title, description } = hasActiveFilters ? filtered : empty;
+  const announcement = rowCount === 0 ? `${title}. ${description}` : "";
+
   return (
-    <div className="relative min-w-0">
-      <p
-        role="status"
-        className={
-          isShowingPreviousRows
-            ? "bg-background text-foreground absolute top-14 left-1/2 z-10 -translate-x-1/2 rounded-md border px-3 py-1 text-sm shadow-sm"
-            : "sr-only"
-        }
-      >
-        {isShowingPreviousRows ? "Loading results…" : noResults}
+    <div className="min-w-0">
+      <p role="status" className="sr-only">
+        {isShowingPreviousRows ? "Loading results" : announcement}
       </p>
       <TableWithOverflowHint>
         {header}
-        <TableBody
-          inert={isShowingPreviousRows}
-          className={isShowingPreviousRows ? "opacity-50" : undefined}
-        >
-          {children}
-          {noResults && (
-            <TableRow>
-              <TableCell colSpan={columnCount} className="text-muted-foreground h-24 text-center">
-                <div className="flex flex-col items-center gap-2">
-                  <span>{noResults}</span>
-                  {hasActiveFilters && (
-                    <Button variant="ghost" size="sm" onClick={onClearFilters}>
+        <TableBody inert={isShowingPreviousRows}>
+          {showsSkeleton && (
+            <SkeletonRows cellClasses={cellClasses} rowCount={rowCount || undefined} />
+          )}
+          {!showsSkeleton && children}
+          {!showsSkeleton && rowCount === 0 && (
+            <TableRow suppressHover>
+              <TableCell colSpan={cellClasses.length}>
+                <EmptyState
+                  icon={hasActiveFilters ? SearchXIcon : empty.icon}
+                  title={title}
+                  description={description}
+                >
+                  {hasActiveFilters ? (
+                    <Button variant="outline" size="sm" onClick={onClearFilters}>
                       Clear filters
                     </Button>
+                  ) : (
+                    empty.action
                   )}
-                </div>
+                </EmptyState>
               </TableCell>
             </TableRow>
           )}

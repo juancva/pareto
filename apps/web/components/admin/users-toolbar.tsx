@@ -27,7 +27,7 @@ export function UsersToolbar({ table, onInvite }: UsersToolbarProps) {
   const [isSearchPending, setIsSearchPending] = useState(false);
 
   return (
-    <div className="border-border-divider @container border-b pb-6">
+    <div className="@container">
       <div className="grid grid-cols-2 items-start gap-2 @min-[28rem]:flex @min-[28rem]:flex-wrap">
         <SearchInput
           key={table.searchBoxKey}

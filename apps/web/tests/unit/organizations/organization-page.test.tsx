@@ -189,7 +189,7 @@ describe("what each role sees of an organization", () => {
       queryClient.invalidateQueries({ queryKey: organizationKeys.invitations(ACME) }),
     );
     openPendingInvitations();
-    expect(await screen.findByText("No pending invitations.")).toBeVisible();
+    expect(await screen.findByText("No pending invitations")).toBeVisible();
     expect(screen.getByRole("tab", { name: "Pending invitations" })).toBeVisible();
   });
 
@@ -261,7 +261,7 @@ it("announces that a search found nobody, and offers a way out of it", async () 
     target: { value: "nobody" },
   });
   expect(
-    await screen.findByText("No members match your search.", { selector: "[role=status]" }),
+    await screen.findByText(/^No matching members/, { selector: "[role=status]" }),
   ).toBeInTheDocument();
 
   delete answers.get_organization_members;

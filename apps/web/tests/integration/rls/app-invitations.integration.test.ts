@@ -525,6 +525,8 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
         data: [first, second].map((email) => ({
           id: expect.any(String),
           email,
+          first_name: null,
+          last_name: null,
           app_role: "admin",
           expires_at: expect.any(String),
           is_usable: true,

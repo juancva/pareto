@@ -15,7 +15,7 @@ import {
 
 import { TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
-import { ResultsTable } from "@/components/data-table/results-table";
+import { ResultsTable, type TableEmptyStates } from "@/components/data-table/results-table";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 
 const NOT_SORTED: SortingState = [];
@@ -48,7 +48,7 @@ interface DataTableProps<TData extends { id: string }, TValue> {
   data: TData[];
   isLoading: boolean;
   isShowingPreviousRows: boolean;
-  emptyMessage: { filtered: string; empty: string };
+  emptyStates: TableEmptyStates;
   hasActiveFilters: boolean;
   onClearFilters: () => void;
   pageCount: number;
@@ -64,7 +64,7 @@ export function DataTable<TData extends { id: string }, TValue>({
   data,
   isLoading,
   isShowingPreviousRows,
-  emptyMessage,
+  emptyStates,
   hasActiveFilters,
   onClearFilters,
   pageCount,
@@ -92,26 +92,24 @@ export function DataTable<TData extends { id: string }, TValue>({
     manualPagination: true,
     manualSorting: true,
   });
-  const { rows } = table.getRowModel();
-  const noResults =
-    rows.length === 0 && (hasActiveFilters ? emptyMessage.filtered : emptyMessage.empty);
+  const cellClasses = table
+    .getVisibleLeafColumns()
+    .map(({ columnDef }) => responsiveHideClass(columnDef.meta));
 
-  if (isLoading) {
-    return <DataTableSkeleton columnCount={columns.length} />;
-  }
+  if (isLoading) return <DataTableSkeleton cellClasses={cellClasses} />;
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <ResultsTable
         header={<SortableHeader table={table} />}
         isShowingPreviousRows={isShowingPreviousRows}
-        columnCount={table.getVisibleLeafColumns().length}
-        noResults={noResults}
+        cellClasses={cellClasses}
+        emptyStates={emptyStates}
         hasActiveFilters={hasActiveFilters}
         onClearFilters={onClearFilters}
       >
-        {rows.map((row) => (
-          <TableRow key={row.id}>
+        {table.getRowModel().rows.map((row) => (
+          <TableRow key={row.id} className="relative">
             {row.getVisibleCells().map((cell) => (
               <TableCell key={cell.id} className={responsiveHideClass(cell.column.columnDef.meta)}>
                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
