@@ -37,7 +37,7 @@ Every function in `apps/web/lib/logging/index.ts` cleans its payload, so do not 
 
 ## 4. Errors: one code, one text
 
-`packages/db/src/errors.ts` (`@repo/db/errors`) is the only place that turns a failure into something a person reads. One stable code for each failure, one text for each code (`ERROR_TEXT`). Never branch on the text of a message, and never write an error text in a hook or a component.
+`packages/db/errors.ts` (`@repo/db/errors`) is the only place that turns a failure into something a person reads. One stable code for each failure, one text for each code (`ERROR_TEXT`). Never branch on the text of a message, and never write an error text in a hook or a component.
 
 | Where                        | Use                                                                     | What it does                                                                                  |
 | ---------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |

@@ -13,7 +13,7 @@ A Next.js (App Router) and Supabase template in a Turborepo monorepo, web only, 
 - [docs/fork-guide.md](docs/fork-guide.md), from new project to first deploy; `docs/operations-sop/`, for setup, release and secrets.
 - [.claude/rules/supabase-project.md](.claude/rules/supabase-project.md): which Supabase project a command may touch.
 
-Before you write a function, hook, component or RPC, search the code for one that does it: `packages/hooks/src/`, `packages/utils/src/`, `apps/web/components/`, `supabase/migrations/`.
+Before you write a function, hook, component or RPC, search the code for one that does it: `packages/hooks/lib/`, `packages/utils/lib/`, `apps/web/components/`, `supabase/migrations/`.
 
 Until the project has its first real user, prefer a deep refactor or a better tool over a patch when it leaves the code simpler, and replace the old way completely, with no compatibility layer.
 
@@ -25,7 +25,7 @@ Until the project has its first real user, prefer a deep refactor or a better to
 - logic that SQL can express in a Route Handler or Server Action
 - a Server Action, unless you are at least 95% sure only the web app will call it in the next 2 years
 
-Build in this order: migration, `pnpm supabase:gen:types`, validator, hook, UI. Validators, types and hooks live in `packages/`, with every read hook in `packages/hooks/src/live-reads.ts`.
+Build in this order: migration, `pnpm supabase:gen:types`, validator, hook, UI. Validators, types and hooks live in `packages/`, with every read hook in `packages/hooks/lib/live-reads.ts`.
 
 An RPC returns flat snake_case, in the offset or cursor shape. An Edge Function returns `{data, error}` and an HTTP status. Exact keys: [supabase-rpc-rls.md](docs/standards/supabase-rpc-rls.md).
 
@@ -34,7 +34,7 @@ An RPC returns flat snake_case, in the offset or cursor shape. An Edge Function 
 ```bash
 pnpm dev:start         # Supabase + Next.js, with the right ports and env
 pnpm typecheck && pnpm lint && pnpm test && pnpm test:functions
-pnpm depcruise:check   # import cycles and package boundaries
+pnpm depcruise:check   # import cycles, package and Edge Function boundaries
 pnpm knip              # unused files, exports and dependencies
 ```
 
@@ -48,10 +48,10 @@ A branch is ready for `dev` when typecheck, lint and both test commands pass and
 
 ## Conventions
 
-- **Imports:** `@/` inside the app, `@repo/*` across packages, never into a package's `src/` folders.
+- **Imports:** `@/` inside the app, `@repo/*` across packages, never into a folder of a package. Packages are deep modules: read [packages/README.md](packages/README.md) before you add or import one.
 - **UI:** semantic tokens only. Named exports. `components/ui/` comes from the shadcn CLI: change it from outside, and never overwrite a file there without reading the diff ([DESIGN.md](DESIGN.md#component-rules)). Run every shadcn command from `apps/web`: from the root, `docs` returns the Base UI pages with no warning, and this project uses Radix. Where the shadcn skill differs from `DESIGN.md` or `docs/standards/`, the project wins.
 - **Comments:** none, enforced by lint, except tool directives and the cases of [testing-tooling.md](docs/standards/testing-tooling.md#lint). A reason goes in a name, a type or a test that fails without it.
-- **Realtime:** any screen that shows data that changes is live, through Supabase Realtime. Lint rejects a read by another path. Skipping it needs the owner's approval, recorded in `packages/hooks/src/reads/exceptions.ts`.
+- **Realtime:** any screen that shows data that changes is live, through Supabase Realtime. Lint rejects a read by another path. Skipping it needs the owner's approval, recorded in `packages/hooks/exceptions.ts`.
 - **Logging:** `logError()` from `apps/web/lib/logging/` in every server `catch` that handles an error. A `catch` that rethrows keeps `cause` and does not log. PostHog only through `apps/web/lib/observability/`; it is off on localhost.
 - **Names:** kebab-case files, snake_case data.
 

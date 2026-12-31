@@ -78,7 +78,7 @@ const selfDisables = [
 const commentedPaths = [
   "apps/web/lib/a.ts",
   "apps/web/tests/a.test.ts",
-  "packages/utils/src/a.ts",
+  "packages/utils/lib/a.ts",
   "supabase/functions/a/index.ts",
   "scripts/a.mjs",
 ];

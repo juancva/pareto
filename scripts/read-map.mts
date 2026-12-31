@@ -4,7 +4,7 @@ import {
   DEFAULT_REFETCH_MS,
   READ_EXCEPTIONS,
   type ReadExceptions,
-} from "../packages/hooks/src/reads/exceptions.ts";
+} from "../packages/hooks/exceptions.ts";
 
 export interface ClientFunction {
   name: string;

@@ -2,10 +2,10 @@
 
 Each entity has two parts:
 
-- **Factory**, `packages/hooks/src/queries/<entity>.ts`: names the read, its query key and the mapping of the reply. The server prefetch and the browser hook share it.
-- **Hook**, one line in `packages/hooks/src/live-reads.ts`: passes the browser Supabase client to the factory, and nothing else.
+- **Factory**, `packages/hooks/lib/queries/<entity>.ts`: names the read, its query key and the mapping of the reply. The server prefetch and the browser hook share it.
+- **Hook**, one line in `packages/hooks/lib/live-reads.ts`: passes the browser Supabase client to the factory, and nothing else.
 
-Export the factory from `packages/hooks/src/index.ts`.
+Export the factory from `packages/hooks/index.ts`.
 
 Client code uses the hook. A Server Component that prefetches uses the factory. Lint (`local/live-reads`) rejects a read by another path.
 
@@ -19,7 +19,7 @@ Client code uses the hook. A Server Component that prefetches uses the factory. 
 
 ## Factory
 
-Copy `packages/hooks/src/queries/admin-users.ts`.
+Copy `packages/hooks/lib/queries/admin-users.ts`.
 
 - `liveQueryOptions` accepts only the name of a read, and that name tells `LiveUpdates` which tables the query uses. That is all a query needs to stay live ([supabase-rpc-rls.md](supabase-rpc-rls.md) section 6).
 - A factory param that changes the result or the query key has no default: it is required. The defaults live once, in the URL parsers of `search-params.ts`, which the page and the client share. A second copy lets the server and the browser build different keys, so the prefetch is wasted and the user sees a skeleton flash.
@@ -32,7 +32,7 @@ Lint rejects a query call that changes what the factory returns, also with `sele
 
 ## Query keys
 
-Keys live beside their factory, in `packages/hooks/src/queries/<entity>.ts`, as one object. Never write a key inline.
+Keys live beside their factory, in `packages/hooks/lib/queries/<entity>.ts`, as one object. Never write a key inline.
 
 - The order is scope, resource and then the filters, as one object at the end.
 - The key of an organization's data starts with `organizationKeys.one(organizationId)`: that prefix is what gets cleared when the person loses access.
@@ -48,7 +48,7 @@ Copy `apps/web/app/(app)/admin/users/page.tsx`: it prefetches with the factory a
 
 ## Cache freshness
 
-Take `staleTime` from `CACHE_TIERS` (`packages/hooks/src/query-config.ts`), never a number.
+Take `staleTime` from `CACHE_TIERS` (`packages/hooks/lib/query-config.ts`), never a number.
 
 | Data                                       | Tier       |
 | ------------------------------------------ | ---------- |
@@ -72,7 +72,7 @@ Never read `cookies()`, `headers()`, `draftMode()` or the client bound to cookie
 
 ## Mutations
 
-- The hook lives in `packages/hooks/src/`, or in `apps/web/lib/hooks/` when it needs Next.js or web-only code. A failed call throws `toAppError(error)`.
+- The hook lives in `packages/hooks/lib/`, or in `apps/web/lib/hooks/` when it needs Next.js or web-only code. A failed call throws `toAppError(error)`.
 - Validate with Zod where untrusted data enters: a form or a webhook. Data that TypeScript already typed between our own functions is not validated again. The schema lives in `packages/validators`, so the form and the server share it. Zod checks the shape; the database checks uniqueness, references and business rules.
 - After a creation, put in the cache only the row that the server confirmed.
 
@@ -80,4 +80,4 @@ Never read `cookies()`, `headers()`, `draftMode()` or the client bound to cookie
 
 ## Exceptions
 
-`readForServerPage` accepts only the reads in `packages/hooks/src/reads/server-read-names.ts`. Any other bypass needs the owner's approval: a caller that only decides access goes in `packages/hooks/src/reads/authorization-callers.ts`, and a read without live updates in `exceptions.ts` beside it. A comment cannot turn the lint rule off. It misses an unusual way to read, a live value copied into local state, and the result of a write shown as live data: review checks those.
+`readForServerPage` accepts only the reads in `packages/hooks/server-read-names.ts`. Any other bypass needs the owner's approval: a caller that only decides access goes in `packages/hooks/authorization-callers.ts`, and a read without live updates in `exceptions.ts` beside it. A comment cannot turn the lint rule off. It misses an unusual way to read, a live value copied into local state, and the result of a write shown as live data: review checks those.

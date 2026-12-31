@@ -4,7 +4,7 @@
 
 | Tool                                   | What it tests                                            | Where                                                |
 | -------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------- |
-| Vitest and Testing Library             | Functions, hooks, validators, components, Server Actions | `apps/web/tests/unit/`, `packages/*/__tests__/`      |
+| Vitest and Testing Library             | Functions, hooks, validators, components, Server Actions | `apps/web/tests/unit/`, `packages/*/tests/`          |
 | Vitest against local Supabase          | Row security, RPCs, storage                              | `apps/web/tests/integration/*/*.integration.test.ts` |
 | Vitest driving the `agent-browser` CLI | Whole flows in a browser                                 | `apps/web/tests/e2e/`                                |
 | Deno test                              | Edge Functions                                           | Next to the source in `supabase/functions/`          |
@@ -67,7 +67,7 @@ With optional Web CI scanners enabled, every PR to `main` runs the checks becaus
 
 - **Upgrades.** The `oxlint*` packages have exact versions, because their JS plugins are still alpha. Upgrade them together, and `apps/web/tests/unit/lint/` must pass: it plants the mistakes those rules catch.
 - **Types.** No cast that narrows, no `!`, and no `switch` over a union with a missing case, even with a `default`. Tests may cast. In Edge Functions every `as` except `as const` is an error. Use instead `parseReply` for an RPC that returns `Json` ([data-fetching.md](data-fetching.md)), `isRecord()` in an Edge Function, and `.find()` for a value of a known list.
-- **Reads that feed a screen.** `local/live-reads` rejects a read of the database that does not go through a function named `*QueryOptions`, and a write outside the `mutationFn` of a mutation, a Server Action or a Route Handler. The owner approves each exception in `packages/hooks/src/reads/`.
+- **Reads that feed a screen.** `local/live-reads` rejects a read of the database that does not go through a function named `*QueryOptions`, and a write outside the `mutationFn` of a mutation, a Server Action or a Route Handler. The owner approves each exception in `packages/hooks/lib/reads/`.
 - **No comments.** `local/no-comments` accepts only complete tool directives, such as `oxlint-disable-next-line <rule> -- <reason>` and `@ts-expect-error`. An `oxlint-disable` that hides nothing is an error, and the two `local/` rules cannot be disabled inline.
 
 Put a reason in a name, a type or a test that fails when the handling is removed. A comment survives only when all three are true: a competent agent would otherwise make a harmful edit; the cause is outside our code (vendor, platform, protocol); and no name, type, test or error message can carry it. It is one short sentence, and the owner approves it as a count for that file in `approvedComments` (`oxlint.config.mts`). The same test applies to SQL, shell, CSS, YAML and TOML, where only review enforces it.

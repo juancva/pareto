@@ -10,7 +10,7 @@ const opensChannel = `export const open = (supabase: { channel: (name: string) =
 `;
 const channelPaths = [
   "apps/web/components/orders.tsx",
-  "packages/hooks/src/use-orders.ts",
+  "packages/hooks/lib/use-orders.ts",
   "supabase/functions/orders/index.ts",
 ];
 const DATE = "apps/web/components/date.tsx";

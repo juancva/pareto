@@ -240,7 +240,7 @@ jobs:
         if: strategy.job-index == 0
         run: |
           pnpm supabase:gen:types
-          git diff --exit-code -- packages/types/src/database.types.ts supabase/functions/_shared/database.types.ts packages/hooks/src/reads/read-map.generated.ts
+          git diff --exit-code -- packages/types/database.types.ts supabase/functions/_shared/database.types.ts packages/hooks/read-map.generated.ts
 
       - name: Supabase security advisors find no error
         if: strategy.job-index == 0

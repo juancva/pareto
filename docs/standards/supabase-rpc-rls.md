@@ -6,7 +6,7 @@ Functions, policies, response shapes, sessions and realtime. Tables, function se
 
 Every write from a client and every read that a screen shows is a `supabase.rpc()`. It checks who asks and does not expose the schema. `supabase.storage.from()` is the exception, for avatars and signed uploads.
 
-Server code that uses the service role may also read one row by key to decide access, after its own access check. The owner approves the file and the table in `packages/hooks/src/reads/authorization-callers.ts`, and lint rejects any other table read in `apps/` and `packages/`.
+Server code that uses the service role may also read one row by key to decide access, after its own access check. The owner approves the file and the table in `packages/hooks/authorization-callers.ts`, and lint rejects any other table read in `apps/` and `packages/`.
 
 **A function that writes for a signed-in user** starts with `require_active_user()`, which returns the user id and rejects a deactivated one. A function that needs a role asks `is_admin()`, or `my_memberships()` for an organization; both already refuse a deactivated user.
 
@@ -149,7 +149,7 @@ The database says which tables each read uses. When a row changes, `announce_cha
 
 All realtime here is broadcast on private topics, sent by triggers. The `supabase_realtime` publication has no tables on purpose, so a `postgres_changes` subscription receives nothing and reports no error.
 
-`subscribeToBroadcast` (`packages/hooks/src/subscribe-to-broadcast.ts`) is the only code that opens a channel, and only `LiveUpdates` calls it. Its `onAuthStateChange` callback stays synchronous: awaiting a Supabase call inside it can deadlock the client.
+`subscribeToBroadcast` (`packages/hooks/lib/subscribe-to-broadcast.ts`) is the only code that opens a channel, and only `LiveUpdates` calls it. Its `onAuthStateChange` callback stays synchronous: awaiting a Supabase call inside it can deadlock the client.
 
 ### RSC boundary
 
@@ -184,10 +184,10 @@ Copy a `who_hears_about_*` function and its triggers from `supabase/migrations/2
 
 ## 7. Generated types
 
-After every migration run `pnpm supabase:gen:types` against the local database and commit what it writes: `packages/types/src/database.types.ts`, its copy for Edge Functions and the read map. CI fails when one differs from the migrations. Never edit them by hand, and take row types from `Database["public"]["Tables"]`. Write an interface only for what an RPC returns as `Json`, such as `UserProfile`, with a Zod schema that checks it.
+After every migration run `pnpm supabase:gen:types` against the local database and commit what it writes: `packages/types/database.types.ts`, its copy for Edge Functions and the read map. CI fails when one differs from the migrations. Never edit them by hand, and take row types from `Database["public"]["Tables"]`. Write an interface only for what an RPC returns as `Json`, such as `UserProfile`, with a Zod schema that checks it.
 
-**The read map** (`packages/hooks/src/reads/read-map.generated.ts`) says which tables each function that clients can call reads, found in the database catalog. Nobody declares it.
+**The read map** (`packages/hooks/read-map.generated.ts`) says which tables each function that clients can call reads, found in the database catalog. Nobody declares it.
 
-- A read that returns a boolean or an id, or that a policy uses, only decides access: it needs a gate entry in `packages/hooks/src/reads/exceptions.ts`. A screen reads rows or JSON.
+- A read that returns a boolean or an id, or that a policy uses, only decides access: it needs a gate entry in `packages/hooks/exceptions.ts`. A screen reads rows or JSON.
 - A read that uses a table that sends no notice needs an input entry there, with the interval of its timed refetch.
 - Only the owner approves an entry in that file or in `authorization-callers.ts` beside it. A project hook asks before an agent edits either one, except when permission prompts are off: then the agent gets the owner's yes in the chat before it adds an entry.
