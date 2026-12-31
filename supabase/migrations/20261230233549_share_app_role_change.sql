@@ -54,7 +54,7 @@ BEGIN
   RETURN v_updated_at;
 END;
 $$;
-COMMENT ON FUNCTION identity_private.change_app_role(uuid, uuid, text, uuid) IS 'SECURITY: checks no permission, and is granted to nobody. Before the call, the caller must lock the profile of the user FOR UPDATE and then check that the actor may give this role and, for a demotion, that is_last_active_admin() is false. It changes the role, cancels the pending email links and codes of a new admin, withdraws the pending invitation to the app of that address, so an old link never brings back an earlier role, and writes the audit rows in the name of the actor, who is NULL for a database operator. The next migration creates the table of the invitations. It locks the invitation after the profile, like answer_my_app_invitation(). The invitation is only for a role gained by one. It returns the updated_at of the profile, and changes nothing when the user already has the role.';
+COMMENT ON FUNCTION identity_private.change_app_role(uuid, uuid, text, uuid) IS 'SECURITY: checks no permission, and is granted to nobody. Before the call, the caller must lock the profile of the user FOR UPDATE and then check that the actor may give this role and, for a demotion, that is_last_active_admin() is false. It changes the role, cancels the pending email links and codes of a new admin, withdraws the pending invitation to the app of that address, and writes the audit rows in the name of the actor, who is NULL for a database operator. The next migration creates the table of the invitations. It locks the invitation after the profile, like answer_my_app_invitation(). The invitation is only for a role gained by one. It returns the updated_at of the profile, and changes nothing when the user already has the role.';
 
 -- replaces update_user_app_role from 20260101000900_user_administration.sql
 CREATE OR REPLACE FUNCTION public.update_user_app_role(p_user_id uuid, p_new_role text, p_expected_updated_at timestamptz)
@@ -66,6 +66,7 @@ DECLARE
   v_updated_at timestamptz;
 BEGIN
   PERFORM public.require_admin();
+  PERFORM pg_advisory_xact_lock(hashtextextended('app_invitations', 0));
 
   IF p_new_role IS NULL OR p_new_role <> ALL (public.app_roles()) THEN
     RAISE EXCEPTION 'Invalid role: %. Allowed: admin, standard', p_new_role

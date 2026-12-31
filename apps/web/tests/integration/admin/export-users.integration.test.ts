@@ -43,13 +43,17 @@ describe.skipIf(!RUN)("export_admin_users (integration)", () => {
     await setProfile(service, admin.id, { app_role: "admin" });
     person = await createSignedInPerson(service, `export-person-${RUN_ID}`);
     await setProfile(service, person.id, { first_name: "Zoë", last_name: `Peña ${RUN_ID}` });
+    expect((await person.client.rpc("touch_user_activity")).error).toBeNull();
     insertCrowd(crowd.overOnePage, OVER_ONE_PAGE);
+    insertCrowd(`${crowd.overOnePage}-deleted`, 1);
     insertCrowd(crowd.atTheRowLimit, MAX_ROWS);
     runSqlLocally(`
       begin;
       set local session_replication_role = replica;
       update public.profiles set is_active = false, deactivated_at = now()
       where email = '${crowd.overOnePage}-${DEACTIVATED}@example.test';
+      update public.profiles set deleted_at = now()
+      where email = '${crowd.overOnePage}-deleted-1@example.test';
       commit;
     `);
     insertCrowd(crowd.atTheByteLimit, 10_000, "repeat('😀', 100), repeat('😀', 50)");
@@ -97,6 +101,14 @@ describe.skipIf(!RUN)("export_admin_users (integration)", () => {
   it("returns only the fields of the file", async () => {
     const { data, error } = await exportUsers({ p_search: `zoe pena ${RUN_ID}` });
     expect(error).toBeNull();
+    const [lastActiveAt, lastSignInAt, createdAt] = runSqlLocally(`
+      select to_json(a.last_active_at) #>> '{}', to_json(u.last_sign_in_at) #>> '{}', to_json(p.created_at) #>> '{}'
+      from public.profiles p
+      join public.user_activity a on a.user_id = p.id
+      join auth.users u on lower(u.email) = p.email
+      where p.id = '${person.id}'
+    `).split("|");
+    expect(new Set([lastActiveAt, lastSignInAt, createdAt]).size).toBe(3);
     expect(data).toEqual([
       {
         first_name: "Zoë",
@@ -104,9 +116,9 @@ describe.skipIf(!RUN)("export_admin_users (integration)", () => {
         email: person.email,
         app_role: "standard",
         is_active: true,
-        last_active_at: null,
-        last_sign_in_at: expect.any(String),
-        created_at: expect.any(String),
+        last_active_at: lastActiveAt,
+        last_sign_in_at: lastSignInAt,
+        created_at: createdAt,
       },
     ]);
   });

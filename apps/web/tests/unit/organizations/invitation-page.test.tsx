@@ -23,8 +23,8 @@ import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { RAW_PROFILE } from "../../utils/raw-profile";
 import Page from "@/app/(auth)/invitation/page";
 
-const open = async (token: string | string[] | undefined = "c0de") => {
-  const page = await Page({ searchParams: Promise.resolve({ token }) });
+const open = async (searchParams: { token?: string | string[] } = { token: "c0de" }) => {
+  const page = await Page({ searchParams: Promise.resolve(searchParams) });
   return render(<QueryClientProvider client={new QueryClient()}>{page}</QueryClientProvider>);
 };
 beforeEach(() => {
@@ -78,7 +78,7 @@ describe("without a session", () => {
     ["Create account", "/sign-up"],
     ["Log in", "/login"],
   ])("%s brings the person back to this invitation", async (name, path) => {
-    await open("a&b=c");
+    await open({ token: "a&b=c" });
     const href = screen.getByRole("link", { name }).getAttribute("href");
     const { pathname, searchParams } = new URL(href ?? "", "http://localhost");
     expect(pathname).toBe(path);
@@ -86,10 +86,10 @@ describe("without a session", () => {
   });
 
   it("shows the same text for any code, and never the code", async () => {
-    const { container, unmount } = await open("a".repeat(64));
+    const { container, unmount } = await open({ token: "a".repeat(64) });
     const text = container.textContent;
     unmount();
-    for (const other of ["made-up", "", ["two", "codes"], undefined]) {
+    for (const other of [{ token: "made-up" }, { token: "" }, { token: ["two", "codes"] }, {}]) {
       const page = await open(other);
       expect(page.container.textContent).toBe(text);
       page.unmount();

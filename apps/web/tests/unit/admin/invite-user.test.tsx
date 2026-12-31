@@ -270,10 +270,7 @@ describe("Invite a user who already has a pending invitation", () => {
   it("shows its role and expiry, and sends it again with the role chosen in the dialog", async () => {
     refusedWith("INV07");
     openDialog();
-    arePending(
-      invitationOf(`another.${GUEST}`),
-      invitationOf(GUEST, { app_role: "admin", expires_at: "2099-03-04T12:00:00Z" }),
-    );
+    arePending(invitationOf(GUEST, { app_role: "admin", expires_at: "2099-03-04T12:00:00Z" }));
     invite();
     const warning = await screen.findByRole("alert");
     expect(warning).toHaveTextContent("already has a pending invitation as Admin. It expires Mar");

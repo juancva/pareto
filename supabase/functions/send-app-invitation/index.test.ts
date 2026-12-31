@@ -102,25 +102,17 @@ Deno.test("invites as the caller and sends the link only to the invited address"
     [text, logged].some((shown) => shown.includes(CODE)),
     false,
   );
+  assertEquals(emails[0].subject, `You're invited to ${brand.appName}`);
+  for (const part of [emails[0].html, emails[0].text]) {
+    assertStringIncludes(part, withoutLinks(INVITER));
+    assertStringIncludes(part, "7 days");
+    assertStringIncludes(part, "only works for this email address");
+    assertEquals(part.includes("Your bank"), false);
+    assertStringIncludes(part, "invited you to open an account.");
+    assertEquals(part.includes(`invited you to ${brand.appName}`), false);
+    assertEquals(/\{\{|\}\}/.test(part), false);
+  }
 });
-
-Deno.test(
-  "the email names the inviter by address, its limits, and no address in the subject",
-  async () => {
-    const { emails } = await call();
-    const [{ subject, html, text }] = emails;
-    assertEquals(subject, `You're invited to ${brand.appName}`);
-    for (const part of [html, text]) {
-      assertStringIncludes(part, withoutLinks(INVITER));
-      assertStringIncludes(part, "7 days");
-      assertStringIncludes(part, "only works for this email address");
-      assertEquals(part.includes("Your bank"), false);
-      assertStringIncludes(part, "invited you to open an account.");
-      assertEquals(part.includes(`invited you to ${brand.appName}`), false);
-      assertEquals(/\{\{|\}\}/.test(part), false);
-    }
-  },
-);
 
 Deno.test("a text saved before the invitation had an inviter still goes out", async () => {
   const saved = {

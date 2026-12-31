@@ -204,6 +204,7 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) 
       .map(({ headers }) => headers.get("idempotency-key")),
     records: bodiesOf("/rest/v1/rpc/log_email"),
     errors: bodiesOf("/rest/v1/rpc/log_event"),
+    subjectsAsked: bodiesOf("/rest/v1/rpc/is_awaiting_first_password"),
   };
 }
 
@@ -551,9 +552,10 @@ Deno.test("the dashboard invitation ignores the App invitation that an admin edi
   });
   assertEquals([templateReads, errors], [[], []]);
   assertEquals(
-    records.map(({ p_template }) => p_template),
-    ["invite"],
+    records.map(({ p_template, p_user_id }) => [p_template, p_user_id]),
+    [["invite", undefined]],
   );
+  assertEquals(JSON.stringify(records).includes(request.email_data.token_hash), false);
   assertEquals(emails[0].subject, `You're invited to ${brand.appName}`);
   assertKeepsItsSecret("invite", request, emails[0]);
   assertStringIncludes(emails[0].text, "This invitation expires in 60 minutes.");
@@ -768,11 +770,13 @@ const whenLoginAnswers = (answer: () => Response) => ({
 });
 
 Deno.test("the password chosen while signing up sends no notice", async () => {
-  const { status, emails } = await deliver(
-    passwordChanged("new@example.test"),
+  const change = passwordChanged("new@example.test");
+  const { status, emails, subjectsAsked } = await deliver(
+    change,
     whenLoginAnswers(() => Response.json(true)),
   );
   assertEquals(status, 200);
+  assertEquals(subjectsAsked, [{ p_subject: change.user.id }]);
   assertEquals(emails, []);
 });
 

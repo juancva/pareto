@@ -7,14 +7,22 @@ import { serviceClient } from "@/tests/utils/suite-clients";
 import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
+const RUN_ID = randomUUID();
 
 describe.skipIf(!RUN)("how long invitations to the app are kept (integration)", () => {
   const service = serviceClient();
-  const forgetSends = () => runSqlLocally("delete from public.app_invitations");
+  const addressOf = (name: string) => `${name}-${RUN_ID}@example.test`;
+  const forgetSends = () =>
+    runSqlLocally(`delete from public.app_invitations where email like '${addressOf("%")}'`);
+  const runScheduledPurge = () =>
+    runSqlLocally(
+      runSqlLocally(
+        "select command from cron.job where jobname = 'purge-app-invitations' and active",
+      ),
+    );
   let admin: TestPerson;
 
   beforeAll(async () => {
-    forgetSends();
     admin = await createSignedInPerson(service, "app-admin");
     await setProfile(service, admin.id, { app_role: "admin" });
   });
@@ -38,7 +46,7 @@ describe.skipIf(!RUN)("how long invitations to the app are kept (integration)", 
     for (const [name, dates] of Object.entries(invitations)) {
       const { error } = await service.from("app_invitations").insert({
         ...dates,
-        email: `${name}@example.test`,
+        email: addressOf(name),
         app_role: "standard",
         code_hash: `\\x${randomUUID().replaceAll("-", "")}`,
       });
@@ -46,12 +54,14 @@ describe.skipIf(!RUN)("how long invitations to the app are kept (integration)", 
     }
 
     expect((await admin.client.rpc("purge_app_invitations")).error?.code).toBe("42501");
-    expect((await service.rpc("purge_app_invitations")).data).toBe(4);
-    const { data } = await service.from("app_invitations").select("email").order("email");
-    expect(data?.map(({ email }) => email)).toEqual([
-      "recent-answer@example.test",
-      "recent-expiry@example.test",
-      "recent-withdrawal@example.test",
-    ]);
+    runScheduledPurge();
+    const { data } = await service
+      .from("app_invitations")
+      .select("email")
+      .like("email", addressOf("%"))
+      .order("email");
+    expect(data?.map(({ email }) => email)).toEqual(
+      ["recent-answer", "recent-expiry", "recent-withdrawal"].map(addressOf),
+    );
   });
 });

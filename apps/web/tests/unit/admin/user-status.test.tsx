@@ -40,6 +40,7 @@ const user = (id: string, email: string) => ({
 
 type Answer = { data: unknown; error: unknown };
 let deactivate: () => Promise<Answer>;
+const reactivate = vi.fn();
 let shownRow: ReturnType<typeof user>;
 let queryClient: QueryClient;
 
@@ -51,8 +52,9 @@ async function anotherAdminChanges(change: { email?: string; is_active?: boolean
 function openTableOf(row: ReturnType<typeof user>) {
   shownRow = row;
   queryClient = new QueryClient();
-  mockRpc.mockImplementation((name: string) => {
+  mockRpc.mockImplementation((name: string, args: object) => {
     if (name === "get_my_actor_id") return Promise.resolve({ data: ADMIN, error: null });
+    if (name === "reactivate_user") return reactivate(args);
     return name === "deactivate_user" ? deactivate() : Promise.resolve(rawUsersPage([shownRow]));
   });
   render(
@@ -66,13 +68,14 @@ function openTableOf(row: ReturnType<typeof user>) {
   );
 }
 
-async function askToDeactivate() {
+async function askTo(verb: "Deactivate" | "Reactivate") {
   const [menu] = await screen.findAllByRole("button", { name: /^Actions for/ });
   if (!menu) throw new Error("the table has no row actions");
   fireEvent.keyDown(menu, { key: "Enter" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Deactivate" }));
-  await screen.findByRole("button", { name: "Deactivate" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: verb }));
+  await screen.findByRole("button", { name: verb });
 }
+const askToDeactivate = () => askTo("Deactivate");
 
 const confirm = () => fireEvent.click(screen.getByRole("button", { name: "Deactivate" }));
 
@@ -147,4 +150,13 @@ describe("deactivating a user from the table", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("User deactivated"));
     expect(toast.info).not.toHaveBeenCalled();
   });
+});
+
+it("reactivates the chosen person, and says so", async () => {
+  reactivate.mockResolvedValue({ data: { status: "ok", user_id: "u2" }, error: null });
+  openTableOf({ ...user("u2", "maria@example.test"), is_active: false });
+  await askTo("Reactivate");
+  fireEvent.click(screen.getByRole("button", { name: "Reactivate" }));
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith("User reactivated"));
+  expect(reactivate).toHaveBeenCalledExactlyOnceWith({ p_user_id: "u2" });
 });

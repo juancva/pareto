@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -162,44 +162,80 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     expect(fresh.error).toBeNull();
   });
 
-  it("withdraws the pending invitation of the person, so an old link never brings back a role", async () => {
+  describe("an invitation to the app that was sent before", () => {
     const code = randomUUID();
-    const email = `role-invited-${RUN_ID}@example.test`;
-    const { data: invitation } = await admin
-      .from("app_invitations")
-      .insert({
-        email,
-        app_role: "admin",
-        invited_by: owner.id,
-        code_hash: `\\x${createHash("sha256").update(code).digest("hex")}`,
-        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
-      })
-      .select("id")
-      .single();
-    const guest = await createSignedInPerson(admin, "role-invited", email);
-    const readInvitation = () => guest.client.rpc("get_my_invitation", { p_code: code });
-    await changeAppRole(admin, owner.client, guest.id, "standard");
-    expect((await readInvitation()).error, "the same role is not a change").toBeNull();
+    const address = `role-invited-${RUN_ID}@example.test`;
+    let invitationId: string;
+    let guest: TestPerson;
 
-    await changeAppRole(admin, owner.client, guest.id, "admin");
-    const demotion = await changeAppRole(admin, owner.client, guest.id, "standard");
-    expect(demotion.error).toBeNull();
-    const accepted = await guest.client.rpc("answer_my_invitation", {
-      p_code: code,
-      p_accept: true,
+    async function guestWithAddress(email: string) {
+      const { data, error } = await admin
+        .from("app_invitations")
+        .insert({
+          email: address,
+          app_role: "admin",
+          invited_by: owner.id,
+          code_hash: `\\x${createHash("sha256").update(code).digest("hex")}`,
+          expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+        })
+        .select("id")
+        .single();
+      if (error) throw error;
+      invitationId = data.id;
+      guest = await createSignedInPerson(admin, "role-invited", email);
+    }
+
+    afterEach(async () => {
+      await admin.from("app_invitations").delete().eq("id", invitationId);
+      await deleteTestColleagues(admin, [guest.id]);
     });
-    expect(accepted.error?.code).toBe("INV01");
-    const { data: profile } = await admin.from("profiles").select("app_role").eq("id", guest.id);
-    expect(profile).toEqual([{ app_role: "standard" }]);
-    const { data: withdrawals } = await admin
-      .from("audit_logs")
-      .select("user_id, action, before_data")
-      .eq("entity_id", invitation!.id);
-    expect(withdrawals).toEqual([
-      { user_id: owner.id, action: "app_invitation.withdrawn", before_data: { app_role: "admin" } },
-    ]);
-    await admin.from("app_invitations").delete().eq("id", invitation!.id);
-    await deleteTestColleagues(admin, [guest.id]);
+
+    const changeRole = async (newRole: "admin" | "standard") =>
+      expect((await changeAppRole(admin, owner.client, guest.id, newRole)).error).toBeNull();
+
+    async function expectRefusedAsStandard() {
+      const reply = await guest.client.rpc("answer_my_invitation", {
+        p_code: code,
+        p_accept: true,
+      });
+      expect(reply.error?.code).toBe("INV01");
+      const { data } = await admin.from("profiles").select("app_role").eq("id", guest.id);
+      expect(data).toEqual([{ app_role: "standard" }]);
+    }
+
+    it("is withdrawn, so its link never brings back the earlier role", async () => {
+      await guestWithAddress(address);
+      await changeRole("standard");
+      const unchanged = await guest.client.rpc("get_my_invitation", { p_code: code });
+      expect(unchanged.error, "the same role is not a change").toBeNull();
+
+      await changeRole("admin");
+      const { data: withdrawals } = await admin
+        .from("audit_logs")
+        .select("user_id, action, before_data")
+        .eq("entity_id", invitationId);
+      expect(withdrawals).toEqual([
+        {
+          user_id: owner.id,
+          action: "app_invitation.withdrawn",
+          before_data: { app_role: "admin" },
+        },
+      ]);
+      await changeRole("standard");
+      await expectRefusedAsStandard();
+    });
+
+    it("gives nothing to a demoted person who gets its address later", async () => {
+      await guestWithAddress(`role-before-${RUN_ID}@example.test`);
+      await changeRole("admin");
+      await changeRole("standard");
+      const moved = await admin.auth.admin.updateUserById(guest.id, {
+        email: address,
+        email_confirm: true,
+      });
+      expect(moved.error).toBeNull();
+      await expectRefusedAsStandard();
+    });
   });
 
   it("rejects an org admin demoting an owner, even when another owner exists", async () => {

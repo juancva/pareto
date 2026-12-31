@@ -63,7 +63,12 @@ BEGIN
   FROM public.app_invitations i
   WHERE i.code_hash = sha256(convert_to(p_code, 'UTF8')) AND public.can_app_invitation_be_used(i);
 
-  IF v_invitation.id IS NULL THEN
+  IF v_invitation.id IS NULL OR EXISTS (
+    SELECT 1
+    FROM public.audit_logs l
+    JOIN public.profiles p ON p.id = v_uid AND l.entity_id = p.public_id
+    WHERE l.entity_type = 'user' AND l.action = 'user.role_changed' AND l.created_at > v_invitation.created_at
+  ) THEN
     RAISE EXCEPTION 'This invitation no longer works' USING ERRCODE = 'INV01';
   END IF;
 
@@ -77,7 +82,7 @@ BEGIN
   RETURN v_invitation;
 END;
 $$;
-COMMENT ON FUNCTION public.my_open_app_invitation(text) IS 'The only place that decides whether the caller can use an invitation to the app: it can be used and it went to their confirmed address.';
+COMMENT ON FUNCTION public.my_open_app_invitation(text) IS 'The only place that decides whether the caller can use an invitation to the app: it can be used, it went to their confirmed address, and their App Role did not change after it was sent. A change of role withdraws the invitations of the address of that moment; this check stops the ones to an address that the person got later.';
 
 CREATE FUNCTION public.has_account(p_email text)
 RETURNS boolean
