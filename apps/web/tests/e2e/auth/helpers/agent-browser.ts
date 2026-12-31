@@ -133,8 +133,9 @@ export async function clickButton(name: string, opts?: RunOptions): Promise<void
   await run(["find", "role", "button", "click", "--name", name, "--exact"], opts);
 }
 
-export async function clickOption(name: string, opts?: RunOptions): Promise<void> {
-  await run(["find", "role", "option", "click", "--name", name, "--exact"], opts);
+export async function clickOption(name: string): Promise<void> {
+  await waitUntilStill("[role=listbox]");
+  await run(["find", "role", "option", "click", "--name", name, "--exact"]);
 }
 
 export async function check(selector: string, opts?: RunOptions): Promise<void> {
@@ -184,6 +185,13 @@ export const waitForHydration = (selector: string, timeoutMs = 20_000) =>
   waitUntilContains(
     `Object.keys(document.querySelector(${JSON.stringify(selector)}) ?? {}).join()`,
     "__reactProps",
+    timeoutMs,
+  );
+
+export const waitUntilStill = (selector: string, timeoutMs = 20_000) =>
+  waitUntilContains(
+    `document.querySelector(${JSON.stringify(selector)})?.getAnimations().length === 0`,
+    "true",
     timeoutMs,
   );
 

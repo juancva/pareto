@@ -14,6 +14,7 @@ import {
   waitForSelector,
   waitForText,
   waitForUrlContains,
+  waitUntilStill,
 } from "./auth/helpers/agent-browser";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../utils/suite-address";
@@ -75,6 +76,7 @@ const askToSignIn = () =>
 async function openPanel() {
   await waitForSelector(TOOLBAR);
   await click(TOOLBAR);
+  await waitUntilStill(PANEL);
 }
 
 async function select(user: string) {
@@ -177,6 +179,7 @@ describe.skipIf(!onDevServer)("devices of the dev toolbar on a local copy", () =
     await openPanel();
     await clickButton("Devices");
     await waitForSelector(FRAME);
+    await waitUntilStill(BAR);
   });
   afterEach(() => close());
 
@@ -202,31 +205,10 @@ describe.skipIf(!onDevServer)("devices of the dev toolbar on a local copy", () =
   );
 
   it(
-    "takes the size of a device in both directions, or the one that is typed",
-    async () => {
-      await expectView({ device: "iPhone", width: 402, height: 874 });
-      await clickButton("Tablet");
-      await expectView({ device: "iPad", width: 820, height: 1180 });
-      await clickButton("Rotate");
-      await expectView({ device: "iPad", width: 1180, height: 820 });
-
-      await type("Width", "239");
-      await expectView({ device: "Custom", width: 240, height: 820 });
-      await type("Height", "3841");
-      await expectView({ device: "Custom", width: 240, height: 3840 });
-      await type("Width", "wide");
-      await expectView({ device: "Custom", width: 240, height: 3840 });
-
-      await choosePreset("Device", "Android 360 × 800");
-      await expectView({ device: "Android", width: 360, height: 800 });
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "changes the zoom and not the size of the page",
+    "changes the zoom and not the size, then takes the size of a device or the one that is typed",
     async () => {
       const phone = { device: "iPhone", width: 402, height: 874 };
+      await expectView(phone);
       await type("Zoom", "63");
       await expectView({ ...phone, zoom: 63 });
       await type("Zoom", "9");
@@ -241,6 +223,20 @@ describe.skipIf(!onDevServer)("devices of the dev toolbar on a local copy", () =
           evalJs(`document.querySelector('${FRAME}').getBoundingClientRect().bottom < innerHeight`),
         )
         .toBe("true");
+      await clickButton("Tablet");
+      await expectView({ device: "iPad", width: 820, height: 1180 });
+      await clickButton("Rotate");
+      await expectView({ device: "iPad", width: 1180, height: 820 });
+
+      await type("Width", "239");
+      await expectView({ device: "Custom", width: 240, height: 820 });
+      await type("Height", "3841");
+      await expectView({ device: "Custom", width: 240, height: 3840 });
+      await type("Width", "wide");
+      await expectView({ device: "Custom", width: 240, height: 3840 });
+
+      await choosePreset("Device", "Android 360 × 800");
+      await expectView({ device: "Android", width: 360, height: 800 });
     },
     TEST_TIMEOUT_MS,
   );
@@ -301,8 +297,7 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
     async () => {
       await openAs(RACHEL, "/admin/users");
       await waitForUrlContains("/admin/users");
-      await waitForSelector(TOOLBAR);
-      await click(TOOLBAR);
+      await openPanel();
       expect(await inPanel("section:last-of-type p")).toBe("Rachel’s screens,Admin,Portal,Public");
       expect(await inPanel("[role=tab]")).toBe("All,Admin,Portal,Public");
       expect(await inPanel("ul[aria-label^=Inside]")).toBe("");
@@ -390,8 +385,7 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
   it(
     "finds a user by name or email together with the role, the preferred ones first",
     async () => {
-      await waitForSelector(TOOLBAR);
-      await click(TOOLBAR);
+      await openPanel();
       expect(await namesInPanel()).toBe(
         "Rachel Peterson,Andrew Philips,Maya Scott,Marcus Hill,Sofia Turner,Ethan Brooks",
       );
