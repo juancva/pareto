@@ -30,4 +30,17 @@ if [ -f "$FUNCTIONS_ENV" ]; then
   export SEND_EMAIL_HOOK_SECRET
 fi
 
+deploys_migrations() {
+  case " $* " in
+    *" --dry-run"* | *" --help "* | *" -h "*) return 1 ;;
+    *" db push "*) names_its_target "$@" ;;
+    *) return 1 ;;
+  esac
+}
+
+if deploys_migrations "$@"; then
+  npx --yes --loglevel=error "supabase@$CLI_VERSION" "$@"
+  exec node "$ROOT/scripts/check-migration-markers.mjs" --deployed
+fi
+
 exec npx --yes --loglevel=error "supabase@$CLI_VERSION" "$@"

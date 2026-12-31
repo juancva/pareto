@@ -189,3 +189,27 @@ describe("a command of package.json that uses the local database", () => {
     expect(read(calls)).toBe(reached(args));
   });
 });
+
+describe("supabase db push --remote", () => {
+  const RECORD = "node scripts/check-migration-markers.mjs --deployed\n";
+  const push = (args: string) =>
+    run(clone, "sh", ["-c", `bash scripts/supabase.sh db push ${args}`]);
+
+  beforeEach(() =>
+    fakeCommand(bin, "node", `echo "node scripts/$(basename "$1") $2" >> "${calls}"`),
+  );
+
+  it("records what it deployed, so that nobody edits it later", () => {
+    fakeCommand(bin, "npx", "exit 0");
+    push("--remote=abcdefghijklmnopqrst");
+    expect(read(calls)).toBe(RECORD);
+  });
+
+  it("records nothing after a failed push, a dry run or a local push", () => {
+    expect(() => push("--remote=abcdefghijklmnopqrst")).toThrow();
+    fakeCommand(bin, "npx", "exit 0");
+    push("--remote=abcdefghijklmnopqrst --dry-run");
+    push("--local");
+    expect(read(calls)).not.toContain("--deployed");
+  });
+});
