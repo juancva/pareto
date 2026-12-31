@@ -225,10 +225,22 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       await expectRefusedAsStandard();
     });
 
-    it("gives nothing to a demoted person who gets its address later", async () => {
-      await guestWithAddress(`role-before-${RUN_ID}@example.test`);
+    const demoteWhileItIsSent = () =>
+      Promise.all([
+        vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(() => changeRole("standard")),
+        commitOnceSomeoneWaits(
+          "select pg_advisory_xact_lock(hashtextextended('app_invitations', 0))",
+          `update public.app_invitations set created_at = clock_timestamp() where id = '${invitationId}'`,
+        ),
+      ]);
+
+    it.each([
+      ["after it was sent", () => changeRole("standard")],
+      ["while it was being sent", demoteWhileItIsSent],
+    ])("gives nothing to a person demoted %s who gets its address later", async (_when, demote) => {
+      await guestWithAddress(`role-before-${randomUUID()}@example.test`);
       await changeRole("admin");
-      await changeRole("standard");
+      await demote();
       const moved = await admin.auth.admin.updateUserById(guest.id, {
         email: address,
         email_confirm: true,

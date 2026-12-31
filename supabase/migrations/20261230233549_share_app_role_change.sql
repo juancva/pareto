@@ -28,14 +28,15 @@ BEGIN
     PERFORM identity_private.clear_login_tokens(identity_private.supabase_subject(p_user_id));
   END IF;
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data, created_at)
   VALUES (
     p_actor_id,
     'user.role_changed',
     'user',
     p_user_id::text,
     jsonb_build_object('app_role', v_old_role),
-    jsonb_strip_nulls(jsonb_build_object('app_role', p_new_role, 'invitation_id', p_invitation_id))
+    jsonb_strip_nulls(jsonb_build_object('app_role', p_new_role, 'invitation_id', p_invitation_id)),
+    clock_timestamp()
   );
 
   WITH withdrawn AS (
@@ -54,7 +55,7 @@ BEGIN
   RETURN v_updated_at;
 END;
 $$;
-COMMENT ON FUNCTION identity_private.change_app_role(uuid, uuid, text, uuid) IS 'SECURITY: checks no permission, and is granted to nobody. Before the call, the caller must lock the profile of the user FOR UPDATE and then check that the actor may give this role and, for a demotion, that is_last_active_admin() is false. It changes the role, cancels the pending email links and codes of a new admin, withdraws the pending invitation to the app of that address, and writes the audit rows in the name of the actor, who is NULL for a database operator. The next migration creates the table of the invitations. It locks the invitation after the profile, like answer_my_app_invitation(). The invitation is only for a role gained by one. It returns the updated_at of the profile, and changes nothing when the user already has the role.';
+COMMENT ON FUNCTION identity_private.change_app_role(uuid, uuid, text, uuid) IS 'SECURITY: checks no permission, and is granted to nobody. Before the call, the caller must lock the profile of the user FOR UPDATE and then check that the actor may give this role and, for a demotion, that is_last_active_admin() is false. It changes the role, cancels the pending email links and codes of a new admin, withdraws the pending invitation to the app of that address, and writes the audit rows in the name of the actor, who is NULL for a database operator. The next migration creates the table of the invitations. It locks the invitation after the profile, like answer_my_app_invitation(). The invitation is only for a role gained by one. The audit row takes the time after every wait, because answer_my_app_invitation() compares it with the time of the send. It returns the updated_at of the profile, and changes nothing when the user already has the role.';
 
 -- replaces update_user_app_role from 20260101000900_user_administration.sql
 CREATE OR REPLACE FUNCTION public.update_user_app_role(p_user_id uuid, p_new_role text, p_expected_updated_at timestamptz)

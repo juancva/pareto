@@ -63,12 +63,7 @@ BEGIN
   FROM public.app_invitations i
   WHERE i.code_hash = sha256(convert_to(p_code, 'UTF8')) AND public.can_app_invitation_be_used(i);
 
-  IF v_invitation.id IS NULL OR EXISTS (
-    SELECT 1
-    FROM public.audit_logs l
-    JOIN public.profiles p ON p.id = v_uid AND l.entity_id = p.public_id
-    WHERE l.entity_type = 'user' AND l.action = 'user.role_changed' AND l.created_at > v_invitation.created_at
-  ) THEN
+  IF v_invitation.id IS NULL THEN
     RAISE EXCEPTION 'This invitation no longer works' USING ERRCODE = 'INV01';
   END IF;
 
@@ -82,7 +77,7 @@ BEGIN
   RETURN v_invitation;
 END;
 $$;
-COMMENT ON FUNCTION public.my_open_app_invitation(text) IS 'The only place that decides whether the caller can use an invitation to the app: it can be used, it went to their confirmed address, and their App Role did not change after it was sent. A change of role withdraws the invitations of the address of that moment; this check stops the ones to an address that the person got later.';
+COMMENT ON FUNCTION public.my_open_app_invitation(text) IS 'The only place that decides whether the caller can use an invitation to the app: it can be used and it went to their confirmed address.';
 
 CREATE FUNCTION public.has_account(p_email text)
 RETURNS boolean
@@ -229,6 +224,15 @@ BEGIN
   PERFORM 1 FROM public.app_invitations WHERE id = v_invitation.id FOR UPDATE;
   v_invitation := public.my_open_app_invitation(p_code);
 
+  IF EXISTS (
+    SELECT 1
+    FROM public.audit_logs l
+    JOIN public.profiles p ON p.id = v_uid AND l.entity_id = p.public_id
+    WHERE l.entity_type = 'user' AND l.action = 'user.role_changed' AND l.created_at > v_invitation.created_at
+  ) THEN
+    RAISE EXCEPTION 'This invitation no longer works' USING ERRCODE = 'INV01';
+  END IF;
+
   UPDATE public.app_invitations
   SET accepted_at = CASE WHEN p_accept THEN now() END,
       revoked_at  = CASE WHEN p_accept THEN NULL ELSE now() END
@@ -248,7 +252,7 @@ BEGIN
   END IF;
 END;
 $$;
-COMMENT ON FUNCTION public.answer_my_app_invitation(text, boolean) IS 'Internal: answer_my_invitation() calls it. It locks the Profile of the caller and then the invitation, in the order of change_app_role(), and checks both again. It locks no other Profile: a demotion locks every App Admin in id order, so locking the inviter after the caller could deadlock. The role only goes up, from standard; an App Admin who accepts keeps theirs.';
+COMMENT ON FUNCTION public.answer_my_app_invitation(text, boolean) IS 'Internal: answer_my_invitation() calls it. It locks the Profile of the caller and then the invitation, in the order of change_app_role(), and checks both again. It refuses a person whose App Role changed after the invitation was sent: that change withdrew the invitations of their address, but they can get another address later. It locks no other Profile: a demotion locks every App Admin in id order, so locking the inviter after the caller could deadlock. The role only goes up, from standard; an App Admin who accepts keeps theirs.';
 
 -- replaces get_my_invitation from 20260101000300_invitations.sql
 CREATE OR REPLACE FUNCTION public.get_my_invitation(p_code text)

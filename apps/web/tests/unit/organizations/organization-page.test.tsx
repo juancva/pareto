@@ -80,7 +80,7 @@ function openPageAs(
       person("other-member", "member"),
     ]),
     get_organization_invitations: [
-      invitation("late@example.test", "member", false),
+      invitation("late@example.test", "admin", false),
       invitation("future-owner@example.test", "owner"),
     ],
   };
@@ -707,7 +707,7 @@ describe("inviting to an organization", () => {
     chooseInMenu("Send again");
     await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
     expect(invoke.mock.calls[0]?.[1]).toEqual({
-      body: { organization_id: ACME_PUBLIC_ID, email: "late@example.test", org_role: "member" },
+      body: { organization_id: ACME_PUBLIC_ID, email: "late@example.test", org_role: "admin" },
     });
   });
 

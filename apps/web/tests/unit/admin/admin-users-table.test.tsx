@@ -145,6 +145,18 @@ describe("AdminUsersTable", () => {
     await expectLastRequest({ p_page, p_page_size: 10 });
   });
 
+  it("asks the server for the chosen role and status, from the first page", async () => {
+    open("?page=2");
+    await screen.findByText("Zoe Nolan");
+    const choose = (filter: string, option: string) => {
+      fireEvent.keyDown(screen.getByRole("combobox", { name: filter }), { key: "Enter" });
+      fireEvent.keyDown(screen.getByRole("option", { name: option }), { key: "Enter" });
+    };
+    choose("Filter by role", "Admin");
+    choose("Filter by status", "Deactivated");
+    await expectLastRequest({ p_role: "admin", p_status: "deactivated", p_page: 1 });
+  });
+
   it("reads a damaged sort as the default one, in the request and in the header", async () => {
     open("?sort-by=email&sort-dir=bad");
     await expectLastRequest({ p_sort_by: "created_at", p_sort_dir: "desc" });
