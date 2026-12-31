@@ -432,15 +432,29 @@ describe("Pending invitations", () => {
       `The link sent to ${GUEST} stops working.`,
     );
     expect(withdraw).not.toHaveBeenCalled();
+    fireEvent.click(question.getByRole("button", { name: "Withdraw" }));
+    await waitFor(() => expect(success).toHaveBeenCalledWith("Invitation withdrawn"));
+    expect(withdraw).toHaveBeenCalledExactlyOnceWith({
+      p_invitation_id: `invitation of ${GUEST}`,
+    });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("never withdraws the invitation that replaced the chosen one meanwhile", async () => {
+    arePending(invitationOf(GUEST));
+    withdraw.mockReturnValue({ data: null, error: { code: "INV10", message: "x" } });
+    open(PENDING_TAB);
+    await choose(GUEST, "Withdraw invitation");
+    const question = within(await screen.findByRole("alertdialog"));
     arePending(invitationOf(GUEST, { id: "sent again by another admin", app_role: "admin" }));
     await readAgain();
     await screen.findAllByText("Admin", { selector: "[data-slot=badge]" });
     fireEvent.click(question.getByRole("button", { name: "Withdraw" }));
-    await waitFor(() => expect(success).toHaveBeenCalledWith("Invitation withdrawn"));
+    expect(await question.findByRole("alert")).toHaveTextContent("no longer pending");
     expect(withdraw).toHaveBeenCalledExactlyOnceWith({
-      p_invitation_id: "sent again by another admin",
+      p_invitation_id: `invitation of ${GUEST}`,
     });
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(success).not.toHaveBeenCalled();
   });
 
   it("says when the invitation was answered before it was withdrawn", async () => {

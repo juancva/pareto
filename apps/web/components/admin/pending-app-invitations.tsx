@@ -88,9 +88,7 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
 
       {withdrawing && (
         <WithdrawAppInvitationDialog
-          invitation={
-            data?.invitations.find(({ email }) => email === withdrawing.email) ?? withdrawing
-          }
+          invitation={withdrawing}
           onClose={() => setWithdrawing(null)}
         />
       )}
