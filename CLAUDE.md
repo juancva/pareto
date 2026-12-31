@@ -8,7 +8,7 @@ A template that `scripts/create-project.sh` copies into each new project.
 
 - [CODING_STANDARDS.md](CODING_STANDARDS.md) indexes `docs/standards/`: load the files that your work touches.
 - [GLOSSARY.md](GLOSSARY.md): the words of the domain, before you name anything.
-- [.claude/rules/supabase-project.md](.claude/rules/supabase-project.md): which Supabase project a command may touch.
+- [.claude/rules/supabase-project.md](.claude/rules/supabase-project.md): the refs of the hosted Supabase projects.
 - [docs/fork-guide.md](docs/fork-guide.md): from a new project to its first deploy.
 
 Where a skill of `.agents/skills/` differs from these files, these files win.

@@ -10,6 +10,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell|Monitor|mcp__.*[Ss]upabase.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ask-owner-for-hosted-supabase.mjs",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [
