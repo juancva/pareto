@@ -6,6 +6,10 @@ import { EMAIL_CATALOG } from "../../../../../supabase/functions/_shared/emails/
 
 const ROOT = resolve(__dirname, "../../../../..");
 const INVITE_DIALOG = "apps/web/components/organizations/invite-dialog.tsx";
+const SCREENS_THAT_SEND_A_LINK = [
+  "apps/web/components/auth/magic-link-form.tsx",
+  "apps/web/components/admin/recovery-link-view.tsx",
+];
 const MIGRATIONS = "supabase/migrations";
 const SECONDS = { minute: 60, hour: 3600, day: 86400 };
 
@@ -79,8 +83,9 @@ it("says on every screen how long a link of Supabase Auth lasts", () => {
       .filter((name) => name.endsWith(".tsx"))
       .flatMap((name) => promisesOf(`apps/web/components/${folder}/${name}`)),
   );
-  expect(screens.length).toBeGreaterThan(0);
-  expect(screens.filter(({ seconds }) => seconds !== lifeInSupabaseAuth())).toEqual([]);
+  expect(screens).toEqual(
+    SCREENS_THAT_SEND_A_LINK.map((path) => ({ path, seconds: lifeInSupabaseAuth() })),
+  );
 });
 
 it("says how long an invitation lasts where someone invites", () => {

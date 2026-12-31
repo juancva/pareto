@@ -174,8 +174,10 @@ exec "${realGit}" "$@"`,
     ]) {
       vi.stubEnv(name, "hosted");
     }
-    const own = `next dev on ${FORK.app} with http://127.0.0.1:${FORK.api} a b\n`;
-    expect(devStart(main)).toContain(own);
+    stub("docker", `[ "$1" = ps ] && ${listLongerThanAPipe(["supabase_db_pareto"])}`);
+    const output = devStart(main);
+    expect(output).toContain(`next dev on ${FORK.app} with http://127.0.0.1:${FORK.api} a b\n`);
+    expect(output).not.toContain("starting...");
     expect(configOf(main)).toBe(config);
     expectEnvFiles(main, FORK);
   });
@@ -251,26 +253,18 @@ else printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=sb_secret_local\\n"; fi`,
     expect(() => devStart(main, 0)).toThrow(/Supabase did not give its keys/);
   });
 
-  it("does not restart its own database when it runs at the top of a list longer than a pipe", () => {
-    stub("docker", `[ "$1" = ps ] && ${listLongerThanAPipe(["supabase_db_pareto"])}`);
-    const calls = join(sandbox, "pnpm-calls");
-    stub("pnpm", `echo "$*" >> "${calls}"; printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=b\\n"`);
-    expect(devStart(main)).toContain("OK - running");
-    expect(readFileSync(calls, "utf8")).not.toMatch(/supabase:start|supabase stop/);
-  });
-
   it("says how to move a worktree, and never the main checkout, when a port is busy", () => {
     const worktree = addWorktree("busy");
     const anotherSlot =
       /SUPABASE_WORKTREE_SLOT=N pnpm dev:start[^]*git checkout supabase\/config\.toml/;
     const portIsBusy = (port: number) =>
       stub("lsof", `case "$*" in *-ti:${port}*) echo 1; exit 0 ;; *cwd*) exit 0 ;; esac; exit 1`);
+    stub("sleep", "");
     portIsBusy(FORK.app + 2);
     expect(() => devStart(worktree, 2)).toThrow(anotherSlot);
     portIsBusy(FORK.app);
     expect(() => devStart(main)).toThrow(/in use by another project(?![^]*SUPABASE_WORKTREE_SLOT)/);
     stub("docker", "");
-    stub("sleep", "");
     portIsBusy(FORK.api + 20);
     expect(() => devStart(worktree, 2)).toThrow(anotherSlot);
   });
