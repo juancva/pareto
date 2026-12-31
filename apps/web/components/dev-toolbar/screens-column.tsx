@@ -12,13 +12,12 @@ import {
   screensFor,
 } from "@/lib/dev-toolbar/screens";
 import { SIGNED_OUT, type TestUserChoice } from "@/lib/dev-toolbar/test-user-choice";
-import { COLUMN_ROW, NothingFound, ToolbarColumn } from "./toolbar-column";
+import { ColumnRow, NothingFound, ToolbarColumn } from "./toolbar-column";
 
 type Area = Screen["area"];
 
 const ALL = "All";
 const MOST_AREAS_IN_TABS = 4;
-const ROW = "w-full justify-start gap-3 font-normal";
 
 interface ScreensColumnProps {
   choice: TestUserChoice;
@@ -79,21 +78,15 @@ function PageRow({ screen, open, startsExpanded, onOpen }: PageRowProps) {
   return (
     <li className="flex shrink-0 flex-col gap-1">
       <div className={cn("hover:bg-accent flex items-center rounded-md", isOpen && "bg-muted")}>
-        <Button
-          {...COLUMN_ROW}
-          variant="ghost"
+        <ColumnRow
           title={path}
           aria-current={isOpen && "page"}
-          className={cn(
-            ROW,
-            "h-10 w-auto min-w-0 flex-1 px-3 hover:bg-transparent",
-            isOpen && "font-medium",
-          )}
+          className={cn("h-10 w-auto min-w-0 flex-1 hover:bg-transparent", isOpen && "font-medium")}
           onClick={() => onOpen(path)}
         >
           <span className="min-w-0 flex-1 truncate text-left">{label}</span>
           {isOpen && <CheckIcon aria-label="Current screen" />}
-        </Button>
+        </ColumnRow>
         {inside.length > 0 ? (
           <Button
             size="icon"
@@ -134,18 +127,16 @@ interface InsideRowProps {
 function InsideRow({ item, isOpen, onOpen }: InsideRowProps) {
   return (
     <li>
-      <Button
-        {...COLUMN_ROW}
-        variant="ghost"
+      <ColumnRow
         title={item.path}
         aria-current={isOpen && "page"}
-        className={cn(ROW, "h-9 px-2")}
+        className="h-9 px-2"
         onClick={onOpen}
       >
         <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
         {isOpen && <CheckIcon aria-label="Current screen" />}
         <span className="text-muted-foreground text-xs">{item.kind}</span>
-      </Button>
+      </ColumnRow>
     </li>
   );
 }
@@ -153,19 +144,14 @@ function InsideRow({ item, isOpen, onOpen }: InsideRowProps) {
 function StayRow({ choice, address, onOpen }: Omit<ScreensColumnProps, "isCurrentUser">) {
   return (
     <li>
-      <Button
-        {...COLUMN_ROW}
-        variant="outline"
-        className={cn(ROW, "h-10 px-3")}
-        onClick={() => onOpen(address)}
-      >
+      <ColumnRow variant="outline" className="h-10" onClick={() => onOpen(address)}>
         <span className="min-w-0 flex-1 truncate text-left">
           Stay on {screenAt(address)?.label ?? "this page"}
         </span>
         {mayOpen(choice, address) === false && (
           <span className="text-muted-foreground text-xs">No access</span>
         )}
-      </Button>
+      </ColumnRow>
     </li>
   );
 }

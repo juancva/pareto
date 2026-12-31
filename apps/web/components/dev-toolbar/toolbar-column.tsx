@@ -1,8 +1,8 @@
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ComponentProps, KeyboardEvent, ReactNode } from "react";
 import { SearchIcon } from "lucide-react";
+import { cn } from "@repo/utils";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-
-export const COLUMN_ROW = { "data-toolbar-row": true };
 
 interface ToolbarColumnProps {
   title: string;
@@ -60,6 +60,17 @@ export function ToolbarColumn({
         <ul className="flex h-52 flex-col gap-1 overflow-y-auto px-4 pb-4 sm:h-101">{children}</ul>
       </div>
     </section>
+  );
+}
+
+export function ColumnRow({ className, ...props }: ComponentProps<typeof Button>) {
+  return (
+    <Button
+      data-toolbar-row
+      variant="ghost"
+      className={cn("w-full justify-start gap-3 px-3 font-normal", className)}
+      {...props}
+    />
   );
 }
 

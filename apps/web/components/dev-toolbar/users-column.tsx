@@ -3,10 +3,9 @@ import { CheckIcon, StarIcon } from "lucide-react";
 import { cn } from "@repo/utils";
 import { OptionFilter } from "@/components/data-table/option-filter";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { SIGNED_OUT, type TestUserChoice } from "@/lib/dev-toolbar/test-user-choice";
 import { TEST_USERS, type TestUser } from "@/lib/dev-toolbar/test-users";
-import { COLUMN_ROW, NothingFound, ToolbarColumn } from "./toolbar-column";
+import { ColumnRow, NothingFound, ToolbarColumn } from "./toolbar-column";
 
 interface UsersColumnProps {
   current: TestUserChoice | undefined;
@@ -16,11 +15,7 @@ interface UsersColumnProps {
 
 type Role = TestUser["role"];
 
-const PREFERRED_FIRST = [
-  ...TEST_USERS.filter(({ isPreferred }) => isPreferred),
-  ...TEST_USERS.filter(({ isPreferred }) => !isPreferred),
-];
-const CHOICES: readonly TestUserChoice[] = [...PREFERRED_FIRST, SIGNED_OUT];
+const CHOICES: readonly TestUserChoice[] = [...TEST_USERS, SIGNED_OUT];
 const ROLE_OPTIONS = [...new Set(TEST_USERS.map(({ role }) => role))].map((role) => ({
   value: role,
   label: role,
@@ -65,13 +60,11 @@ interface ChoiceRowProps {
 
 function ChoiceRow({ choice, isCurrent, isSelected, onSelect }: ChoiceRowProps) {
   return (
-    <Button
-      {...COLUMN_ROW}
-      variant="ghost"
+    <ColumnRow
       title={choice === SIGNED_OUT ? undefined : choice.email}
       aria-current={isCurrent}
       aria-pressed={isSelected}
-      className={cn("h-13 w-full gap-3 px-3 font-normal", isSelected && "bg-muted")}
+      className={cn("h-13", isSelected && "bg-muted")}
       onClick={onSelect}
     >
       {choice === SIGNED_OUT ? (
@@ -84,7 +77,7 @@ function ChoiceRow({ choice, isCurrent, isSelected, onSelect }: ChoiceRowProps) 
         aria-hidden={!isCurrent}
         className={cn(!isCurrent && "invisible")}
       />
-    </Button>
+    </ColumnRow>
   );
 }
 
