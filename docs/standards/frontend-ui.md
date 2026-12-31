@@ -90,6 +90,7 @@ A form whose text takes effort to write renders `UnsavedChangesGuard` (`apps/web
 - On a phone, close the sidebar on navigation with `useSidebar().setOpenMobile(false)`.
 - A `TabsList` that can overflow is aligned to the start, as in `route-tabs.tsx`. Centered, the first tab is out of reach on a narrow screen.
 - State in the URL uses nuqs with `history: "replace"` and kebab-case names, and `shallow: false` when the server reads it. Never put a token, a session id or personal data there.
+- Every page and every tab with its own address is in the Dev Toolbar, from the route constants: `apps/web/lib/dev-toolbar/screens.ts`. A test fails for a page without a row, but none notices a missing state: add one by hand when it has an address, a Test User already shows it and someone will want to look at it again, such as the deactivated users.
 
 ## 12. Accessibility
 

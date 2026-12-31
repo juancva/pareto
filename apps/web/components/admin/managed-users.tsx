@@ -21,8 +21,14 @@ import { UserStatusDialog } from "@/components/admin/user-status-dialog";
 import { useUsersTableState } from "@/components/admin/use-users-table-state";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  APP_PEOPLE_TAB_LABELS,
+  DEFAULT_APP_PEOPLE_TAB,
+  PEOPLE_TAB_PARAM,
+  type AppPeopleTab,
+} from "@/lib/routes";
 
-const PEOPLE_TABS = ["users", "pending"] as const;
+const PEOPLE_TABS = ["users", "pending"] as const satisfies readonly AppPeopleTab[];
 
 type DialogTarget =
   | { action: UserAction; user: AdminUser; foundWith?: AdminUsersParams }
@@ -30,8 +36,8 @@ type DialogTarget =
 
 export function ManagedUsers({ currentUserId }: { currentUserId: string }) {
   const [tab, setTab] = useQueryState(
-    "people",
-    parseAsStringLiteral(PEOPLE_TABS).withDefault("users"),
+    PEOPLE_TAB_PARAM,
+    parseAsStringLiteral(PEOPLE_TABS).withDefault(DEFAULT_APP_PEOPLE_TAB),
   );
   const table = useUsersTableState();
   const { data: invitations } = useAppInvitations(APP_INVITATIONS_COUNT_PARAMS);
@@ -50,9 +56,9 @@ export function ManagedUsers({ currentUserId }: { currentUserId: string }) {
       className="min-w-0 gap-6"
     >
       <TabsList aria-label="People">
-        <TabsTrigger value="users">Users</TabsTrigger>
+        <TabsTrigger value="users">{APP_PEOPLE_TAB_LABELS.users}</TabsTrigger>
         <TabsTrigger value="pending">
-          Pending invitations{" "}
+          {APP_PEOPLE_TAB_LABELS.pending}{" "}
           {invitations && invitations.total > 0 && (
             <Badge variant="secondary">{invitations.total}</Badge>
           )}

@@ -1,7 +1,12 @@
 // @vitest-environment node
 
 import { expect, it } from "vitest";
-import { PENDING_INVITATION_CODE, TEST_USERS } from "@/lib/dev-toolbar/test-users";
+import {
+  PENDING_INVITATION_CODE,
+  TEST_ORGANIZATIONS,
+  TEST_USERS,
+} from "@/lib/dev-toolbar/test-users";
+import { isOrganizationId } from "@/lib/routes";
 import { readCheckout } from "../../utils/checkout-addresses";
 
 const seed = readCheckout("supabase/seed.sql");
@@ -23,6 +28,39 @@ it.each(TEST_USERS)(
     expect(logins, "Add the email to identity_private.logins in supabase/seed.sql").toContain(
       `'${email}'`,
     );
+  },
+);
+
+const organizationIds = new Map(
+  Object.entries(TEST_ORGANIZATIONS).map(([key, { publicId, name }]) => [
+    key,
+    new RegExp(`'([0-9a-f-]{36})', '${publicId}', '${name}'`).exec(valuesOf("organizations"))?.[1],
+  ]),
+);
+
+it.each(Object.entries(TEST_ORGANIZATIONS))(
+  "%s keeps its address after a reset, because the seed writes its Public ID",
+  (key, { publicId }) => {
+    expect(isOrganizationId(publicId)).toBe(true);
+    expect(organizationIds.get(key), "Write this row in organizations of the seed").toBeDefined();
+  },
+);
+
+it.each(TEST_USERS)(
+  "$email has the memberships of the seed, in order",
+  ({ email, memberships }) => {
+    const userId = new RegExp(`'([0-9a-f-]{36})',\\s*'${email}', '`).exec(profiles)?.[1];
+    const seeded = [
+      ...valuesOf("organization_members").matchAll(
+        new RegExp(`'([0-9a-f-]{36})', '${userId}', '(\\w+)'`, "g"),
+      ),
+    ].map(([, organizationId, orgRole]) => ({ organizationId, orgRole }));
+    expect(
+      memberships.map(({ organization, orgRole }) => ({
+        organizationId: organizationIds.get(organization),
+        orgRole,
+      })),
+    ).toEqual(seeded);
   },
 );
 

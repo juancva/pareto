@@ -2,6 +2,7 @@ import { createClient as createIsolatedClient, type Session } from "@supabase/su
 import { createClient } from "@repo/db";
 import type { Database } from "@repo/types";
 import { type ActionResult, unwrapAction } from "@/lib/actions/types";
+import { leaveAsAnotherUser } from "@/lib/auth/leave-as-another-user";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { env } from "@/lib/env";
 import { reportHiddenFailure } from "@/lib/errors/report-failure";
@@ -40,7 +41,7 @@ async function handOver(session: Session): Promise<void> {
   if (error) throw error;
 }
 
-export async function signInAsTestUser(user: TestUser): Promise<SignInOutcome> {
+export async function signInAsTestUser(user: TestUser, address: string): Promise<SignInOutcome> {
   const token_hash = await requestOneTimeToken(user);
   const apart = createClientApartFromTheOpenSession();
   const { data, error } = await apart.auth.verifyOtp({ type: "recovery", token_hash });
@@ -49,7 +50,8 @@ export async function signInAsTestUser(user: TestUser): Promise<SignInOutcome> {
 
   const result = await loadMyProfile(apart);
   if (result.ok && result.profile.is_active) {
-    await handOver(data.session);
+    const { session } = data;
+    await leaveAsAnotherUser(() => handOver(session), address);
     return "signed-in";
   }
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
@@ -46,12 +46,15 @@ vi.mock("@/lib/observability", () => ({ reportError }));
 
 import { useAdminUsers, useAnswerInvitation } from "@repo/hooks";
 import { reportFailure } from "@/lib/errors/report-failure";
+import { leaveAsAnotherUser } from "@/lib/auth/leave-as-another-user";
 import { QueryProvider } from "@/components/providers/query-provider";
 
 const mockReload = vi.fn();
+const mockAssign = vi.fn();
 Object.defineProperty(window, "location", {
   value: {
     reload: mockReload,
+    assign: mockAssign,
     get pathname() {
       return nav.pathname;
     },
@@ -236,5 +239,48 @@ describe("QueryProvider when the account changes", () => {
     expect(client.getQueryData(["profile"])).toEqual({ email: "maria@example.test" });
     expect(mockRefresh).not.toHaveBeenCalled();
     expect(mockReload).not.toHaveBeenCalled();
+  });
+});
+
+describe("the tab that leaves for another page as another user", () => {
+  const changeFails = () => Promise.reject(new Error("offline"));
+  const leaveAsCarlos = () =>
+    act(() =>
+      leaveAsAnotherUser(async () => auth.emit("SIGNED_IN", session("carlos")), "/portal/account"),
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    auth.listeners.clear();
+    nav.pathname = "/admin/users";
+  });
+  afterEach(() => leaveAsAnotherUser(changeFails, "/").catch(() => undefined));
+
+  it("goes straight there, and the old page is neither reloaded nor refreshed", async () => {
+    openTabWithDataOf("maria");
+    await leaveAsCarlos();
+
+    expect(mockAssign).toHaveBeenCalledExactlyOnceWith("/portal/account");
+    expect(mockReload).not.toHaveBeenCalled();
+    expect(mockRefresh).not.toHaveBeenCalled();
+  });
+
+  it("reads nothing on the old page as the new user, who may have no access to it", async () => {
+    openTabWithDataOf("maria");
+    await act(async () => undefined);
+    const heardBefore = auth.listeners.size;
+    await leaveAsCarlos();
+
+    expect(heardBefore).toBeGreaterThan(1);
+    expect(auth.listeners.size).toBe(1);
+  });
+
+  it("stays, and still forgets the previous user, when the change fails", async () => {
+    openTabWithDataOf("maria");
+    await act(() => expect(leaveAsAnotherUser(changeFails, "/portal")).rejects.toThrow("offline"));
+    expect(mockAssign).not.toHaveBeenCalled();
+
+    act(() => auth.emit("SIGNED_IN", session("carlos")));
+    expect(mockReload).toHaveBeenCalledOnce();
   });
 });

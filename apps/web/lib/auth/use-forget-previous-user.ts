@@ -3,6 +3,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { QueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { reportError } from "@/lib/observability";
+import { isLeavingAsAnotherUser } from "./leave-as-another-user";
 
 const ROUTES_THAT_LEAVE_AFTER_SIGN_IN = ["/login", "/sign-up", "/confirm"];
 
@@ -18,6 +19,7 @@ export function useForgetPreviousUser(queryClient: QueryClient): void {
       const previousUserId = knownUserId.current;
       const userId = session?.user.id ?? null;
       knownUserId.current = userId;
+      if (isLeavingAsAnotherUser()) return;
 
       const userLeft = previousUserId !== null && previousUserId !== userId;
       if (event !== "SIGNED_OUT" && !userLeft) return;

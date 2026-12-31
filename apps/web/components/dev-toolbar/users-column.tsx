@@ -1,17 +1,17 @@
 import { useState } from "react";
-import { CheckIcon, SearchIcon, StarIcon } from "lucide-react";
+import { CheckIcon, StarIcon } from "lucide-react";
 import { cn } from "@repo/utils";
 import { OptionFilter } from "@/components/data-table/option-filter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SIGNED_OUT, type TestUserChoice } from "@/lib/dev-toolbar/test-user-choice";
 import { TEST_USERS, type TestUser } from "@/lib/dev-toolbar/test-users";
-import { SIGNED_OUT, type TestUserChoice } from "@/lib/dev-toolbar/use-change-user";
+import { COLUMN_ROW, NothingFound, ToolbarColumn } from "./toolbar-column";
 
 interface UsersColumnProps {
-  currentEmail: string | null;
-  isChanging: boolean;
-  onChoose: (choice: TestUserChoice) => void;
+  current: TestUserChoice | undefined;
+  selected: TestUserChoice;
+  onSelect: (choice: TestUserChoice) => void;
 }
 
 type Role = TestUser["role"];
@@ -56,20 +56,23 @@ function Person({ firstName, lastName, email, role, note, isPreferred }: TestUse
   );
 }
 
-interface ChoiceRowProps extends Pick<UsersColumnProps, "isChanging" | "onChoose"> {
+interface ChoiceRowProps {
   choice: TestUserChoice;
   isCurrent: boolean;
+  isSelected: boolean;
+  onSelect: () => void;
 }
 
-function ChoiceRow({ choice, isCurrent, isChanging, onChoose }: ChoiceRowProps) {
+function ChoiceRow({ choice, isCurrent, isSelected, onSelect }: ChoiceRowProps) {
   return (
     <Button
+      {...COLUMN_ROW}
       variant="ghost"
       title={choice === SIGNED_OUT ? undefined : choice.email}
-      disabled={isChanging}
       aria-current={isCurrent}
-      className={cn("h-13 w-full gap-3 px-3 font-normal", isCurrent && "bg-muted")}
-      onClick={() => onChoose(choice)}
+      aria-pressed={isSelected}
+      className={cn("h-13 w-full gap-3 px-3 font-normal", isSelected && "bg-muted")}
+      onClick={onSelect}
     >
       {choice === SIGNED_OUT ? (
         <span className="flex-1 text-left font-medium">{SIGNED_OUT}</span>
@@ -85,15 +88,19 @@ function ChoiceRow({ choice, isCurrent, isChanging, onChoose }: ChoiceRowProps) 
   );
 }
 
-export function UsersColumn({ currentEmail, isChanging, onChoose }: UsersColumnProps) {
+export function UsersColumn({ current, selected, onSelect }: UsersColumnProps) {
   const [search, setSearch] = useState("");
   const [role, setRole] = useState<Role | null>(null);
   const choices = findChoices(search, role);
 
   return (
-    <section aria-label="Users" className="flex min-w-0 flex-col gap-3 pt-4">
-      <div className="flex h-8 items-center justify-between gap-3 px-4">
-        <p className="font-medium">Users</p>
+    <ToolbarColumn
+      title="Users"
+      searchLabel="Find by name or email"
+      search={search}
+      onSearch={setSearch}
+      isFocusedOnOpen
+      filter={
         <OptionFilter
           label="Filter by role"
           allLabel="All roles"
@@ -102,36 +109,19 @@ export function UsersColumn({ currentEmail, isChanging, onChoose }: UsersColumnP
           onChange={setRole}
           className="w-auto data-[size=default]:h-8"
         />
-      </div>
-      <div className="relative mx-4">
-        <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-        <Input
-          autoFocus
-          aria-label="Find by name or email"
-          placeholder="Find by name or email"
-          className="h-8 pl-10"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-      </div>
-      <ul className="flex h-52 flex-col gap-1 overflow-y-auto px-4 pb-4 sm:h-101">
-        {choices.length === 0 && (
-          <li className="text-muted-foreground p-3 text-sm">No user with that name.</li>
-        )}
-        {choices.map((choice) => {
-          const email = choice === SIGNED_OUT ? null : choice.email;
-          return (
-            <li key={email ?? SIGNED_OUT}>
-              <ChoiceRow
-                choice={choice}
-                isCurrent={email === currentEmail}
-                isChanging={isChanging}
-                onChoose={onChoose}
-              />
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+      }
+    >
+      {choices.length === 0 && <NothingFound>No user with that name.</NothingFound>}
+      {choices.map((choice) => (
+        <li key={choice === SIGNED_OUT ? SIGNED_OUT : choice.id}>
+          <ChoiceRow
+            choice={choice}
+            isCurrent={choice === current}
+            isSelected={choice === selected}
+            onSelect={() => onSelect(choice)}
+          />
+        </li>
+      ))}
+    </ToolbarColumn>
   );
 }

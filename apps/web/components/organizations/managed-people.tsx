@@ -7,8 +7,14 @@ import { MembersTable } from "@/components/organizations/members-table";
 import { PendingInvitations } from "@/components/organizations/pending-invitations";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  ORGANIZATION_PEOPLE_TAB_LABELS,
+  DEFAULT_ORGANIZATION_PEOPLE_TAB,
+  PEOPLE_TAB_PARAM,
+  type OrganizationPeopleTab,
+} from "@/lib/routes";
 
-const PEOPLE_TABS = ["members", "pending"] as const;
+const PEOPLE_TABS = ["members", "pending"] as const satisfies readonly OrganizationPeopleTab[];
 
 interface ManagedPeopleProps {
   organization: MyOrganization;
@@ -17,8 +23,8 @@ interface ManagedPeopleProps {
 
 export function ManagedPeople({ organization, viewerId }: ManagedPeopleProps) {
   const [tab, setTab] = useQueryState(
-    "people",
-    parseAsStringLiteral(PEOPLE_TABS).withDefault("members"),
+    PEOPLE_TAB_PARAM,
+    parseAsStringLiteral(PEOPLE_TABS).withDefault(DEFAULT_ORGANIZATION_PEOPLE_TAB),
   );
   const { data: invitations } = useOrganizationInvitations(organization.id);
 
@@ -34,10 +40,10 @@ export function ManagedPeople({ organization, viewerId }: ManagedPeopleProps) {
         className="border-border-divider w-full justify-start border-b"
       >
         <TabsTrigger value="members" className="flex-none">
-          Members
+          {ORGANIZATION_PEOPLE_TAB_LABELS.members}
         </TabsTrigger>
         <TabsTrigger value="pending" className="flex-none">
-          Pending invitations{" "}
+          {ORGANIZATION_PEOPLE_TAB_LABELS.pending}{" "}
           {invitations && invitations.length > 0 && (
             <Badge variant="secondary">{invitations.length}</Badge>
           )}

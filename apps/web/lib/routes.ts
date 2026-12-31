@@ -50,6 +50,24 @@ export const ADMIN_ROUTES = {
   account: `${ADMIN_BASE}/account`,
 } as const;
 
+export const PEOPLE_TAB_PARAM = "people";
+
+export const APP_PEOPLE_TAB_LABELS = {
+  users: "Users",
+  pending: "Pending invitations",
+} as const;
+export type AppPeopleTab = keyof typeof APP_PEOPLE_TAB_LABELS;
+export const DEFAULT_APP_PEOPLE_TAB = "users" satisfies AppPeopleTab;
+
+export const ORGANIZATION_PEOPLE_TAB_LABELS = {
+  members: "Members",
+  pending: "Pending invitations",
+} as const;
+export type OrganizationPeopleTab = keyof typeof ORGANIZATION_PEOPLE_TAB_LABELS;
+export const DEFAULT_ORGANIZATION_PEOPLE_TAB = "members" satisfies OrganizationPeopleTab;
+
+export const LEGAL_SUBTAB_PARAM = "subtab";
+
 export const emailEditorPath = (key: string) => `${ADMIN_ROUTES.emails}/${key}`;
 
 export const fillsTheScreen = (pathname: string) => pathname.startsWith(emailEditorPath(""));

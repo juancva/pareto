@@ -15,16 +15,16 @@ pnpm dev:start
 
 The seed creates them when the local database is created: the first `pnpm dev:start` or `pnpm supabase:start`, and every `pnpm supabase:reset`. The password of all six is `Password123!`. `supabase/config.toml` keeps the seed off, because Supabase Branching applies that file to every preview branch and these passwords are public: `scripts/supabase.sh` turns it on, only for the local database, so a bare `supabase start` creates no users.
 
-The Dev Toolbar, the button at the bottom right, changes from one to another without a password, and opens Mailpit and Studio of this copy. It works at the address that `dev:start` prints, not at `127.0.0.1`. The list is `apps/web/lib/dev-toolbar/test-users.ts`.
+The Dev Toolbar, the button at the bottom right, opens any screen as one of them without a password: choose the user, and then a screen of that user or "Stay on" the current page, also when that user has no access to it. It also opens Mailpit and Studio of this copy. It works at the address that `dev:start` prints, not at `127.0.0.1`. The lists are `test-users.ts` and `screens.ts` in `apps/web/lib/dev-toolbar/`.
 
-| Email                    | Name            | App role | Org role      | Organization    | Case                                                       |
-| ------------------------ | --------------- | -------- | ------------- | --------------- | ---------------------------------------------------------- |
-| admin@example.test       | Rachel Peterson | admin    | owner         | Northwind       |                                                            |
-| owner@example.test       | Andrew Philips  | standard | owner         | Acme            |                                                            |
-| member@example.test      | Maya Scott      | standard | member, admin | Northwind, Acme |                                                            |
-| owner-empty@example.test | Marcus Hill     | standard | owner         | Juniper Studio  | Nobody else in the organization                            |
-| invited@example.test     | Sofia Turner    | standard |               |                 | A pending invitation to Northwind, which the toolbar opens |
-| deactivated@example.test | Ethan Brooks    | standard | member        | Northwind       | Deactivated: the app refuses the login                     |
+| Email                    | Name            | App role | Org role      | Organization    | Case                                              |
+| ------------------------ | --------------- | -------- | ------------- | --------------- | ------------------------------------------------- |
+| admin@example.test       | Rachel Peterson | admin    | owner         | Northwind       |                                                   |
+| owner@example.test       | Andrew Philips  | standard | owner         | Acme            |                                                   |
+| member@example.test      | Maya Scott      | standard | member, admin | Northwind, Acme |                                                   |
+| owner-empty@example.test | Marcus Hill     | standard | owner         | Juniper Studio  | Nobody else in the organization                   |
+| invited@example.test     | Sofia Turner    | standard |               |                 | A pending invitation to Northwind, in her screens |
+| deactivated@example.test | Ethan Brooks    | standard | member        | Northwind       | Deactivated: the app refuses the login            |
 
 Sofia leaves her case when she answers the invitation, or opens the dashboard, which creates an organization of her own. `pnpm supabase:reset` brings it back.
 

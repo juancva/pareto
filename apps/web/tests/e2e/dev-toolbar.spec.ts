@@ -31,9 +31,14 @@ const MAYA = rowOf("member@example.test");
 const MARCUS = rowOf("owner-empty@example.test");
 const SOFIA = rowOf("invited@example.test");
 const ETHAN = rowOf("deactivated@example.test");
-const SEARCH = `${PANEL} input`;
+const USERS = `${PANEL} section:first-of-type`;
+const SCREENS = `${PANEL} section:last-of-type`;
+const SEARCH = `${USERS} input`;
+const SCREEN_SEARCH = `${SCREENS} input`;
 const ROLE_FILTER = `${PANEL} [role=combobox]`;
-const SIGNED_OUT = `${PANEL} li:last-child button`;
+const SIGNED_OUT = `${USERS} li:last-child button`;
+const STAY = `${SCREENS} div > ul > li > button`;
+const NORTHWIND = "/portal/o/org_NorthwindSeed111";
 
 const HOLD_THE_REDEMPTION = `{
   const realFetch = window.fetch;
@@ -57,16 +62,33 @@ const askToSignIn = () =>
     body: JSON.stringify({ id: "owner" }),
   });
 
-async function choose(row: string) {
+async function select(user: string) {
   await waitForSelector(TOOLBAR);
   await click(TOOLBAR);
-  await click(row);
+  await click(user);
+}
+
+async function stayAs(user: string) {
+  await select(user);
+  await click(STAY);
+}
+
+async function openAs(user: string, address: string) {
+  const screen = `${SCREENS} button[title="${address}"]`;
+  await select(user);
+  await evalJs(`document.querySelector('${screen}').scrollIntoView({ block: "center" })`);
+  await click(screen);
 }
 
 const inPanel = (selector: string) =>
   evalJs(`[...document.querySelectorAll('${PANEL} ${selector}')].map((e) => e.innerText).join()`);
 
-const namesInPanel = () => inPanel("li button > span:first-child > span:first-child > span");
+const namesInPanel = () =>
+  inPanel("section:first-of-type li button > span:first-child > span:first-child > span");
+
+const screensShown = () => inPanel("section:last-of-type li").then(oneLine);
+const oneLine = (text: string) => text.replaceAll("\n", " ");
+const focused = () => evalJs("document.activeElement.title || document.activeElement.ariaLabel");
 
 const expectPageOf = (email: string) =>
   expect
@@ -96,22 +118,74 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
   afterEach(() => close());
 
   it(
-    "changes the user on the same page, and the other tab forgets the previous one",
+    "opens a screen of a member from an admin page, and the other tab forgets the App Admin",
     async () => {
-      await choose(RACHEL);
-      await waitForUrlContains(PAGE);
-      await expectPageOf("admin@example.test");
+      await openAs(RACHEL, "/portal/account");
+      await waitForUrlContains("/portal/account/profile");
+      await newTab(`${APP_URL}/admin/users`);
+      await waitForText("Manage user accounts");
+      await waitForSelector(TOOLBAR);
 
-      await newTab(`${APP_URL}${PAGE}`);
-      await expectPageOf("admin@example.test");
-      await choose(MAYA);
-      await expectPageOf("member@example.test");
-      expect(await evalJs("location.pathname")).toBe(PAGE);
+      await openAs(MAYA, NORTHWIND);
+      await waitForUrlContains(NORTHWIND);
+      await waitForText("Maya");
 
       await switchTab("t1");
-      await expectPageOf("member@example.test");
+      await waitForText("member@example.test");
       expect(await evalJs("document.body.innerText")).not.toMatch(/Rachel|admin@example\.test/);
+      expect(await evalJs("location.pathname")).toBe("/portal/account/profile");
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "stays on the page as another user, also when that user may not open it",
+    async () => {
+      await stayAs(ANDREW);
+      await waitForUrlContains(PAGE);
+      await expectPageOf("owner@example.test");
+
+      await select(MAYA);
+      expect(await inPanel("section:last-of-type div > ul > li > button")).toBe("Stay on Security");
+      await click(STAY);
+      await expectPageOf("member@example.test");
       expect(await evalJs("location.pathname")).toBe(PAGE);
+
+      await openAs(RACHEL, "/admin/users");
+      await waitForText("Manage user accounts");
+      await select(MAYA);
+      expect(oneLine(await inPanel("section:last-of-type div > ul > li > button"))).toBe(
+        "Stay on Users No access",
+      );
+      await click(STAY);
+      await waitForUrlContains(NORTHWIND);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "lists the screens of the selected user closed, and search opens the page with the match",
+    async () => {
+      await openAs(RACHEL, "/admin/users");
+      await waitForUrlContains("/admin/users");
+      await waitForSelector(TOOLBAR);
+      await click(TOOLBAR);
+      expect(await inPanel("section:last-of-type p")).toBe("Rachel’s screens,Admin,Portal,Public");
+      expect(await inPanel("[role=tab]")).toBe("All,Admin,Portal,Public");
+      expect(await inPanel("ul[aria-label^=Inside]")).toBe("");
+      expect(
+        await evalJs(`document.querySelector('${SCREENS} [aria-current=page]').innerText`),
+      ).toBe("Users");
+
+      await fill(SCREEN_SEARCH, "privacy");
+      expect(await screensShown()).toContain("Settings Privacy policy Tab");
+      expect(await screensShown()).toContain("Legal page Privacy policy Tab");
+      await click(`${SCREENS} button[title="/admin/settings/legal?subtab=privacy"]`);
+      await waitForUrlContains("/admin/settings/legal?subtab=privacy");
+
+      await select(MAYA);
+      expect(await inPanel("section:last-of-type p")).toBe("Maya’s screens,Portal,Public");
+      expect(await inPanel("[role=tab]")).toBe("All,Portal,Public");
     },
     TEST_TIMEOUT_MS,
   );
@@ -119,15 +193,15 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
   it(
     "keeps the session and says why when the sign-in fails",
     async () => {
-      await choose(ANDREW);
+      await stayAs(ANDREW);
       await expectPageOf("owner@example.test");
       await evalJs(HOLD_THE_REDEMPTION);
 
-      await choose(MAYA);
+      await stayAs(MAYA);
       await waitForSelector(`${PANEL}[aria-busy=true]`);
-      expect(await evalJs(`document.querySelectorAll('${PANEL} li button:enabled').length`)).toBe(
-        "0",
-      );
+      expect(
+        await evalJs(`document.querySelectorAll('${PANEL} section button:enabled').length`),
+      ).toBe("0");
       await evalJs("window.loseTheConnection()");
       await waitForSelector(`${PANEL} [role=alert]`);
       expect(await evalJs(`document.querySelector('${PANEL} [role=alert]').innerText`)).toBe(
@@ -163,7 +237,7 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       expect(await namesInPanel()).toBe("Marcus Hill");
       await click(ROLE_FILTER);
       await clickOption("Member");
-      expect(await inPanel("li")).toBe("No user with that name.");
+      expect(await inPanel("section:first-of-type li")).toBe("No user with that name.");
     },
     TEST_TIMEOUT_MS,
   );
@@ -171,10 +245,10 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
   it(
     "refuses the deactivated user with the words of the app, and keeps the session",
     async () => {
-      await choose(MARCUS);
+      await stayAs(MARCUS);
       await expectPageOf("owner-empty@example.test");
 
-      await choose(ETHAN);
+      await openAs(ETHAN, "/legal/terms");
       await waitForText("Your account has been deactivated.");
       expect(await evalJs(`document.querySelector('${MARCUS}').ariaCurrent`)).toBe("true");
 
@@ -187,10 +261,10 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
   it(
     "shows the pending invitation to the user who has one",
     async () => {
-      await choose(ANDREW);
+      await stayAs(ANDREW);
       await expectPageOf("owner@example.test");
 
-      await choose(SOFIA);
+      await openAs(SOFIA, "/invitation?token=invitation-of-sofia-turner");
       await waitForText("Join Northwind");
       await waitForText("You are logged in as invited@example.test.");
     },
@@ -205,11 +279,23 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       await press("Enter");
       await waitForSelector(PANEL);
       for (const key of "hill") await press(key);
-      await press("Tab");
+      await press("ArrowDown");
+      expect(await focused()).toBe("owner-empty@example.test");
+      await press("ArrowUp");
+      expect(await focused()).toBe("Find by name or email");
+      await press("ArrowDown");
+      await press("Enter");
+
+      await evalJs(`document.querySelector('${SCREEN_SEARCH}').focus()`);
+      for (const key of "security") await press(key);
+      await press("ArrowDown");
+      expect(await focused()).toBe("/portal/account");
+      await press("ArrowDown");
+      expect(await focused()).toBe(PAGE);
       await press("Enter");
       await expectPageOf("owner-empty@example.test");
 
-      await choose(SIGNED_OUT);
+      await stayAs(SIGNED_OUT);
       await waitForUrlContains("/login");
       await waitForText("Signed out");
     },
