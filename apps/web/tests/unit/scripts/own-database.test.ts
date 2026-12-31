@@ -191,6 +191,35 @@ describe("a command of package.json that uses the local database", () => {
   );
 });
 
+describe("a hosted command", () => {
+  const supabase = (args: string) => run(clone, "sh", ["-c", `bash scripts/supabase.sh ${args}`]);
+
+  it.each([
+    "functions deploy",
+    "secrets set A=b",
+    "config push",
+    "db push --remote",
+    "db push --remote abcdefghijklmnopqrst",
+    "db push --linked",
+    "--workdir . secrets list",
+  ])("reaches nothing until it names its project: supabase %s", (args) => {
+    expect(() => supabase(args)).toThrow(/whichever project is linked.*--remote=<ref>/);
+    expect(existsSync(calls)).toBe(false);
+  });
+
+  it.each([
+    "functions deploy --remote=abcdefghijklmnopqrst",
+    "secrets --help",
+    "functions serve",
+    "migration new secrets",
+    "functions new domains",
+    "db query 'select * from branches limit 1'",
+  ])("goes on when it names its project or needs none: supabase %s", (args) => {
+    expect(() => supabase(args)).toThrow();
+    expect(read(calls)).toContain(args.replaceAll("'", ""));
+  });
+});
+
 describe("a hosted deploy of migrations", () => {
   const REMOTE = "--remote=abcdefghijklmnopqrst";
   const FIRST = "20260101000000_first.sql";
