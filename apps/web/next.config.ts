@@ -23,7 +23,7 @@ if (process.env.VERCEL_ENV === "preview") {
 }
 
 if (
-  process.env.TEST_USER_SIGN_IN &&
+  process.env.TEST_USER_SIGN_IN !== undefined &&
   process.env.NODE_ENV !== "development" &&
   process.env.VERCEL_ENV !== "preview"
 ) {

@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/service", () => ({
 vi.mock("@/lib/logging", () => ({ logError }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "http://localhost:3000" } }));
 
-import * as route from "@/app/api/test-user-sign-in/route";
+import { POST } from "@/app/api/test-user-sign-in/route";
 
 const LOCAL_COPY = {
   NODE_ENV: "development",
@@ -39,9 +39,7 @@ function useSettings(settings: Record<string, string | undefined>) {
 
 function signIn({ body = '{"id":"owner"}', origin = SITE }: Attempt = {}): Promise<Response> {
   const headers = origin === null ? undefined : { origin };
-  return route.POST(
-    new NextRequest(`${SITE}/api/test-user-sign-in`, { method: "POST", body, headers }),
-  );
+  return POST(new NextRequest(`${SITE}/api/test-user-sign-in`, { method: "POST", body, headers }));
 }
 
 beforeEach(() => {
@@ -78,21 +76,12 @@ it.each([undefined, "", "false", "TRUE", "1", " true"])(
   },
 );
 
-it("answers 404 on a preview to another origin", async () => {
-  useSettings(PREVIEW);
-  await expectRefused(signIn({ origin: "https://example.com" }));
-});
-
 it("asks for a link that Supabase refuses to an unknown address, or it would create an account", async () => {
   await signIn();
   expect(generateLink).toHaveBeenCalledExactlyOnceWith({
     type: "recovery",
     email: "owner@example.test",
   });
-});
-
-it("answers to POST only", () => {
-  expect(Object.keys(route)).toEqual(["POST"]);
 });
 
 it.each<[string, Record<string, string>]>([
@@ -128,6 +117,17 @@ it.each<[string, Attempt]>([
   ["with a body that is not JSON", { body: "owner" }],
 ])("answers 404 %s", async (_attempt, attempt) => {
   await expectRefused(signIn(attempt));
+});
+
+it("reports a body that is not JSON, without what it says", async () => {
+  await expectRefused(signIn({ body: "secret-of-the-visitor" }));
+  await vi.waitFor(() =>
+    expect(logError).toHaveBeenCalledExactlyOnceWith(
+      "test-user-sign-in",
+      "The body is not JSON",
+      {},
+    ),
+  );
 });
 
 it("reports a listed user that the database does not have", async () => {

@@ -4,8 +4,10 @@ import { toolbarPlace } from "@/lib/dev-toolbar/place";
 import { TEST_USERS, type TestUser } from "@/lib/dev-toolbar/test-users";
 import { env } from "@/lib/env";
 import { failAction } from "@/lib/errors/fail-action";
+import { logVisitorError } from "@/lib/logging/log-visitor-error";
 import { createServiceClient } from "@/lib/supabase/service";
 
+const SOURCE = "test-user-sign-in";
 const NO_STORE = { headers: { "Cache-Control": "no-store" } };
 const requestSchema = z.object({ id: z.string() });
 
@@ -14,7 +16,10 @@ function comesFromThisSite(request: NextRequest): boolean {
 }
 
 async function requestedUser(request: NextRequest): Promise<TestUser | undefined> {
-  const body: unknown = await request.json().catch(() => null);
+  const body: unknown = await request.json().catch(() => {
+    void logVisitorError(request.headers, SOURCE, "The body is not JSON", {});
+    return null;
+  });
   const { data } = requestSchema.safeParse(body);
   return TEST_USERS.find(({ id }) => id === data?.id);
 }
@@ -37,7 +42,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     const token_hash = await createOneTimeToken(user);
     return Response.json({ data: { token_hash }, error: null }, NO_STORE);
   } catch (error) {
-    const failure = failAction("test-user-sign-in", error, { user_not_found: "not_found" });
+    const failure = failAction(SOURCE, error, { user_not_found: "not_found" });
     return Response.json(failure, { ...NO_STORE, status: 500 });
   }
 }

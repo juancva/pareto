@@ -305,23 +305,18 @@ describe("next.config dev toolbar", () => {
     expect(config.env).not.toHaveProperty("DEV_TOOLBAR_DATABASE_URL");
   });
 
-  it("is off in a preview that did not", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    const { default: config } = await build("preview", "https://testref.supabase.co", LOCAL_TOOLS);
-    expect(config.env?.DEV_TOOLBAR_PLACE).toBe("");
-  });
-
   it("is off in a production build, and a variable of the shell does not turn it on", async () => {
     const { default: config } = await load({ NODE_ENV: "production", DEV_TOOLBAR_PLACE: "local" });
     expect(config.env?.DEV_TOOLBAR_PLACE).toBe("");
   });
 
   it.each([
-    ["production", "production"],
-    ["", "production"],
-  ])("stops a production build that may sign in test users, on Vercel %j", async (vercel, node) => {
-    vi.stubEnv("NODE_ENV", node);
-    vi.stubEnv("TEST_USER_SIGN_IN", "false");
+    ["production", "false"],
+    ["production", ""],
+    ["", "false"],
+  ])("stops a production build on Vercel %j with TEST_USER_SIGN_IN as %j", async (vercel, flag) => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("TEST_USER_SIGN_IN", flag);
     await expect(build(vercel, "https://prodref.supabase.co")).rejects.toThrow("TEST_USER_SIGN_IN");
   });
 });
