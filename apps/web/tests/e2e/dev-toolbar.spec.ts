@@ -82,6 +82,7 @@ async function openPanel() {
 
 async function select(user: string) {
   await openPanel();
+  await evalJs(`document.querySelector('${user}').scrollIntoView({ block: "center" })`);
   await click(user);
 }
 
@@ -419,7 +420,7 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       );
       expect(await inPanel("section li > p")).toBe("Preferred,Others");
       expect(
-        await evalJs(`document.querySelectorAll('${PANEL} [aria-label=Preferred]').length`),
+        await evalJs(`document.querySelectorAll('${PANEL} svg[aria-label=Preferred]').length`),
       ).toBe("3");
 
       await fill(SEARCH, " sofia TURNER ");
@@ -486,10 +487,10 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       await waitForText("Open a screen as Marcus");
       expect(await focused()).toBe("Find a screen");
       for (const key of "security") await press(key);
-      await press("ArrowDown");
-      expect(await focused()).toBe("/portal/account");
-      await press("ArrowDown");
-      expect(await focused()).toBe(PAGE);
+      for (const found of ["/admin/account", "/admin/account/security", "/portal/account", PAGE]) {
+        await press("ArrowDown");
+        expect(await focused()).toBe(found);
+      }
       await press("Enter");
       await expectPageOf("owner-empty@example.test");
 

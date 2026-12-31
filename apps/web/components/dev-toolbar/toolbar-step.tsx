@@ -21,7 +21,9 @@ function moveWithArrows(event: KeyboardEvent<HTMLElement>) {
   if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
   const { currentTarget, target } = event;
   if (!(target instanceof Node)) return;
-  const stops = [...currentTarget.querySelectorAll<HTMLElement>("input, [data-toolbar-row]")];
+  const stops = [
+    ...currentTarget.querySelectorAll<HTMLElement>("input, [data-toolbar-row]:enabled"),
+  ];
   const isBeyond = (side: number) => (stop: HTMLElement) =>
     Boolean(target.compareDocumentPosition(stop) & side);
   const next =
@@ -67,7 +69,7 @@ export function ToolbarStep({
             onChange={(event) => onSearch(event.target.value)}
           />
         </div>
-        <ul className="flex h-101 max-h-[50dvh] flex-col gap-1 overflow-y-auto px-4 pb-4">
+        <ul className="flex h-120 max-h-[60dvh] flex-col gap-1 overflow-y-auto px-4 pb-4">
           {children}
         </ul>
       </div>
@@ -80,7 +82,10 @@ export function StepRow({ className, ...props }: ComponentProps<typeof Button>) 
     <Button
       data-toolbar-row
       variant="ghost"
-      className={cn("w-full justify-start gap-3 px-3 font-normal", className)}
+      className={cn(
+        "w-full justify-start gap-3 px-3 font-normal not-hover:aria-expanded:bg-transparent",
+        className,
+      )}
       {...props}
     />
   );

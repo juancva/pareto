@@ -28,7 +28,7 @@ interface RefusalProps {
 function Refusal({ choice, path, onOpen }: RefusalProps) {
   const other = isDeactivated(choice) ? undefined : whoMayOpen(path);
   return (
-    <div className="flex flex-col gap-2 pr-3 pb-3 pl-9">
+    <div className="flex flex-col gap-2">
       <p className="text-warning text-xs">{expectedOf(choice, path)}</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" data-toolbar-row onClick={() => onOpen(choice, path)}>
@@ -86,7 +86,11 @@ function PlaceRow({ place, kind, choice, isExplained, onExplain, onOpen }: Place
           <LockIcon aria-label="No access" className="text-muted-foreground" />
         )}
       </StepRow>
-      {isExplained && <Refusal choice={choice} path={path} onOpen={onOpen} />}
+      {isExplained && (
+        <div className="pr-3 pb-3 pl-9">
+          <Refusal choice={choice} path={path} onOpen={onOpen} />
+        </div>
+      )}
     </div>
   );
 }
@@ -221,7 +225,7 @@ export function ScreensStep({ choice, address, onBack, onOpen }: ScreensStepProp
     return (
       <section aria-label={title} className="flex flex-col gap-3 py-4">
         <StepHeader title={title} back={back} />
-        <div className="bg-warning/10 ring-warning/30 mx-4 rounded-md pt-3 ring-1 ring-inset">
+        <div className="bg-warning/10 ring-warning/30 mx-4 rounded-md p-3 ring-1 ring-inset">
           <Refusal choice={choice} path={address} onOpen={onOpen} />
         </div>
       </section>
