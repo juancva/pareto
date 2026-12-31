@@ -221,15 +221,15 @@ export const EMAIL_CATALOG = {
 
     variables: ["app_name", "app_url", "support_email"],
     original: {
-      subject: "Your password is paused for 15 minutes",
+      subject: "Your password is paused for 1 hour",
       body: {
         type: "doc",
         content: [
           paragraph(
-            "There were several attempts to log in to your account with a wrong password. Nobody got in with those attempts, and we paused your password for 15 minutes.",
+            "There were several attempts to log in to your account with a wrong password. Nobody got in with those attempts, and we paused your password for 1 hour.",
           ),
           paragraph(
-            "Where you're already logged in, nothing changes. To log in somewhere else, wait 15 minutes, or reset your password to get in now.",
+            "Where you're already logged in, nothing changes. To log in somewhere else, wait 1 hour, or reset your password to get in now.",
           ),
           BUTTON,
           paragraph(

@@ -56,7 +56,8 @@ export const ERROR_TEXT = {
   too_many_app_invitations: "The app reached its limit of invitations for a day. Try again {when}.",
   too_many_app_invitations_to_address:
     "Too many invitations were sent to this address. Try again {when}.",
-  invitation_not_pending: "This invitation is no longer pending. It was answered or withdrawn.",
+  invitation_not_pending:
+    "This invitation changed meanwhile: it was answered, withdrawn or sent again. Check it before you go on.",
   confirm_email_first: "Confirm your email address first.",
 
   legal_page_empty: "Write the text of the page before you publish it.",

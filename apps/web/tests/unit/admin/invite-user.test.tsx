@@ -247,7 +247,11 @@ describe("Invite a user", () => {
   });
 
   it.each([
-    ["INV10", undefined, "This invitation is no longer pending. It was answered or withdrawn."],
+    [
+      "INV10",
+      undefined,
+      "This invitation changed meanwhile: it was answered, withdrawn or sent again.",
+    ],
     ["INV08", 5400, "Try again in 1 hour and 30 minutes."],
     ["INV09", 42, "Try again in 42 seconds."],
     ["send_failed", undefined, "The invitation is saved, but its email did not go out"],
@@ -262,7 +266,7 @@ describe("Invite a user", () => {
 });
 
 const REFUSED = { data: null, error: { code: "PGRST000", message: "x" } };
-const SENT_AGAIN = { email: GUEST, app_role: "standard", send_again: true };
+const SENT_AGAIN = { email: GUEST, app_role: "standard", replaces: `invitation of ${GUEST}` };
 
 const sendAgain = () => fireEvent.click(screen.getByRole("button", { name: "Send again" }));
 
@@ -327,13 +331,37 @@ describe("Invite a user who already has a pending invitation", () => {
     expect(callFunction).toHaveBeenLastCalledWith("send-app-invitation", SENT_AGAIN);
   });
 
-  it("still offers to send it again when the invitations cannot be read", async () => {
+  it("sends again the invitation on the screen, also after another admin changed it", async () => {
+    refusedWith("INV07");
+    openDialog();
+    arePending(invitationOf(GUEST));
+    invite();
+    await screen.findByText(/already has a pending invitation as Standard/);
+    refusedWith("INV10");
+    arePending(invitationOf(GUEST, { id: "sent by another admin", app_role: "admin" }));
+    sendAgain();
+    expect(await screen.findByText(/changed meanwhile/)).toBeVisible();
+    expect(callFunction).toHaveBeenLastCalledWith("send-app-invitation", SENT_AGAIN);
+
+    await screen.findByText(/already has a pending invitation as Admin/);
+    sendAgain();
+    await waitFor(() =>
+      expect(callFunction).toHaveBeenLastCalledWith("send-app-invitation", {
+        ...SENT_AGAIN,
+        replaces: "sent by another admin",
+      }),
+    );
+  });
+
+  it("does not offer to replace an invitation that cannot be read", async () => {
     refusedWith("INV07");
     openDialog();
     pending = () => REFUSED;
     invite();
-    expect(await screen.findByRole("alert")).toHaveTextContent("has a pending invitation");
-    expect(screen.getByRole("button", { name: "Send again" })).toBeEnabled();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "already has a pending invitation, but it could not be loaded",
+    );
+    expect(screen.queryByRole("button", { name: "Send again" })).toBeNull();
   });
 
   it("stops warning when the invitation closes meanwhile", async () => {
@@ -425,6 +453,23 @@ describe("Pending invitations", () => {
     );
   });
 
+  it("never replaces the invitation that another admin sent while the dialog was open", async () => {
+    arePending(invitationOf(GUEST));
+    refusedWith("INV10");
+    open(PENDING_TAB);
+    await choose(GUEST, "Send again");
+    const dialog = within(await screen.findByRole("dialog", { name: "Send invitation again" }));
+    arePending(invitationOf(GUEST, { id: "sent by another admin", app_role: "admin" }));
+    await readAgain();
+    await screen.findAllByText("Admin", { selector: "[data-slot=badge]" });
+    fireEvent.click(dialog.getByRole("button", { name: "Send again" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent(
+      "This invitation changed meanwhile: it was answered, withdrawn or sent again.",
+    );
+    expect(callFunction).toHaveBeenCalledExactlyOnceWith("send-app-invitation", SENT_AGAIN);
+    expect(success).not.toHaveBeenCalled();
+  });
+
   it("says when the email did not go out again, and lists the invitation that was saved", async () => {
     arePending(invitationOf(GUEST, { is_usable: false }));
     callFunction.mockImplementation(async () => {
@@ -491,7 +536,7 @@ describe("Pending invitations", () => {
     await screen.findAllByText("Admin", { selector: "[data-slot=badge]" });
     fireEvent.click(question.getByRole("button", { name: "Withdraw" }));
     expect(await question.findByRole("alert")).toHaveTextContent(
-      "This invitation is no longer pending. It was answered or withdrawn.",
+      "This invitation changed meanwhile: it was answered, withdrawn or sent again.",
     );
     expect(withdraw).toHaveBeenCalledExactlyOnceWith({
       p_invitation_id: `invitation of ${GUEST}`,

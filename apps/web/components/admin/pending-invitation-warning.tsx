@@ -11,7 +11,7 @@ import { useIsUsable } from "@/lib/hooks/use-is-usable";
 interface PendingInvitationWarningProps {
   email: string;
   isSending: boolean;
-  onSendAgain: () => void;
+  onSendAgain: (seen: AppInvitation) => void;
 }
 
 export function PendingInvitationWarning({
@@ -23,15 +23,24 @@ export function PendingInvitationWarning({
   const invitation = data?.invitations.find((found) => isSameEmail(found.email, email));
   const wasClosedMeanwhile = data !== undefined && !invitation;
   if (isPending || wasClosedMeanwhile) return null;
+  if (!invitation) {
+    return (
+      <WarningAlert>
+        This address already has a pending invitation, but it could not be loaded. Reload the page
+        to send it again.
+      </WarningAlert>
+    );
+  }
 
   return (
-    <WarningAlert action={{ label: "Send again", isDisabled: isSending, onClick: onSendAgain }}>
-      {invitation ? (
-        <Offer invitation={invitation} />
-      ) : (
-        "This address already has a pending invitation."
-      )}{" "}
-      Sending it again replaces its link and uses the role below.
+    <WarningAlert
+      action={{
+        label: "Send again",
+        isDisabled: isSending,
+        onClick: () => onSendAgain(invitation),
+      }}
+    >
+      <Offer invitation={invitation} /> Sending it again replaces its link and uses the role below.
     </WarningAlert>
   );
 }

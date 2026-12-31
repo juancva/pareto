@@ -92,7 +92,6 @@ Deno.test("invites as the caller and sends the link only to the invited address"
   assertEquals(JSON.parse(invite?.body ?? "{}"), {
     p_email: INVITED,
     p_app_role: "admin",
-    p_send_again: false,
   });
   assertEquals(emails.length, 1);
   assertEquals(emails[0].to, [INVITED]);
@@ -177,20 +176,23 @@ Deno.test(
   },
 );
 
-Deno.test("sends again only when asked, with the role chosen now and the new link", async () => {
-  const body = { email: INVITED, app_role: "standard", send_again: true };
-  const { status, requests, emails } = await call(body, {
-    [INVITE]: () => Response.json({ id: INVITATION_ID, email: INVITED, code: "0a1b2c" }),
-  });
-  assertEquals(status, 200);
-  const [again] = invitesIn(requests);
-  assertEquals(JSON.parse(again?.body ?? "{}"), {
-    p_email: INVITED,
-    p_app_role: "standard",
-    p_send_again: true,
-  });
-  assertStringIncludes(emails[0].html, "https://app.example.com/invitation?token=0a1b2c");
-});
+Deno.test(
+  "sends again only the invitation it is told, with the role chosen now and the new link",
+  async () => {
+    const body = { email: INVITED, app_role: "standard", replaces: INVITATION_ID };
+    const { status, requests, emails } = await call(body, {
+      [INVITE]: () => Response.json({ id: INVITATION_ID, email: INVITED, code: "0a1b2c" }),
+    });
+    assertEquals(status, 200);
+    const [again] = invitesIn(requests);
+    assertEquals(JSON.parse(again?.body ?? "{}"), {
+      p_email: INVITED,
+      p_app_role: "standard",
+      p_replaces: INVITATION_ID,
+    });
+    assertStringIncludes(emails[0].html, "https://app.example.com/invitation?token=0a1b2c");
+  },
+);
 
 Deno.test("fifty invitations in a row pass", async () => {
   const userId = crypto.randomUUID();
@@ -218,7 +220,7 @@ Deno.test("an incomplete request or an unconfirmed caller invites nobody", async
   const attempts = [
     await call({ ...VALID, email: undefined }),
     await call({ ...VALID, app_role: 1 }),
-    await call({ ...VALID, send_again: "yes" }),
+    await call({ ...VALID, replaces: "yes" }),
     await call(VALID, unconfirmed),
   ];
   for (const { status, requests } of attempts) {

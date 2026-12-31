@@ -1,13 +1,10 @@
 import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
 import { isRecord } from "../_shared/is-record.ts";
+import { isUuid } from "../_shared/is-uuid.ts";
 import { throwIfOverCallLimit } from "../_shared/over-call-limit.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
 const SOURCE = "storage-delete-file";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const isUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
 
 const isFilled = (value: unknown): value is string => typeof value === "string" && value !== "";
 
