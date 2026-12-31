@@ -179,6 +179,42 @@ describe("Export CSV", () => {
     expect(files[0]!.name).toMatch(/^users-\d{4}-\d\d-\d\d\.csv$/);
   });
 
+  it("waits until the search on screen is the one of the list, and exports that one", async () => {
+    open();
+    const type = (value: string) =>
+      fireEvent.change(screen.getByRole("textbox", { name: "Search users" }), {
+        target: { value },
+      });
+    type("pe");
+    expect(exportButton()).toBeEnabled();
+    type("peterson");
+    expect(exportButton()).toBeDisabled();
+    fireEvent.click(exportButton());
+    await waitFor(() => expect(exportButton()).toBeEnabled());
+    expect(rpc).not.toHaveBeenCalledWith("export_admin_users", expect.anything());
+
+    type("pe");
+    expect(exportButton()).toBeDisabled();
+    type("peterson");
+    expect(exportButton()).toBeEnabled();
+    await exportedText();
+    expect(rpc).toHaveBeenCalledWith(
+      "export_admin_users",
+      expect.objectContaining({ p_search: "peterson" }),
+    );
+  });
+
+  it("can export again at once when the filters are cleared before the search starts", () => {
+    open("?role=admin");
+    fireEvent.change(screen.getByRole("textbox", { name: "Search users" }), {
+      target: { value: "peterson" },
+    });
+    expect(exportButton()).toBeDisabled();
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[0]!);
+    expect(screen.getByRole("textbox", { name: "Search users" })).toHaveValue("");
+    expect(exportButton()).toBeEnabled();
+  });
+
   it("asks to filter when too many Users match, and gives no file", async () => {
     reply.mockResolvedValue({ data: null, error: { code: "EXP01", message: "More than 20000" } });
     open();

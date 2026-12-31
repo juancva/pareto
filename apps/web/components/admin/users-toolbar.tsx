@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Download, UserPlus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ interface UsersToolbarProps {
 
 export function UsersToolbar({ table, onInvite }: UsersToolbarProps) {
   const { filters, changeFilters } = table;
+  const [isSearchPending, setIsSearchPending] = useState(false);
 
   return (
     <div className="border-border-divider @container border-b pb-6">
@@ -31,6 +33,7 @@ export function UsersToolbar({ table, onInvite }: UsersToolbarProps) {
           key={table.searchBoxKey}
           initialSearch={table.search}
           onChange={table.changeSearch}
+          onPendingChange={setIsSearchPending}
           placeholder="Name, email, or ID..."
           aria-label="Search users"
           className="col-span-2 @min-[44rem]:w-40 @min-[44rem]:max-w-sm @min-[44rem]:grow"
@@ -63,7 +66,7 @@ export function UsersToolbar({ table, onInvite }: UsersToolbarProps) {
           </Button>
         )}
 
-        <ExportButton table={table} />
+        <ExportButton table={table} isSearchPending={isSearchPending} />
         <Button onClick={onInvite}>
           <UserPlus />
           Invite a user
@@ -73,13 +76,18 @@ export function UsersToolbar({ table, onInvite }: UsersToolbarProps) {
   );
 }
 
-function ExportButton({ table }: { table: UsersTableState }) {
+interface ExportButtonProps {
+  table: UsersTableState;
+  isSearchPending: boolean;
+}
+
+function ExportButton({ table, isSearchPending }: ExportButtonProps) {
   const { mutate, isPending } = useExportUsers();
 
   return (
     <Button
       variant="outline"
-      disabled={isPending}
+      disabled={isPending || isSearchPending}
       aria-busy={isPending}
       onClick={() =>
         mutate(table.params, {
