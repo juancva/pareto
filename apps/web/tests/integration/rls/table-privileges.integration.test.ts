@@ -9,12 +9,12 @@ const READABLE_SIGNED_IN = ["app_settings", "legal_pages", "user_files"];
 const CLIENT_PRIVILEGES = `
   select distinct c.relname as table_name,
     case when acl.grantee = 0 then 'public' else acl.grantee::regrole::text end as grantee,
-    acl.privilege_type as privilege
+    acl.privilege_type as privilege, acl.reach
   from pg_class c
   cross join lateral (
-    select * from aclexplode(c.relacl)
+    select *, 'whole table' as reach from aclexplode(c.relacl)
     union
-    select column_acl.* from pg_attribute a cross join lateral aclexplode(a.attacl) column_acl
+    select column_acl.*, 'columns' from pg_attribute a cross join lateral aclexplode(a.attacl) column_acl
     where a.attrelid = c.oid and not a.attisdropped
   ) acl
   where c.relnamespace = 'public'::regnamespace
@@ -24,7 +24,7 @@ const CLIENT_PRIVILEGES = `
 
 const privilegesAfter = (
   change: string,
-): Record<"table_name" | "grantee" | "privilege", string>[] =>
+): Record<"table_name" | "grantee" | "privilege" | "reach", string>[] =>
   JSON.parse(
     runSqlLocally(`
       \\set QUIET on
@@ -43,6 +43,14 @@ it.skipIf(!RUN)("browser roles only read tables; functions do the writing (integ
   expect(signedOut.map(({ table_name }) => table_name).sort()).toEqual(READABLE_SIGNED_OUT);
   const signedIn = rows.filter(({ grantee }) => grantee === "authenticated");
   expect(signedIn.map(({ table_name }) => table_name).sort()).toEqual(READABLE_SIGNED_IN);
+});
+
+it.skipIf(!RUN)("browser roles read by column, never a whole table (integration)", () => {
+  const wholeTables = privilegesAfter("").filter(({ reach }) => reach === "whole table");
+  expect(
+    wholeTables,
+    "Grant SELECT (column, ...) instead: with the whole table, a column added later is public at once",
+  ).toEqual([]);
 });
 
 it.skipIf(!RUN)("a table created later gives browser roles nothing (integration)", () => {
