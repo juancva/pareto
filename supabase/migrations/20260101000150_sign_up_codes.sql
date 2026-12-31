@@ -5,7 +5,6 @@ CREATE TABLE public.sign_up_codes (
   failed_attempts integer     NOT NULL DEFAULT 0,
   created_at      timestamptz NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE public.sign_up_codes IS 'The six digits emailed for a sign-up. A row counts toward the limit of its address for an hour and leaves with the next code after that. token_hash is the token that Supabase Auth keeps for the same email in auth.one_time_tokens. It has no foreign key, because the code is stored before Auth commits the new user. The code is not hashed, because token_hash alone already opens the account: the protection is that no client role can read this table. Only create_sign_up_code and redeem_sign_up_code use it.';
 
 CREATE INDEX sign_up_codes_address_hash_idx ON public.sign_up_codes (address_hash);
 
@@ -47,7 +46,6 @@ BEGIN
   RETURN v_code;
 END;
 $$;
-COMMENT ON FUNCTION public.create_sign_up_code(text, text) IS 'Makes the six digits that send-email-hook puts in the email of a sign-up. Raises SUC01 at the sixth code of an hour for one address. A repeated call with the same token returns the same code, keeps its failed tries and does not count again, because Auth can call the hook twice.';
 GRANT EXECUTE ON FUNCTION public.create_sign_up_code(text, text) TO service_role;
 
 CREATE FUNCTION public.redeem_sign_up_code(p_email text, p_code text)
@@ -93,5 +91,4 @@ BEGIN
     NULL::text;
 END;
 $$;
-COMMENT ON FUNCTION public.redeem_sign_up_code(text, text) IS 'Trades the emailed code of a sign-up for the token that Supabase Auth accepts. A code dies at its third wrong try or after 10 minutes. The answer is a status and never an error, because an error would undo the count. Only the Edge Function redeem-sign-up-code calls it: whoever calls a function through the REST API can also filter or cast its answer, make that fail and undo the count. A correct code can be sent again until Auth spends the token, so a lost answer does not lose the sign-up.';
 GRANT EXECUTE ON FUNCTION public.redeem_sign_up_code(text, text) TO service_role;

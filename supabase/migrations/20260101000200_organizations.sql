@@ -35,7 +35,6 @@ CREATE TABLE public.organization_members (
   deleted_by      uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
   CONSTRAINT organization_members_deleted_by_needs_deleted_at CHECK (deleted_by IS NULL OR deleted_at IS NOT NULL)
 );
-COMMENT ON TABLE public.organization_members IS 'One row per person and Organization, with one Org Role. A closed Membership keeps its row with deleted_at; coming back creates another.';
 
 CREATE UNIQUE INDEX organization_members_one_current ON public.organization_members (organization_id, user_id) WHERE deleted_at IS NULL;
 CREATE INDEX organization_members_user_id ON public.organization_members (user_id);
@@ -51,7 +50,6 @@ AS $$
   WHERE m.user_id = (SELECT public.get_my_actor_id())
     AND m.deleted_at IS NULL
 $$;
-COMMENT ON FUNCTION public.my_memberships() IS 'The caller''s current Memberships, or none for a deactivated person. The only place that decides access to an Organization. A policy uses organization_id IN (SELECT organization_id FROM public.my_memberships()), which runs once per query and not once per row.';
 GRANT EXECUTE ON FUNCTION public.my_memberships() TO authenticated;
 
 CREATE FUNCTION public.is_org_admin(p_org_id uuid)
@@ -83,7 +81,6 @@ AS $$
       AND identity_private.usable_supabase_subject(p.id) IS NOT NULL
   )
 $$;
-COMMENT ON FUNCTION public.has_other_active_owner(uuid, uuid) IS 'Lock the Organization first, in an earlier statement, or two owners who go at once each count the other.';
 
 CREATE FUNCTION public.lock_organizations_of(p_user_id uuid)
 RETURNS void
@@ -101,7 +98,6 @@ BEGIN
   FOR NO KEY UPDATE;
 END;
 $$;
-COMMENT ON FUNCTION public.lock_organizations_of(uuid) IS 'In id order, so two calls that share several Organizations wait for each other instead of deadlocking. Call it before locking a profile.';
 
 CREATE FUNCTION public.lock_organization_as_member(p_org_id uuid)
 RETURNS text
@@ -124,7 +120,6 @@ BEGIN
   RETURN v_org_role;
 END;
 $$;
-COMMENT ON FUNCTION public.lock_organization_as_member(uuid) IS 'Returns the caller''s Org Role as it is after the lock, or refuses. The Membership may have closed while this waited, so it is read again.';
 
 CREATE FUNCTION public.lock_organization_as_manager(p_org_id uuid)
 RETURNS text
@@ -192,7 +187,6 @@ BEGIN
   RETURN COALESCE(NEW, OLD);
 END;
 $$;
-COMMENT ON FUNCTION public.keep_organization_owner() IS 'Refuses with ORG01 what would leave the active members of any of the person''s Organizations without an active owner. An owner who is deleted, hard or soft, cannot come back, so then deactivated members count too, but a deactivated owner does not: two of them could each need the other to return first. Locks the Organizations first, in id order, like every function that changes a Membership.';
 
 CREATE TRIGGER keep_organization_owner_on_deactivate BEFORE UPDATE OF deactivated_at, deleted_at ON public.profiles
   FOR EACH ROW WHEN (
@@ -265,7 +259,6 @@ BEGIN
   );
 END;
 $$;
-COMMENT ON FUNCTION public.open_my_organization(text) IS 'The public ID of the Organization to land on: the last one visited while the caller still belongs to it, else the oldest of theirs. Creates an own one only for a person who never had a Membership, so whoever left them all gets null.';
 GRANT EXECUTE ON FUNCTION public.open_my_organization(text) TO authenticated;
 
 CREATE FUNCTION public.get_my_organizations()
@@ -340,7 +333,6 @@ BEGIN
   RETURN json_build_object('id', p_org_id, 'name', p_name, 'updated_at', v_updated_at);
 END;
 $$;
-COMMENT ON FUNCTION public.update_organization_name(uuid, text, timestamptz) IS 'Renames an Organization and writes the audit row, without the names: the first one comes from the name or email of a person, and an audit row is never erased. It raises 40001 when the Organization changed after the caller loaded it.';
 GRANT EXECUTE ON FUNCTION public.update_organization_name(uuid, text, timestamptz) TO authenticated;
 
 CREATE FUNCTION public.offset_page(p_total bigint, p_page integer, p_page_size integer)
@@ -353,7 +345,6 @@ AS $$
     LATERAL (SELECT GREATEST(CEIL(p_total::numeric / size), 1)::int AS pages) AS counted,
     LATERAL (SELECT LEAST(GREATEST(p_page, 1), pages) AS page) AS clamped
 $$;
-COMMENT ON FUNCTION public.offset_page(bigint, integer, integer) IS 'The rows to read and the reply without its data. A page past the end is the last page.';
 
 CREATE FUNCTION public.get_organization_members(
   p_org_id uuid,
@@ -410,7 +401,6 @@ BEGIN
   FROM offset_page);
 END;
 $$;
-COMMENT ON FUNCTION public.get_organization_members(uuid, integer, integer, text) IS 'Only who manages the Organization sees its deactivated Members: their Membership comes back with them, so it can be removed before.';
 GRANT EXECUTE ON FUNCTION public.get_organization_members(uuid, integer, integer, text) TO authenticated;
 
 CREATE FUNCTION public.update_member_role(p_user_id uuid, p_new_role text, p_org_id uuid, p_expected_role text)
@@ -476,7 +466,6 @@ BEGIN
   RETURN json_build_object('id', p_user_id, 'org_role', p_new_role, 'organization_id', p_org_id);
 END;
 $$;
-COMMENT ON FUNCTION public.update_member_role(uuid, text, uuid, text) IS 'Changes the Org Role of a member and writes the audit row, unless they already have that role. A membership has no updated_at, so its version is the role that the caller saw: it raises 40001 when the current one is another.';
 GRANT EXECUTE ON FUNCTION public.update_member_role(uuid, text, uuid, text) TO authenticated;
 
 CREATE FUNCTION public.remove_organization_member(p_org_id uuid, p_user_id uuid)

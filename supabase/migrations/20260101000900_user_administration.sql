@@ -110,7 +110,7 @@ BEGIN
   FROM offset_page);
 END;
 $$;
-COMMENT ON FUNCTION public.get_admin_users(integer, integer, text, text, text, text, text) IS 'SECURITY: last_sign_in_at is the only column of auth.users that may be returned; any other needs a security review.';
+COMMENT ON FUNCTION public.get_admin_users(integer, integer, text, text, text, text, text) IS 'SECURITY: last_sign_in_at is the only column of auth.users that this may return.';
 GRANT EXECUTE ON FUNCTION public.get_admin_users(integer, integer, text, text, text, text, text) TO authenticated;
 
 CREATE FUNCTION public.admin_update_user_profile(
@@ -184,7 +184,7 @@ BEGIN
   );
 END;
 $$;
-COMMENT ON FUNCTION public.admin_update_user_profile(uuid, timestamptz, text, text, text, boolean) IS 'Admin edits the name or avatar of another user and writes the audit row itself, because log_audit_event rejects authenticated callers. It raises 40001 when the profile changed after the admin loaded it. With no field to change it only moves updated_at, which claims the profile before a role, email or avatar file is written.';
+COMMENT ON FUNCTION public.admin_update_user_profile(uuid, timestamptz, text, text, text, boolean) IS 'A call with no field must still move updated_at: it claims the profile before a role, email or avatar file is written.';
 GRANT EXECUTE ON FUNCTION public.admin_update_user_profile(uuid, timestamptz, text, text, text, boolean) TO authenticated;
 
 CREATE FUNCTION public.is_last_active_admin(p_user_id uuid)
@@ -210,7 +210,6 @@ BEGIN
   RETURN v_admins IS NOT DISTINCT FROM ARRAY[p_user_id];
 END;
 $$;
-COMMENT ON FUNCTION public.is_last_active_admin(uuid) IS 'Locks the active admins, so that two demotions at once cannot both pass. An admin whose login cannot be used does not count as another one.';
 GRANT EXECUTE ON FUNCTION public.is_last_active_admin(uuid) TO service_role;
 
 CREATE FUNCTION identity_private.clear_login_tokens(p_subject uuid)
@@ -227,7 +226,7 @@ AS $$
   WHERE id = p_subject;
   DELETE FROM auth.one_time_tokens WHERE user_id = p_subject;
 $$;
-COMMENT ON FUNCTION identity_private.clear_login_tokens(uuid) IS 'Cancels the pending email links and codes of a login. Supabase Auth checks a link in auth.one_time_tokens and a typed code in auth.users, so both are cleared, the user row first to wait for a code being issued. confirmation_sent_at stays, because clear_unproved_password() reads it.';
+COMMENT ON FUNCTION identity_private.clear_login_tokens(uuid) IS 'Update auth.users first, to wait for a code being issued, and leave confirmation_sent_at, which clear_unproved_password() reads.';
 
 CREATE FUNCTION public.update_user_app_role(p_user_id uuid, p_new_role text, p_expected_updated_at timestamptz)
 RETURNS json
@@ -302,7 +301,6 @@ BEGIN
   RETURN json_build_object('id', p_user_id, 'app_role', p_new_role, 'updated_at', v_updated_at);
 END;
 $$;
-COMMENT ON FUNCTION public.update_user_app_role(uuid, text, timestamptz) IS 'Changes the app role of a user and writes the audit row itself, because log_audit_event rejects authenticated callers. App admin only. It raises 40001 when the profile changed after the admin loaded it. A new admin starts without pending email links or codes. The role that the user already has changes nothing.';
 GRANT EXECUTE ON FUNCTION public.update_user_app_role(uuid, text, timestamptz) TO authenticated;
 
 CREATE FUNCTION identity_private.promote_to_admin(p_email text)
@@ -333,7 +331,6 @@ BEGIN
   RETURN v_user_id;
 END;
 $$;
-COMMENT ON FUNCTION identity_private.promote_to_admin(text) IS 'Database operator only: makes the first App Admin of a project. The login must be confirmed and usable, and its account standard. It raises when no account or more than one matches.';
 
 CREATE FUNCTION public.deactivate_user(p_user_id uuid)
 RETURNS jsonb
@@ -397,7 +394,6 @@ BEGIN
   RETURN jsonb_build_object('status', 'ok', 'user_id', p_user_id);
 END;
 $$;
-COMMENT ON FUNCTION public.deactivate_user(uuid) IS 'Pauses the app account and cancels its current Supabase sessions and outstanding codes. Reactivation requires a new session.';
 GRANT EXECUTE ON FUNCTION public.deactivate_user(uuid) TO authenticated;
 
 CREATE FUNCTION public.reactivate_user(p_user_id uuid)
@@ -478,5 +474,4 @@ BEGIN
   DELETE FROM auth.sessions WHERE user_id = v_subject;
 END;
 $$;
-COMMENT ON FUNCTION public.close_supabase_login_sessions(uuid, uuid) IS 'Revokes credentials after an administrator changes the address on the expected Supabase subject.';
 GRANT EXECUTE ON FUNCTION public.close_supabase_login_sessions(uuid, uuid) TO service_role;

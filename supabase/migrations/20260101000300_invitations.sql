@@ -15,7 +15,6 @@ CREATE TABLE public.organization_invitations (
   created_at      timestamptz NOT NULL DEFAULT now(),
   CHECK (accepted_at IS NULL OR revoked_at IS NULL)
 );
-COMMENT ON TABLE public.organization_invitations IS 'RLS: no client policy; clients use the functions below. Each send is a row, so the sending limits count rows, and sending again closes the earlier one. The code of the link is kept only as a hash. Declining sets revoked_at too, and the Audit Log tells one from the other.';
 
 CREATE UNIQUE INDEX organization_invitations_one_pending ON public.organization_invitations (organization_id, email)
   WHERE accepted_at IS NULL AND revoked_at IS NULL;
@@ -52,7 +51,6 @@ AS $$
         AND identity_private.usable_supabase_subject(inviter.user_id) IS NOT NULL
     );
 $$;
-COMMENT ON FUNCTION public.can_be_used(public.organization_invitations) IS 'Whether an invitation is open, not expired, and from someone who can still give that role.';
 
 CREATE FUNCTION public.my_open_invitation(p_code text)
 RETURNS public.organization_invitations
@@ -92,7 +90,6 @@ BEGIN
   RETURN v_invitation;
 END;
 $$;
-COMMENT ON FUNCTION public.my_open_invitation(text) IS 'The only place that decides whether the caller can use an invitation: it can be used, it went to their confirmed address, and they did not leave after it was sent. Leaving also closes it through close_invitations_of_former_member, which cannot see an address the person had before.';
 
 CREATE FUNCTION public.close_invitations_of_former_member()
 RETURNS trigger
@@ -111,7 +108,6 @@ BEGIN
   RETURN NULL;
 END;
 $$;
-COMMENT ON FUNCTION public.close_invitations_of_former_member() IS 'Without it, a person removed from an Organization could return with an earlier invitation.';
 
 CREATE TRIGGER close_invitations_of_former_member AFTER UPDATE OF deleted_at ON public.organization_members
   FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL) EXECUTE FUNCTION public.close_invitations_of_former_member();
@@ -208,7 +204,6 @@ EXCEPTION WHEN check_violation OR not_null_violation THEN
   RAISE EXCEPTION 'Invalid email or role' USING ERRCODE = '22023';
 END;
 $$;
-COMMENT ON FUNCTION public.invite_to_organization(uuid, text, text) IS 'Creates the invitation of an address, or replaces the pending one, and returns the code of its link, once. Called again it is a resend: the earlier link stops working. The caller may see the code without harm, because accepting needs a session whose confirmed address is the invited one. An address has a limit for each Organization below its limit for all of them, or one Organization could stop the others from inviting it.';
 GRANT EXECUTE ON FUNCTION public.invite_to_organization(uuid, text, text) TO authenticated;
 
 CREATE FUNCTION public.get_organization_invitations(p_org_id uuid)
@@ -340,7 +335,6 @@ BEGIN
   END;
 END;
 $$;
-COMMENT ON FUNCTION public.answer_my_invitation(text, boolean) IS 'Accepts or declines, and returns the public ID of the Organization joined. It locks the Organization and then the Profile, in the order of a deactivation, and checks both again: a deactivation at the same moment would not see the new Membership and could leave the Organization without an active owner. A current Member keeps their Org Role.';
 GRANT EXECUTE ON FUNCTION public.answer_my_invitation(text, boolean) TO authenticated;
 
 CREATE FUNCTION public.purge_organization_invitations()
@@ -357,5 +351,4 @@ BEGIN
   RETURN v_deleted;
 END;
 $$;
-COMMENT ON FUNCTION public.purge_organization_invitations() IS 'Each invitation keeps the address of someone who may have no account. The Audit Log keeps the evidence, without the address.';
 GRANT EXECUTE ON FUNCTION public.purge_organization_invitations() TO service_role;

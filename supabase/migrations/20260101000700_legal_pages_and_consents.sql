@@ -4,7 +4,6 @@ LANGUAGE sql IMMUTABLE SET search_path = ''
 AS $$
   SELECT pg_catalog.regexp_replace(p_html, '<[^<>]*>|&nbsp;|\s|\u00A0', '', 'g') <> '';
 $$;
-COMMENT ON FUNCTION public.has_visible_text(text) IS 'True when the HTML shows any text. hasVisibleText() in packages/validators applies the same rule before the call.';
 GRANT EXECUTE ON FUNCTION public.has_visible_text(text) TO service_role;
 
 CREATE TABLE public.legal_pages (
@@ -21,7 +20,6 @@ CREATE TABLE public.legal_pages (
   deleted_at   timestamptz,
   deleted_by   uuid        REFERENCES public.profiles(id) ON DELETE SET NULL
 );
-COMMENT ON COLUMN public.legal_pages.version IS 'Latest published version in legal_page_versions. NULL until the page is published for the first time. It stays after the page is unpublished.';
 
 ALTER TABLE public.legal_pages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.legal_pages FORCE ROW LEVEL SECURITY;
@@ -41,7 +39,6 @@ CREATE TABLE public.legal_page_versions (
   published_by uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
   UNIQUE (slug, version)
 );
-COMMENT ON TABLE public.legal_page_versions IS 'Every text of a legal page that was published, append-only. Every row of user_consents names one of these versions. Only the trigger on legal_pages writes here, and no browser role reads it: the public page shows the current text from legal_pages.';
 
 CREATE TRIGGER append_only_legal_page_versions BEFORE DELETE OR UPDATE ON public.legal_page_versions
   FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
@@ -91,7 +88,6 @@ BEGIN
   RETURN NULL;
 END;
 $$;
-COMMENT ON FUNCTION public.record_legal_page_version() IS 'Keeps a copy of a legal page each time it is published with a new title or text, and stores the number of that version on the page. It runs after the write, when the row is locked, so two publications at the same time get two numbers. Its own update names only the version column, so it does not fire the trigger again.';
 
 CREATE TRIGGER record_legal_pages_version AFTER INSERT OR UPDATE OF title, content_html, is_published, deleted_at ON public.legal_pages
   FOR EACH ROW WHEN (NEW.is_published AND NEW.deleted_at IS NULL) EXECUTE FUNCTION public.record_legal_page_version();
@@ -195,7 +191,6 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-COMMENT ON FUNCTION public.upsert_legal_page(text, text, text, boolean, timestamptz, uuid) IS 'Only the server action upsertLegalPageAction calls it, because it sanitizes the HTML first and passes the verified id of the admin. p_expected_updated_at is the date of the page that the admin loaded; without it the admin saw no page. A deleted page counts as no page, so it can be written again. Any difference raises 40001, and the lock on the slug makes two first saves wait for each other.';
 GRANT EXECUTE ON FUNCTION public.upsert_legal_page(text, text, text, boolean, timestamptz, uuid) TO service_role;
 
 CREATE TABLE public.user_consents (
@@ -244,7 +239,6 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END;
 $$;
-COMMENT ON FUNCTION public.record_consent(uuid, text, integer, inet, text) IS 'Records the consent of a user as evidence, once per user and version, and only for the version of the legal page that is published now; a publication in progress makes it wait. A repeated call keeps the first row. Only the web server calls it, because it knows the real IP address and which versions the person saw.';
 GRANT EXECUTE ON FUNCTION public.record_consent(uuid, text, integer, inet, text) TO service_role;
 
 CREATE FUNCTION public.check_user_consent(p_slug text, p_version integer)

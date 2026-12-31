@@ -14,7 +14,6 @@ CREATE TABLE public.app_invitations (
   created_at  timestamptz NOT NULL DEFAULT now(),
   CHECK (accepted_at IS NULL OR revoked_at IS NULL)
 );
-COMMENT ON TABLE public.app_invitations IS 'RLS: no client policy; clients use the functions below. Each send is a row, so the sending limits count rows. The code of the link is kept only as a hash. Declining sets revoked_at too, and the Audit Log tells one from the other.';
 
 CREATE UNIQUE INDEX app_invitations_one_pending ON public.app_invitations (email)
   WHERE accepted_at IS NULL AND revoked_at IS NULL;
@@ -41,7 +40,6 @@ AS $$
     AND public.is_active_admin(p_invitation.invited_by)
     AND identity_private.usable_supabase_subject(p_invitation.invited_by) IS NOT NULL
 $$;
-COMMENT ON FUNCTION public.can_app_invitation_be_used(public.app_invitations) IS 'Whether an invitation is open, not expired, and from someone who is still an active App Admin and can log in.';
 
 CREATE FUNCTION public.is_app_invitation(p_code text)
 RETURNS boolean
@@ -49,7 +47,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
   SELECT EXISTS (SELECT 1 FROM public.app_invitations WHERE code_hash = sha256(convert_to(p_code, 'UTF8')))
 $$;
-COMMENT ON FUNCTION public.is_app_invitation(text) IS 'Internal: tells the two kinds of invitation apart by the code of the link. Any other code is of an Organization, or of nothing.';
 
 CREATE FUNCTION public.my_open_app_invitation(p_code text)
 RETURNS public.app_invitations
@@ -77,7 +74,6 @@ BEGIN
   RETURN v_invitation;
 END;
 $$;
-COMMENT ON FUNCTION public.my_open_app_invitation(text) IS 'The only place that decides whether the caller can use an invitation to the app: it can be used and it went to their confirmed address. answer_my_app_invitation() also refuses after a change of role.';
 
 CREATE FUNCTION public.has_account(p_email text)
 RETURNS boolean
@@ -94,7 +90,6 @@ AS $$
       AND (u.id IS NULL OR u.email_confirmed_at IS NOT NULL)
   )
 $$;
-COMMENT ON FUNCTION public.has_account(text) IS 'Internal: never grant it to a client, because it tells whether an address has an account. A sign-up that nobody confirmed does not count: a stranger could start one to stop an invitation.';
 
 CREATE FUNCTION public.lock_app_invitations_as_admin()
 RETURNS uuid
@@ -117,7 +112,6 @@ BEGIN
   RETURN v_caller_id;
 END;
 $$;
-COMMENT ON FUNCTION public.lock_app_invitations_as_admin() IS 'Every send of an invitation to the app starts here, in a statement of its own, and waits for the one before it: the limits count rows, and two sends at once would each miss the row of the other. Returns the App Admin, checked after the wait.';
 
 CREATE FUNCTION public.assert_app_invitation_limits(p_email text)
 RETURNS void
@@ -156,7 +150,6 @@ BEGIN
   END IF;
 END;
 $$;
-COMMENT ON FUNCTION public.assert_app_invitation_limits(text) IS 'Refuses with INV08 when the whole app reached its limit and with INV09 when the address did. The detail is the number of seconds until the next send passes every limit. Call it after lock_app_invitations_as_admin().';
 
 CREATE FUNCTION public.invite_to_app(p_email text, p_app_role text, p_send_again boolean DEFAULT false)
 RETURNS json
@@ -208,7 +201,6 @@ EXCEPTION WHEN check_violation OR not_null_violation THEN
   RAISE EXCEPTION 'Invalid email or role' USING ERRCODE = '22023';
 END;
 $$;
-COMMENT ON FUNCTION public.invite_to_app(text, text, boolean) IS 'Creates the invitation of an address without an account and returns the code of its link, once. It never replaces an invitation that still works, unless p_send_again asks for it; that one needs a pending invitation, whether it still works or not. It waits for an answer or a withdrawal in progress before it looks, so it never follows an invitation that was already closed, and checks the App Admin again after that wait. The caller may see the code without harm, because accepting needs a session whose confirmed address is the invited one.';
 GRANT EXECUTE ON FUNCTION public.invite_to_app(text, text, boolean) TO authenticated;
 
 CREATE FUNCTION public.answer_my_app_invitation(p_code text, p_accept boolean)
@@ -252,7 +244,6 @@ BEGIN
   END IF;
 END;
 $$;
-COMMENT ON FUNCTION public.answer_my_app_invitation(text, boolean) IS 'Internal: answer_my_invitation() calls it. It locks the Profile of the caller and then the invitation, in the order of change_app_role(), and checks both again. It refuses a person whose App Role changed after the invitation was sent: that change withdrew the invitations of their address, but they can get another address later. It locks no other Profile: a demotion locks every App Admin in id order, so locking the inviter after the caller could deadlock. The role only goes up, from standard; an App Admin who accepts keeps theirs.';
 
 -- replaces get_my_invitation from 20260101000300_invitations.sql
 CREATE OR REPLACE FUNCTION public.get_my_invitation(p_code text)
@@ -280,7 +271,6 @@ BEGIN
   );
 END;
 $$;
-COMMENT ON FUNCTION public.get_my_invitation(text) IS 'Finds the code in both kinds of invitation. The role says which kind it is: app_role for the app, org_role for an Organization.';
 
 -- replaces answer_my_invitation from 20260101000300_invitations.sql
 CREATE OR REPLACE FUNCTION public.answer_my_invitation(p_code text, p_accept boolean)
@@ -335,7 +325,6 @@ BEGIN
   END;
 END;
 $$;
-COMMENT ON FUNCTION public.answer_my_invitation(text, boolean) IS 'Accepts or declines either kind of invitation. For an Organization it returns the public ID of the one joined; for the app, nothing. For an Organization it locks it and then the Profile, in the order of a deactivation, and checks both again: a deactivation at the same moment would not see the new Membership and could leave the Organization without an active owner. A current Member keeps their Org Role.';
 
 CREATE FUNCTION public.who_hears_about_app_invitations(p_changed public.app_invitations[])
 RETURNS TABLE(person_id uuid, is_public boolean)
@@ -350,7 +339,6 @@ AS $$
   FROM changed
   JOIN public.profiles invited ON invited.email = changed.email AND invited.is_active AND invited.deleted_at IS NULL;
 $$;
-COMMENT ON FUNCTION public.who_hears_about_app_invitations(public.app_invitations[]) IS 'App Admins and the invited person. An invitation that was already answered or withdrawn reaches nobody.';
 
 CREATE TRIGGER announce_insert AFTER INSERT ON public.app_invitations
   REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
@@ -398,4 +386,3 @@ AS $$
   ) recipient
   JOIN public.profiles person ON person.id = recipient.id AND person.is_active AND person.deleted_at IS NULL;
 $$;
-COMMENT ON FUNCTION public.who_hears_about_profiles(public.profiles[]) IS 'The person, even when deactivated, their colleagues, App Admins, and the people whose open invitation depends on them as its sender or as an Owner.';
