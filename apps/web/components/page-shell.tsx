@@ -17,7 +17,7 @@ export function PageShell({ title, description, children }: PageShellProps) {
   return (
     <div className={cn("flex min-w-0 flex-1 flex-col gap-6", PAGE_CONTAINER)}>
       <div>
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {description ? (
           <p className="text-muted-foreground mt-1">{description}</p>
         ) : (
