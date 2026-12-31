@@ -6,6 +6,7 @@ import { LastEdit } from "@/components/admin/emails/last-edit";
 import { NotInUseBadge } from "@/components/admin/emails/not-in-use-badge";
 import { SendSwitch } from "@/components/admin/emails/send-switch";
 import { LocalDateTime } from "@/components/viewer-time";
+import { ListDetails } from "@/components/data-table/list-details";
 import { type EmailInUse, emailTemplate, subjectAsSent } from "@/lib/emails/email-templates";
 import { env } from "@/lib/env";
 
@@ -26,6 +27,13 @@ export const EMAIL_COLUMNS: ColumnDef<ListedEmail>[] = [
         </EmailLink>
         {original.hasError && <NotInUseBadge />}
         <span className="text-muted-foreground text-xs">{emailTemplate(original.key).trigger}</span>
+        {original.lastEdit && (
+          <ListDetails>
+            <span>
+              <LastEdit lastEdit={original.lastEdit} />
+            </span>
+          </ListDetails>
+        )}
       </div>
     ),
   },
@@ -50,8 +58,8 @@ export const EMAIL_COLUMNS: ColumnDef<ListedEmail>[] = [
   {
     id: "last-edited",
     header: "Last edited",
+    accessorFn: ({ lastEdit }) => lastEdit?.at,
     meta: { showsFrom: "wide-table" },
-    enableSorting: false,
     cell: ({ row: { original } }) => <EditedBy lastEdit={original.lastEdit} />,
   },
   {

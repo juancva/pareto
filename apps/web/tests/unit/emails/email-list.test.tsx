@@ -170,6 +170,28 @@ describe("the list of emails", () => {
     );
   });
 
+  it("sorts by the last edit, and keeps the emails nobody edited at the end", async () => {
+    emails.data = [
+      savedEmail(),
+      savedEmail({
+        template_key: "welcome",
+        name: "Welcome",
+        published_at: "2026-12-31T10:00:00Z",
+      }),
+    ];
+    openList();
+    const sort = await screen.findByRole("button", { name: "Last edited" });
+    fireEvent.click(sort);
+    await waitFor(() => expect(listedNames().slice(0, 2)).toEqual(["Forgotten key", "Welcome"]));
+    expect(screen.getByRole("columnheader", { name: "Last edited" })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
+    fireEvent.click(sort);
+    await waitFor(() => expect(listedNames().slice(0, 2)).toEqual(["Welcome", "Forgotten key"]));
+    expect(listedNames()).toHaveLength(CATALOG_NAMES.length);
+  });
+
   it("says that nothing matches, and clears the search and the category", async () => {
     openList(`${EVERY_EMAIL}&category=Security+notices`);
     await screen.findByRole("link", { name: "Password changed" });
