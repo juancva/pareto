@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { deleteTestColleagues, deleteTestUser } from "@/tests/utils/delete-test-user";
 import { ownOrganizationId } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
@@ -25,6 +25,31 @@ describe.skipIf(!RUN)("the text of a search (integration)", () => {
 
   afterAll(async () => {
     await deleteTestUser(service, admin.id);
+  });
+
+  it("puts the User with the exact address first, whatever the order of the list", async () => {
+    const longer = await Promise.all(
+      ["a", "b", "z"].map((start) =>
+        createSignedInPerson(service, "longer-address", `${start}.${admin.email}`),
+      ),
+    );
+    try {
+      for (const p_sort_dir of ["asc", "desc"]) {
+        const { data, error } = await admin.client.rpc("get_admin_users", {
+          p_page_size: 1,
+          p_search: ` ${admin.email.toUpperCase()} `,
+          p_sort_by: "email",
+          p_sort_dir,
+        });
+        expect(error).toBeNull();
+        expect(data).toMatchObject({ total: 4, data: [{ email: admin.email }] });
+      }
+    } finally {
+      await deleteTestColleagues(
+        service,
+        longer.map(({ id }) => id),
+      );
+    }
   });
 
   const search = {

@@ -4,7 +4,6 @@ export function getOffsetPaginationItems(
   siblingCount = 1,
 ): Array<number | "ellipsis"> {
   if (pageCount < 1) return [];
-  if (pageCount === 1) return [0];
 
   const indices = new Set<number>();
   indices.add(0);

@@ -5,6 +5,6 @@ export const STORAGE_BUCKETS = {
   FILES: "files",
 } as const;
 
-export function getPublicStorageUrl(client: DbClient, bucket: string, path: string): string {
-  return client.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+export function getAvatarUrl(client: DbClient, path: string): string {
+  return client.storage.from(STORAGE_BUCKETS.AVATARS).getPublicUrl(path).data.publicUrl;
 }

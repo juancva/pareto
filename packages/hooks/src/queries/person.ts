@@ -1,6 +1,6 @@
 import { z } from "zod/v4";
 import type { DbClient } from "@repo/db/types";
-import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
+import { getAvatarUrl } from "@repo/db/storage";
 
 export const personSchema = z.object({
   id: z.string(),
@@ -12,7 +12,7 @@ export const personSchema = z.object({
 });
 
 export function avatarUrlOf(path: string | null, client: DbClient): string | null {
-  return path ? getPublicStorageUrl(client, STORAGE_BUCKETS.AVATARS, path) : null;
+  return path ? getAvatarUrl(client, path) : null;
 }
 
 export function toPerson(raw: z.infer<typeof personSchema>, client: DbClient) {

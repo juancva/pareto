@@ -16,7 +16,9 @@ Dependencies point inward: the app uses the packages, never the reverse.
 - Never add `next`, `next-themes`, `react-dom`, `nuqs`, a Radix package or PostHog to the code of a package: they tie it to one app. Move that code to `apps/web` or receive the dependency as an argument. The one exception is `packages/hooks/src/live/live-updates.ts`, which takes `useRouter` from `next/navigation` to refresh the server parts of a page.
 - The app reads its environment variables and passes the values. The exceptions read only public ones: `packages/db/src/client.ts` and `packages/hooks/src/live/server-page.ts`.
 - Use `window`, `document` or browser storage only behind `typeof window !== "undefined"`, because a package also runs on the server. No check catches this.
-- `pnpm depcruise:check` rejects a cycle, a package that imports an app, and an import into the `src/` folders of another package. Use the entries in its `exports`.
+- A package shows only the files in its `exports`; the rest of `src/` is private, so it can change without a search for callers. Add a small entry for a separate use, as `@repo/db/errors`, instead of growing one `index.ts` that exports everything. Copy the shape of `packages/storage`.
+- Tests of a package live in `__tests__/` and import its entries, so a change inside the package does not break them. Nothing else imports `__tests__/`.
+- `pnpm depcruise:check` rejects a break of those two rules, a cycle, and a package that imports an app. It does not read `supabase/functions/` or `scripts/`.
 
 ## Environment variables
 

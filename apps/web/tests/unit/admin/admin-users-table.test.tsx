@@ -9,7 +9,7 @@ const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
-    rpc,
+    rpc: withOnePendingInvitation(rpc),
     channel: () => {
       const channel = { on: () => channel, subscribe: () => channel };
       return channel;
@@ -33,10 +33,10 @@ vi.mock("@/components/admin/reset-password-dialog", () => ({ ResetPasswordDialog
 vi.mock("@/components/admin/user-status-dialog", () => ({ UserStatusDialog: () => null }));
 
 import { adminUsersSearchParams } from "@/app/(app)/admin/users/search-params";
-import { AdminUsersTable } from "@/components/admin/admin-users-table";
+import { ManagedUsers } from "@/components/admin/managed-users";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ERROR_TEXT } from "@repo/db/errors";
-import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
+import { RAW_ADMIN_USER, rawUsersPage, withOnePendingInvitation } from "../../utils/raw-admin-user";
 
 window.scrollTo = vi.fn();
 Element.prototype.scrollIntoView = vi.fn();
@@ -69,7 +69,7 @@ function open(searchParams = "", beside: ReactNode = null) {
     <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate} hasMemory>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <AdminUsersTable currentUserId="me" />
+          <ManagedUsers currentUserId="me" />
           {beside}
         </TooltipProvider>
       </QueryClientProvider>
@@ -143,6 +143,18 @@ describe("AdminUsersTable", () => {
     expect(await screen.findByText("Showing 11 to 20 of 42 results")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name }));
     await expectLastRequest({ p_page, p_page_size: 10 });
+  });
+
+  it("asks the server for the chosen role and status, from the first page", async () => {
+    open("?page=2");
+    await screen.findByText("Zoe Nolan");
+    const choose = (filter: string, option: string) => {
+      fireEvent.keyDown(screen.getByRole("combobox", { name: filter }), { key: "Enter" });
+      fireEvent.keyDown(screen.getByRole("option", { name: option }), { key: "Enter" });
+    };
+    choose("Filter by role", "Admin");
+    choose("Filter by status", "Deactivated");
+    await expectLastRequest({ p_role: "admin", p_status: "deactivated", p_page: 1 });
   });
 
   it("reads a damaged sort as the default one, in the request and in the header", async () => {

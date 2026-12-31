@@ -299,7 +299,8 @@ describe("LegalPageEditor", () => {
   });
 
   it("does not go back to the older text while the saved page is still on its way", async () => {
-    upsert.mockResolvedValue(savedAt("2026-05-02T02:00:00Z"));
+    const saved = { contentHtml: "<p>mine</p>", updatedAt: "2026-05-02T02:00:00Z" };
+    upsert.mockResolvedValue(actionOk(saved));
     const { rerender } = render(<LegalPageEditor {...baseProps} />);
     const text = () => screen.getByTestId<HTMLTextAreaElement>("rich-text");
     fireEvent.change(text(), { target: { value: "<p>mine</p>" } });
@@ -307,6 +308,14 @@ describe("LegalPageEditor", () => {
     await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
     rerender(<LegalPageEditor {...baseProps} />);
     expect(text().value).toBe("<p>mine</p>");
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
+    expect(upsert).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        contentHtml: saved.contentHtml,
+        expectedUpdatedAt: saved.updatedAt,
+      }),
+    );
   });
 
   describe("when the pages cannot be read again after the save", () => {

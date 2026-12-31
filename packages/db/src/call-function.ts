@@ -8,7 +8,9 @@ async function answeredFailure(error: unknown): Promise<unknown> {
   if (!(error instanceof Error && "context" in error)) return error;
   if (!(error.context instanceof Response)) return error;
   const refusal = refusalSchema.safeParse(await error.context.json().catch(() => null));
-  return refusal.success ? refusal.data.error : error;
+  if (!refusal.success) return error;
+  const retryAfter = Number(error.context.headers.get("Retry-After"));
+  return { ...refusal.data.error, retryAfter };
 }
 
 export async function callFunction(

@@ -100,6 +100,16 @@ describe("reportFailure", () => {
     },
   );
 
+  it("reports INV08, which means a loop or a stolen session, and not INV09", () => {
+    reportFailure("admin.invite", { code: "INV09", message: "x" });
+    expect(mockReportError).not.toHaveBeenCalled();
+    reportFailure("admin.invite", { code: "INV08", message: "x" });
+    expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ code: "too_many_app_invitations" }),
+    );
+  });
+
   it("names the reason of the provider when the person is not told about it", () => {
     reportHiddenFailure("magic-link", { code: "user_banned", message: "User is banned" });
 

@@ -12,7 +12,7 @@ import { useSearchText } from "@/lib/hooks/use-search-text";
 
 export function useUsersTableState() {
   const [filters, setFilters] = useQueryStates(adminUsersSearchParams, { history: "replace" });
-  const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
+  const { search, searchBoxKey, changeSearch, showSearch, clearSearch } = useSearchText();
 
   const handlePaginationChange = useCallback(
     (pagination: PaginationState) => {
@@ -48,8 +48,11 @@ export function useUsersTableState() {
     [setFilters],
   );
 
+  const clearChoices = () => void setFilters({ role: null, status: null, page: null });
+
   return {
     filters,
+    search,
     params: toAdminUsersParams(filters, search),
     hasActiveFilters: Boolean(search || filters.role || filters.status),
     searchBoxKey,
@@ -61,7 +64,11 @@ export function useUsersTableState() {
       void setFilters({ ...next, page: null }),
     clearFilters: () => {
       clearSearch();
-      void setFilters({ role: null, status: null, page: null });
+      clearChoices();
+    },
+    showOnly: (text: string) => {
+      showSearch(text);
+      clearChoices();
     },
     sorting,
     handlePaginationChange,

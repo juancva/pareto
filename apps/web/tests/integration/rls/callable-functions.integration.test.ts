@@ -42,12 +42,14 @@ interface Fixture {
 interface Row {
   allowed: Persona[];
   refusedWith?: string[];
+  stopsAt?: string;
   args?: (fixture: Fixture, callerId: string) => Record<string, unknown>;
 }
 
 const FUNCTIONS: Record<string, Row> = {
   admin_update_user_profile: {
     allowed: ADMIN,
+    stopsAt: "P0002",
     args: () => ({ p_user_id: UNKNOWN_ID, p_expected_updated_at: LONG_AGO }),
   },
   check_user_consent: {
@@ -56,9 +58,11 @@ const FUNCTIONS: Record<string, Row> = {
   },
   confirm_user_file: {
     allowed: ACTIVE,
+    stopsAt: "P0002",
     args: () => ({ p_file_id: UNKNOWN_ID }),
   },
   deactivate_user: { allowed: ADMIN, args: ({ ids }) => ({ p_user_id: ids.deactivated }) },
+  export_admin_users: { allowed: ADMIN },
   find_my_organization: { allowed: SIGNED_IN, args: () => ({ p_public_id: "unknown" }) },
   get_admin_audit_logs: { allowed: ADMIN },
   get_admin_users: { allowed: ADMIN },
@@ -74,6 +78,7 @@ const FUNCTIONS: Record<string, Row> = {
     args: () => ({ p_template_key: SAVED_EMAIL, p_version: 1 }),
   },
   get_email_templates: { allowed: ADMIN, refusedWith: [NO_PERMISSION] },
+  get_app_invitations: { allowed: ADMIN },
   get_app_settings: { allowed: SIGNED_IN },
   get_legal_page: { allowed: EVERYONE, args: () => ({ p_slug: "terms" }) },
   get_my_actor_id: { allowed: SIGNED_IN },
@@ -84,17 +89,28 @@ const FUNCTIONS: Record<string, Row> = {
     args: ({ orgId }) => ({ p_org_id: orgId }),
   },
   get_public_app_settings: { allowed: EVERYONE },
+  invite_to_app: {
+    allowed: ADMIN,
+    stopsAt: "22023",
+    args: () => ({ p_email: "x", p_app_role: "standard" }),
+  },
   invite_to_organization: {
     allowed: ORG_OWNER,
+    stopsAt: "22023",
     args: ({ orgId }) => ({ p_org_id: orgId, p_email: "x", p_org_role: "member" }),
   },
   get_organization_invitations: { allowed: ORG_OWNER, args: ({ orgId }) => ({ p_org_id: orgId }) },
   revoke_organization_invitation: {
     allowed: ORG_OWNER,
+    stopsAt: "P0002",
     args: ({ orgId }) => ({ p_org_id: orgId, p_invitation_id: UNKNOWN_ID }),
   },
-  get_my_invitation: { allowed: ACTIVE, args: () => ({ p_code: "unknown" }) },
-  answer_my_invitation: { allowed: ACTIVE, args: () => ({ p_code: "unknown", p_accept: true }) },
+  get_my_invitation: { allowed: ACTIVE, stopsAt: "INV01", args: () => ({ p_code: "unknown" }) },
+  answer_my_invitation: {
+    allowed: ACTIVE,
+    stopsAt: "INV01",
+    args: () => ({ p_code: "unknown", p_accept: true }),
+  },
   is_admin: { allowed: SIGNED_IN },
   is_org_admin: { allowed: SIGNED_IN, args: ({ orgId }) => ({ p_org_id: orgId }) },
   my_memberships: { allowed: SIGNED_IN },
@@ -102,9 +118,14 @@ const FUNCTIONS: Record<string, Row> = {
   reactivate_user: { allowed: ADMIN, args: ({ ids }) => ({ p_user_id: ids.member }) },
   remove_organization_member: {
     allowed: ORG_OWNER,
+    stopsAt: "P0002",
     args: ({ orgId }) => ({ p_org_id: orgId, p_user_id: UNKNOWN_ID }),
   },
-  soft_delete_user_file: { allowed: ACTIVE, args: () => ({ p_file_id: UNKNOWN_ID }) },
+  soft_delete_user_file: {
+    allowed: ACTIVE,
+    stopsAt: "P0002",
+    args: () => ({ p_file_id: UNKNOWN_ID }),
+  },
   touch_user_activity: { allowed: SIGNED_IN },
   update_member_role: {
     allowed: ORG_OWNER,
@@ -115,13 +136,19 @@ const FUNCTIONS: Record<string, Row> = {
       p_expected_role: "member",
     }),
   },
-  update_my_profile: { allowed: ACTIVE, args: () => ({ p_expected_updated_at: LONG_AGO }) },
+  update_my_profile: {
+    allowed: ACTIVE,
+    stopsAt: "40001",
+    args: () => ({ p_expected_updated_at: LONG_AGO }),
+  },
   update_organization_name: {
     allowed: ORG_OWNER,
+    stopsAt: "22023",
     args: ({ orgId }) => ({ p_org_id: orgId, p_name: "x", p_expected_updated_at: LONG_AGO }),
   },
   update_user_app_role: {
     allowed: ADMIN,
+    stopsAt: "22023",
     args: ({ ids }) => ({
       p_user_id: ids.member,
       p_new_role: "unknown",
@@ -130,7 +157,13 @@ const FUNCTIONS: Record<string, Row> = {
   },
   update_app_setting: {
     allowed: ADMIN,
+    stopsAt: "P0002",
     args: () => ({ p_key: "unknown", p_value: "x", p_expected_updated_at: LONG_AGO }),
+  },
+  withdraw_app_invitation: {
+    allowed: ADMIN,
+    stopsAt: "INV10",
+    args: () => ({ p_invitation_id: UNKNOWN_ID }),
   },
 };
 
@@ -202,13 +235,30 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     expect(alsoForTheServer).toEqual(["get_my_actor_id", "get_public_app_settings"]);
   });
 
-  for (const [name, { allowed, refusedWith = REFUSALS }] of Object.entries(FUNCTIONS)) {
+  it("lets no session and no server call the function that changes an App Role", async () => {
+    const callers = runSqlLocally(`
+      select role from unnest(array['anon', 'authenticated', 'service_role']) role
+      where has_function_privilege(role, 'identity_private.change_app_role(uuid, uuid, text, uuid)', 'execute')
+    `);
+    expect(callers).toBe("");
+
+    for (const client of [...Object.values(clients), service]) {
+      const { error } = await client.schema("identity_private").rpc("change_app_role", {
+        p_actor_id: fixture.ids.admin,
+        p_user_id: fixture.ids.member,
+        p_new_role: "admin",
+      });
+      expect(error?.code).toBe("PGRST106");
+    }
+  });
+
+  for (const [name, { allowed, refusedWith = REFUSALS, stopsAt }] of Object.entries(FUNCTIONS)) {
     for (const persona of PERSONAS) {
       const mayUse = allowed.includes(persona);
 
       it(`${name}: ${persona} is ${mayUse ? "allowed" : "refused"}`, async () => {
         const { data, code } = await answerTo(name, persona);
-        if (mayUse) return expect(REFUSALS).not.toContain(code);
+        if (mayUse) return expect(code).toBe(stopsAt);
         expect(data).toBeNull();
         expect(refusedWith).toContain(code);
       });

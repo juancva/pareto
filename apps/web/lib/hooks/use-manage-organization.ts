@@ -119,14 +119,13 @@ export const useSendInvitation = (
     onDone,
   });
 
-export const useWithdrawInvitation = (organizationId: string, onDone: OnDone<string>) =>
+export const useWithdrawInvitation = (organizationId: string) =>
   useOrganizationChange("withdraw-invitation", {
-    mutationFn: (invitationId) =>
+    mutationFn: (invitationId: string) =>
       succeed(
         createClient().rpc("revoke_organization_invitation", {
           p_org_id: organizationId,
           p_invitation_id: invitationId,
         }),
       ),
-    onDone,
   });

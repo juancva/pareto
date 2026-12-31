@@ -6,6 +6,7 @@ export const READS = {
   get_admin_audit_logs: { tables: ["audit_logs", "profiles"], refetchMs: 300000 },
   get_admin_users: { tables: ["profiles"], refetchMs: 60000 },
   get_all_legal_pages: { tables: ["legal_pages", "profiles"], refetchMs: 300000 },
+  get_app_invitations: { tables: ["app_invitations", "profiles"], refetchMs: 300000 },
   get_app_settings: { tables: ["app_settings", "profiles"], refetchMs: 300000 },
   get_email_template_history: {
     tables: ["email_template_versions", "profiles"],
@@ -18,7 +19,13 @@ export const READS = {
   get_email_templates: { tables: ["email_template_versions", "profiles"], refetchMs: 300000 },
   get_legal_page: { tables: ["legal_pages"], refetchMs: 300000 },
   get_my_invitation: {
-    tables: ["organization_invitations", "organization_members", "organizations", "profiles"],
+    tables: [
+      "app_invitations",
+      "organization_invitations",
+      "organization_members",
+      "organizations",
+      "profiles",
+    ],
     refetchMs: 300000,
   },
   get_my_organizations: {
@@ -50,6 +57,8 @@ export const WRITES = [
   "answer_my_invitation",
   "confirm_user_file",
   "deactivate_user",
+  "export_admin_users",
+  "invite_to_app",
   "invite_to_organization",
   "open_my_organization",
   "reactivate_user",
@@ -62,6 +71,7 @@ export const WRITES = [
   "update_my_profile",
   "update_organization_name",
   "update_user_app_role",
+  "withdraw_app_invitation",
 ] as const;
 export type WriteName = (typeof WRITES)[number];
 export const NAMES_WITHOUT_TABLES = [] as const;

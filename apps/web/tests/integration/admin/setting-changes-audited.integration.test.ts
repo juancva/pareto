@@ -130,6 +130,23 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
     }
   });
 
+  it("turns an email off while its setting says so", async () => {
+    const key = `${SETTING_KEY}_switch`;
+    const isOn = async () => (await service.rpc("get_notification_flag", { p_key: key })).data;
+    const setting = { key, value: true, value_type: "boolean" };
+    expect((await service.from("app_settings").insert(setting)).error).toBeNull();
+    try {
+      expect(await isOn()).toBe(true);
+      const p_expected_updated_at = await versionOf(key);
+      const saved = await saveSetting(admin, { p_key: key, p_value: false, p_expected_updated_at });
+      expect(saved.error).toBeNull();
+      expect(await isOn()).toBe(false);
+    } finally {
+      await service.from("app_settings").delete().eq("key", key);
+    }
+    expect(await isOn()).toBe(true);
+  });
+
   it("creates no setting that a migration did not create", async () => {
     const { error } = await saveSetting(admin, { p_key: `new_${SETTING_KEY}` });
     expect(error?.code).toBe("P0002");

@@ -211,6 +211,19 @@ exec "${realGit}" "$@"`,
     expect(readFileSync(join(worktree, FUNCTIONS_ENV), "utf8")).toContain(chosen);
   });
 
+  it("creates a hook secret that Supabase Auth can decode, whatever the random bytes are", () => {
+    stub(
+      "openssl",
+      `node -e 'console.log(Buffer.alloc(Number(process.argv[1]), 255).toString("base64"))' "$3"`,
+    );
+    devStart(main);
+    const secret = /^SEND_EMAIL_HOOK_SECRET="?v1,whsec_([^"\n]*)/m.exec(
+      readFileSync(join(main, FUNCTIONS_ENV), "utf8"),
+    )?.[1];
+    expect(secret).toBe(Buffer.from(secret ?? "", "base64").toString("base64"));
+    expect(Buffer.from(secret ?? "", "base64").length).toBeGreaterThanOrEqual(24);
+  });
+
   it("lets its own database call Edge Functions, and gives the key only through the input", () => {
     const [args, input] = [join(sandbox, "docker-args"), join(sandbox, "docker-input")];
     stub(

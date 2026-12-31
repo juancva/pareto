@@ -1,3 +1,5 @@
+import { INVITATION_ROUTE } from "@/lib/routes";
+
 export const RELOGIN_AUTH_ROUTES = [
   "/login",
   "/sign-up",
@@ -11,6 +13,7 @@ export const TERMINAL_AUTH_ROUTES = ["/update-password", "/error", "/logout"] as
 export const PUBLIC_AUTH_ROUTES: readonly string[] = [
   ...RELOGIN_AUTH_ROUTES,
   ...TERMINAL_AUTH_ROUTES,
+  INVITATION_ROUTE,
 ];
 
 export const PUBLIC_ROUTES: readonly string[] = ["/", "/legal"];

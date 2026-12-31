@@ -25,9 +25,7 @@ export async function redeemConfirmLink(
   }
 
   if (type === "recovery") {
-    const page = next ?? "/update-password";
-    const sep = page.includes("?") ? "&" : "?";
-    return { destination: `${page}${sep}recovery=${data.user?.id ?? ""}` };
+    return { destination: `/update-password?recovery=${data.user?.id ?? ""}` };
   }
   if (type === "email_change") {
     if (!data.session) return { otherAddressPending: true };

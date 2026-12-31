@@ -3,12 +3,15 @@
 import { useState } from "react";
 
 export function useSearchText() {
-  const [{ text, clears }, setSearch] = useState({ text: "", clears: 0 });
+  const [{ text, changesFromOutside }, setSearch] = useState({ text: "", changesFromOutside: 0 });
 
   return {
     search: text,
-    searchBoxKey: clears,
+    searchBoxKey: changesFromOutside,
     changeSearch: (next: string) => setSearch((current) => ({ ...current, text: next })),
-    clearSearch: () => setSearch((current) => ({ text: "", clears: current.clears + 1 })),
+    showSearch: (next: string) =>
+      setSearch((current) => ({ text: next, changesFromOutside: current.changesFromOutside + 1 })),
+    clearSearch: () =>
+      setSearch((current) => ({ text: "", changesFromOutside: current.changesFromOutside + 1 })),
   };
 }

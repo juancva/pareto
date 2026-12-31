@@ -129,6 +129,10 @@ export async function clickButton(name: string, opts?: RunOptions): Promise<void
   await run(["find", "role", "button", "click", "--name", name, "--exact"], opts);
 }
 
+export async function clickOption(name: string, opts?: RunOptions): Promise<void> {
+  await run(["find", "role", "option", "click", "--name", name, "--exact"], opts);
+}
+
 export async function check(selector: string, opts?: RunOptions): Promise<void> {
   await run(["check", selector], opts);
 }
@@ -138,7 +142,19 @@ export async function waitForSelector(
   timeoutMs = 20_000,
   opts?: RunOptions,
 ): Promise<void> {
-  await run(["wait", selector], { ...opts, timeoutMs });
+  try {
+    await run(["wait", selector], { ...opts, timeoutMs });
+  } catch (cause) {
+    throw new Error(`The page never had ${selector}. ${await whatThePageShows(opts)}`, { cause });
+  }
+}
+
+async function whatThePageShows(opts?: RunOptions): Promise<string> {
+  const page = await evalJs(
+    `${LOCATION} + "\\n" + document.body.innerText.slice(0, 500)`,
+    opts,
+  ).catch(() => "nothing that the browser can read");
+  return `It shows: ${withoutQueries(page)}`;
 }
 
 async function waitUntilContains(
@@ -152,9 +168,8 @@ async function waitUntilContains(
     if (value.includes(substring)) return value;
     await new Promise((resolve) => setTimeout(resolve, 400));
   }
-  const page = await evalJs(`${LOCATION} + "\\n" + document.body.innerText.slice(0, 500)`);
   throw new Error(
-    `The page never had "${substring}" in ${timeoutMs}ms. It shows: ${withoutQueries(page)}`,
+    `The page never had "${substring}" in ${timeoutMs}ms. ${await whatThePageShows()}`,
   );
 }
 

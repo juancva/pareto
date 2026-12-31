@@ -62,6 +62,7 @@ describe.skipIf(!RUN)("the tries and the number of sign-up codes (integration)",
     expect(await tryCode(wrong(code))).toEqual(refused("wrong_code"));
     expect(await tryCode(wrong(code))).toEqual(refused("wrong_code"));
 
+    expect(await tryCode(code, `other-${email}`)).toEqual(refused("wrong_code"));
     expect(await tryCode(code, email.toUpperCase())).toEqual({ status: "ok", token_hash: token });
     const owner = visitorClient();
     const proved = await owner.auth.verifyOtp({ type: "signup", token_hash: token });

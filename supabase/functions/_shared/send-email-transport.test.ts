@@ -99,16 +99,24 @@ Deno.test("the logs never show who received the email", async () => {
 async function recipientsReached(env: Record<string, string>) {
   setEmailEnv({ RESEND_API_KEY: "test-resend-key", ...env });
   let reached: unknown[] = [];
+  let recordedFor: unknown[] = [];
   let errorCode: string | undefined;
   const logged = await captureConsole(() =>
-    withStubbedFetch({ "/emails": sent, [LOG_EMAIL_PATH]: recorded }, async (requests) => {
-      errorCode = (await sendViaTransport(message)).error?.code;
-      reached = requests
-        .filter(({ path }) => path === "/emails")
-        .flatMap(({ body }) => JSON.parse(body).to);
-    }),
+    withStubbedFetch(
+      { "/emails": sent, [LOG_EMAIL_PATH]: recorded },
+      async (requests, backgroundWork) => {
+        errorCode = (await sendViaTransport(message)).error?.code;
+        await backgroundWork();
+        recordedFor = requests
+          .filter(({ path }) => path === LOG_EMAIL_PATH)
+          .map(({ body }) => JSON.parse(body).p_to_email);
+        reached = requests
+          .filter(({ path }) => path === "/emails")
+          .flatMap(({ body }) => JSON.parse(body).to);
+      },
+    ),
   );
-  return { reached, errorCode, logged };
+  return { reached, recordedFor, errorCode, logged };
 }
 
 Deno.test("production writes to the real recipient, even with a leftover redirect", async () => {
@@ -120,11 +128,12 @@ Deno.test("production writes to the real recipient, even with a leftover redirec
 
 for (const ENV of ["", "staging"]) {
   Deno.test(`ENV="${ENV}" writes only to the redirect address`, async () => {
-    const { reached, logged } = await recipientsReached({
+    const { reached, recordedFor, logged } = await recipientsReached({
       ENV,
       EMAIL_REDIRECT_TO: "team@example.test",
     });
     assertEquals(reached, ["team@example.test"]);
+    assertEquals(recordedFor, ["team@example.test"]);
     const warning = logged.split("\n").find((line) => line.includes("redirected"));
     assertEquals(JSON.parse(warning ?? "{}").level, "warn");
     assertEquals(/example|REDACTED/.test(warning ?? ""), false);

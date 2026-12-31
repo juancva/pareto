@@ -33,6 +33,9 @@ export function openOrganization(pathname: string): OpenOrganization | null {
 
 export const INVITATION_ROUTE = "/invitation";
 
+export const invitationPath = (code: string) =>
+  `${INVITATION_ROUTE}?token=${encodeURIComponent(code)}`;
+
 export const AUTH_ROUTES = {
   logout: "/logout",
 } as const;

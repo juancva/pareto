@@ -26,6 +26,7 @@ Erasing does not remove all personal data. The database keeps:
 | `email_logs`: the address and the subject of each email                                                       | 180 days                            |
 | `system_logs`: may name the UUID                                                                              | 90 days                             |
 | `organization_invitations`: the address that was invited                                                      | 90 days after the invitation closes |
+| `app_invitations`: the address that was invited                                                               | 90 days after it closes or expires  |
 
 The three logs and the consents refuse a manual change or delete. A law or contract that asks for more needs a migration that you design first. Backups, Resend and PostHog keep their own copies.
 

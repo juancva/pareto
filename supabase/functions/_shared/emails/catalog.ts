@@ -270,24 +270,24 @@ export const EMAIL_CATALOG = {
   app_invitation: {
     name: "App invitation",
     category: "Invitations and welcome",
-    trigger: "You invite someone from the Supabase dashboard",
-    preheader: "Someone invited you to open an account.",
+    trigger: "An App Admin invites someone to the app",
+    preheader: "{{inviter_email}} invited you to open an account.",
     action: "link",
-    expires_in: SUPABASE_AUTH_LIFE,
-    variables: ["app_name", "app_url", "expires_in"],
+    expires_in: "7 days",
+    variables: ["app_name", "app_url", "expires_in", "inviter_email"],
     original: {
       subject: "You're invited to {{app_name}}",
       body: {
         type: "doc",
         content: [
-          paragraph("Accept the invitation to set up your account."),
+          paragraph("{{inviter_email}} invited you to open an account."),
           BUTTON,
           paragraph(
-            "This invitation expires in {{expires_in}}. If you weren't expecting it, you can ignore this email.",
+            "This invitation expires in {{expires_in}} and only works for this email address. If you weren't expecting it, you can ignore this email. Nothing happens until you accept.",
           ),
         ],
       },
-      button_label: "Accept invitation",
+      button_label: "View invitation",
       button_url: null,
     },
   },
@@ -339,6 +339,31 @@ export const EMAIL_CATALOG = {
     },
   },
 } satisfies Record<string, EmailTemplate>;
+
+export const DASHBOARD_INVITATION = {
+  name: "Invitation from the Supabase dashboard",
+  category: "Invitations and welcome",
+  trigger: "The owner invites someone from the Supabase dashboard",
+  preheader: "Someone invited you to open an account.",
+  action: "link",
+  expires_in: SUPABASE_AUTH_LIFE,
+  variables: ["app_name", "app_url", "expires_in"],
+  original: {
+    subject: "You're invited to {{app_name}}",
+    body: {
+      type: "doc",
+      content: [
+        paragraph("Accept the invitation to set up your account."),
+        BUTTON,
+        paragraph(
+          "This invitation expires in {{expires_in}}. If you weren't expecting it, you can ignore this email.",
+        ),
+      ],
+    },
+    button_label: "Accept invitation",
+    button_url: null,
+  },
+} as const satisfies EmailTemplate;
 
 export type EmailKey = keyof typeof EMAIL_CATALOG;
 

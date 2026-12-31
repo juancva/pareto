@@ -32,9 +32,9 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
   });
 
   afterAll(async () => {
+    await service.from("organizations").delete().in("created_by", userIds).throwOnError();
+    await service.from("organizations").delete().in("id", organizationIds).throwOnError();
     await deleteTestColleagues(service, userIds);
-    await service.from("organizations").delete().in("id", organizationIds);
-    await service.from("organizations").delete().in("created_by", userIds);
   });
 
   async function createShared() {

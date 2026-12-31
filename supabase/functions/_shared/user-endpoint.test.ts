@@ -3,7 +3,7 @@ Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
 Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 
-import { assertEquals } from "jsr:@std/assert@1";
+import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import {
   answerWithStubbedLogs,
@@ -42,18 +42,38 @@ Deno.test("a preflight, another method and a call without a session never reach 
 });
 
 Deno.test({
-  name: "a session without an app user is forbidden, and one with it reaches the function",
+  name: "a session without an app user is forbidden, unless the app user could not be read",
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
-    const statusFor = async (actorId: string | null) => {
-      const { response } = await answerWithStubbedLogs(endpoint("actor"), signedIn(), {
+    const answerWith = async (actor: Response) => {
+      const { response, logs } = await answerWithStubbedLogs(endpoint("actor"), signedIn(), {
         "/auth/v1/user": () => Response.json({ id: USER_ID, aud: "authenticated" }),
-        "/rest/v1/rpc/get_my_actor_id": () => Response.json(actorId),
+        "/rest/v1/rpc/get_my_actor_id": () => actor,
       });
-      return response.status;
+      return [response.status, logs.length];
     };
-    assertEquals([await statusFor(null), await statusFor(USER_ID)], [403, 200]);
+    assertEquals(await answerWith(Response.json(null)), [403, 0]);
+    assertEquals(await answerWith(Response.json(USER_ID)), [200, 0]);
+    const down = Response.json({ message: "database is down" }, { status: 500 });
+    assertEquals(await answerWith(down), [503, 1]);
+  },
+});
+
+Deno.test({
+  name: "an unexpected error is recorded, and the caller never sees its text",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    const broken = userEndpoint("broken", () => Promise.reject(new Error("raw sql text")));
+    const { response, logs } = await answerWithStubbedLogs(broken, signedIn(), {
+      "/auth/v1/user": () => Response.json({ id: USER_ID, aud: "authenticated" }),
+      "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
+    });
+    assertEquals(response.status, 500);
+    assertEquals((await response.text()).includes("raw sql text"), false);
+    assertEquals(logs.length, 1);
+    assertStringIncludes(JSON.stringify(logs), "raw sql text");
   },
 });
 

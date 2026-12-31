@@ -18,3 +18,20 @@ export const rawUsersPage = (rows: unknown[], total = rows.length) => ({
   data: { data: rows, total, page: 1, page_size: 10, total_pages: Math.ceil(total / 10) },
   error: null,
 });
+
+export const RAW_APP_INVITATION = {
+  id: "invitation-1",
+  email: "pending@example.test",
+  app_role: "standard",
+  expires_at: "2099-01-01T12:00:00Z",
+  is_usable: true,
+};
+
+type Rpc = (name: string, args?: object) => unknown;
+
+export const withOnePendingInvitation =
+  (rpc: Rpc): Rpc =>
+  (name, args) =>
+    name === "get_app_invitations"
+      ? Promise.resolve(rawUsersPage([RAW_APP_INVITATION]))
+      : rpc(name, args);

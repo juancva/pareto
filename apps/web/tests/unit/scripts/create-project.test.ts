@@ -247,6 +247,12 @@ describe("the ports of a new project", () => {
     expect(() => createProject("new-app")).toThrow(/would pass port 65535.*65400/);
   });
 
+  it("are not written over a folder that already holds work", () => {
+    writeFile(join(home, "code/new-app/README.md"), "my own work");
+    expect(() => createProject("new-app")).toThrow(/exists and is not empty/);
+    expect(readFileSync(join(home, "code/new-app/README.md"), "utf8")).toBe("my own work");
+  });
+
   it.each([
     ["../shop", /letters, digits/],
     ["shop-1", /ends in -1 to -9.*worktree/],

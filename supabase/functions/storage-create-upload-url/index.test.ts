@@ -32,6 +32,7 @@ const PNG = { fileName: "a.png", mimeType: "image/png", fileSize: 10 };
 async function createdRow(upload: Record<string, unknown>) {
   let row: Record<string, unknown> = {};
   let authorization: string | null = null;
+  let signedLink = {};
   await withStubbedFetch(
     {
       "/auth/v1/user": signedInUser,
@@ -45,23 +46,68 @@ async function createdRow(upload: Record<string, unknown>) {
       const created = requests.find(({ path }) => path === "/rest/v1/rpc/create_user_file");
       row = JSON.parse(created?.body ?? "{}");
       authorization = created?.authorization ?? null;
+      const signed = requests.find(({ path }) =>
+        path.startsWith("/storage/v1/object/upload/sign/"),
+      );
+      signedLink = {
+        path: signed?.path,
+        replacesAFile: signed?.headers.get("x-upsert") === "true",
+      };
     },
   );
-  return { row, authorization };
+  return { row, authorization, signedLink };
 }
 
 Deno.test({
-  name: "only the server creates the row, for the user who asked, with a path that hides the name",
+  name: "only the server creates the row, for the user who asked, and signs a new path that hides the name",
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
     const fileName = "Año nuevo ñandú.png";
-    const { row, authorization } = await createdRow({ ...PNG, fileName, p_user_id: FILE_ID });
+    const { row, authorization, signedLink } = await createdRow({
+      ...PNG,
+      fileName,
+      p_user_id: FILE_ID,
+    });
 
     assertEquals(authorization, "Bearer test-secret-key");
     assertEquals(row.p_user_id, USER_ID);
     assertEquals(row.p_file_name, fileName);
     assertMatch(String(row.p_storage_path), new RegExp(`^${USER_ID}/[0-9a-f-]{36}\\.png$`));
+    assertEquals(signedLink, {
+      path: `/storage/v1/object/upload/sign/files/${row.p_storage_path}`,
+      replacesAFile: false,
+    });
+  },
+});
+
+Deno.test({
+  name: "an upload that cannot be signed is refused, and the row that it leaves is recorded",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    await withStubbedFetch(
+      {
+        "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
+        "/rest/v1/rpc/create_user_file": () => Response.json({ file_id: FILE_ID }),
+        "/storage/v1/object/upload/sign/": () =>
+          Response.json({ message: "storage is down" }, { status: 500 }),
+        "/rest/v1/rpc/log_event": () => Response.json(null),
+      },
+      async (requests, backgroundWork) => {
+        const res = await handler(signedInRequest(PNG));
+        await backgroundWork();
+
+        assertEquals(res.status, 500);
+        assertEquals((await res.json()).error.code, "signed_url_failed");
+        const records = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
+        assertEquals(
+          records.map(({ body }) => body.includes(FILE_ID)),
+          [true],
+        );
+      },
+    );
   },
 });
 
@@ -80,6 +126,27 @@ Deno.test({
           const res = await handler(signedInRequest({ ...PNG, fileSize }));
           assertEquals(res.status, 400);
           assertEquals((await res.json()).error.code, "invalid_size");
+        }
+      },
+    );
+  },
+});
+
+Deno.test({
+  name: "a type that is not allowed never reaches the database",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    await withStubbedFetch(
+      {
+        "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
+      },
+      async () => {
+        for (const mimeType of ["text/html", "toString", undefined]) {
+          const res = await handler(signedInRequest({ ...PNG, mimeType }));
+          assertEquals(res.status, 400);
+          assertEquals((await res.json()).error.code, "invalid_mime");
         }
       },
     );

@@ -8,6 +8,7 @@ export * from "./queries/app-settings";
 export * from "./queries/email-templates";
 export * from "./queries/admin-users";
 export * from "./queries/admin-audit-logs";
+export * from "./queries/app-invitations";
 
 export * from "./live-reads";
 export * from "./use-answer-invitation";

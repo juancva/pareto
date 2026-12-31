@@ -74,10 +74,28 @@ describe("ResetPasswordDialog", () => {
     openDialog();
     fireEvent.click(button("Get reset link"));
 
-    await screen.findByLabelText("Recovery link");
+    expect(await screen.findByLabelText("Recovery link")).toHaveValue(
+      "https://example.test/confirm",
+    );
     expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(new RegExp(email));
     const warning = screen.queryByRole("alert");
     expect(warning !== null).toBe(isWarned);
     if (warning) expect(warning).toHaveTextContent(`from ${USER.email} to ${email}`);
+  });
+
+  it("copies the link, and says so when the browser does not let it", async () => {
+    const actionLink = "https://example.test/confirm";
+    const writeText = vi.fn().mockRejectedValueOnce(new Error("denied")).mockResolvedValue(null);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    mockLink.mockResolvedValue(actionOk({ actionLink, email: USER.email }));
+    openDialog();
+    fireEvent.click(button("Get reset link"));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Copy link" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+    fireEvent.click(button("Copy link"));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeVisible();
+    expect(writeText.mock.calls).toEqual([[actionLink], [actionLink]]);
+    vi.unstubAllGlobals();
   });
 });

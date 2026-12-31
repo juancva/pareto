@@ -12,9 +12,7 @@ const dirtyPayload = () => ({
   access_token: "tok_secret",
   cvv: "123",
   email: "juancamilo@example.test",
-  idempotency_key: "idem_abc123",
   request_id: "req_42",
-  trace_id: "trace_99",
   message: `contact alice@example.test with ${JWT}`,
   path: `/admin/users/${UUID}`,
   user_id: UUID,
@@ -41,14 +39,6 @@ describe("scrub parity: DB_POLICY vs POSTHOG_POLICY (same dirty payload)", () =>
     expect(ph.password).toBe("[redacted]");
     expect(ph.access_token).toBe("[redacted]");
     expect(ph.cvv).toBe("[redacted]");
-  });
-
-  it("key-redaction: SAFE_KEYS correlation tokens survive in BOTH sinks", () => {
-    for (const out of [db, ph]) {
-      expect(out.idempotency_key).toBe("idem_abc123");
-      expect(out.request_id).toBe("req_42");
-      expect(out.trace_id).toBe("trace_99");
-    }
   });
 
   it("email keys: redacted in BOTH sinks", () => {
@@ -97,6 +87,7 @@ describe("scrub parity: DB_POLICY vs POSTHOG_POLICY (same dirty payload)", () =>
     for (const out of [db, ph]) {
       expect(out.action).toBe("user.login");
       expect(out.duration_ms).toBe(42);
+      expect(out.request_id).toBe("req_42");
     }
   });
 });

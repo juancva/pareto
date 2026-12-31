@@ -3,6 +3,53 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      app_invitations: {
+        Row: {
+          accepted_at: string | null;
+          app_role: string;
+          code_hash: string;
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+          invited_by: string | null;
+          revoked_at: string | null;
+          can_app_invitation_be_used: boolean | null;
+          is_app_invitation_open: boolean | null;
+        };
+        ComputedFields: "can_app_invitation_be_used" | "is_app_invitation_open";
+        Insert: {
+          accepted_at?: string | null;
+          app_role: string;
+          code_hash: string;
+          created_at?: string;
+          email: string;
+          expires_at: string;
+          id?: string;
+          invited_by?: string | null;
+          revoked_at?: string | null;
+        };
+        Update: {
+          accepted_at?: string | null;
+          app_role?: string;
+          code_hash?: string;
+          created_at?: string;
+          email?: string;
+          expires_at?: string;
+          id?: string;
+          invited_by?: string | null;
+          revoked_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "app_invitations_invited_by_fkey";
+            columns: ["invited_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       app_settings: {
         Row: {
           created_at: string;
@@ -816,8 +863,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      answer_my_app_invitation: { Args: { p_accept: boolean; p_code: string }; Returns: undefined };
       answer_my_invitation: { Args: { p_accept: boolean; p_code: string }; Returns: string };
       app_roles: { Args: Record<PropertyKey, never>; Returns: string[] };
+      assert_app_invitation_limits: { Args: { p_email: string }; Returns: undefined };
       assert_internal_role: { Args: { p_allow_direct?: boolean }; Returns: undefined };
       assert_profile_fields: {
         Args: {
@@ -827,6 +876,15 @@ export type Database = {
           p_user_id: string;
         };
         Returns: undefined;
+      };
+      can_app_invitation_be_used: {
+        Args: {
+          p_invitation: Omit<
+            Database["public"]["Tables"]["app_invitations"]["Row"],
+            Database["public"]["Tables"]["app_invitations"]["ComputedFields"]
+          >;
+        };
+        Returns: boolean;
       };
       can_be_used: {
         Args: {
@@ -862,6 +920,16 @@ export type Database = {
       };
       custom_access_token_hook: { Args: { event: Json }; Returns: Json };
       deactivate_user: { Args: { p_user_id: string }; Returns: Json };
+      export_admin_users: {
+        Args: { p_role?: string; p_search?: string; p_status?: string };
+        Returns: Json;
+      };
+      find_matching_users: {
+        Args: { p_role: string; p_search: string; p_status: string };
+        Returns: {
+          user_id: string;
+        }[];
+      };
       find_my_organization: { Args: { p_public_id: string }; Returns: Json };
       get_admin_audit_logs: {
         Args: {
@@ -888,6 +956,10 @@ export type Database = {
         Returns: Json;
       };
       get_all_legal_pages: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_app_invitations: {
+        Args: { p_page?: number; p_page_size?: number; p_search?: string };
+        Returns: Json;
+      };
       get_app_settings: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -939,16 +1011,31 @@ export type Database = {
         }[];
       };
       get_supabase_login_subject: { Args: { p_user_id: string }; Returns: string };
+      has_account: { Args: { p_email: string }; Returns: boolean };
       has_other_active_owner: { Args: { p_org_id: string; p_user_id: string }; Returns: boolean };
       has_visible_text: { Args: { p_html: string }; Returns: boolean };
       has_welcome_email: { Args: { p_user_id: string }; Returns: boolean };
       immutable_unaccent: { Args: { "": string }; Returns: string };
+      invite_to_app: {
+        Args: { p_app_role: string; p_email: string; p_send_again?: boolean };
+        Returns: Json;
+      };
       invite_to_organization: {
         Args: { p_email: string; p_org_id: string; p_org_role: string };
         Returns: Json;
       };
       is_active_admin: { Args: { p_user_id: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_app_invitation: { Args: { p_code: string }; Returns: boolean };
+      is_app_invitation_open: {
+        Args: {
+          p_invitation: Omit<
+            Database["public"]["Tables"]["app_invitations"]["Row"],
+            Database["public"]["Tables"]["app_invitations"]["ComputedFields"]
+          >;
+        };
+        Returns: boolean;
+      };
       is_awaiting_first_password: { Args: { p_subject: string }; Returns: boolean };
       is_last_active_admin: { Args: { p_user_id: string }; Returns: boolean };
       is_open: {
@@ -961,6 +1048,7 @@ export type Database = {
         Returns: boolean;
       };
       is_org_admin: { Args: { p_org_id: string }; Returns: boolean };
+      lock_app_invitations_as_admin: { Args: Record<PropertyKey, never>; Returns: string };
       lock_organization_as_manager: { Args: { p_org_id: string }; Returns: string };
       lock_organization_as_member: { Args: { p_org_id: string }; Returns: string };
       lock_organizations_of: { Args: { p_user_id: string }; Returns: undefined };
@@ -996,6 +1084,26 @@ export type Database = {
           org_role: string;
           organization_id: string;
         }[];
+      };
+      my_open_app_invitation: {
+        Args: { p_code: string };
+        Returns: {
+          accepted_at: string | null;
+          app_role: string;
+          code_hash: string;
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+          invited_by: string | null;
+          revoked_at: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "app_invitations";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       my_open_invitation: {
         Args: { p_code: string };
@@ -1038,6 +1146,7 @@ export type Database = {
         Args: { p_email: string; p_first_name: string; p_last_name: string };
         Returns: string;
       };
+      purge_app_invitations: { Args: Record<PropertyKey, never>; Returns: number };
       purge_email_events: { Args: Record<PropertyKey, never>; Returns: number };
       purge_email_logs: { Args: Record<PropertyKey, never>; Returns: number };
       purge_organization_invitations: { Args: Record<PropertyKey, never>; Returns: number };
@@ -1132,6 +1241,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      who_hears_about_app_invitations: {
+        Args: { p_changed: Database["public"]["Tables"]["app_invitations"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
       who_hears_about_app_settings: {
         Args: { p_changed: Database["public"]["Tables"]["app_settings"]["Row"][] };
         Returns: {
@@ -1188,6 +1304,7 @@ export type Database = {
           person_id: string;
         }[];
       };
+      withdraw_app_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
     };
     Enums: {
       [_ in never]: never;
