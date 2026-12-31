@@ -21,12 +21,7 @@ import { NavUserProfile } from "@/components/auth/nav-user-profile";
 import { useNavMenuItems } from "@/lib/hooks/use-nav-menu-items";
 import { NavUserDropdownItems } from "@/components/auth/nav-user-dropdown-items";
 
-interface NavUserProps {
-  onNavigate: () => void;
-  onMenuOpenChange: (isOpen: boolean) => void;
-}
-
-export function NavUser({ onNavigate, onMenuOpenChange }: NavUserProps) {
+export function NavUser({ onNavigate }: { onNavigate: () => void }) {
   const { isMobile } = useSidebar();
   const { data: profile } = useProfile();
   const sections = useNavMenuItems(profile?.appRole ?? "standard");
@@ -57,7 +52,6 @@ export function NavUser({ onNavigate, onMenuOpenChange }: NavUserProps) {
       <SidebarMenuItem>
         <SidebarDropdown
           tooltip={personName(profile)}
-          onOpenChange={onMenuOpenChange}
           trigger={
             <>
               <NavUserProfile user={profile} className="flex-1" />

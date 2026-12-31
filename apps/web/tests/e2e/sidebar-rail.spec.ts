@@ -28,40 +28,9 @@ const PANEL = "[data-slot=sidebar-container]";
 const PERSON = "[data-sidebar=footer] button";
 const ORGANIZATION = "[data-sidebar=header] button";
 const FIRST_LINK = "[data-sidebar=content] a";
-const LINK_TO_THE_EMAILS = `${PANEL} a[href="/admin/emails"]`;
-const HEIGHT_OF_EVERY_ICON = `[...document.querySelectorAll("${PANEL} a svg")]
-  .map((icon) => icon.getBoundingClientRect().y).join()`;
 const WAIT = { timeout: 20_000, interval: 100 };
 const RAIL_WIDTH = "48";
 const FULL_WIDTH = "256";
-
-const RECORD_THE_PANEL_AND_THE_CONTENT = `(() => {
-  const panel = document.querySelector("${PANEL}");
-  const main = document.querySelector("#main-content");
-  const seen = { bounds: new Set(), marks: {} };
-  const mark = (name) => { seen.marks[name] = performance.now(); };
-  panel.addEventListener("pointerenter", () => mark("enter"));
-  panel.addEventListener("pointerleave", () => mark("leave"));
-  new MutationObserver(() => mark(panel.parentElement.dataset.state)).observe(
-    panel.parentElement, { attributeFilter: ["data-state"] });
-  const sample = () => {
-    const { x, y, width, height } = main.getBoundingClientRect();
-    seen.bounds.add([x, y, width, height].join());
-    requestAnimationFrame(sample);
-  };
-  sample();
-  mark("recording");
-  window.seen = seen;
-})()`;
-
-const COUNT_THE_CLOSINGS_BEFORE_THE_MENU_CLOSES = `(() => {
-  window.closingsBeforeTheMenu = 0;
-  const panel = document.querySelector("${PANEL}").parentElement;
-  new MutationObserver(() => {
-    if (panel.dataset.state === "collapsed" && document.querySelector("[role=menu][data-state=open]"))
-      window.closingsBeforeTheMenu += 1;
-  }).observe(panel, { attributeFilter: ["data-state"] });
-})()`;
 
 const VISIBLE_TOOLTIPS = `[...document.querySelectorAll("[data-slot=tooltip-content]")]
   .filter((tooltip) => tooltip.offsetWidth > 0).length`;
@@ -102,90 +71,20 @@ describe.skipIf(!RUN)("The rail of the sidebar (E2E)", () => {
   const menuIsOpen = (isOpen: string) =>
     expect.poll(() => evalJs("document.querySelector('[role=menu]') !== null"), WAIT).toBe(isOpen);
 
-  const staysWideAfterThePointerLeaves = async () => {
-    await waitForSelector("[role=menu]");
-    await evalJs(RECORD_THE_PANEL_AND_THE_CONTENT);
-    await moveMouse(900, 300);
-    await expect
-      .poll(() => evalJs("performance.now() - seen.marks.recording > 1500"), WAIT)
-      .toBe("true");
-    await panelIsWide(FULL_WIDTH);
-  };
-
-  const contentStartsAt = (x: string) =>
-    expect
-      .poll(() => evalJs("document.querySelector('#main-content').getBoundingClientRect().x"), WAIT)
-      .toBe(x);
-
   it(
-    "opens over the page on hover and closes after it, with the content still and no cookie",
+    "shows the name of an icon on hover, without opening the rail or writing the choice",
     async () => {
       await panelIsWide(RAIL_WIDTH);
-      await evalJs(RECORD_THE_PANEL_AND_THE_CONTENT);
       await hover(FIRST_LINK);
-      await panelIsWide(FULL_WIDTH);
-      await moveMouse(900, 500);
+      await expect.poll(() => evalJs(VISIBLE_TOOLTIPS), WAIT).toBe("1");
       await panelIsWide(RAIL_WIDTH);
-
-      const { opened, closed, bounds } = JSON.parse(
-        await evalJs(`JSON.stringify({
-          opened: seen.marks.expanded - seen.marks.enter,
-          closed: seen.marks.collapsed - seen.marks.leave,
-          bounds: [...seen.bounds],
-        })`),
-      );
-      expect(opened).toBeGreaterThanOrEqual(99);
-      expect(opened).toBeLessThan(350);
-      expect(closed).toBeGreaterThanOrEqual(299);
-      expect(closed).toBeLessThan(550);
-      expect(bounds).toHaveLength(1);
       expect(await savedChoice()).toBeUndefined();
     },
     E2E_TEST_TIMEOUT_MS,
   );
 
   it(
-    "keeps every icon in its place while it opens, and closes at once when a page is chosen",
-    async () => {
-      const heights = () => evalJs(HEIGHT_OF_EVERY_ICON);
-      const before = await heights();
-      await hover(FIRST_LINK);
-      await panelIsWide(FULL_WIDTH);
-      expect(await heights()).toBe(before);
-
-      await click(LINK_TO_THE_EMAILS);
-      await panelIsWide(RAIL_WIDTH);
-      expect(await evalJs(`document.querySelector("${PANEL}").matches(":hover")`)).toBe("true");
-      await expect.poll(() => evalJs("location.pathname"), WAIT).toBe("/admin/emails");
-    },
-    E2E_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "stays open while its menu is open, and Esc closes the menu first and the panel after",
-    async () => {
-      await hover(PERSON);
-      await panelIsWide(FULL_WIDTH);
-      await click(PERSON);
-      await staysWideAfterThePointerLeaves();
-      await evalJs(COUNT_THE_CLOSINGS_BEFORE_THE_MENU_CLOSES);
-      await press("Escape");
-      await menuIsOpen("false");
-      await panelIsWide(RAIL_WIDTH);
-      expect(await evalJs("window.closingsBeforeTheMenu")).toBe("0");
-      expect(await evalJs(VISIBLE_TOOLTIPS)).toBe("0");
-
-      await hover(FIRST_LINK);
-      await panelIsWide(FULL_WIDTH);
-      await press("Escape");
-      expect(await evalJs(`document.querySelector("${PANEL}").matches(":hover")`)).toBe("true");
-      await panelIsWide(RAIL_WIDTH);
-    },
-    E2E_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "switches with the icon and with Cmd+B, also while hover has it open, and a reload keeps the choice",
+    "switches with the icon and with Cmd+B, and a reload keeps the choice",
     async () => {
       const keeps = async (cookie: string, width: string) => {
         await panelIsWide(width);
@@ -199,13 +98,6 @@ describe.skipIf(!RUN)("The rail of the sidebar (E2E)", () => {
       await moveMouse(900, 500);
       await press("Meta+b");
       await keeps("false", RAIL_WIDTH);
-
-      await hover(FIRST_LINK);
-      await panelIsWide(FULL_WIDTH);
-      await press("Meta+b");
-      await moveMouse(900, 500);
-      await contentStartsAt(FULL_WIDTH);
-      await keeps("true", FULL_WIDTH);
     },
     E2E_TEST_TIMEOUT_MS,
   );
@@ -246,7 +138,7 @@ describe.skipIf(!RUN)("The rail of the sidebar (E2E)", () => {
   );
 
   it(
-    "stays open while organizations are chosen, and still opens after a phone size took the menu away",
+    "names the organization in its tooltip",
     async () => {
       const acme = await createOrganization(serviceClient(), "Acme");
       try {
@@ -257,20 +149,6 @@ describe.skipIf(!RUN)("The rail of the sidebar (E2E)", () => {
         await waitForHydration(ORGANIZATION);
         await evalJs(`document.querySelector("${ORGANIZATION}").focus()`);
         await expect.poll(() => evalJs(TOOLTIP_OF_THE_FOCUSED_ICON), WAIT).toBe("Acme");
-
-        await hover(ORGANIZATION);
-        await panelIsWide(FULL_WIDTH);
-        await click(ORGANIZATION);
-        await staysWideAfterThePointerLeaves();
-
-        await setViewport(390, 844);
-        await menuIsOpen("false");
-        await setViewport(1280, 800);
-        await panelIsWide(RAIL_WIDTH);
-        await hover(FIRST_LINK);
-        await panelIsWide(FULL_WIDTH);
-        await moveMouse(900, 500);
-        await panelIsWide(RAIL_WIDTH);
       } finally {
         await serviceClient().from("organizations").delete().eq("id", acme);
       }

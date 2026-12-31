@@ -17,7 +17,6 @@ import { AppBreadcrumbs } from "@/components/app-breadcrumbs";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useSidebarPeek } from "@/lib/hooks/use-sidebar-peek";
 
 const ACME = {
   id: "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10",
@@ -34,16 +33,12 @@ const OTHER = {
 
 const ROOT = `/portal/o/${ACME.publicId}`;
 
-function SidebarOfTheFrame() {
-  return <AppSidebar peek={useSidebarPeek(false)} />;
-}
-
 function openAt(pathname: string) {
   location.pathname = pathname;
   render(
     <TooltipProvider>
       <SidebarProvider>
-        <SidebarOfTheFrame />
+        <AppSidebar />
         <AppBreadcrumbs pathname={pathname} />
       </SidebarProvider>
     </TooltipProvider>,

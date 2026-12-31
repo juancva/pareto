@@ -32,11 +32,9 @@ import { NavItem, type NavLink } from "@/components/nav-item";
 import { NavUser } from "@/components/nav-user";
 import { OrganizationSwitcher } from "@/components/organizations/organization-switcher";
 import { useProfile } from "@repo/hooks";
-import { cn } from "@repo/utils";
 import { brand } from "@/lib/brand";
 import { ADMIN_ROUTES, organizationPageOf, organizationRoot } from "@/lib/routes";
 import { useNavState } from "@/lib/hooks/use-nav-state";
-import type { SidebarPeek } from "@/lib/hooks/use-sidebar-peek";
 import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
 
 const adminItems: NavLink[] = [
@@ -46,7 +44,7 @@ const adminItems: NavLink[] = [
   { title: "App settings", url: ADMIN_ROUTES.settings, icon: SettingsIcon },
 ];
 
-export function AppSidebar({ peek }: { peek: SidebarPeek }) {
+export function AppSidebar() {
   const pathname = usePathname();
   const { data: profile } = useProfile();
   const { isOnAdmin, dashboardUrl } = useNavState(profile?.appRole ?? "standard");
@@ -70,32 +68,23 @@ export function AppSidebar({ peek }: { peek: SidebarPeek }) {
     });
   }
 
-  const { close: closePeek } = peek;
-  const closeAfterNavigating = useCallback(() => {
+  const closeMobileSidebar = useCallback(() => {
     setOpenMobile(false);
-    closePeek();
-  }, [setOpenMobile, closePeek]);
+  }, [setOpenMobile]);
 
   return (
-    <Sidebar
-      ref={peek.panelRef}
-      collapsible="icon"
-      className={cn("z-30", peek.isPeeking && "shadow-xl")}
-    >
+    <Sidebar collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarTop
-              onNavigate={closeAfterNavigating}
-              onMenuOpenChange={peek.onMenuOpenChange}
-            />
+            <SidebarTop onNavigate={closeMobileSidebar} />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavSection label="Main">
+        <NavSection>
           {mainItems.map((item) => (
-            <NavItem key={item.title} {...item} onNavigate={closeAfterNavigating} />
+            <NavItem key={item.title} {...item} onNavigate={closeMobileSidebar} />
           ))}
         </NavSection>
         {showAdminSection && (
@@ -105,26 +94,28 @@ export function AppSidebar({ peek }: { peek: SidebarPeek }) {
                 key={item.title}
                 {...item}
                 isActive={pathname.startsWith(item.url)}
-                onNavigate={closeAfterNavigating}
+                onNavigate={closeMobileSidebar}
               />
             ))}
           </NavSection>
         )}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser onNavigate={closeAfterNavigating} onMenuOpenChange={peek.onMenuOpenChange} />
+        <NavUser onNavigate={closeMobileSidebar} />
       </SidebarFooter>
     </Sidebar>
   );
 }
 
-function NavSection({ label, children }: { label: string; children: ReactNode }) {
+function NavSection({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <SidebarGroup>
-      <SidebarGroupLabel className="duration-100 ease-out group-data-[collapsible=icon]:mt-0">
-        {label}
-      </SidebarGroupLabel>
-      <SidebarSeparator className="absolute top-6 left-4 mx-0 w-4! opacity-0 group-data-[collapsible=icon]:opacity-100" />
+      {label && (
+        <>
+          <SidebarGroupLabel>{label}</SidebarGroupLabel>
+          <SidebarSeparator className="absolute inset-x-0 -top-1 hidden group-data-[collapsible=icon]:block" />
+        </>
+      )}
       <SidebarGroupContent>
         <SidebarMenu>{children}</SidebarMenu>
       </SidebarGroupContent>
@@ -132,23 +123,13 @@ function NavSection({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-interface SidebarTopProps {
-  onNavigate: () => void;
-  onMenuOpenChange: (isOpen: boolean) => void;
-}
-
-function SidebarTop({ onNavigate, onMenuOpenChange }: SidebarTopProps) {
+function SidebarTop({ onNavigate }: { onNavigate: () => void }) {
   const { isMobile } = useSidebar();
   const { organizations, current, isLoading } = useOpenOrganization();
   if (isLoading) return <Skeleton className="h-12 w-full md:h-8" />;
   if (organizations.length > 0) {
     return (
-      <OrganizationSwitcher
-        organizations={organizations}
-        current={current}
-        onSwitch={onNavigate}
-        onOpenChange={onMenuOpenChange}
-      />
+      <OrganizationSwitcher organizations={organizations} current={current} onSwitch={onNavigate} />
     );
   }
 

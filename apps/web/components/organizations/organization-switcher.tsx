@@ -18,19 +18,16 @@ interface OrganizationSwitcherProps {
   organizations: MyOrganization[];
   current: MyOrganization | undefined;
   onSwitch: () => void;
-  onOpenChange: (isOpen: boolean) => void;
 }
 
 export function OrganizationSwitcher({
   organizations,
   current,
   onSwitch,
-  onOpenChange,
 }: OrganizationSwitcherProps) {
   return (
     <SidebarDropdown
       tooltip={current?.name ?? "Choose an organization"}
-      onOpenChange={onOpenChange}
       trigger={
         <>
           <span className="sr-only">Switch organization</span>
