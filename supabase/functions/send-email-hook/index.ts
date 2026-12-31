@@ -247,9 +247,11 @@ async function idempotencyKeyOf({ sameEmail }: EmailPlan): Promise<string> {
   return `auth-email/${hex.join("")}`;
 }
 
-async function sendPlanned(plan: EmailPlan, action: string): Promise<boolean> {
+type Outcome = "sent" | "failed" | "in_flight";
+
+async function sendPlanned(plan: EmailPlan, action: string): Promise<Outcome> {
   const { subject, html, text } = await plan.compose();
-  const { error } = await sendViaTransport({
+  const { error, isInFlight } = await sendViaTransport({
     to: plan.recipient,
     subject,
     html,
@@ -264,10 +266,11 @@ async function sendPlanned(plan: EmailPlan, action: string): Promise<boolean> {
       code: error.code,
       provider_error: error.providerError,
     });
-    return false;
+    return "failed";
   }
+  if (isInFlight) return "in_flight";
   logger.info(SOURCE, "email sent", { action });
-  return true;
+  return "sent";
 }
 
 export async function handler(req: Request): Promise<Response> {
@@ -323,12 +326,11 @@ export async function handler(req: Request): Promise<Response> {
   }
 
   try {
-    const sent = await Promise.all(
+    const outcomes = await Promise.all(
       planEmails(validated.payload, deliveryId ?? "").map((plan) => sendPlanned(plan, action)),
     );
-    return sent.every(Boolean)
-      ? jsonResponse(200, {})
-      : jsonResponse(502, { error: "Email could not be sent" });
+    if (outcomes.includes("failed")) return jsonResponse(502, { error: "Email could not be sent" });
+    return outcomes.includes("in_flight") ? askAuthToRetry() : jsonResponse(200, {});
   } catch (err) {
     if (err instanceof TooManyCodesError) {
       logger.warn(SOURCE, "too many sign-up codes for one address", { action });
@@ -345,6 +347,12 @@ export async function handler(req: Request): Promise<Response> {
 
 function refuseThroughAuth(httpCode: number, message: string): Response {
   return jsonResponse(200, { error: { http_code: httpCode, message } });
+}
+
+function askAuthToRetry(): Response {
+  const response = jsonResponse(503, { error: "The same email is still being sent" });
+  response.headers.set("Retry-After", "2");
+  return response;
 }
 
 function jsonResponse(status: number, body: Record<string, unknown>): Response {

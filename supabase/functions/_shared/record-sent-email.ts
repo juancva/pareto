@@ -6,7 +6,7 @@ export type SentEmail = {
   to: string;
   subject: string;
   template: string;
-  providerId: string;
+  providerId: string | null;
   userId?: string;
 };
 
@@ -18,7 +18,7 @@ export function recordSentEmail(email: SentEmail): void {
           p_to_email: email.to,
           p_subject: email.subject,
           p_template: email.template,
-          p_provider_id: email.providerId,
+          p_provider_id: email.providerId ?? undefined,
           p_user_id: email.userId,
         })
         .abortSignal(signal),

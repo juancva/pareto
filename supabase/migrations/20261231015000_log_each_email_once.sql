@@ -14,6 +14,8 @@ AS $$
 BEGIN
   PERFORM public.assert_internal_role(p_allow_direct => true);
 
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('email_logs:' || p_provider_id, 0));
+
   INSERT INTO public.email_logs (to_email, subject, template, provider_id, user_id)
   SELECT p_to_email, p_subject, p_template, p_provider_id, p_user_id
   WHERE NOT EXISTS (

@@ -63,11 +63,11 @@ describe.skipIf(!RUN)("one email, one log (integration)", () => {
 
   it("logs once an email that the provider answers twice with the same id", async () => {
     const sent = { p_to_email: email, p_subject: "Code", p_template: "signup" };
-    const providerIds = [`${RUN_ID}-a`, `${RUN_ID}-a`, `${RUN_ID}-b`];
-    for (const p_provider_id of providerIds) {
-      const { error } = await admin.rpc("log_email", { ...sent, p_provider_id });
-      expect(error).toBeNull();
-    }
+    const log = async (id: string) =>
+      (await admin.rpc("log_email", { ...sent, p_provider_id: `${RUN_ID}-${id}` })).error;
+    const atOnce = Array.from({ length: 8 }, () => log("a"));
+    expect(await Promise.all([...atOnce, log("b")])).toEqual(Array(9).fill(null));
+    expect(await log("b")).toBeNull();
     const { data } = await admin
       .from("email_logs")
       .select("provider_id")

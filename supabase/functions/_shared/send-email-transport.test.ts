@@ -43,6 +43,35 @@ Deno.test("without a provider key or local capture, delivery fails and is logged
   assertStringIncludes(logged, "RESEND_API_KEY");
 });
 
+Deno.test("a blank recipient never reaches the provider", async () => {
+  setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
+  await captureConsole(() =>
+    withStubbedFetch({}, async (requests) => {
+      const result = await sendViaTransport({ ...message, to: "  " });
+      assertEquals(result.error?.code, "EMAIL_003");
+      assertEquals(requests.length, 0);
+    }),
+  );
+});
+
+Deno.test("a send that the provider answers without an id is recorded without one", async () => {
+  setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
+  await captureConsole(() =>
+    withStubbedFetch(
+      { "/emails": () => Response.json({}), [LOG_EMAIL_PATH]: recorded },
+      async (requests, backgroundWork) => {
+        await sendViaTransport(message);
+        await backgroundWork();
+        const records = requests.filter(({ path }) => path === LOG_EMAIL_PATH);
+        assertEquals(
+          records.map(({ body }) => "p_provider_id" in JSON.parse(body)),
+          [false],
+        );
+      },
+    ),
+  );
+});
+
 Deno.test("the logs never show who received the email", async () => {
   setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
   const providerAnswers = [
