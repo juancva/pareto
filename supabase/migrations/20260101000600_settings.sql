@@ -111,6 +111,8 @@ AS $$
 DECLARE
   v_is_on boolean;
 BEGIN
+  PERFORM private.assert_internal_role();
+
   SELECT value::boolean INTO v_is_on
   FROM public.app_settings
   WHERE key = p_key AND value_type = 'boolean' AND deleted_at IS NULL;

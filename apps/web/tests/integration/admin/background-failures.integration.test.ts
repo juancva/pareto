@@ -7,7 +7,8 @@ const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const CALLED = "insert into private.edge_function_calls (request_id, name, called_at) values";
 const ANSWERED = "insert into net._http_response (id, status_code, error_msg) values";
 const FAILED_JOB = `insert into cron.job_run_details (runid, status, command, return_message, start_time)
-  values (-1, 'failed', 'select planted()', 'it broke', now())`;
+  values (-1, 'failed', 'select planted()', 'it broke', now()),
+    (-2, 'failed', 'select restarted()', 'server restarted', null)`;
 
 function reportAfter(...failures: string[]) {
   const answer = runSqlLocally(`
@@ -46,6 +47,7 @@ describe.skipIf(!RUN)("work that fails in the background (integration)", () => {
     expect(report).toEqual({
       logged: [
         { command: "select planted()", error: "it broke" },
+        { command: "select restarted()", error: "server restarted" },
         { name: "send-welcome-email", status: 500, error: "no answer" },
         { name: "storage-remove-leftovers", status: null, error: "no answer" },
       ],

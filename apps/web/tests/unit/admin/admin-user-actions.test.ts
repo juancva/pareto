@@ -8,7 +8,6 @@ const {
   mockLogError,
   mockGenerateLink,
   mockUpdateUserById,
-  mockGetUserById,
   mockResetPasswordForEmail,
   mockRpc,
 } = vi.hoisted(() => ({
@@ -17,7 +16,6 @@ const {
   mockLogError: vi.fn(),
   mockGenerateLink: vi.fn(),
   mockUpdateUserById: vi.fn(),
-  mockGetUserById: vi.fn(),
   mockResetPasswordForEmail: vi.fn(),
   mockRpc: vi.fn(),
 }));
@@ -43,7 +41,6 @@ vi.mock("@/lib/supabase/service", () => ({
       admin: {
         generateLink: mockGenerateLink,
         updateUserById: mockUpdateUserById,
-        getUserById: mockGetUserById,
       },
     },
   }),
@@ -53,6 +50,8 @@ const ADMIN_ACTOR = "11111111-1111-4111-8111-111111111111";
 const STANDARD_TARGET = "22222222-2222-4222-8222-222222222222";
 const SUPABASE_SUBJECT = "44444444-4444-4444-8444-444444444444";
 const ADMIN_TARGET = "33333333-3333-4333-8333-333333333333";
+
+const LOGIN = { subject: SUPABASE_SUBJECT, email: "old@example.test" };
 
 const LOADED_VERSION = "2026-12-22T10:00:00.123456+00:00";
 
@@ -69,15 +68,15 @@ const FORBIDDEN_CTX = {
 
 const refusedWith = (code: string) => ({ data: null, error: { code, message: "refused" } });
 
-const subjectOf = ({ p_expected_updated_at }: { p_expected_updated_at?: string }) =>
+const loginOf = ({ p_expected_updated_at }: { p_expected_updated_at?: string }) =>
   p_expected_updated_at === undefined || p_expected_updated_at === LOADED_VERSION
-    ? { data: SUPABASE_SUBJECT, error: null }
+    ? { data: [LOGIN], error: null }
     : refusedWith("40001");
 
 beforeEach(() => {
   vi.clearAllMocks();
   mockRpc.mockImplementation(async (name: string, args) =>
-    name === "get_supabase_login_subject" ? subjectOf(args) : { error: null },
+    name === "get_supabase_login_subject" ? loginOf(args) : { error: null },
   );
   mockRequireAdminAction.mockResolvedValue(ADMIN_CTX);
   mockLogAudit.mockResolvedValue(undefined);
@@ -93,10 +92,6 @@ beforeEach(() => {
     error: null,
   });
   mockUpdateUserById.mockResolvedValue({ data: { user: { id: SUPABASE_SUBJECT } }, error: null });
-  mockGetUserById.mockResolvedValue({
-    data: { user: { id: SUPABASE_SUBJECT, email: "old@example.test" } },
-    error: null,
-  });
   mockResetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
 });
 
@@ -215,37 +210,18 @@ describe("sendPasswordResetEmailAction", () => {
 });
 
 describe("changeUserEmailAction", () => {
-  it.each([null, "not-a-subject"])("stops before Auth for an invalid binding %j", async (data) => {
+  it.each([
+    ["not_found", []],
+    ["unexpected", [{ ...LOGIN, subject: "not-a-subject" }]],
+    ["unexpected", [{ ...LOGIN, email: null }]],
+  ])("answers %s and stops before Auth for the logins %j", async (code, data) => {
     mockRpc.mockResolvedValueOnce({ data, error: null });
     const result = await changeUserEmailAction({
       userId: STANDARD_TARGET,
       newEmail: "new@example.test",
       expectedUpdatedAt: LOADED_VERSION,
     });
-    expect(result.error).toBeTruthy();
-    if (data === null) expect(result.error?.code).toBe("not_found");
-    else
-      expect(mockLogError).toHaveBeenCalledWith(
-        "findModifiableUser",
-        "invalid_login_subject",
-        expect.anything(),
-        expect.anything(),
-      );
-    expect(mockGetUserById).not.toHaveBeenCalled();
-    expect(mockUpdateUserById).not.toHaveBeenCalled();
-  });
-
-  it("refuses a login that does not match the resolved subject", async () => {
-    mockGetUserById.mockResolvedValueOnce({
-      data: { user: { id: STANDARD_TARGET, email: "other@example.test" } },
-      error: null,
-    });
-    const result = await changeUserEmailAction({
-      userId: STANDARD_TARGET,
-      newEmail: "new@example.test",
-      expectedUpdatedAt: LOADED_VERSION,
-    });
-    expect(result.error).toBeTruthy();
+    expect(result.error?.code).toBe(code);
     expect(mockUpdateUserById).not.toHaveBeenCalled();
   });
 
@@ -282,7 +258,7 @@ describe("changeUserEmailAction", () => {
     it("retries and alerts when the email changed but credential revocation failed", async () => {
       mockRpc.mockImplementation(async (name: string) =>
         name === "get_supabase_login_subject"
-          ? { data: SUPABASE_SUBJECT, error: null }
+          ? { data: [LOGIN], error: null }
           : { error: { message: "down", code: "XX000" } },
       );
       const res = await changeUserEmailAction({
@@ -378,7 +354,7 @@ describe("changeUserEmailAction", () => {
     });
 
     it("says the user is gone, not that a password is wrong, when Auth does not know the id", async () => {
-      mockGetUserById.mockResolvedValue({
+      mockUpdateUserById.mockResolvedValue({
         data: null,
         error: { code: "user_not_found", message: "User not found" },
       });

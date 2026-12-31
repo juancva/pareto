@@ -464,7 +464,7 @@ CREATE FUNCTION public.get_supabase_login_subject(
   p_user_id uuid,
   p_expected_updated_at timestamptz DEFAULT NULL
 )
-RETURNS uuid
+RETURNS TABLE(subject uuid, email text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
@@ -489,7 +489,7 @@ BEGIN
     RAISE EXCEPTION 'concurrent_modification' USING ERRCODE = '40001';
   END IF;
 
-  RETURN private.supabase_subject(p_user_id);
+  RETURN QUERY SELECT u.id, u.email::text FROM auth.users u WHERE u.id = private.supabase_subject(p_user_id);
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.get_supabase_login_subject(uuid, uuid, timestamptz) TO service_role;

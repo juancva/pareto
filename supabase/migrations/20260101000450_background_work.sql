@@ -68,7 +68,7 @@ BEGIN
       jsonb_build_object('run_id', run.runid, 'command', run.command, 'error', run.return_message)
     FROM cron.job_run_details run
     WHERE run.status = 'failed'
-      AND run.start_time > now() - interval '1 day'
+      AND COALESCE(run.start_time, now()) > now() - interval '1 day'
       AND NOT EXISTS (
         SELECT 1 FROM public.system_logs reported
         WHERE reported.created_at > now() - interval '2 days'

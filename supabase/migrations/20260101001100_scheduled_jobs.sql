@@ -12,7 +12,9 @@ BEGIN
   DELETE FROM public.app_invitations
   WHERE LEAST(accepted_at, revoked_at, expires_at) < now() - interval '90 days';
   DELETE FROM public.sign_up_codes WHERE created_at < now() - interval '1 hour';
-  DELETE FROM cron.job_run_details WHERE end_time < now() - interval '90 days';
+  DELETE FROM cron.job_run_details
+  WHERE status IN ('succeeded', 'failed')
+    AND COALESCE(end_time, start_time, '-infinity') < now() - interval '90 days';
 END;
 $$;
 

@@ -970,7 +970,10 @@ export type Database = {
       };
       get_supabase_login_subject: {
         Args: { p_actor_id: string; p_expected_updated_at?: string; p_user_id: string };
-        Returns: string;
+        Returns: {
+          email: string;
+          subject: string;
+        }[];
       };
       has_welcome_email: { Args: { p_user_id: string }; Returns: boolean };
       invite_to_app: {

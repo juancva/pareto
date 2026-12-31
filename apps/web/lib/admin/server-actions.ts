@@ -29,13 +29,12 @@ type AttemptedAction = (typeof ATTEMPTED)[keyof typeof ATTEMPTED];
 
 const appUserId = z.guid().brand<"AppUserId">();
 const supabaseSubject = z.guid().brand<"SupabaseSubject">();
+const loginSchema = z.object({ subject: supabaseSubject, email: z.string().min(1) });
 type AppUserId = z.output<typeof appUserId>;
 type SupabaseSubject = z.output<typeof supabaseSubject>;
 
-interface ModifiableUser {
+interface ModifiableUser extends z.output<typeof loginSchema> {
   id: AppUserId;
-  subject: SupabaseSubject;
-  email: string;
 }
 
 const REASON_OF_REFUSAL: ReadonlyMap<AppErrorCode, RefusalReason> = new Map([
@@ -56,8 +55,7 @@ async function findModifiableUser({
   ...attempt
 }: Target): Promise<ActionResult<ModifiableUser>> {
   const { actorId, targetUserId: id } = attempt;
-  const service = createServiceClient();
-  const { data: rawSubject, error } = await service.rpc("get_supabase_login_subject", {
+  const { data: logins, error } = await createServiceClient().rpc("get_supabase_login_subject", {
     p_actor_id: actorId,
     p_user_id: id,
     p_expected_updated_at: expectedUpdatedAt,
@@ -67,16 +65,9 @@ async function findModifiableUser({
     if (reason) await recordRefusal({ ...attempt, reason });
     return failAction("findModifiableUser", error);
   }
-  if (rawSubject === null) return actionFail("not_found");
-  const subject = supabaseSubject.safeParse(rawSubject).data;
-  if (!subject) return failAction("findModifiableUser", "invalid_login_subject");
-
-  const { data: login, error: lookupError } = await service.auth.admin.getUserById(subject);
-  if (lookupError || !login?.user?.email) {
-    return failAction("findModifiableUser", lookupError ?? "user_not_found", ADMIN_AUTH_CODES);
-  }
-  if (login.user.id !== subject) return failAction("findModifiableUser", "login_subject_mismatch");
-  return actionOk({ id, subject, email: login.user.email });
+  if (logins.length === 0) return actionFail("not_found");
+  const login = loginSchema.safeParse(logins[0]).data;
+  return login ? actionOk({ id, ...login }) : failAction("findModifiableUser", "invalid_login");
 }
 
 interface UserChange<Input> {
