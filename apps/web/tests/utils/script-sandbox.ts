@@ -19,7 +19,12 @@ export const pathWith = (bin: string) => `${bin}:${process.env.PATH}`;
 
 export function git(cwd: string, ...args: string[]): string {
   const author = ["-c", "user.name=Test", "-c", "user.email=test@example.test"];
-  return execFileSync("git", [...author, ...args], { cwd, encoding: "utf8", stdio: "pipe" });
+  const nothingInTheBackground = ["-c", "maintenance.auto=false"];
+  return execFileSync("git", [...author, ...nothingInTheBackground, ...args], {
+    cwd,
+    encoding: "utf8",
+    stdio: "pipe",
+  });
 }
 
 export function commitAll(checkout: string): void {
