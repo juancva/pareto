@@ -52,7 +52,7 @@ Deno.test({
 });
 
 Deno.test({
-  name: "trackError stores no email address, at any depth",
+  name: "trackError stores no email address and no token, at any depth",
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
@@ -61,12 +61,15 @@ Deno.test({
       async (requests, backgroundWork) => {
         makeTrackError("test", admin)("no mailbox for sarah@example.test", {
           code: "E1",
-          detail: { to: ["sarah@example.test"] },
+          detail: { to: ["sarah@example.test"], token: "abc123" },
         });
         await backgroundWork();
         const { p_message, p_context } = JSON.parse(requests[0]?.body ?? "{}");
         assertEquals(p_message, "no mailbox for [REDACTED]");
-        assertEquals(p_context, { code: "E1", detail: { to: ["[REDACTED]"] } });
+        assertEquals(p_context, {
+          code: "E1",
+          detail: { to: ["[REDACTED]"], token: "[REDACTED]" },
+        });
       },
     );
   },
