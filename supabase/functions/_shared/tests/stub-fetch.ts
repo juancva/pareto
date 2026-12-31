@@ -21,7 +21,9 @@ export async function withStubbedFetch(
   const originalFetch = globalThis.fetch;
   const requests: CapturedRequest[] = [];
   const background: Promise<unknown>[] = [];
-  const backgroundWork = async () => void (await Promise.all(background));
+  const backgroundWork = async () => {
+    while (background.length > 0) await Promise.all(background.splice(0));
+  };
   const waitUntil = (work: Promise<unknown>) => void background.push(work);
   Object.assign(globalThis, { EdgeRuntime: { waitUntil } });
 

@@ -3,7 +3,7 @@ import { createServiceClient } from "../_shared/supabase-client.ts";
 import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { makeTrackError, trackUnverifiedWebhook } from "../_shared/track-error.ts";
-import { verifySvixRequest } from "./verify-svix-request.ts";
+import { verifyWebhook } from "../_shared/verify-webhook.ts";
 import type { Database, Json } from "../_shared/database.types.ts";
 
 const SOURCE = "resend-webhook";
@@ -78,18 +78,13 @@ export async function handler(req: Request): Promise<Response> {
   }
   const rawBody = cap.raw;
 
-  const secret = Deno.env.get("RESEND_WEBHOOK_SECRET");
-  if (!secret) {
-    trackUnverifiedWebhook(SOURCE, trackError, "RESEND_WEBHOOK_SECRET is not set");
-    return envelopeError("webhook_secret_missing", "Webhook secret not configured", 500);
+  const secret = Deno.env.get("RESEND_WEBHOOK_SECRET") ?? "";
+  const verification = await verifyWebhook(req.headers, "svix", rawBody, secret);
+  if (!verification.valid) {
+    trackUnverifiedWebhook(SOURCE, trackError, verification.reason);
+    return envelopeError("invalid_signature", "Invalid signature", 401);
   }
-
-  const check = await verifySvixRequest(req.headers, rawBody, secret);
-  if (!check.ok) {
-    trackUnverifiedWebhook(SOURCE, trackError, check.message);
-    return envelopeError("invalid_signature", check.message, 401);
-  }
-  const { svixId, sentAtSeconds } = check;
+  const { id: svixId, sentAtSeconds } = verification;
 
   let event: Json;
   try {

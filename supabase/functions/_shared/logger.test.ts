@@ -1,6 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1";
 
-import { captureConsole } from "./capture-console.ts";
+import { captureConsole } from "./tests/capture-console.ts";
 import { logger } from "./logger.ts";
 
 for (const address of ["sarah+news@example.test", "josé@example.test", "ana@correo.españa"]) {

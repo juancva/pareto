@@ -5,8 +5,8 @@ Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
-import { captureConsole } from "./capture-console.ts";
-import { withStubbedFetch } from "./stub-fetch.ts";
+import { captureConsole } from "./tests/capture-console.ts";
+import { withStubbedFetch } from "./tests/stub-fetch.ts";
 
 const { createServiceClient } = await import("./supabase-client.ts");
 const { makeTrackError, trackUnverifiedWebhook } = await import("./track-error.ts");

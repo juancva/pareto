@@ -5,7 +5,7 @@ import { logger, withoutAddresses } from "./logger.ts";
 import { checkRateLimit } from "./rate-limit.ts";
 import { writeInBackground } from "./write-in-background.ts";
 
-type LogContext = { [key: string]: Json | undefined };
+export type LogContext = { [key: string]: Json | undefined };
 
 type TrackError = (message: string, context: LogContext) => void;
 

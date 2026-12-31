@@ -1,5 +1,6 @@
 Deno.env.set("STORAGE_REMOVE_LEFTOVERS_TEST", "1");
-Deno.env.set("ENV", "development");
+Deno.env.set("ENV", "production");
+Deno.env.delete("ALLOWED_ORIGINS");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key","cleanup":"test-second-key"}');
 Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
@@ -7,7 +8,7 @@ Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { FakeTime } from "jsr:@std/testing@1/time";
 
-import { answerWithStubbedLogs, withStubbedFetch } from "../_shared/stub-fetch.ts";
+import { answerWithStubbedLogs, withStubbedFetch } from "../_shared/tests/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
 

@@ -1,7 +1,8 @@
-import { buildFrom } from "./build-from.ts";
+import { requireSenderAddress } from "./build-from.ts";
 import type { EmailKey } from "./emails/catalog.ts";
 import { prepareEmail, type WrittenValues } from "./emails/compose.ts";
 import { sendViaTransport } from "./send-email-transport.ts";
+import { envelopeError } from "./envelope.ts";
 import type { UserCall } from "./user-endpoint.ts";
 
 type InvitationKey = Extract<EmailKey, `${string}_invitation`>;
@@ -14,7 +15,7 @@ export async function prepareInvitationSender<K extends InvitationKey>(
   call: UserCall,
 ) {
   const invitationUrl = new URL("/invitation", Deno.env.get("NEXT_PUBLIC_SITE_URL"));
-  const from = buildFrom();
+  requireSenderAddress();
   const fill = await prepareEmail(template, call);
   return async (invitation: InvitationToSend<K>): Promise<Response | null> => {
     const acceptUrl = new URL(invitationUrl);
@@ -23,7 +24,6 @@ export async function prepareInvitationSender<K extends InvitationKey>(
     const { error } = await sendViaTransport({
       to: invitation.email,
       ...composed,
-      from,
       template,
     });
     if (!error) return null;
@@ -31,6 +31,6 @@ export async function prepareInvitationSender<K extends InvitationKey>(
       user_id: call.userId,
       code: error.code,
     });
-    return call.fail("send_failed", error.message, 502);
+    return envelopeError("send_failed", error.message, 502);
   };
 }

@@ -1,7 +1,7 @@
 import { assertEquals, assertThrows } from "jsr:@std/assert@1";
 
 import { buildFrom } from "./build-from.ts";
-import { withAppName } from "./with-app-name.ts";
+import { withAppName } from "./tests/with-app-name.ts";
 
 const fromOf = (appName: string, address: string) => {
   Deno.env.set("RESEND_FROM_EMAIL", address);

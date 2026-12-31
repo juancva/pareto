@@ -11,7 +11,7 @@ import {
   fakeUserJwt,
   refusedByTheCallLimit,
   withStubbedFetch,
-} from "../_shared/stub-fetch.ts";
+} from "../_shared/tests/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
 

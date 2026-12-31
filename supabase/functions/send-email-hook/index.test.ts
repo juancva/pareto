@@ -20,45 +20,28 @@ import {
 import { FakeTime } from "jsr:@std/testing@1/time";
 
 import { brand } from "../_shared/brand.ts";
-import { captureConsole } from "../_shared/capture-console.ts";
+import { captureConsole } from "../_shared/tests/capture-console.ts";
 import { EMAIL_CATALOG, type EmailKey, EXAMPLE_LINK } from "../_shared/emails/catalog.ts";
 import { previewEmail } from "../_shared/emails/compose.ts";
+import { nowTs, signWebhook } from "../_shared/tests/sign-webhook.ts";
 import {
   answerWithStubbedLogs,
   type CapturedRequest,
   type FetchRoutes,
   withStubbedFetch,
-} from "../_shared/stub-fetch.ts";
+} from "../_shared/tests/stub-fetch.ts";
 import {
   ONLY_IN_THE_EDIT,
   UNUSABLE_TEXTS,
   whileTheFirstRenderFails,
-} from "../_shared/unusable-text.ts";
-import { withAppName } from "../_shared/with-app-name.ts";
+} from "../_shared/tests/unusable-text.ts";
+import { withAppName } from "../_shared/tests/with-app-name.ts";
 import { withoutLinks } from "../_shared/without-links.ts";
 
 const { handler } = await import("./index.ts");
 const answerTo = async (req: Request) => (await answerWithStubbedLogs(handler, req)).response;
 
-async function sign(id: string, ts: string, body: string): Promise<string> {
-  const base64Secret = SECRET.slice("v1,whsec_".length);
-  const keyBytes = Uint8Array.from(atob(base64Secret), (c) => c.charCodeAt(0));
-  const key = await crypto.subtle.importKey(
-    "raw",
-    keyBytes.buffer as ArrayBuffer,
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const mac = new Uint8Array(
-    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${id}.${ts}.${body}`)),
-  );
-  return "v1," + btoa(String.fromCharCode(...mac));
-}
-
-function nowTs(): string {
-  return String(Math.floor(Date.now() / 1000));
-}
+const sign = (id: string, ts: string, body: string) => signWebhook(SECRET, id, ts, body);
 
 async function signedRequest(body: string, id = "msg_" + Math.random()): Promise<Request> {
   const ts = nowTs();

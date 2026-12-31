@@ -1,6 +1,6 @@
+import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { isUuid } from "../_shared/is-uuid.ts";
-import { throwIfOverCallLimit } from "../_shared/over-call-limit.ts";
 import { prepareInvitationSender } from "../_shared/send-invitation.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
@@ -8,10 +8,7 @@ const SOURCE = "send-app-invitation";
 
 const MAX_INVITATIONS_PER_MINUTE = 100;
 
-const STATUS_OF_REFUSAL: Record<string, number> = {
-  "22023": 400,
-  "28000": 401,
-  "42501": 403,
+const STATUS_OF_REFUSAL = {
   INV06: 409,
   INV07: 409,
   INV08: 429,
@@ -27,21 +24,25 @@ function isInvitation(data: unknown): data is Invitation {
 }
 
 async function invite(call: UserCall): Promise<Response> {
-  const { userId, confirmedEmail, body, supabase, trackError, ok, fail, failUnexpectedly } = call;
+  const { confirmedEmail, body, supabase, refuse } = call;
   const { email, app_role, replaces } = body;
   if (
     typeof email !== "string" ||
     typeof app_role !== "string" ||
     (replaces !== undefined && !isUuid(replaces))
   ) {
-    return fail(
+    return envelopeError(
       "22023",
       "email and app_role are required, and replaces is the id of an invitation.",
       400,
     );
   }
   if (!confirmedEmail) {
-    return fail("no_confirmed_email", "Confirm your email address before you invite.", 400);
+    return envelopeError(
+      "no_confirmed_email",
+      "Confirm your email address before you invite.",
+      400,
+    );
   }
 
   const send = await prepareInvitationSender("app_invitation", call);
@@ -50,23 +51,12 @@ async function invite(call: UserCall): Promise<Response> {
     p_app_role: app_role,
     p_replaces: replaces,
   });
-  if (error) {
-    throwIfOverCallLimit(error);
-    const status = STATUS_OF_REFUSAL[error.code];
-    if (!status) {
-      trackError("the invitation was not created", { user_id: userId, code: error.code });
-      return failUnexpectedly();
-    }
-    const refusal = fail(error.code, error.message, status);
-    if (status === 429) refusal.headers.set("Retry-After", error.details);
-    return refusal;
-  }
-
+  if (error) return refuse(error, "the invitation was not created", STATUS_OF_REFUSAL);
   if (!isInvitation(data)) throw new Error("invite_to_app answered without an invitation");
 
   const { id, email: invitedEmail, code } = data;
   const failure = await send({ email: invitedEmail, code, inviter_email: confirmedEmail });
-  return failure ?? ok({ id });
+  return failure ?? envelopeOk({ id });
 }
 
 export const handler = userEndpoint(SOURCE, invite, {

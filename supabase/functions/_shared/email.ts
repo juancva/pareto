@@ -50,15 +50,13 @@ async function sendThroughResend(
   { to, subject, html, text, from, idempotencyKey }: SendEmailParams,
 ): Promise<SendEmailResult> {
   const startTime = Date.now();
-  const logOutcome = (message: string, outcome: Record<string, unknown>) =>
-    logger.info("integration:resend", message, {
+  const logOutcome = (level: "info" | "error", message: string, outcome: Record<string, unknown>) =>
+    logger[level]("integration:resend", message, {
       direction: "outbound",
       requestSummary: `Send: ${subject}`,
       durationMs: Date.now() - startTime,
       ...outcome,
     });
-  const logFailure = (message: string) =>
-    logger.error("email", message, { subject, durationMs: Date.now() - startTime });
 
   try {
     const { data, error } = await resend.emails.send(
@@ -67,15 +65,14 @@ async function sendThroughResend(
     );
 
     if (error && ALREADY_REQUESTED.includes(error.name)) {
-      logOutcome("outbound email already requested, not sent again", {
+      logOutcome("info", "outbound email already requested, not sent again", {
         responseSummary: error.name,
       });
       return { data: null, isInFlight: error.name === IN_FLIGHT, error: null };
     }
 
     if (error) {
-      logFailure(`Resend API error: ${error.message}`);
-      logOutcome("outbound email failed", {
+      logOutcome("error", "outbound email failed", {
         statusCode: error.statusCode ?? 0,
         responseSummary: error.message,
       });
@@ -83,12 +80,11 @@ async function sendThroughResend(
     }
 
     const id = data?.id ?? null;
-    logOutcome("outbound email sent", { statusCode: 200, responseSummary: `id=${id}` });
+    logOutcome("info", "outbound email sent", { statusCode: 200, responseSummary: `id=${id}` });
     return { data: { id }, error: null };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    logFailure(`Resend send exception: ${message}`);
-    logOutcome("outbound email exception", { statusCode: 500, responseSummary: message });
+    logOutcome("error", "outbound email exception", { statusCode: 500, responseSummary: message });
     return failure("EMAIL_002", "Email service temporarily unavailable.");
   }
 }

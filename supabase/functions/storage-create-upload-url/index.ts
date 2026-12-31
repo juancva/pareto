@@ -1,5 +1,5 @@
+import { envelopeError, envelopeOk, envelopeUnexpected } from "../_shared/envelope.ts";
 import { downloadableFileName } from "../_shared/file-name.ts";
-import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { MIME_EXTENSIONS, FILE_UPLOAD_MAX_SIZE_BYTES } from "../_shared/storage-constants.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
@@ -14,25 +14,25 @@ interface UploadRequest {
   fileSize: number;
 }
 
-function readUploadRequest({ body, fail }: UserCall): UploadRequest | Response {
+function readUploadRequest({ body }: UserCall): UploadRequest | Response {
   const { fileName, mimeType, fileSize } = body;
 
   if (typeof mimeType !== "string" || !Object.hasOwn(MIME_EXTENSIONS, mimeType)) {
-    return fail("invalid_mime", "This file type is not allowed.", 400);
+    return envelopeError("invalid_mime", "This file type is not allowed.", 400);
   }
   const isWholeNumber = typeof fileSize === "number" && Number.isSafeInteger(fileSize);
   if (!isWholeNumber || fileSize <= 0 || fileSize > FILE_UPLOAD_MAX_SIZE_BYTES) {
     const maxMb = Math.round(FILE_UPLOAD_MAX_SIZE_BYTES / BYTES_PER_MB);
-    return fail("invalid_size", `File size must be between 1 byte and ${maxMb} MB.`, 400);
+    return envelopeError("invalid_size", `File size must be between 1 byte and ${maxMb} MB.`, 400);
   }
   if (typeof fileName !== "string" || !fileName) {
-    return fail("invalid_file_name", "fileName is required.", 400);
+    return envelopeError("invalid_file_name", "fileName is required.", 400);
   }
   return { fileName, mimeType, fileSize };
 }
 
 async function createRow(
-  { admin, userId, trackError, fail, failUnexpectedly }: UserCall,
+  { admin, userId, trackError, refuse }: UserCall,
   { fileName, mimeType, fileSize }: UploadRequest,
   storagePath: string,
 ): Promise<string | Response> {
@@ -43,19 +43,10 @@ async function createRow(
     p_file_size: fileSize,
     p_mime_type: mimeType,
   });
-  if (error) {
-    if (isNotAuthorized(error)) return fail("forbidden", "Not authorized.", 403);
-    trackError("create_user_file RPC failed", {
-      user_id: userId,
-      error: error.message,
-      code: error.code,
-    });
-    return failUnexpectedly();
-  }
-
+  if (error) return refuse(error, "create_user_file RPC failed");
   if (isRecord(data) && typeof data.file_id === "string" && data.file_id) return data.file_id;
   trackError("create_user_file did not return file_id", { user_id: userId });
-  return failUnexpectedly();
+  return envelopeUnexpected();
 }
 
 async function createUploadUrl(call: UserCall): Promise<Response> {
@@ -76,9 +67,13 @@ async function createUploadUrl(call: UserCall): Promise<Response> {
       fileId,
       error: error?.message ?? "No signed URL returned",
     });
-    return call.fail("signed_url_failed", "Could not prepare the upload. Please try again.", 500);
+    return envelopeError(
+      "signed_url_failed",
+      "Could not prepare the upload. Please try again.",
+      500,
+    );
   }
-  return call.ok({ token: data.token, path: storagePath, fileId });
+  return envelopeOk({ token: data.token, path: storagePath, fileId });
 }
 
 export const handler = userEndpoint(SOURCE, createUploadUrl);

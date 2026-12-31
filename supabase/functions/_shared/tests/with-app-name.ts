@@ -1,4 +1,4 @@
-import { brand } from "./brand.ts";
+import { brand } from "../brand.ts";
 
 export async function withAppName<T>(name: string, run: () => Promise<T>): Promise<T> {
   const { appName } = brand;

@@ -10,10 +10,13 @@ function displayName(appName: string): string {
   return `"${appName.replace(/["\\]/g, "\\$&")}"`;
 }
 
-export function buildFrom(): string {
+export function requireSenderAddress(): string {
   const address = extractAddress(Deno.env.get("RESEND_FROM_EMAIL") ?? "");
-  if (!address || !address.includes("@")) {
-    throw new Error("buildFrom: RESEND_FROM_EMAIL has no usable email address");
-  }
+  if (!address.includes("@")) throw new Error("RESEND_FROM_EMAIL has no usable email address");
+  return address;
+}
+
+export function buildFrom(): string {
+  const address = requireSenderAddress();
   return `${displayName(brand.appName)} <${address}>`;
 }

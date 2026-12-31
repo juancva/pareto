@@ -10,15 +10,15 @@ Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { brand } from "../_shared/brand.ts";
-import { captureConsole } from "../_shared/capture-console.ts";
+import { captureConsole } from "../_shared/tests/capture-console.ts";
 import {
   type CapturedRequest,
   fakeUserJwt,
   type FetchRoutes,
   refusedByTheCallLimit,
   withStubbedFetch,
-} from "../_shared/stub-fetch.ts";
-import { ONLY_IN_THE_EDIT, whileTheFirstRenderFails } from "../_shared/unusable-text.ts";
+} from "../_shared/tests/stub-fetch.ts";
+import { ONLY_IN_THE_EDIT, whileTheFirstRenderFails } from "../_shared/tests/unusable-text.ts";
 import { withoutLinks } from "../_shared/without-links.ts";
 
 const { handler } = await import("./index.ts");
@@ -268,4 +268,17 @@ Deno.test("invites nobody when the email cannot be prepared", async () => {
     requests.some(({ path }) => path.endsWith("/invite_to_organization")),
     false,
   );
+});
+
+Deno.test("invites nobody when no email can be sent", async () => {
+  Deno.env.set("RESEND_FROM_EMAIL", "nobody");
+  try {
+    const { status, requests } = await call(VALID);
+    assertEquals(
+      [status, requests.filter(({ path }) => path.endsWith("/invite_to_organization"))],
+      [500, []],
+    );
+  } finally {
+    Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
+  }
 });
