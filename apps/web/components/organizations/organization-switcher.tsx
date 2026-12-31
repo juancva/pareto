@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
+import { Building2Icon, CheckIcon, ChevronsUpDownIcon } from "lucide-react";
 import type { MyOrganization } from "@repo/hooks";
 
 import {
@@ -11,7 +11,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { SidebarMenuButton } from "@/components/ui/sidebar";
+import { SidebarMenuButton, useSidebar } from "@/components/ui/sidebar";
 import { ORG_ROLE_LABEL } from "@/lib/organizations/org-roles";
 import { organizationRoot } from "@/lib/routes";
 
@@ -19,22 +19,37 @@ interface OrganizationSwitcherProps {
   organizations: MyOrganization[];
   current: MyOrganization | undefined;
   onSwitch: () => void;
+  onOpenChange: (isOpen: boolean) => void;
 }
 
 export function OrganizationSwitcher({
   organizations,
   current,
   onSwitch,
+  onOpenChange,
 }: OrganizationSwitcherProps) {
+  const { isMobile } = useSidebar();
+
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
-        <SidebarMenuButton size="lg">
+        <SidebarMenuButton
+          size="lg"
+          tooltip={isMobile ? undefined : (current?.name ?? "Choose an organization")}
+        >
           <span className="sr-only">Switch organization</span>
           {current ? (
             <OrganizationSummary organization={current} />
           ) : (
-            <span className="flex-1 font-medium">Choose an organization</span>
+            <>
+              <span
+                aria-hidden="true"
+                className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-md border"
+              >
+                <Building2Icon />
+              </span>
+              <span className="flex-1 truncate font-medium">Choose an organization</span>
+            </>
           )}
           <ChevronsUpDownIcon className="ml-auto" aria-hidden="true" />
         </SidebarMenuButton>

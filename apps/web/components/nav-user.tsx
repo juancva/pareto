@@ -1,6 +1,7 @@
 "use client";
 
 import { useProfile } from "@repo/hooks";
+import { personName } from "@repo/utils";
 import { EllipsisVerticalIcon } from "lucide-react";
 
 import {
@@ -21,7 +22,11 @@ import { NavUserProfile } from "@/components/auth/nav-user-profile";
 import { useNavMenuItems } from "@/lib/hooks/use-nav-menu-items";
 import { NavUserDropdownItems } from "@/components/auth/nav-user-dropdown-items";
 
-export function NavUser() {
+interface NavUserProps {
+  onMenuOpenChange: (isOpen: boolean) => void;
+}
+
+export function NavUser({ onMenuOpenChange }: NavUserProps) {
   const { isMobile, setOpenMobile } = useSidebar();
   const { data: profile } = useProfile();
   const sections = useNavMenuItems(profile?.appRole ?? "standard");
@@ -45,10 +50,11 @@ export function NavUser() {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <DropdownMenu>
+        <DropdownMenu onOpenChange={onMenuOpenChange}>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
+              tooltip={isMobile ? undefined : personName(profile)}
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <NavUserProfile user={profile} className="flex-1" />

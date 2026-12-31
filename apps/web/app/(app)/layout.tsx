@@ -10,6 +10,7 @@ import { DeactivationGuard } from "@/components/deactivation-guard";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { getQueryClient } from "@/lib/get-query-client";
 import { seedMyProfile } from "@/lib/auth/profile-cache";
+import { SIDEBAR_COOKIE } from "@/lib/sidebar-choice";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -24,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <DeactivationGuard>
           <ThemeSync />
           <ActivityHeartbeat />
-          <AppFrame isSidebarOpen={cookieStore.get("sidebar_state")?.value !== "false"}>
+          <AppFrame isSidebarOpen={cookieStore.get(SIDEBAR_COOKIE)?.value === "true"}>
             {children}
           </AppFrame>
         </DeactivationGuard>

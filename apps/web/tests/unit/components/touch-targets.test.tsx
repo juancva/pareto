@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { PaginationLinkButton } from "@/components/ui/pagination";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
-import { SidebarMenuButton, SidebarProvider } from "@/components/ui/sidebar";
+import { Sidebar, SidebarMenuButton, SidebarProvider } from "@/components/ui/sidebar";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toggle } from "@/components/ui/toggle";
@@ -98,6 +98,11 @@ it("gives every control 44px on a touch screen, and also in width where it has o
       </Tabs>
       <SidebarProvider>
         <SidebarMenuButton>Users</SidebarMenuButton>
+      </SidebarProvider>
+      <SidebarProvider defaultOpen={false}>
+        <Sidebar collapsible="icon">
+          <SidebarMenuButton aria-label="Icon of the rail">Users</SidebarMenuButton>
+        </Sidebar>
       </SidebarProvider>
       <BreadcrumbLink href="/">Home</BreadcrumbLink>
       <Button size="icon-sm" aria-label="Icon of a button">

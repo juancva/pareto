@@ -31,9 +31,11 @@ import { NavItem, type NavLink } from "@/components/nav-item";
 import { NavUser } from "@/components/nav-user";
 import { OrganizationSwitcher } from "@/components/organizations/organization-switcher";
 import { useProfile } from "@repo/hooks";
+import { cn } from "@repo/utils";
 import { brand } from "@/lib/brand";
 import { ADMIN_ROUTES, organizationPageOf, organizationRoot } from "@/lib/routes";
 import { useNavState } from "@/lib/hooks/use-nav-state";
+import type { SidebarPeek } from "@/lib/hooks/use-sidebar-peek";
 import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
 
 const adminItems: NavLink[] = [
@@ -43,7 +45,7 @@ const adminItems: NavLink[] = [
   { title: "App settings", url: ADMIN_ROUTES.settings, icon: SettingsIcon },
 ];
 
-export function AppSidebar() {
+export function AppSidebar({ peek }: { peek: SidebarPeek }) {
   const pathname = usePathname();
   const { data: profile } = useProfile();
   const { isOnAdmin, dashboardUrl } = useNavState(profile?.appRole ?? "standard");
@@ -72,11 +74,17 @@ export function AppSidebar() {
   }, [setOpenMobile]);
 
   return (
-    <Sidebar collapsible="offcanvas">
+    <Sidebar
+      ref={peek.panelRef}
+      collapsible="icon"
+      onPointerEnter={peek.onPointerEnter}
+      onPointerLeave={peek.onPointerLeave}
+      className={cn("z-30", peek.isPeeking && "shadow-xl")}
+    >
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarTop onNavigate={closeMobileSidebar} />
+            <SidebarTop onNavigate={closeMobileSidebar} onMenuOpenChange={peek.onMenuOpenChange} />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -100,7 +108,7 @@ export function AppSidebar() {
         )}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser />
+        <NavUser onMenuOpenChange={peek.onMenuOpenChange} />
       </SidebarFooter>
     </Sidebar>
   );
@@ -117,17 +125,32 @@ function NavSection({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-function SidebarTop({ onNavigate }: { onNavigate: () => void }) {
+interface SidebarTopProps {
+  onNavigate: () => void;
+  onMenuOpenChange: (isOpen: boolean) => void;
+}
+
+function SidebarTop({ onNavigate, onMenuOpenChange }: SidebarTopProps) {
+  const { isMobile } = useSidebar();
   const { organizations, current, isLoading } = useOpenOrganization();
   if (isLoading) return <Skeleton className="h-12 w-full" />;
   if (organizations.length > 0) {
     return (
-      <OrganizationSwitcher organizations={organizations} current={current} onSwitch={onNavigate} />
+      <OrganizationSwitcher
+        organizations={organizations}
+        current={current}
+        onSwitch={onNavigate}
+        onOpenChange={onMenuOpenChange}
+      />
     );
   }
 
   return (
-    <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
+    <SidebarMenuButton
+      asChild
+      tooltip={isMobile ? undefined : brand.appName}
+      className="data-[slot=sidebar-menu-button]:p-1.5!"
+    >
       <Link href="/" onClick={onNavigate}>
         <AppLogo className="size-5!" />
         <span className="text-base font-semibold">{brand.appName}</span>
