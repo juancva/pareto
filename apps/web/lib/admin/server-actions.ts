@@ -119,6 +119,13 @@ export async function generateRecoveryLinkAction(
       return failAction("generateRecoveryLinkAction", "link_for_another_user");
     }
 
+    const stillModifiable = await findModifiableUser({
+      actorId: adminId,
+      attemptedAction: ATTEMPTED.recoveryLink,
+      targetUserId: user.id,
+    });
+    if (stillModifiable.error) return stillModifiable;
+
     await logAudit({
       userId: adminId,
       action: "user.password_reset_link_generated_by_admin",
