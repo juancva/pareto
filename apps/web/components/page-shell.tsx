@@ -4,7 +4,8 @@ import { SHOWN_LATE } from "@/components/late-skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const PAGE_CONTAINER = "mx-auto w-full max-w-7xl px-4 py-6 lg:px-8 lg:py-8";
+export const PAGE_CONTAINER =
+  "mx-auto w-full max-w-7xl min-[1681px]:mx-0 px-4 py-6 lg:px-8 lg:py-8";
 
 interface PageShellProps {
   title: string;
