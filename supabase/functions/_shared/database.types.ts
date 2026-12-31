@@ -14,10 +14,10 @@ export type Database = {
           id: string;
           invited_by: string | null;
           revoked_at: string | null;
-          can_be_used: boolean | null;
-          is_open: boolean | null;
+          can_app_invitation_be_used: boolean | null;
+          is_app_invitation_open: boolean | null;
         };
-        ComputedFields: "can_be_used" | "is_open";
+        ComputedFields: "can_app_invitation_be_used" | "is_app_invitation_open";
         Insert: {
           accepted_at?: string | null;
           app_role: string;
@@ -877,29 +877,24 @@ export type Database = {
         };
         Returns: undefined;
       };
-      can_be_used:
-        | {
-            Args: {
-              p_invitation: Omit<
-                Database["public"]["Tables"]["app_invitations"]["Row"],
-                Database["public"]["Tables"]["app_invitations"]["ComputedFields"]
-              >;
-            };
-            Returns: {
-              error: true;
-            } & "Could not choose the best candidate function between: public.can_be_used(p_invitation => app_invitations), public.can_be_used(p_invitation => organization_invitations). Try renaming the parameters or the function itself in the database so function overloading can be resolved";
-          }
-        | {
-            Args: {
-              p_invitation: Omit<
-                Database["public"]["Tables"]["organization_invitations"]["Row"],
-                Database["public"]["Tables"]["organization_invitations"]["ComputedFields"]
-              >;
-            };
-            Returns: {
-              error: true;
-            } & "Could not choose the best candidate function between: public.can_be_used(p_invitation => app_invitations), public.can_be_used(p_invitation => organization_invitations). Try renaming the parameters or the function itself in the database so function overloading can be resolved";
-          };
+      can_app_invitation_be_used: {
+        Args: {
+          p_invitation: Omit<
+            Database["public"]["Tables"]["app_invitations"]["Row"],
+            Database["public"]["Tables"]["app_invitations"]["ComputedFields"]
+          >;
+        };
+        Returns: boolean;
+      };
+      can_be_used: {
+        Args: {
+          p_invitation: Omit<
+            Database["public"]["Tables"]["organization_invitations"]["Row"],
+            Database["public"]["Tables"]["organization_invitations"]["ComputedFields"]
+          >;
+        };
+        Returns: boolean;
+      };
       check_user_consent: { Args: { p_slug: string; p_version: number }; Returns: boolean };
       cleanup_orphan_user_files: {
         Args: Record<PropertyKey, never>;
@@ -1022,31 +1017,26 @@ export type Database = {
       is_active_admin: { Args: { p_user_id: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_app_invitation: { Args: { p_code: string }; Returns: boolean };
+      is_app_invitation_open: {
+        Args: {
+          p_invitation: Omit<
+            Database["public"]["Tables"]["app_invitations"]["Row"],
+            Database["public"]["Tables"]["app_invitations"]["ComputedFields"]
+          >;
+        };
+        Returns: boolean;
+      };
       is_awaiting_first_password: { Args: { p_subject: string }; Returns: boolean };
       is_last_active_admin: { Args: { p_user_id: string }; Returns: boolean };
-      is_open:
-        | {
-            Args: {
-              p_invitation: Omit<
-                Database["public"]["Tables"]["app_invitations"]["Row"],
-                Database["public"]["Tables"]["app_invitations"]["ComputedFields"]
-              >;
-            };
-            Returns: {
-              error: true;
-            } & "Could not choose the best candidate function between: public.is_open(p_invitation => app_invitations), public.is_open(p_invitation => organization_invitations). Try renaming the parameters or the function itself in the database so function overloading can be resolved";
-          }
-        | {
-            Args: {
-              p_invitation: Omit<
-                Database["public"]["Tables"]["organization_invitations"]["Row"],
-                Database["public"]["Tables"]["organization_invitations"]["ComputedFields"]
-              >;
-            };
-            Returns: {
-              error: true;
-            } & "Could not choose the best candidate function between: public.is_open(p_invitation => app_invitations), public.is_open(p_invitation => organization_invitations). Try renaming the parameters or the function itself in the database so function overloading can be resolved";
-          };
+      is_open: {
+        Args: {
+          p_invitation: Omit<
+            Database["public"]["Tables"]["organization_invitations"]["Row"],
+            Database["public"]["Tables"]["organization_invitations"]["ComputedFields"]
+          >;
+        };
+        Returns: boolean;
+      };
       is_org_admin: { Args: { p_org_id: string }; Returns: boolean };
       issue_app_invitation: {
         Args: { p_app_role: string; p_email: string; p_inviter_id: string };

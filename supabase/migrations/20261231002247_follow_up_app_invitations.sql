@@ -30,7 +30,7 @@ BEGIN
   ),
   page_rows AS (
     SELECT i.id, i.email, i.app_role, i.expires_at,
-      public.is_open(i) AND public.is_active_admin(i.invited_by) AS is_usable
+      public.is_app_invitation_open(i) AND public.is_active_admin(i.invited_by) AS is_usable
     FROM page_ids
     JOIN public.app_invitations i ON i.id = page_ids.id
   )
@@ -40,7 +40,7 @@ BEGIN
   FROM offset_page);
 END;
 $$;
-COMMENT ON FUNCTION public.get_app_invitations(integer, integer, text) IS 'The pending invitations to the app, also the expired ones. is_usable leaves out whether the login of the inviter was blocked, because that table sends no notice and the list is live; can_be_used() checks it when the person opens or accepts.';
+COMMENT ON FUNCTION public.get_app_invitations(integer, integer, text) IS 'The pending invitations to the app, also the expired ones. is_usable leaves out whether the login of the inviter was blocked, because that table sends no notice and the list is live; can_app_invitation_be_used() checks it when the person opens or accepts.';
 GRANT EXECUTE ON FUNCTION public.get_app_invitations(integer, integer, text) TO authenticated;
 
 CREATE FUNCTION public.resend_app_invitation(p_email text, p_app_role text)

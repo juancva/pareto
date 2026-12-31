@@ -26,22 +26,22 @@ ALTER TABLE public.app_invitations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_invitations FORCE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.app_invitations TO service_role;
 
-CREATE FUNCTION public.is_open(p_invitation public.app_invitations)
+CREATE FUNCTION public.is_app_invitation_open(p_invitation public.app_invitations)
 RETURNS boolean
 LANGUAGE sql STABLE SET search_path = ''
 AS $$
   SELECT p_invitation.accepted_at IS NULL AND p_invitation.revoked_at IS NULL AND p_invitation.expires_at > now()
 $$;
 
-CREATE FUNCTION public.can_be_used(p_invitation public.app_invitations)
+CREATE FUNCTION public.can_app_invitation_be_used(p_invitation public.app_invitations)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
-  SELECT public.is_open(p_invitation)
+  SELECT public.is_app_invitation_open(p_invitation)
     AND public.is_active_admin(p_invitation.invited_by)
     AND identity_private.usable_supabase_subject(p_invitation.invited_by) IS NOT NULL
 $$;
-COMMENT ON FUNCTION public.can_be_used(public.app_invitations) IS 'Whether an invitation is open, not expired, and from someone who is still an active App Admin and can log in.';
+COMMENT ON FUNCTION public.can_app_invitation_be_used(public.app_invitations) IS 'Whether an invitation is open, not expired, and from someone who is still an active App Admin and can log in.';
 
 CREATE FUNCTION public.is_app_invitation(p_code text)
 RETURNS boolean
@@ -61,7 +61,7 @@ DECLARE
 BEGIN
   SELECT i.* INTO v_invitation
   FROM public.app_invitations i
-  WHERE i.code_hash = sha256(convert_to(p_code, 'UTF8')) AND public.can_be_used(i);
+  WHERE i.code_hash = sha256(convert_to(p_code, 'UTF8')) AND public.can_app_invitation_be_used(i);
 
   IF v_invitation.id IS NULL THEN
     RAISE EXCEPTION 'This invitation no longer works' USING ERRCODE = 'INV01';
@@ -202,7 +202,7 @@ BEGIN
     RAISE EXCEPTION 'This address already has an account' USING ERRCODE = 'INV06';
   END IF;
 
-  IF EXISTS (SELECT 1 FROM public.app_invitations i WHERE i.email = v_email AND public.can_be_used(i)) THEN
+  IF EXISTS (SELECT 1 FROM public.app_invitations i WHERE i.email = v_email AND public.can_app_invitation_be_used(i)) THEN
     RAISE EXCEPTION 'This address already has an invitation' USING ERRCODE = 'INV07';
   END IF;
 
@@ -386,7 +386,7 @@ AS $$
     FROM unnest(p_changed) changed
     JOIN public.app_invitations i ON i.invited_by = changed.id
     JOIN public.profiles invited ON invited.email = i.email
-    WHERE public.is_open(i)
+    WHERE public.is_app_invitation_open(i)
   ) recipient
   JOIN public.profiles person ON person.id = recipient.id AND person.is_active AND person.deleted_at IS NULL;
 $$;
