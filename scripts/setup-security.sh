@@ -100,19 +100,13 @@ if [[ $(git config --local --get security.gitleaks || true) != true ]] &&
   git config --local security.gitleaks true
 fi
 
-if rules=$(gh api "$api/rules/branches/main" --paginate --slurp | jq -e 'add // []'); then
-  required=$(sed -n 's/.*"context": "\([^"]*\)".*/\1/p' scripts/protect-main.sh | jq -R . | jq -s .)
-  missing=$(jq -r --argjson required "$required" '
-    (if any(.type == "pull_request") then empty else "a pull request" end),
-    (if any(.parameters.required_review_thread_resolution?) then empty else "resolved review threads" end),
-    ($required - [.[].parameters.required_status_checks[]?.context])[]' <<< "$rules")
+if missing=$(GH_REPO="$repo" bash scripts/protect-main.sh --missing); then
   if [[ -z "$missing" ]]; then
-    echo "main already requires a pull request, resolved review threads and all three Web CI results."
+    echo "main already requires everything that scripts/protect-main.sh sets."
   else
     while read -r name; do echo "main does not require: $name"; done <<< "$missing"
-    if confirm "Require a squash PR, resolved review threads and all three Web CI results for main? Other rules stay. Verify Actions can run first."; then
+    if confirm "Require all of it for main? Stricter rules stay. Verify Actions can run first."; then
       GH_REPO="$repo" bash scripts/protect-main.sh
-      gh api "$api/rules/branches/main" --jq '.[] | .parameters.required_status_checks[]?.context'
     fi
   fi
 else

@@ -34,7 +34,8 @@ case "$*" in
   "api $api/vulnerability-alerts --silent") exit 1 ;;
   "api $api/code-scanning/default-setup --jq .state") echo "$CODEQL" ;;
   "api $api/rules/branches/main --paginate --slurp") cat "$SANDBOX/rules" ;;
-  "api repos/tester/new-app/rulesets?includes_parents=false"*) ;;
+  "api $api/rulesets?includes_parents=false"*) ;;
+  "api -X POST $api/rulesets --silent --input -") echo "$*" >> "$SANDBOX/writes"; jq '[.rules]' > "$SANDBOX/rules" ;;
   "variable list"*) cat "$SANDBOX/scans" ;;
   "variable get"*) cat "$SANDBOX/scans" ;;
   "variable set"*) echo "$*" >> "$SANDBOX/writes"; echo "\${!#}" > "$SANDBOX/scans" ;;
@@ -175,55 +176,39 @@ it("stops when it does not know a scanner that is already set", () => {
   expect(output).toContain("Review existing SECURITY_SCANS");
 });
 
+const BOTH_SCANNERS_OF_GITHUB = {
+  visibility: "private",
+  security_and_analysis: {
+    code_security: { status: "enabled" },
+    secret_scanning: { status: "enabled" },
+  },
+};
+
 it("offers its own scanner when the owner declines the one of GitHub", () => {
-  const repo = {
-    visibility: "private",
-    security_and_analysis: {
-      code_security: { status: "enabled" },
-      secret_scanning: { status: "enabled" },
-    },
-  };
   const yesTo = "Use Semgrep|Use Gitleaks|Set Web CI";
-  expect(setup({ repo, codeql: "not-configured", yesTo }).scans).toBe("semgrep gitleaks");
+  expect(setup({ repo: BOTH_SCANNERS_OF_GITHUB, codeql: "not-configured", yesTo }).scans).toBe(
+    "semgrep gitleaks",
+  );
 });
 
-const REQUIRED = [
-  "Lint, Typecheck, Test, Build",
-  "Integration tests (local Supabase)",
-  "E2E tests (agent-browser)",
-];
-const pullRequest = (required_review_thread_resolution: boolean) => ({
-  type: "pull_request",
-  parameters: { required_review_thread_resolution },
-});
-const PULL_REQUEST = pullRequest(true);
-const checks = (...contexts: string[]) => ({
-  type: "required_status_checks",
-  parameters: { required_status_checks: contexts.map((context) => ({ context })) },
-});
-const PROTECT = "Require a squash PR";
-
-it.each([
-  ["only a pull request", [PULL_REQUEST], REQUIRED],
-  ["another check", [PULL_REQUEST, checks("Vercel")], REQUIRED],
-  ["one of the three", [PULL_REQUEST, checks(...REQUIRED.slice(0, 1))], REQUIRED.slice(1)],
-  ["the checks without a pull request", [checks(...REQUIRED)], ["a pull request"]],
-  [
-    "everything except resolved threads",
-    [pullRequest(false), checks(...REQUIRED)],
-    ["resolved review threads"],
-  ],
-])("names what is missing when main requires %s, and protects it", (_what, rules, missing) => {
-  const { output, writes } = setup({ rules, yesTo: PROTECT });
-  for (const name of missing) expect(output).toContain(`main does not require: ${name}`);
-  expect(writes.join()).toContain("rulesets");
-});
-
-it("leaves main alone when it already requires everything", () => {
-  const { output, writes } = setup({
-    rules: [PULL_REQUEST, checks(...REQUIRED)],
-    yesTo: PROTECT,
+it("does not offer its own scanner when the owner takes the one of GitHub", () => {
+  const yesTo = "Enable (default CodeQL|GitHub secret)";
+  const { status, output } = setup({
+    repo: BOTH_SCANNERS_OF_GITHUB,
+    codeql: "not-configured",
+    yesTo,
   });
-  expect(output).toContain("main already requires");
-  expect(writes).toEqual([]);
+  expect(status).toBe(0);
+  expect(output).not.toMatch(/Use (Semgrep|Gitleaks)/);
+});
+
+it("names what main does not require, protects it, and has nothing to offer the next time", () => {
+  const protectedNow = setup({ yesTo: "for main" });
+  expect(protectedNow.output).toContain("main does not require: resolved review threads");
+  expect(protectedNow.writes).toEqual([
+    "api -X POST repos/tester/new-app/rulesets --silent --input -",
+  ]);
+  const [rules] = JSON.parse(readFileSync(join(sandbox, "rules"), "utf8"));
+  rmSync(join(sandbox, "writes"));
+  expect(setup({ rules, yesTo: "for main" }).writes).toEqual([]);
 });
