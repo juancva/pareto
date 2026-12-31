@@ -53,6 +53,18 @@ it.skipIf(!RUN)("browser roles read by column, never a whole table (integration)
   ).toEqual([]);
 });
 
+it.skipIf(!RUN)("no browser role reads who edited a row (integration)", () => {
+  const readable = runSqlLocally(`
+    select role, attrelid::regclass, attname
+    from pg_attribute cross join unnest(array['anon', 'authenticated']) role
+    where attrelid in (select oid from pg_class
+        where relnamespace = 'public'::regnamespace and relkind in ('r', 'p'))
+      and attname in ('created_by', 'updated_by', 'deleted_by')
+      and has_column_privilege(role, attrelid, attnum, 'SELECT')
+  `);
+  expect(readable, "Leave these columns out of GRANT SELECT: they name a person").toBe("");
+});
+
 it.skipIf(!RUN)("a table created later gives browser roles nothing (integration)", () => {
   const rows = privilegesAfter("create table public.created_later (id uuid);");
   expect(rows.filter(({ table_name }) => table_name === "created_later")).toEqual([]);

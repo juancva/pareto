@@ -150,4 +150,15 @@ describe("access to every page behind the login", () => {
       });
     },
   );
+
+  it.each([...metadata])(
+    "the metadata of %s asks for nothing but the profile when a deactivated person opens it",
+    async (file, generateMetadata) => {
+      await open(generateMetadata);
+      expect(
+        requests.filter((path) => path !== PROFILE_READ),
+        `Next.js runs generateMetadata of ${file} even when the page refuses. Start it with: await requireActiveUser().`,
+      ).toEqual([]);
+    },
+  );
 });

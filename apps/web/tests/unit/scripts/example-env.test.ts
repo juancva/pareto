@@ -34,11 +34,15 @@ it("names every secret that the Edge Functions read, or a project deploys withou
 });
 
 it("gives no secret the prefix that publishes it in the browser", () => {
-  const search = (names: string) =>
-    spawnSync("git", ["grep", "--untracked", "-nE", `NEXT_PUBLIC_[A-Z0-9_]*(${names})`], {
-      cwd: REPO_ROOT,
-      encoding: "utf8",
-    }).stdout;
+  const search = (names: string) => {
+    const { status, stdout, stderr } = spawnSync(
+      "git",
+      ["grep", "--untracked", "-nE", `NEXT_PUBLIC_[A-Z0-9_]*(${names})`],
+      { cwd: REPO_ROOT, encoding: "utf8" },
+    );
+    expect([0, 1], stderr).toContain(status);
+    return stdout;
+  };
 
   expect(search("PUBLISHABLE")).toContain("apps/web/lib/env.ts");
   expect(

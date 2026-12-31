@@ -13,7 +13,7 @@ const LEAVES_NO_AUDIT_ROW: Partial<Record<WriteName, string>> = {
   update_my_profile: "a person's change to their own profile",
 };
 
-const INSERTS_THE_ROW = /insert\s+into\s+"?public"?\."?audit_logs"?/i;
+const INSERTS_THE_ROW = /insert\s+into\s+"?public"?\."?audit_logs\b"?/i;
 const COMMENTS = /--.*$|\/\*[\s\S]*?\*\//gm;
 const CALLS = /"?\b(\w+)"?\."?(\w+)"?\s*\(/g;
 

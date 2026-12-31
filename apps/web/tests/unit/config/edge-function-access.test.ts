@@ -52,11 +52,14 @@ describe("access to Edge Functions", () => {
 
   it("turns off the JWT check of the gateway only for the listed functions", () => {
     const config = readFileSync(join(SUPABASE, "config.toml"), "utf8");
-    const unchecked = [
-      ...config.matchAll(/^\[functions\.([\w-]+)\]\n(?:(?!\[).*\n)*?verify_jwt = false/gm),
-    ];
+    const unchecked = config
+      .split(/^\s*\[(?=\s*functions\b)/m)
+      .slice(1)
+      .map((block) => block.split(/^\s*\[/m)[0] ?? "")
+      .filter((block) => /^\s*verify_jwt\s*=\s*false\b/m.test(block))
+      .map((block) => /^\s*functions\s*\.\s*"?([\w-]+)/.exec(block)?.[1]);
     expect(
-      unchecked.map(([, name]) => name).sort(),
+      unchecked.sort(),
       "verify_jwt = false in supabase/config.toml needs a row in this list, and the other way round",
     ).toEqual(listed);
   });

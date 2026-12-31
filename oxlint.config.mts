@@ -48,6 +48,11 @@ const openChannel = {
   message:
     "Only subscribeToBroadcast opens a channel. LiveUpdates already listens for each query built with liveQueryOptions and for the server pages.",
 };
+const lostCause = {
+  selector:
+    "CatchClause ThrowStatement > NewExpression[callee.name='AppError']:not(:has(Property[key.name='cause']))",
+  message: "Pass { cause: error }: without it nobody can see why it failed.",
+};
 const localDateText = {
   selector: "CallExpression[callee.property.name=/^toLocale(Date|Time)String$/]",
   message:
@@ -120,7 +125,7 @@ export default defineConfig({
       { argsIgnorePattern: "^_", varsIgnorePattern: "^_", ignoreRestSiblings: true },
     ],
     "no-var": "error",
-    "preserve-caught-error": "error",
+    "preserve-caught-error": ["error", { requireCatchParameter: true }],
     "prefer-const": "error",
     "prefer-rest-params": "error",
     "prefer-spread": "error",
@@ -250,7 +255,13 @@ export default defineConfig({
       files: appCode,
       excludeFiles: [...vendoredUi, ...tests],
       rules: {
-        "eslint-js/no-restricted-syntax": ["error", ...hardCodedColors, openChannel, localDateText],
+        "eslint-js/no-restricted-syntax": [
+          "error",
+          ...hardCodedColors,
+          openChannel,
+          localDateText,
+          lostCause,
+        ],
         "typescript/no-unsafe-type-assertion": "error",
         "typescript/no-non-null-assertion": "error",
       },

@@ -46,8 +46,6 @@ Test a migration that rewrites rows on rows in the old shape, inserted before it
 
 Add `FORCE ROW LEVEL SECURITY` to a new table. A test asks for it only when the table has an `organization_id`.
 
-When a client must read a table, grant `SELECT` by column, so that a column added later stays private.
-
 ## Indexes
 
 Keep `ACTIVE_FOR_MS` (the "active now" dot) longer than the interval of `ActivityHeartbeat` and of `touch_user_activity()`, or the dot blinks.
