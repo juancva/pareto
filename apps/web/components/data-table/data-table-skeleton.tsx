@@ -1,5 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 
+import { cn } from "@repo/utils";
+
 import { LateSkeleton } from "@/components/late-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -10,7 +12,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { cellClassesOf, TABLE_ONLY_HEADER } from "@/lib/data-table/list-or-table";
+import {
+  cellClassesOf,
+  isSortable,
+  ONLY_IN_LIST,
+  TABLE_ONLY_HEADER,
+} from "@/lib/data-table/list-or-table";
 
 const ROW_COUNT = 5;
 
@@ -40,7 +47,8 @@ interface TableSkeletonProps<TData, TValue> {
 
 export function TableSkeleton<TData, TValue>({ columns }: TableSkeletonProps<TData, TValue>) {
   return (
-    <div className="@container">
+    <div className="@container flex min-w-0 flex-col gap-4">
+      {columns.some(isSortable) && <Skeleton className={cn("h-9 w-full", ONLY_IN_LIST)} />}
       <TableWithOverflowHint>
         <TableHeader className={TABLE_ONLY_HEADER}>
           <TableRow suppressHover>

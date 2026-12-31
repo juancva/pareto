@@ -8,7 +8,7 @@ import { USERS_PAGE } from "@/lib/pages";
 export default function Loading() {
   return (
     <PageShell {...USERS_PAGE}>
-      <TablePageSkeleton hasTabs columns={columnsFor("", () => undefined)} />
+      <TablePageSkeleton hasTabs controlCount={4} columns={columnsFor("", () => undefined)} />
     </PageShell>
   );
 }

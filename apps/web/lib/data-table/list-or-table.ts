@@ -14,6 +14,11 @@ export function cellClassOf<TData, TValue>({ meta }: ColumnDef<TData, TValue>) {
   return meta?.showsFrom && SHOWN_FROM[meta.showsFrom];
 }
 
+export function isSortable<TData, TValue>(column: ColumnDef<TData, TValue>) {
+  const readsAValue = "accessorKey" in column || "accessorFn" in column;
+  return readsAValue && column.enableSorting !== false;
+}
+
 export function cellClassesOf<TData, TValue>(columns: ColumnDef<TData, TValue>[]) {
   return columns.map((column) => cellClassOf(column));
 }
