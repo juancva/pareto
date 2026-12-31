@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { formatRelativeTime, isRecent } from "../src/format-relative-time";
+import { formatRelativeTime, isRecent } from "../src/index";
 
 const now = new Date("2026-06-15T14:00:00.000Z");
 

@@ -2,12 +2,12 @@
 
 ## Suites
 
-| Tool                                   | What it tests                                            | Where                                                                    |
-| -------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Vitest and Testing Library             | Functions, hooks, validators, components, Server Actions | `apps/web/tests/unit/`, `packages/*/__tests__/`, `packages/storage/src/` |
-| Vitest against local Supabase          | Row security, RPCs, storage                              | `apps/web/tests/integration/*/*.integration.test.ts`                     |
-| Vitest driving the `agent-browser` CLI | Whole flows in a browser                                 | `apps/web/tests/e2e/`                                                    |
-| Deno test                              | Edge Functions                                           | Next to the source in `supabase/functions/`                              |
+| Tool                                   | What it tests                                            | Where                                                |
+| -------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------- |
+| Vitest and Testing Library             | Functions, hooks, validators, components, Server Actions | `apps/web/tests/unit/`, `packages/*/__tests__/`      |
+| Vitest against local Supabase          | Row security, RPCs, storage                              | `apps/web/tests/integration/*/*.integration.test.ts` |
+| Vitest driving the `agent-browser` CLI | Whole flows in a browser                                 | `apps/web/tests/e2e/`                                |
+| Deno test                              | Edge Functions                                           | Next to the source in `supabase/functions/`          |
 
 There is no Playwright, pgTAP, MSW or visual regression suite. Mock the network with `vi.fn()` or `vi.mock()`. An async Server Component cannot render in jsdom: cover it with an E2E spec.
 

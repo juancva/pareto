@@ -20,7 +20,7 @@ vi.mock("browser-image-compression", () => ({
   default: vi.fn((file: File) => Promise.resolve(file)),
 }));
 
-import { makeJpegFile, makePhoto } from "./_internal/test-helpers";
+import { makeJpegFile, makePhoto } from "./test-photos";
 
 function httpError(context: Response): Error {
   const error = new Error("Edge Function returned a non-2xx status code");
@@ -38,7 +38,7 @@ function makeFile(name = "document.pdf", type = "application/pdf", sizeBytes = 1
 }
 
 import imageCompression from "browser-image-compression";
-import { uploadFile, deleteFile } from "./file";
+import { uploadFile, deleteFile } from "../src/index";
 
 const FILE_ID = "abcdef12-3333-4333-8333-333333333333";
 

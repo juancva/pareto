@@ -222,7 +222,7 @@ describe("Web CI", () => {
   });
 
   it("follows an import from a TypeScript file of the app into a package", () => {
-    const config = ["--config", ".dependency-cruiser.cjs", "--output-type", "json"];
+    const config = ["--config", ".dependency-cruiser.mjs", "--output-type", "json"];
     const checked = "apps/web/components/providers/query-provider.tsx";
     const { modules } = JSON.parse(
       execFileSync(join(ROOT, "node_modules/.bin/depcruise"), [...config, checked], {
