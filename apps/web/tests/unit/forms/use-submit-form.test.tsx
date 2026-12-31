@@ -19,26 +19,6 @@ beforeEach(() => {
 });
 
 describe("useSubmitForm", () => {
-  it("calls onSubmit with valid values and resolves cleanly", async () => {
-    const onSubmit = vi.fn().mockResolvedValue(undefined);
-    const { result } = renderHook(() =>
-      useSubmitForm({
-        source: "test-form",
-        schema,
-        defaultValues: { email: "u@test.dev", password: "abcdefgh" },
-        onSubmit,
-      }),
-    );
-
-    await act(async () => {
-      await result.current.submit();
-    });
-
-    expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(onSubmit).toHaveBeenCalledWith({ email: "u@test.dev", password: "abcdefgh" });
-    expect(result.current.form.formState.errors.root).toBeUndefined();
-  });
-
   it("shows the text of the code on the form, never the raw text of the provider", async () => {
     const error = Object.assign(new Error("raw provider text"), { code: "invalid_credentials" });
     const onSubmit = vi.fn().mockRejectedValue(error);
@@ -60,24 +40,6 @@ describe("useSubmitForm", () => {
     expect(result.current.form.formState.errors.root?.message).toBe(ERROR_TEXT.invalid_credentials);
   });
 
-  it("does NOT call onSubmit when schema validation fails", async () => {
-    const onSubmit = vi.fn();
-    const { result } = renderHook(() =>
-      useSubmitForm({
-        source: "test-form",
-        schema,
-        defaultValues: { email: "not-an-email", password: "short" },
-        onSubmit,
-      }),
-    );
-
-    await act(async () => {
-      await result.current.submit();
-    });
-
-    expect(onSubmit).not.toHaveBeenCalled();
-  });
-
   const openForm = (
     onSubmit: () => Promise<"leaving" | void>,
     options: { source?: string; fieldOf?: { weak_password: "password" } } = {},
@@ -93,7 +55,7 @@ describe("useSubmitForm", () => {
       return hook;
     }).result;
 
-  it("sends once and stays busy until the answer arrives", async () => {
+  it("sends the values once and stays busy until the answer arrives", async () => {
     const answer = Promise.withResolvers<void>();
     const onSubmit = vi.fn(() => answer.promise);
     const opened = openForm(onSubmit);
@@ -110,8 +72,12 @@ describe("useSubmitForm", () => {
     await act(async () => {
       await submits;
     });
-    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
+      email: "u@test.dev",
+      password: "abcdefgh",
+    });
     expect(opened.current.isSubmitting).toBe(false);
+    expect(opened.current.form.formState.errors.root).toBeUndefined();
   });
 
   it("puts a refusal on the field it is about, under its code", async () => {

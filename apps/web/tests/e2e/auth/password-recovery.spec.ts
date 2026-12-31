@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   open,
   waitForSelector,
@@ -31,12 +31,8 @@ describe.skipIf(!RUN)("Password recovery E2E", () => {
   let createdUserId: string | null = null;
 
   const adminClient = serviceClient();
-  let restoreVault: () => void;
 
-  beforeAll(() => {
-    restoreVault = letTheDatabaseCallEdgeFunctions();
-  });
-  afterAll(() => restoreVault());
+  beforeAll(letTheDatabaseCallEdgeFunctions);
 
   afterEach(async () => {
     await close().catch(() => undefined);
@@ -76,6 +72,11 @@ describe.skipIf(!RUN)("Password recovery E2E", () => {
     await waitForUrlContains("/portal/o/", 20_000);
   }
 
+  async function signInWith(email: string, password: string) {
+    const { data, error } = await visitorClient().auth.signInWithPassword({ email, password });
+    return error ? error.code : data.user.id;
+  }
+
   async function refusedLoginWith(password: string) {
     await evalJs(`document.querySelector("[role=alert]")?.setAttribute("data-seen", "")`);
     await fill("input[name=password]", password);
@@ -102,6 +103,8 @@ describe.skipIf(!RUN)("Password recovery E2E", () => {
       await waitForText("Check your email");
 
       await resetFromTheEmail(email, startedAt);
+      expect(await signInWith(email, FIXTURE_PASSWORD)).toBe("invalid_credentials");
+      expect(await signInWith(email, NEW_PASSWORD)).toBe(createdUserId);
       await waitForEmailTo(email, { since: startedAt, subjectIncludes: "password was changed" });
     },
     E2E_TEST_TIMEOUT_MS,
@@ -133,11 +136,7 @@ describe.skipIf(!RUN)("Password recovery E2E", () => {
       await waitForText("Check your email");
       await resetFromTheEmail(email, startedAt);
 
-      const signedIn = await visitorClient().auth.signInWithPassword({
-        email,
-        password: NEW_PASSWORD,
-      });
-      expect(signedIn.error).toBeNull();
+      expect(await signInWith(email, NEW_PASSWORD)).toBe(createdUserId);
     },
     E2E_TEST_TIMEOUT_MS,
   );

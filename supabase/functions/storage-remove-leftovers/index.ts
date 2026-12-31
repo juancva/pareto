@@ -1,5 +1,6 @@
 import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
-import { createServiceClient, hasSecretKey } from "../_shared/supabase-client.ts";
+import { refuseWithoutSecretKey } from "../_shared/refuse-without-secret-key.ts";
+import { createServiceClient } from "../_shared/supabase-client.ts";
 import { makeTrackError } from "../_shared/track-error.ts";
 
 const SOURCE = "storage-remove-leftovers";
@@ -12,7 +13,8 @@ const keyOf = (file: { bucket: string; storage_path: string }) =>
 
 export async function handler(req: Request): Promise<Response> {
   if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-  if (!hasSecretKey(req)) return envelopeError("unauthorized", "Unauthorized", 401);
+  const refusal = refuseWithoutSecretKey(req, trackError);
+  if (refusal) return refusal;
 
   const attempted = new Set<string>();
   const failedBuckets = new Set<string>();
