@@ -30,7 +30,6 @@ const FIXED_BY_THE_PERSON: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "too_many_to_address",
   "has_account",
   "already_invited",
-  "too_many_app_invitations",
   "too_many_app_invitations_to_address",
   "invitation_not_pending",
   "confirm_email_first",
