@@ -83,7 +83,6 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
     const unknown = [
       "user_1111111111111111",
       `${actor}1`,
-      actor.slice(0, -1),
       actor.replace("user_", "org_"),
       people.actor.id,
     ];
@@ -103,6 +102,7 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
     });
     const again = await publicIdOf(service, "profiles", returned.id);
     expect(again).not.toBe(publicIds.erased);
+    expect((await find(publicIds.erased.slice(0, -1))).ids).toEqual([]);
     expect((await find(again)).ids).toEqual([]);
     expect((await find(people.erased.email)).ids).toEqual([]);
   });
