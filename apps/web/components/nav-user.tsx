@@ -5,11 +5,9 @@ import { personName } from "@repo/utils";
 import { EllipsisVerticalIcon } from "lucide-react";
 
 import {
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
   SidebarMenu,
@@ -18,6 +16,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SidebarDropdown } from "@/components/sidebar-dropdown";
 import { NavUserProfile } from "@/components/auth/nav-user-profile";
 import { useNavMenuItems } from "@/lib/hooks/use-nav-menu-items";
 import { NavUserDropdownItems } from "@/components/auth/nav-user-dropdown-items";
@@ -50,17 +49,16 @@ export function NavUser({ onMenuOpenChange }: NavUserProps) {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <DropdownMenu onOpenChange={onMenuOpenChange}>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuButton
-              size="lg"
-              tooltip={isMobile ? undefined : personName(profile)}
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-            >
+        <SidebarDropdown
+          tooltip={personName(profile)}
+          onOpenChange={onMenuOpenChange}
+          trigger={
+            <>
               <NavUserProfile user={profile} className="flex-1" />
               <EllipsisVerticalIcon className="ml-auto size-4" aria-hidden="true" />
-            </SidebarMenuButton>
-          </DropdownMenuTrigger>
+            </>
+          }
+        >
           <DropdownMenuContent
             className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
             side={isMobile ? "bottom" : "right"}
@@ -73,7 +71,7 @@ export function NavUser({ onMenuOpenChange }: NavUserProps) {
             <DropdownMenuSeparator />
             <NavUserDropdownItems sections={sections} onNavigate={() => setOpenMobile(false)} />
           </DropdownMenuContent>
-        </DropdownMenu>
+        </SidebarDropdown>
       </SidebarMenuItem>
     </SidebarMenu>
   );

@@ -1,17 +1,16 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Building2Icon, CheckIcon, ChevronsUpDownIcon } from "lucide-react";
 import type { MyOrganization } from "@repo/hooks";
 
 import {
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { SidebarMenuButton, useSidebar } from "@/components/ui/sidebar";
+import { SidebarDropdown } from "@/components/sidebar-dropdown";
 import { ORG_ROLE_LABEL } from "@/lib/organizations/org-roles";
 import { organizationRoot } from "@/lib/routes";
 
@@ -28,32 +27,27 @@ export function OrganizationSwitcher({
   onSwitch,
   onOpenChange,
 }: OrganizationSwitcherProps) {
-  const { isMobile } = useSidebar();
-
   return (
-    <DropdownMenu onOpenChange={onOpenChange}>
-      <DropdownMenuTrigger asChild>
-        <SidebarMenuButton
-          size="lg"
-          tooltip={isMobile ? undefined : (current?.name ?? "Choose an organization")}
-        >
+    <SidebarDropdown
+      tooltip={current?.name ?? "Choose an organization"}
+      onOpenChange={onOpenChange}
+      trigger={
+        <>
           <span className="sr-only">Switch organization</span>
           {current ? (
             <OrganizationSummary organization={current} />
           ) : (
             <>
-              <span
-                aria-hidden="true"
-                className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-md border"
-              >
+              <OrganizationTile>
                 <Building2Icon />
-              </span>
+              </OrganizationTile>
               <span className="flex-1 truncate font-medium">Choose an organization</span>
             </>
           )}
           <ChevronsUpDownIcon className="ml-auto" aria-hidden="true" />
-        </SidebarMenuButton>
-      </DropdownMenuTrigger>
+        </>
+      }
+    >
       <DropdownMenuContent
         align="start"
         className="w-(--radix-dropdown-menu-trigger-width) min-w-56"
@@ -74,7 +68,18 @@ export function OrganizationSwitcher({
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
-    </DropdownMenu>
+    </SidebarDropdown>
+  );
+}
+
+function OrganizationTile({ children }: { children: ReactNode }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-md border text-xs font-semibold uppercase"
+    >
+      {children}
+    </span>
   );
 }
 
@@ -85,12 +90,7 @@ function OrganizationSummary({
 }) {
   return (
     <>
-      <span
-        aria-hidden="true"
-        className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-md border text-xs font-semibold uppercase"
-      >
-        {Array.from(name)[0]}
-      </span>
+      <OrganizationTile>{Array.from(name)[0]}</OrganizationTile>
       <span className="grid min-w-0 flex-1 text-left leading-tight">
         <span className="truncate text-sm font-medium">{name}</span>
         <span className="text-muted-foreground text-xs">{ORG_ROLE_LABEL[orgRole]}</span>

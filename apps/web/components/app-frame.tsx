@@ -55,7 +55,6 @@ function SidebarFrame({ isOpen, onOpenChange, children }: SidebarFrameProps) {
   const peek = useSidebarPeek(!isOpen);
 
   const toggle = () => {
-    peek.close();
     onOpenChange(!isOpen);
     saveSidebarChoiceOverTheProvider(!isOpen);
   };

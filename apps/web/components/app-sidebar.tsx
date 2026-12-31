@@ -77,8 +77,6 @@ export function AppSidebar({ peek }: { peek: SidebarPeek }) {
     <Sidebar
       ref={peek.panelRef}
       collapsible="icon"
-      onPointerEnter={peek.onPointerEnter}
-      onPointerLeave={peek.onPointerLeave}
       className={cn("z-30", peek.isPeeking && "shadow-xl")}
     >
       <SidebarHeader>

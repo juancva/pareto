@@ -14,6 +14,8 @@ import {
   waitForSelector,
 } from "./auth/helpers/agent-browser";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
+import { createOrganization, publicIdOf, setMembership } from "@/tests/utils/memberships";
+import { serviceClient } from "@/tests/utils/suite-clients";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../utils/suite-address";
 
@@ -24,6 +26,7 @@ const E2E_TEST_TIMEOUT_MS = 90_000;
 const TRIGGER = "[data-sidebar=trigger]";
 const PANEL = "[data-slot=sidebar-container]";
 const PERSON = "[data-sidebar=footer] button";
+const ORGANIZATION = "[data-sidebar=header] button";
 const FIRST_LINK = "[data-sidebar=content] a";
 const WAIT = { timeout: 20_000, interval: 100 };
 const RAIL_WIDTH = "48";
@@ -44,14 +47,29 @@ const RECORD_THE_PANEL_AND_THE_CONTENT = `(() => {
     requestAnimationFrame(sample);
   };
   sample();
+  mark("recording");
   window.seen = seen;
 })()`;
+
+const COUNT_THE_CLOSINGS_BEFORE_THE_MENU_CLOSES = `(() => {
+  window.closingsBeforeTheMenu = 0;
+  const panel = document.querySelector("${PANEL}").parentElement;
+  new MutationObserver(() => {
+    if (panel.dataset.state === "collapsed" && document.querySelector("[role=menu][data-state=open]"))
+      window.closingsBeforeTheMenu += 1;
+  }).observe(panel, { attributeFilter: ["data-state"] });
+})()`;
+
+const VISIBLE_TOOLTIPS = `[...document.querySelectorAll("[data-slot=tooltip-content]")]
+  .filter((tooltip) => tooltip.offsetWidth > 0).length`;
 
 const TOOLTIP_OF_THE_FOCUSED_ICON = `(() => {
   const icon = document.activeElement;
   const tooltip = document.getElementById(icon.getAttribute("aria-describedby"));
+  const spoken = icon.cloneNode(true);
+  spoken.querySelectorAll("[aria-hidden=true]").forEach((hidden) => hidden.remove());
   const isVisible = tooltip?.closest("[data-slot=tooltip-content]")?.offsetWidth > 0;
-  return isVisible && icon.textContent.includes(tooltip.textContent) ? tooltip.textContent : "";
+  return isVisible && spoken.textContent.includes(tooltip.textContent) ? tooltip.textContent : "";
 })()`;
 
 describe.skipIf(!RUN)("The rail of the sidebar (E2E)", () => {
@@ -80,6 +98,16 @@ describe.skipIf(!RUN)("The rail of the sidebar (E2E)", () => {
 
   const menuIsOpen = (isOpen: string) =>
     expect.poll(() => evalJs("document.querySelector('[role=menu]') !== null"), WAIT).toBe(isOpen);
+
+  const staysWideAfterThePointerLeaves = async () => {
+    await waitForSelector("[role=menu]");
+    await evalJs(RECORD_THE_PANEL_AND_THE_CONTENT);
+    await moveMouse(900, 300);
+    await expect
+      .poll(() => evalJs("performance.now() - seen.marks.recording > 1500"), WAIT)
+      .toBe("true");
+    await panelIsWide(FULL_WIDTH);
+  };
 
   const contentStartsAt = (x: string) =>
     expect
@@ -119,15 +147,13 @@ describe.skipIf(!RUN)("The rail of the sidebar (E2E)", () => {
       await hover(PERSON);
       await panelIsWide(FULL_WIDTH);
       await click(PERSON);
-      await waitForSelector("[role=menu]");
-      await moveMouse(900, 300);
-      await evalJs("new Promise((done) => setTimeout(done, 1200))");
-      await panelIsWide(FULL_WIDTH);
-
-      await hover("[role=menu]");
+      await staysWideAfterThePointerLeaves();
+      await evalJs(COUNT_THE_CLOSINGS_BEFORE_THE_MENU_CLOSES);
       await press("Escape");
       await menuIsOpen("false");
       await panelIsWide(RAIL_WIDTH);
+      expect(await evalJs("window.closingsBeforeTheMenu")).toBe("0");
+      expect(await evalJs(VISIBLE_TOOLTIPS)).toBe("0");
 
       await hover(FIRST_LINK);
       await panelIsWide(FULL_WIDTH);
@@ -195,6 +221,39 @@ describe.skipIf(!RUN)("The rail of the sidebar (E2E)", () => {
         "true",
       );
       await panelIsWide(RAIL_WIDTH);
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "stays open while organizations are chosen, and still opens after a phone size took the menu away",
+    async () => {
+      const acme = await createOrganization(serviceClient(), "Acme");
+      try {
+        await setMembership(serviceClient(), acme, person.userId, "owner");
+        await open(
+          `${APP_URL}/portal/o/${await publicIdOf(serviceClient(), "organizations", acme)}`,
+        );
+        await waitForHydration(ORGANIZATION);
+        await evalJs(`document.querySelector("${ORGANIZATION}").focus()`);
+        await expect.poll(() => evalJs(TOOLTIP_OF_THE_FOCUSED_ICON), WAIT).toBe("Acme");
+
+        await hover(ORGANIZATION);
+        await panelIsWide(FULL_WIDTH);
+        await click(ORGANIZATION);
+        await staysWideAfterThePointerLeaves();
+
+        await setViewport(390, 844);
+        await menuIsOpen("false");
+        await setViewport(1280, 800);
+        await panelIsWide(RAIL_WIDTH);
+        await hover(FIRST_LINK);
+        await panelIsWide(FULL_WIDTH);
+        await moveMouse(900, 500);
+        await panelIsWide(RAIL_WIDTH);
+      } finally {
+        await serviceClient().from("organizations").delete().eq("id", acme);
+      }
     },
     E2E_TEST_TIMEOUT_MS,
   );
