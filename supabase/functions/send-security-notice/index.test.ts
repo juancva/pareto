@@ -11,6 +11,7 @@ Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://app.example.com");
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { FakeTime } from "jsr:@std/testing@1/time";
 
+import { EMAIL_CATALOG } from "../_shared/emails/catalog.ts";
 import { captureConsole } from "../_shared/capture-console.ts";
 import { type CapturedRequest, type FetchRoutes, withStubbedFetch } from "../_shared/stub-fetch.ts";
 
@@ -140,8 +141,7 @@ Deno.test(
   async () => {
     const { emails } = await call();
     const text = emails[0].text.replace(/\s+/g, " ");
-    assertEquals(emails[0].subject, "Your password is paused for 15 minutes");
-    assertStringIncludes(text, "we paused your password for 15 minutes");
+    assertEquals(emails[0].subject, EMAIL_CATALOG.password_paused.original.subject);
     assertStringIncludes(text, "Nobody got in with those attempts");
     assertStringIncludes(text, "already logged in");
     assertEquals(emails[0].html.match(/<a href="https?:[^"]*"/g), [

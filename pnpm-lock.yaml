@@ -17,6 +17,11 @@ overrides:
 
 packageExtensionsChecksum: sha256-nAB+tcsj4MckO0Mqdlc9icMXHMo0ak+BYeTzMHPS8a0=
 
+patchedDependencies:
+  next@16.5.3:
+    hash: 8b626a9d316878efc430d99f2bd10949c7e0d06f313331878174c6291f12ed0b
+    path: patches/next@16.5.3.patch
+
 importers:
 
   .:
@@ -134,13 +139,13 @@ importers:
         version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
       next:
         specifier: ^16.5.3
-        version: 16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 16.5.3(patch_hash=8b626a9d316878efc430d99f2bd10949c7e0d06f313331878174c6291f12ed0b)(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-themes:
         specifier: ^0.4.6
         version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       nuqs:
         specifier: ^2.8.9
-        version: 2.10.3(next@16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 2.10.3(next@16.5.3(patch_hash=8b626a9d316878efc430d99f2bd10949c7e0d06f313331878174c6291f12ed0b)(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       posthog-js:
         specifier: ^1.467.3
         version: 1.467.3(@types/react@19.3.4)(react@19.3.1)
@@ -174,7 +179,7 @@ importers:
     devDependencies:
       '@posthog/nextjs-config':
         specifier: ^1.8.19
-        version: 1.14.2(next@16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(posthog-js@1.467.3(@types/react@19.3.4)(react@19.3.1))(webpack@5.106.2(esbuild@0.28.1)(postcss@8.5.35))
+        version: 1.14.2(next@16.5.3(patch_hash=8b626a9d316878efc430d99f2bd10949c7e0d06f313331878174c6291f12ed0b)(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(posthog-js@1.467.3(@types/react@19.3.4)(react@19.3.1))(webpack@5.106.2(esbuild@0.28.1)(postcss@8.5.35))
       '@tailwindcss/postcss':
         specifier: ^4.2.1
         version: 4.3.5
@@ -267,7 +272,7 @@ importers:
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
       next:
         specifier: '>=16.0.0'
-        version: 16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 16.5.3(patch_hash=8b626a9d316878efc430d99f2bd10949c7e0d06f313331878174c6291f12ed0b)(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: '>=18.0.0'
         version: 19.3.1
@@ -6515,12 +6520,12 @@ snapshots:
   '@posthog/hog-windows-x64@1.3.4':
     optional: true
 
-  '@posthog/nextjs-config@1.14.2(next@16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(posthog-js@1.467.3(@types/react@19.3.4)(react@19.3.1))(webpack@5.106.2(esbuild@0.28.1)(postcss@8.5.35))':
+  '@posthog/nextjs-config@1.14.2(next@16.5.3(patch_hash=8b626a9d316878efc430d99f2bd10949c7e0d06f313331878174c6291f12ed0b)(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(posthog-js@1.467.3(@types/react@19.3.4)(react@19.3.1))(webpack@5.106.2(esbuild@0.28.1)(postcss@8.5.35))':
     dependencies:
       '@posthog/plugin-utils': 2.2.1
       '@posthog/webpack-plugin': 1.10.2(webpack@5.106.2(esbuild@0.28.1)(postcss@8.5.35))
       hog: 1.3.4
-      next: 16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 16.5.3(patch_hash=8b626a9d316878efc430d99f2bd10949c7e0d06f313331878174c6291f12ed0b)(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       posthog-js: 1.467.3(@types/react@19.3.4)(react@19.3.1)
       semver: 7.8.6
     transitivePeerDependencies:
@@ -9090,7 +9095,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  next@16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next@16.5.3(patch_hash=8b626a9d316878efc430d99f2bd10949c7e0d06f313331878174c6291f12ed0b)(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@next/env': 16.5.3
       '@next/safe-image-optimization': 0.0.5
@@ -9130,12 +9135,12 @@ snapshots:
       path-key: 4.0.0
       unicorn-magic: 0.3.0
 
-  nuqs@2.10.3(next@16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
+  nuqs@2.10.3(next@16.5.3(patch_hash=8b626a9d316878efc430d99f2bd10949c7e0d06f313331878174c6291f12ed0b)(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
     dependencies:
       '@standard-schema/spec': 1.1.0
       react: 19.3.1
     optionalDependencies:
-      next: 16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 16.5.3(patch_hash=8b626a9d316878efc430d99f2bd10949c7e0d06f313331878174c6291f12ed0b)(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
   object-treeify@1.1.33: {}
 

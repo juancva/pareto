@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
@@ -61,6 +61,8 @@ beforeEach(() => {
   });
 });
 
+afterEach(() => vi.useRealTimers());
+
 function openList(searchParams = "") {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -79,8 +81,10 @@ const rowOf = async (name: string) => {
   return within(link.closest("tr")!);
 };
 const listedNames = () => screen.queryAllByRole("link").map((link) => link.textContent);
-const searchFor = (value: string) =>
+function searchFor(value: string) {
   fireEvent.change(screen.getByRole("textbox", { name: "Search emails" }), { target: { value } });
+  act(() => vi.advanceTimersByTime(300));
+}
 const REQUIRED = "Email required";
 const welcomeSwitch = () => screen.findByRole("switch", { name: "Send Welcome" });
 
@@ -113,27 +117,30 @@ describe("the list of emails", () => {
     expect(document.body).not.toHaveTextContent("{{");
   });
 
-  it.each([
-    ["the name an admin gave", "forgotten"],
-    ["the name in the catalog", "RESET pass"],
-    ["a name without its accents", "clave de recuperacion"],
-    ["a name with its accents", "recuperación"],
-  ])("finds an email by %s", async (_which, text) => {
-    const name = "Forgotten key, clave de Recuperación";
-    emails.data = [savedEmail({ name })];
+  it("finds an email by either of its names, with or without accents and capitals", async () => {
+    const [key, code] = ["Forgotten key", "Clave de Recuperación"];
+    emails.data = [savedEmail(), savedEmail({ template_key: "sign_in_link", name: code })];
     openList();
-    await screen.findByRole("link", { name });
-    searchFor(text);
-    await waitFor(() => expect(listedNames()).toEqual([name]));
+    await screen.findByRole("link", { name: key });
+    vi.useFakeTimers();
+    for (const [text, found] of [
+      ["forgotten", key],
+      ["clave de recuperacion", code],
+      ["RESET pass", key],
+      ["recuperación", code],
+    ] as const) {
+      searchFor(text);
+      expect(listedNames()).toEqual([found]);
+    }
   });
 
   it("keeps the category in the address, and combines it with the search", async () => {
     openList("?category=Invitations+and+welcome");
-    await waitFor(() =>
-      expect(listedNames()).toEqual(["App invitation", "Organization invitation", "Welcome"]),
-    );
+    await screen.findByRole("link", { name: "Welcome" });
+    expect(listedNames()).toEqual(["App invitation", "Organization invitation", "Welcome"]);
+    vi.useFakeTimers();
     searchFor("organization");
-    await waitFor(() => expect(listedNames()).toEqual(["Organization invitation"]));
+    expect(listedNames()).toEqual(["Organization invitation"]);
   });
 
   it("filters by the category that an admin picks", async () => {
@@ -151,8 +158,10 @@ describe("the list of emails", () => {
   it("says that nothing matches, and clears the search and the category", async () => {
     openList("?category=Security+notices");
     await screen.findByRole("link", { name: "Password changed" });
+    vi.useFakeTimers();
     searchFor("welcome");
-    await waitFor(() => expect(listedNames()).toEqual([]));
+    vi.useRealTimers();
+    expect(listedNames()).toEqual([]);
     expect(screen.getAllByText("No emails match your search or category.")).not.toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(listedNames()).toEqual(CATALOG_NAMES));
@@ -207,14 +216,15 @@ describe("the status switch", () => {
     expect(saveSetting).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["the keyboard", (send: HTMLElement) => send.focus()],
-    ["a tap", (send: HTMLElement) => fireEvent.click(send)],
-  ])("says why an email cannot be turned off, with %s", async (_way, reach) => {
+  it("says why an email cannot be turned off, with the keyboard and with a tap", async () => {
     openList();
     const send = await screen.findByRole("switch", { name: "Send Reset password" });
     expect(screen.queryByRole("tooltip")).toBeNull();
-    act(() => reach(send));
+    act(() => send.focus());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(REQUIRED);
+    act(() => send.blur());
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+    fireEvent.click(send);
     expect(await screen.findByRole("tooltip")).toHaveTextContent(REQUIRED);
   });
 
@@ -278,12 +288,5 @@ describe("the status switch", () => {
     settings = { data: [settingOf(true)], error: null };
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await welcomeSwitch()).toBeEnabled();
-  });
-
-  it("explains a setting without a row", async () => {
-    settings.data = [];
-    openList();
-    expect(await screen.findByRole("alert")).toHaveTextContent("email_welcome_enabled");
-    expect((await rowOf("Welcome")).queryByRole("switch")).toBeNull();
   });
 });

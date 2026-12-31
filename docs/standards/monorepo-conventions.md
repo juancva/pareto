@@ -8,6 +8,7 @@ Turborepo and pnpm workspaces: the app in `apps/web`, shared code in `packages/`
 - Every `tsconfig.json` extends `packages/config/typescript/*`. `supabase/functions/deno.json` repeats the same strict options, because Deno does not read that base: change both.
 - `exactOptionalPropertyTypes` stays off: it only rejects an `undefined` that the code passes on purpose, also in `components/ui/`.
 - The root `package.json` has only development tools.
+- `patches/next@<version>.patch` stops a blank page: Next replaces what the server already sent with a link prefetch that is still pending, and shows nothing when that prefetch fails. An upgrade of `next` stops the install until the patch moves to the new version. Drop it only when `live-refresh.spec.ts` passes without it on `next start`.
 
 ## What a package may import
 

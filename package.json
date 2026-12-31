@@ -60,6 +60,9 @@
           }
         }
       }
+    },
+    "patchedDependencies": {
+      "next@16.5.3": "patches/next@16.5.3.patch"
     }
   },
   "engines": {
