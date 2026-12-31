@@ -29,7 +29,10 @@ for (const [what, text, hidden] of [
     `open https://app.test/confirm?token_hash=${HASH}&type=email`,
     HASH,
   ],
-  ["the fragment of a link", "open https://app.test/#access_token=abc123", "abc123"],
+  ["the query of a link", "open https://app.test/a?signature=abc123", "abc123"],
+  ["the fragment of a link", "open https://app.test/#signature=abc123", "abc123"],
+  ["a token inside JSON text", '{"access_token":"abc123","status":400}', "abc123"],
+  ["an encoded invitation code", `next%3D${HASH}`, HASH],
   ["a token outside a link", "body was token=abc123&type=email", "abc123"],
   ["an invitation code", `no invitation for ${HASH}`, HASH],
 ] as const) {
@@ -47,11 +50,19 @@ Deno.test("the log hides the value of a secret field, at any depth", async () =>
     logger.error("test", "failed", {
       token_hash: "short",
       data: { signedUrl: "/object/upload/sign/files/a", headers: [{ apikey: "plain" }] },
+      tokens: ["plain"],
+      cookie: { session: "plain" },
+      otp: 123456,
+      token: null,
     }),
   );
   assertEquals(JSON.parse(line).context, {
     token_hash: "[REDACTED]",
     data: { signedUrl: "[REDACTED]", headers: [{ apikey: "[REDACTED]" }] },
+    tokens: "[REDACTED]",
+    cookie: "[REDACTED]",
+    otp: "[REDACTED]",
+    token: null,
   });
 });
 
