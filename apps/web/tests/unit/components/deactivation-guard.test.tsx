@@ -74,28 +74,19 @@ describe("DeactivationGuard", () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 
-  it("kicks once when isActive flips to false (toast + signOut + redirect)", async () => {
-    setProfile(false);
-    render(<DeactivationGuard />);
-
-    await vi.waitFor(() => expect(locationReplace).toHaveBeenCalledTimes(1));
-    expect(toastError).toHaveBeenCalledTimes(1);
-    expect(signOut).toHaveBeenCalledTimes(1);
-    expect(locationReplace).toHaveBeenCalledWith("/login?reason=deactivated");
-  });
-
-  it("never double-fires when the effect re-runs after the first kick", async () => {
-    setProfile(false);
-    const { rerender } = render(<DeactivationGuard />);
-    await vi.waitFor(() => expect(locationReplace).toHaveBeenCalledTimes(1));
-
+  it("hides the content and ends the session once when the person is deactivated", async () => {
     setProfile(true);
-    rerender(<DeactivationGuard />);
-    setProfile(false);
-    rerender(<DeactivationGuard />);
+    const { rerender, queryByText } = render(<DeactivationGuard>Private</DeactivationGuard>);
+    for (const isActive of [false, true, false]) {
+      setProfile(isActive);
+      rerender(<DeactivationGuard>Private</DeactivationGuard>);
+      expect(queryByText("Private") !== null).toBe(isActive);
+    }
 
-    await vi.waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
-    expect(locationReplace).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() =>
+      expect(locationReplace).toHaveBeenCalledExactlyOnceWith("/login?reason=deactivated"),
+    );
+    expect(signOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
     expect(toastError).toHaveBeenCalledTimes(1);
   });
 

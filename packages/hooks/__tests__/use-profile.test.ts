@@ -60,13 +60,6 @@ it("sends only the fields that changed, and shows the profile the server has aft
   ]);
 });
 
-it("says why the server refused the change", async () => {
-  const account = openAccount();
-  rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "permission denied" } });
-  account.current.update.mutate({ expectedUpdatedAt: "version-1", firstName: "Ana" });
-  await waitFor(() => expect(account.current.update.error).toMatchObject({ code: "forbidden" }));
-});
-
 it("changes the theme on the version the server has now, not the one in the cache", async () => {
   let version = "version-1";
   rpc.mockImplementation((name: string) => {

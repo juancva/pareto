@@ -21,8 +21,11 @@ Setup, limits and failures: [email-resend.md](../operations-sop/email-resend.md)
 | Welcome                                                                                                                                                  | The app, when a sign-up is complete         | `send-welcome-email`              |
 | Invitation to an organization                                                                                                                            | The app, when an Owner or Org Admin invites | `send-organization-invitation`    |
 | Invitation to the app                                                                                                                                    | The app, when an App Admin invites          | `send-app-invitation`             |
+| Password paused                                                                                                                                          | The database, at the first pause of a count | `send-security-notice`            |
 
-Every email leaves through `supabase/functions/_shared/send-email-transport.ts`. The web app sends none, and no database trigger does.
+Every email leaves through `supabase/functions/_shared/send-email-transport.ts`. The web app sends none.
+
+The database starts an email only for a Security Notice, because Supabase Auth counts the wrong passwords there and no code of ours sees them. It asks `send-security-notice` through `identity_private.call_edge_function()` once the change is saved, with the id of the Login and never an address: the function reads who receives it. Its caller catches the error, so a notice that fails never undoes the change. The same call can ask for an `alert` instead of a `notice`: it tells an operator that a part of the pause failed and sends no email. Another notice of this kind is an entry of the catalog, named also in `EMAIL_NOTICES` of that function. Any other email starts in the app or in Supabase Auth.
 
 Who receives an email in each environment: [email-resend.md](../operations-sop/email-resend.md#set-it-up). In `email_logs` an auth email has no `user_id`, because Supabase Auth calls the hook before it commits the new user.
 
@@ -32,7 +35,7 @@ Who receives an email in each environment: [email-resend.md](../operations-sop/e
 - To refuse with a reason that the person reads, answer 200 with `{error: {http_code, message}}`. Supabase Auth relays only those two, and `toAppError()` finds the message.
 - With confirmations on, an email change needs a link opened from each address, because the current password is checked only in the browser. A person who lost the old mailbox needs an admin to change the address.
 - A change of address made by an admin sends no notice to the old one.
-- The hook remembers what it sent in memory, so a retry that lands on another instance can send twice. Accepted.
+- Supabase Auth can call the hook again for the same email, so each send carries an idempotency key made from `sameEmail`, and an email that is still being sent answers 503 to ask for another try. A new kind of email needs its own `sameEmail`.
 - `invite` is only for invitations sent from the Supabase dashboard or `auth.admin.inviteUserByEmail`. Its text is fixed in code, `DASHBOARD_INVITATION` in `catalog.ts`, because its link lasts less than the one of an App Invitation and names no inviter. No admin can edit it.
 
 ### Text that a stranger chose

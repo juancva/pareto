@@ -221,7 +221,9 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await expect.poll(previewedHtml, { timeout: 15_000 }).toContain(NEW_SUBJECT);
       expect(await scrolled()).toBe(600);
 
-      await click('nav[aria-label="Emails"] a[href="/admin/emails/welcome"]');
+      const welcome = 'nav[aria-label="Emails"] a[href="/admin/emails/welcome"]';
+      await evalJs(`document.querySelector('${welcome}').scrollIntoView()`);
+      await click(welcome);
       await waitForText("Leave without saving?");
       await clickButton("Leave");
       await waitForUrlContains("/admin/emails/welcome");

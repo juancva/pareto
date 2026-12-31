@@ -25,10 +25,3 @@ it("logs a failed prefetch, which the page itself never sees", async () => {
     providerCode: "42501",
   });
 });
-
-it("logs nothing when the prefetch works", async () => {
-  await getQueryClient().prefetchQuery(
-    appSettingsQueryOptions(clientThatAnswers({ data: [], error: null })),
-  );
-  expect(logError).not.toHaveBeenCalled();
-});

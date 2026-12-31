@@ -40,13 +40,14 @@ Deno.test({
         "/rest/v1/rpc/soft_delete_user_file": () =>
           Response.json({ code: "P0002", message: "missing" }, { status: 404 }),
       },
-      async () => {
+      async (requests) => {
         const malformed = await handler(signedInRequest({ fileId: "not-a-uuid" }));
         const missing = await handler(signedInRequest({ fileId: FILE_ID }));
 
         assertEquals(malformed.status, 404);
         assertEquals(missing.status, 404);
         assertEquals(await malformed.json(), await missing.json());
+        assertEquals(requests.filter(({ path }) => path.includes("soft_delete")).length, 1);
       },
     );
   },

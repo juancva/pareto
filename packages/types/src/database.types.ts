@@ -1003,6 +1003,13 @@ export type Database = {
           value: Json;
         }[];
       };
+      get_security_notice_recipient: {
+        Args: { p_auth_user_id: string };
+        Returns: {
+          email: string;
+          user_id: string;
+        }[];
+      };
       get_supabase_login_subject: { Args: { p_user_id: string }; Returns: string };
       has_account: { Args: { p_email: string }; Returns: boolean };
       has_other_active_owner: { Args: { p_org_id: string; p_user_id: string }; Returns: boolean };
@@ -1134,6 +1141,7 @@ export type Database = {
       };
       open_my_organization: { Args: { p_last_visited?: string }; Returns: string };
       org_roles_managed_by: { Args: { p_org_role: string }; Returns: string[] };
+      password_verification_attempt_hook: { Args: { event: Json }; Returns: Json };
       person_search_text: {
         Args: { p_email: string; p_first_name: string; p_last_name: string };
         Returns: string;

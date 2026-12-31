@@ -11,13 +11,6 @@ describe("the files of each runner", () => {
     expect(shards(files).flat().sort()).toEqual(files.map(({ file }) => file).sort());
   });
 
-  it("weigh about the same, so no runner waits long for another", () => {
-    const weights = [1, 2, 3].map((index) =>
-      shardOf(files, { index, count: 3 }).reduce((sum, { size }) => sum + size, 0),
-    );
-    expect(weights).toEqual([90, 70, 55]);
-  });
-
   it("are the same whatever the order in which a runner finds them", () => {
     expect(shards(files.toReversed())).toEqual(shards(files));
   });

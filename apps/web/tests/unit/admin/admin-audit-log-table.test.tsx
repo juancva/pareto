@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
 
@@ -22,16 +22,9 @@ vi.mock("@repo/db", () => ({
   }),
 }));
 
+import { ERROR_TEXT } from "@repo/db/errors";
 import { AdminAuditLogTable } from "@/components/admin/admin-audit-log-table";
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
 Element.prototype.scrollTo = vi.fn();
 window.scrollTo = vi.fn();
 Element.prototype.scrollIntoView = vi.fn();
@@ -111,6 +104,14 @@ it("shows an empty history for a filter that nothing matches, and a way out of i
   await screen.findByRole("row", { name: /page\.one/ });
 });
 
+it("says why the log does not load", async () => {
+  const whenAsked = mockRpc.getMockImplementation();
+  mockRpc.mockResolvedValue({ data: null, error: { code: "42501", message: "Access denied" } });
+  renderTable("");
+  expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.forbidden);
+  mockRpc.mockImplementation((name: string, args: RpcArgs) => whenAsked?.(name, args));
+});
+
 const next = () => screen.getByRole("button", { name: /next page/i });
 const previous = () => screen.getByRole("button", { name: /previous page/i });
 const first = () => screen.getByRole("button", { name: /first page/i });
@@ -183,17 +184,6 @@ describe("AdminAuditLogTable paging", () => {
     clock.mockRestore();
   });
 
-  it("can advance again once the page has arrived", async () => {
-    await renderFirstPage();
-    fireEvent.click(next());
-    await answerAll();
-    await screen.findByRole("row", { name: /page\.two/ });
-    fireEvent.click(next());
-    await answerAll();
-    expect(await screen.findByRole("row", { name: /page\.three/ })).toBeVisible();
-    expect(next()).toBeDisabled();
-  });
-
   it("goes from the last page to the first, and offers no page numbers", async () => {
     await renderFirstPage();
     expect(screen.getByText("Showing 1 of about 30 results")).toBeInTheDocument();
@@ -203,6 +193,7 @@ describe("AdminAuditLogTable paging", () => {
       await answerAll();
       await screen.findByRole("row", { name: new RegExp(row) });
     }
+    expect(next()).toBeDisabled();
     fireEvent.click(first());
     expect(screen.getByRole("row", { name: /page\.one/ })).toBeVisible();
     expect(previous()).toBeDisabled();
@@ -251,24 +242,6 @@ describe("AdminAuditLogTable paging", () => {
       expect.objectContaining({ p_cursor: undefined }),
     ]);
   });
-});
-
-it("offers no sorting, because the log has one order", async () => {
-  await renderFirstPage();
-  const headers = screen.getAllByRole("columnheader");
-  expect(headers.map(({ textContent }) => textContent)).toEqual([
-    "Timestamp",
-    "User",
-    "Action",
-    "Entity",
-    "Actions",
-  ]);
-  for (const header of headers) expect(within(header).queryByRole("button")).toBeNull();
-});
-
-it("waits with as many columns as the log has", () => {
-  renderTable("");
-  expect(screen.getAllByRole("columnheader")).toHaveLength(5);
 });
 
 describe("AdminAuditLogTable search", () => {
@@ -420,16 +393,6 @@ describe("AdminAuditLogTable detail", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("page.one");
     expect(screen.getByRole("dialog")).toHaveTextContent("user_7YWHMfk9JZe1LMQ5");
     expect(screen.getByRole("dialog")).not.toHaveTextContent(/Anabel|ana@example.test/);
-  });
-
-  it("stays open over its table when a refresh fails", async () => {
-    await renderFirstPage();
-    fireEvent.click(screen.getByRole("row", { name: /page\.one/ }));
-    mockRpc.mockResolvedValue({ data: null, error: { code: "", message: "Failed to fetch" } });
-    await readAgain();
-    expect(await screen.findByText(/^Could not refresh the audit log/)).toBeInTheDocument();
-    expect(screen.getByRole("dialog")).toHaveTextContent("page.one");
-    expect(screen.getByRole("row", { name: /page\.one/, hidden: true })).toBeInTheDocument();
   });
 
   it("names a deleted user by their public ID, in the table and in the detail", async () => {

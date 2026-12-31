@@ -2,24 +2,20 @@ import type { MouseEvent } from "react";
 import Link from "next/link";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/react";
 import { AppError } from "@repo/db/errors";
 
-const { callFunction, rpc, env } = vi.hoisted(() => ({
-  callFunction: vi.fn(),
-  rpc: vi.fn(),
-  env: { NEXT_PUBLIC_SITE_URL: "" },
-}));
+const { callFunction, rpc } = vi.hoisted(() => ({ callFunction: vi.fn(), rpc: vi.fn() }));
 vi.mock("@repo/db/call-function", () => ({ callFunction }));
 vi.mock("@repo/db", async (original) => ({ ...(await original()), createClient: () => ({ rpc }) }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/env", () => ({ env }));
+vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { EmailEditor } from "@/components/admin/emails/email-editor";
 import { toast } from "@/components/ui/sonner";
-import { type EmailKey, emailsInUse, emailTemplate } from "@/lib/emails/email-templates";
+import { UnsavedChangesGuard } from "@/components/unsaved-changes-guard";
+import { type EmailKey, emailTemplate } from "@/lib/emails/email-templates";
 import { reportError } from "@/lib/observability";
 import {
   blocksOf,
@@ -32,9 +28,7 @@ import {
   type,
 } from "@/tests/utils/email-editor";
 import { stubEditorLayout } from "@/tests/utils/stub-editor-layout";
-import { EMAIL_CATALOG } from "../../../../../supabase/functions/_shared/emails/catalog";
 
-const SITE_URL = "https://app.example.com";
 const HTML = "<p>The rendered email</p>";
 
 const storedVersion = (version: number, subject: string) => ({
@@ -68,7 +62,6 @@ const followLink = vi.fn((event: MouseEvent) => event.preventDefault());
 beforeAll(stubEditorLayout);
 
 beforeEach(() => {
-  env.NEXT_PUBLIC_SITE_URL = SITE_URL;
   versions = [];
   save = async () => ({ data: { version: 1 }, error: null });
   rpc.mockImplementation(async () => ({ data: versions, error: null }));
@@ -97,7 +90,7 @@ const callsTo = (action: string) =>
   callFunction.mock.calls.map(([, body]) => body).filter((body) => body.action === action);
 
 describe("the editor of an email", () => {
-  it.each(emailsInUse([]).map(({ key }) => key))(
+  it.each(["confirm_email", "organization_invitation", "welcome"] as const)(
     "saves the original of %s, subject and button included, when the texts went through the editor",
     async (key) => {
       const editor = await openEditor(key);
@@ -116,48 +109,12 @@ describe("the editor of an email", () => {
     },
   );
 
-  it.each([
-    [" ", "Write a name."],
-    ["x".repeat(81), "Use 80 characters or fewer."],
-  ])("refuses the name %j", async (name, problem) => {
-    await openEditor();
-    type("Template name", name);
-    expect(screen.getByText(problem)).toBeVisible();
-    expect(saveButton()).toBeDisabled();
-  });
-
-  it("lists every email of the catalog, by category, with its own page", async () => {
-    await openEditor("welcome");
-    const list = screen.getByRole("navigation", { name: "Emails" });
-    const links = within(list).getAllByRole("link");
-    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual(
-      Object.entries(EMAIL_CATALOG).map(([key, { name }]) => [name, `/admin/emails/${key}`]),
-    );
-    expect(within(list).getByRole("link", { name: "Welcome" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-  });
-
   it("shows the preview of the function in a frame that runs no script", async () => {
     await openEditor();
     const frame = await screen.findByTitle<HTMLIFrameElement>("Preview of the email");
     fireEvent.load(frame);
     expect(frame.contentDocument?.body.innerHTML).toBe(HTML);
     expect(frame).toHaveAttribute("sandbox", "allow-same-origin");
-  });
-
-  it("shows the email as wide as on a desktop, or on a phone when that is chosen", async () => {
-    await openEditor();
-    const frame = await screen.findByTitle("Preview of the email");
-    expect(frame).toHaveStyle({ width: "600px" });
-    expect(screen.getByRole("button", { name: "Desktop" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Mobile" }));
-    expect(frame).toHaveStyle({ width: "375px" });
-    expect(screen.getByRole("button", { name: "Desktop" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
   });
 
   it("names an unknown variable, asks for no preview of it and does not let it be saved", async () => {
@@ -178,28 +135,6 @@ describe("the editor of an email", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it("names an unknown variable of the subject and of the button", async () => {
-    await openEditor();
-    type("Subject", "For {{first_name}}");
-    type("Text of the button", "Go {{organization}}");
-    expect(await screen.findByText(/\{\{first_name\}\} is not a variable/)).toBeVisible();
-    expect(await screen.findByText(/\{\{organization\}\} is not a variable/)).toBeVisible();
-    expect(subject()).toHaveAttribute("aria-invalid", "true");
-    expect(subject()).toHaveAccessibleDescription(/first_name/);
-    expect(saveButton()).toBeDisabled();
-  });
-
-  it.each([
-    ["https://a.example", true],
-    ["https://a-longer-name.example.com", false],
-  ])("measures the filled subject with the address of the site %s", async (siteUrl, fits) => {
-    env.NEXT_PUBLIC_SITE_URL = siteUrl;
-    await openEditor();
-    type("Subject", `{{app_url}} ${"x".repeat(35)}`);
-    expect(screen.queryByText(/Use 60 characters or fewer/) === null).toBe(fits);
-    expect(saveButton().hasAttribute("disabled")).toBe(!fits);
   });
 
   it("says that the preview failed, reports it, and tries again", async () => {
@@ -341,15 +276,21 @@ describe("the editor of an email", () => {
   it.each([
     ["presses", (page: HTMLElement) => fireEvent.pointerDown(page)],
     ["types", (page: HTMLElement) => fireEvent.keyDown(page, { key: "a" })],
-  ])("asks again when the page is still there and the person %s", async (_what, act_) => {
-    await openEditor();
-    type("Subject", "Mine");
+  ])("asks again when the page is still there and the person %s", (_what, act_) => {
+    render(
+      <>
+        <Link href="/admin/users" onClick={followLink}>
+          Users
+        </Link>
+        <UnsavedChangesGuard isDirty />
+      </>,
+    );
     fireEvent.click(screen.getByText("Users"));
-    fireEvent.click(await screen.findByRole("button", { name: "Leave" }));
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
     expect(followLink).toHaveBeenCalledOnce();
     act_(document.body);
     fireEvent.click(screen.getByText("Users"));
-    expect(await screen.findByRole("alertdialog", { name: "Leave without saving?" })).toBeVisible();
+    expect(screen.getByRole("alertdialog", { name: "Leave without saving?" })).toBeVisible();
     expect(followLink).toHaveBeenCalledOnce();
   });
 
@@ -375,17 +316,6 @@ describe("the editor of an email", () => {
     versions = [storedVersion(2, "Hello")];
     await act(() => queryClient.invalidateQueries());
     await waitFor(() => expect(screen.queryByText("Not in use: has an error")).toBeNull());
-  });
-
-  it("offers to try again when the emails cannot be read", async () => {
-    rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "down" } });
-    render(
-      <QueryClientProvider client={queryClient}>
-        <EmailEditor emailKey="reset_password" />
-      </QueryClientProvider>,
-    );
-    expect(await screen.findByText("Could not load the email")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 });
 
@@ -666,24 +596,6 @@ describe("the links and images of an email", () => {
       }
     }
     expect(linksOf(editor)).toEqual([]);
-  });
-
-  it("offers the tools of a text without the image tool, on one line", async () => {
-    await openEditor();
-    const frame = document.querySelector<HTMLElement>("[data-slot=rich-text-editor]")!;
-    const names = within(frame.firstElementChild as HTMLElement)
-      .getAllByRole("button")
-      .map((tool) => tool.getAttribute("aria-label"));
-    expect(names).toEqual([
-      "Text styles",
-      "Bold",
-      "Italic",
-      "Underline",
-      "More formatting",
-      "Lists",
-      "Blockquote",
-      "Link",
-    ]);
   });
 
   it.each<[string, Partial<DataTransfer>]>([

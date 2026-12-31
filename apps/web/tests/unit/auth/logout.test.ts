@@ -24,33 +24,21 @@ describe("performLogout", () => {
     vi.clearAllMocks();
   });
 
-  it("POSTs to /api/auth/logout with credentials and keepalive", async () => {
-    await performLogout();
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/auth/logout",
-      expect.objectContaining({
-        method: "POST",
-        credentials: "include",
-        keepalive: true,
-      }),
-    );
-  });
-
-  it("resolves without throwing when fetch throws synchronously", async () => {
-    fetchMock.mockImplementation(() => {
-      throw new Error("Synchronous client error");
+  it("ends the session on the server first and then in this browser, so every open tab hears it", async () => {
+    const answer = Promise.withResolvers<{ ok: boolean }>();
+    fetchMock.mockReturnValue(answer.promise);
+    const logout = performLogout();
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/api/auth/logout", {
+      method: "POST",
+      credentials: "include",
+      keepalive: true,
     });
+    await Promise.resolve();
+    expect(mockSignOut).not.toHaveBeenCalled();
 
-    await expect(performLogout()).resolves.toBeUndefined();
-  });
-
-  it("signs out the browser client after the server, so every open tab hears it", async () => {
-    await performLogout();
-
+    answer.resolve({ ok: true });
+    await logout;
     expect(mockSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
-    expect(fetchMock).toHaveBeenCalledBefore(mockSignOut);
   });
 
   it("still signs out this browser when the server cannot be reached", async () => {

@@ -77,33 +77,18 @@ it("enables the method on the version that is on screen", async () => {
   );
 });
 
-it("asks first and then disables the method on the version that is on screen", async () => {
-  fireEvent.click(await renderCard(true));
+it("disables the version the question was about, not one that arrived while it was open", async () => {
+  const methodSwitch = await renderCard(true);
+  fireEvent.click(methodSwitch);
+  const confirm = await screen.findByRole("button", { name: "Hide" });
   expect(upsert).not.toHaveBeenCalled();
-  fireEvent.click(await screen.findByRole("button", { name: "Hide" }));
+  rpc.mockResolvedValue(savedAs(false, "version-2"));
+  await act(() => client.invalidateQueries());
+  await waitFor(() => expect(methodSwitch).not.toBeChecked());
+  fireEvent.click(confirm);
   await waitFor(() => expect(upsert).toHaveBeenCalled());
   expect(upsert).toHaveBeenCalledWith(
     expect.objectContaining({ value: false, expectedUpdatedAt: "version-1" }),
-  );
-});
-
-it("disables the version the question was about, not one that arrived while it was open", async () => {
-  fireEvent.click(await renderCard(true));
-  const confirm = await screen.findByRole("button", { name: "Hide" });
-  rpc.mockResolvedValue(savedAs(true, "version-2"));
-  await act(() => client.invalidateQueries());
-  fireEvent.click(confirm);
-  await waitFor(() => expect(upsert).toHaveBeenCalled());
-  expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ expectedUpdatedAt: "version-1" }));
-});
-
-it("says that another admin changed it when the version is old", async () => {
-  upsert.mockResolvedValue({ data: null, error: { code: "conflict" } });
-  fireEvent.click(await renderCard(false));
-  await waitFor(() =>
-    expect(toastError).toHaveBeenCalledExactlyOnceWith("Could not update the magic-link option", {
-      description: ERROR_TEXT.conflict,
-    }),
   );
 });
 

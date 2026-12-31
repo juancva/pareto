@@ -23,35 +23,27 @@ import { LoginForm } from "@/components/auth/login-form";
 import { MagicLinkForm } from "@/components/auth/magic-link-form";
 import { SignUpForm } from "@/components/auth/sign-up-form";
 
-const FORMS: [name: string, form: ReactElement, submit: string][] = [
-  [
-    "login",
-    <LoginForm supportEmail="help@example.test" key="login" shownVersions={null} />,
-    "Login",
-  ],
-  ["sign up", <SignUpForm key="sign-up" shownVersions={null} />, "Sign up"],
-  ["forgot password", <ForgotPasswordForm key="forgot" />, "Send reset email"],
+const FORMS: [name: string, form: ReactElement][] = [
+  ["login", <LoginForm supportEmail="help@example.test" key="login" shownVersions={null} />],
+  ["sign up", <SignUpForm key="sign-up" shownVersions={null} />],
+  ["forgot password", <ForgotPasswordForm key="forgot" />],
   [
     "magic link",
     <MagicLinkForm key="magic" onEmailChange={vi.fn()} onSwitchToPassword={vi.fn()} />,
-    "Send magic link",
   ],
 ];
-
-describe("an email without a domain", () => {
-  it.each(FORMS)("gets the message of the app in the %s form", async (_name, form, submit) => {
-    render(form);
-    const email = screen.getByLabelText("Email");
-    fireEvent.change(email, { target: { value: "maria" } });
-    fireEvent.click(screen.getByRole("button", { name: submit }));
-
-    expect(await screen.findByText("Please enter a valid email")).toBeInTheDocument();
-    expect(email).toHaveAttribute("aria-invalid", "true");
-  });
-});
 
 describe("a form sent before its script loads", () => {
   it.each(FORMS)("keeps what was typed in %s out of the address", (_name, form) => {
     expect(renderToString(form)).toMatch(/<form[^>]* method="post"/);
   });
+});
+
+it("an email without a domain gets the message of the app, not of the browser", async () => {
+  render(<ForgotPasswordForm />);
+  const email = screen.getByLabelText("Email");
+  fireEvent.change(email, { target: { value: "maria" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send reset email" }));
+  expect(await screen.findByText("Please enter a valid email")).toBeInTheDocument();
+  expect(email).toHaveAttribute("aria-invalid", "true");
 });

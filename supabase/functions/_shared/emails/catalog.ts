@@ -212,6 +212,35 @@ export const EMAIL_CATALOG = {
       button_url: "{{app_url}}/forgot-password",
     },
   },
+  password_paused: {
+    name: "Password paused",
+    category: "Security notices",
+    trigger: "Someone types too many wrong passwords for an account",
+    preheader: "Nobody got in. You can wait, or reset it to get in now.",
+    action: "own",
+
+    variables: ["app_name", "app_url", "support_email"],
+    original: {
+      subject: "Your password is paused for 15 minutes",
+      body: {
+        type: "doc",
+        content: [
+          paragraph(
+            "There were several attempts to log in to your account with a wrong password. Nobody got in with those attempts, and we paused your password for 15 minutes.",
+          ),
+          paragraph(
+            "Where you're already logged in, nothing changes. To log in somewhere else, wait 15 minutes, or reset your password to get in now.",
+          ),
+          BUTTON,
+          paragraph(
+            "If it wasn't you, someone may be trying to guess your password. If it's short, or you use it on other sites, reset it.",
+          ),
+        ],
+      },
+      button_label: "Reset password",
+      button_url: "{{app_url}}/forgot-password",
+    },
+  },
   email_changed: {
     name: "Email changed",
     category: "Security notices",

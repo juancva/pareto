@@ -150,7 +150,7 @@ describe("PostHogProvider", () => {
     expect(screen.getByLabelText("Email")).toHaveValue("new@example.test");
   });
 
-  it("cleans every address before PostHog receives it", async () => {
+  it("cleans every address, hides the screen in a replay and records no body or header", async () => {
     mockPathname.mockReturnValue("/portal");
     render(<PostHogProvider>page</PostHogProvider>);
 
@@ -158,34 +158,19 @@ describe("PostHogProvider", () => {
     const [, options] = mockInit.mock.lastCall!;
     expect(options).toMatchObject({
       before_send: scrubEvent,
-      session_recording: { maskCapturedNetworkRequestFn: scrubRecordedUrl },
+      session_recording: {
+        maskCapturedNetworkRequestFn: scrubRecordedUrl,
+        recordBody: false,
+        recordHeaders: false,
+        maskTextSelector: "*",
+        maskAllInputs: true,
+        maskAttributeFn: hidePersonInAttribute,
+      },
       mask_personal_data_properties: true,
       disable_capture_url_hashes: true,
     });
     expect(options.custom_personal_data_properties).toEqual(
       expect.arrayContaining(["code", "token_hash", "access_token", "email"]),
     );
-  });
-
-  it("never records network bodies or headers, whatever the PostHog project asks for", async () => {
-    mockPathname.mockReturnValue("/portal");
-    render(<PostHogProvider>page</PostHogProvider>);
-
-    await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
-    const [, options] = mockInit.mock.lastCall!;
-    expect(options.session_recording).toMatchObject({ recordBody: false, recordHeaders: false });
-  });
-
-  it("hides every text and input of the screen in a replay", async () => {
-    mockPathname.mockReturnValue("/portal");
-    render(<PostHogProvider>page</PostHogProvider>);
-
-    await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
-    const [, options] = mockInit.mock.lastCall!;
-    expect(options.session_recording).toMatchObject({
-      maskTextSelector: "*",
-      maskAllInputs: true,
-      maskAttributeFn: hidePersonInAttribute,
-    });
   });
 });

@@ -1,13 +1,11 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { globSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path/posix";
 
-const PACKAGES = join(import.meta.dirname, "packages");
-const ENTRIES = readdirSync(PACKAGES).flatMap((name) => {
-  const { exports } = JSON.parse(readFileSync(join(PACKAGES, name, "package.json"), "utf8"));
-  return Object.values(exports).map((file) => `^${join("packages", name, file)}$`);
+const PACKAGE_ENTRIES = globSync("packages/*/package.json").flatMap((manifest) => {
+  const { exports = {} } = JSON.parse(readFileSync(manifest, "utf8"));
+  return Object.values(exports).map((file) => `^${RegExp.escape(join(dirname(manifest), file))}$`);
 });
-const TESTS = "^packages/[^/]+/__tests__/|^apps/[^/]+/tests/";
-const LISTS_OF_READS = "^packages/hooks/src/reads/(exceptions|read-map\\.generated)\\.ts$";
+const TESTS = "(^|/)(__tests__|tests)/|\\.(test|spec)\\.tsx?$";
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 const config = {
@@ -30,41 +28,8 @@ const config = {
       name: "packages-by-name",
       severity: "error",
       comment: "Import a package as @repo/<name>: a relative path skips its entry points.",
-      from: { path: "^((?:apps|packages)/[^/]+)/", pathNot: TESTS },
+      from: { path: "^((?:apps|packages)/[^/]+)/" },
       to: { path: "^packages/", pathNot: "^$1/", dependencyTypes: ["local"] },
-    },
-    {
-      name: "packages-by-entry",
-      severity: "error",
-      comment:
-        "Import only what the exports of the package.json name: the rest of src/ is private.",
-      from: { path: "^(apps|packages)/" },
-      to: { path: "^@repo/", couldNotResolve: true },
-    },
-    {
-      name: "tests-of-apps-by-name",
-      severity: "error",
-      comment: "As packages-by-name. Only the lists of reads, which no entry offers, stay open.",
-      from: { path: "^apps/[^/]+/tests/" },
-      to: { path: "^packages/", pathNot: LISTS_OF_READS, dependencyTypes: ["local"] },
-    },
-    {
-      name: "tests-of-packages-by-entry",
-      severity: "error",
-      comment: "Test a package through its entries. The exempt tests guard the lists of reads.",
-      from: {
-        path: "^(packages/[^/]+)/__tests__/",
-        pathNot:
-          "^packages/hooks/__tests__/(authorization-callers|live-query|read-map)\\.test\\.ts$",
-      },
-      to: { path: "^packages/", pathNot: ["^$1/__tests__/", ...ENTRIES] },
-    },
-    {
-      name: "tests-are-private",
-      severity: "error",
-      comment: "Only a test may import a test or its helpers.",
-      from: { pathNot: [TESTS, "/vitest\\.(config|setup)\\.ts$"] },
-      to: { path: TESTS },
     },
     {
       name: "rich-text-by-its-entry",
@@ -76,6 +41,21 @@ const config = {
         pathNot: "^apps/web/components/(rich-text/|rich-text-editor\\.tsx$)",
       },
       to: { path: "^apps/web/components/rich-text/" },
+    },
+    {
+      name: "tests-by-entry",
+      severity: "error",
+      comment:
+        "Test a package through the entry points of its package.json, never its inner files.",
+      from: { path: TESTS },
+      to: { path: "^packages/[^/]+/src/", pathNot: PACKAGE_ENTRIES },
+    },
+    {
+      name: "tests-stay-private",
+      severity: "error",
+      comment: "Only a test imports from a tests folder.",
+      from: { pathNot: [TESTS, "vitest\\.(config|setup)\\.ts$"] },
+      to: { path: TESTS },
     },
   ],
 

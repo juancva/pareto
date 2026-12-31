@@ -2,10 +2,8 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockRequireAdmin, mockLogError, mockLogAudit, mockRpc, mockUpdateTag } = vi.hoisted(() => ({
+const { mockRequireAdmin, mockRpc, mockUpdateTag } = vi.hoisted(() => ({
   mockRequireAdmin: vi.fn(),
-  mockLogError: vi.fn(),
-  mockLogAudit: vi.fn(),
   mockRpc: vi.fn(),
   mockUpdateTag: vi.fn(),
 }));
@@ -16,8 +14,7 @@ vi.mock("@/lib/auth/action-guards", () => ({
 }));
 
 vi.mock("@/lib/logging", () => ({
-  logError: mockLogError,
-  logAudit: mockLogAudit,
+  logError: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({
@@ -47,7 +44,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockRequireAdmin.mockResolvedValue(FAKE_CTX);
   mockRpc.mockReturnValue({ single: async () => ({ data: SAVED, error: null }) });
-  mockLogAudit.mockResolvedValue(undefined);
 });
 
 import { updateAppSettingAction } from "@/lib/settings/server-actions";
@@ -73,13 +69,7 @@ describe("updateAppSettingAction", () => {
       p_value: false,
       p_expected_updated_at: SEEN,
     });
-  });
-
-  it("reports a conflict when another admin saved first", async () => {
-    const error = { code: "40001", message: "concurrent_modification" };
-    mockRpc.mockReturnValueOnce({ single: async () => ({ data: null, error }) });
-    const result = await save({ key: "auth_magic_link_enabled", value: false });
-    expect(result.error?.code).toBe("conflict");
+    expect(mockUpdateTag).toHaveBeenCalledWith("public-app-settings");
   });
 
   it.each([
@@ -91,20 +81,8 @@ describe("updateAppSettingAction", () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it.each(["auth_magic_link_enabled", "email_welcome_enabled"])(
-    "saves the switch %s and refreshes what a visitor reads",
-    async (key) => {
-      expect((await save({ key, value: false })).error).toBeNull();
-      expect(mockRpc).toHaveBeenCalledWith(
-        "update_app_setting",
-        expect.objectContaining({ p_key: key, p_value: false }),
-      );
-      expect(mockUpdateTag).toHaveBeenCalledWith("public-app-settings");
-    },
-  );
-
-  it("leaves the audit row to the database function", async () => {
-    expect((await save({ key: "auth_magic_link_enabled", value: false })).error).toBeNull();
-    expect(mockLogAudit).not.toHaveBeenCalled();
+  it("saves the switch of an email", async () => {
+    expect((await save({ key: "email_welcome_enabled", value: false })).error).toBeNull();
+    expect(mockRpc.mock.lastCall?.[1]).toMatchObject({ p_key: "email_welcome_enabled" });
   });
 });

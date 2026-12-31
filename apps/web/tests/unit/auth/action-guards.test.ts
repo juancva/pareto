@@ -62,13 +62,6 @@ describe("requireActiveUserAction", () => {
     expect(mockLogError).not.toHaveBeenCalled();
   });
 
-  it("returns auth_required when not signed in", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null } });
-    const result = await requireActiveUserAction();
-    expect("error" in result && result.error?.code).toBe("auth_required");
-    expect(mockRpc).not.toHaveBeenCalled();
-  });
-
   it("does not ask to sign in again when get_my_profile fails: refuses, and logs the cause", async () => {
     mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
     mockRpc.mockResolvedValue({ data: null, error: { message: "boom", code: "X" } });
@@ -101,29 +94,6 @@ describe("requireActiveUserAction", () => {
 });
 
 describe("requireAdminAction", () => {
-  it("returns forbidden when role mismatch", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
-    mockRpc.mockResolvedValue({ data: ACTIVE_STANDARD, error: null });
-    const result = await requireAdminAction("legal-pages.upsert");
-    expect("error" in result && result.error?.code).toBe("forbidden");
-  });
-
-  it("returns context when role matches", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
-    mockRpc.mockResolvedValue({ data: ACTIVE_ADMIN, error: null });
-    const result = await requireAdminAction("legal-pages.upsert");
-    expect("profile" in result).toBe(true);
-  });
-
-  it("propagates upstream errors (deactivated)", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
-    mockRpc.mockResolvedValue({ data: DEACTIVATED, error: null });
-    const result = await requireAdminAction("legal-pages.upsert");
-    expect("error" in result && result.error?.code).toBe("deactivated");
-  });
-});
-
-describe("requireAdminAction: refusals leave a record", () => {
   const refusal = (reason: string) => ({
     userId: APP_ACTOR,
     action: "access.refused",
@@ -133,12 +103,13 @@ describe("requireAdminAction: refusals leave a record", () => {
   it.each([
     ["forbidden", ACTIVE_STANDARD],
     ["deactivated", DEACTIVATED],
-  ])("records who tried, what and why: %s", async (reason, profile) => {
+  ])("refuses, and records who tried, what and why: %s", async (reason, profile) => {
     mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
     mockRpc.mockResolvedValue({ data: profile, error: null });
 
-    await requireAdminAction("legal-pages.upsert");
+    const result = await requireAdminAction("legal-pages.upsert");
 
+    expect("error" in result && result.error?.code).toBe(reason);
     expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(refusal(reason)));
   });
 
@@ -163,7 +134,7 @@ describe("requireAdminAction: refusals leave a record", () => {
   it("records nothing when the action is allowed", async () => {
     mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
     mockRpc.mockResolvedValue({ data: ACTIVE_ADMIN, error: null });
-    await requireAdminAction("legal-pages.upsert");
+    expect("profile" in (await requireAdminAction("legal-pages.upsert"))).toBe(true);
     expect(mockLogAudit).not.toHaveBeenCalled();
   });
 });

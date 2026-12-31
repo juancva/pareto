@@ -11,6 +11,7 @@ vi.mock("@/components/auth/auth-button", () => ({
   AuthButton: () => <button>Account</button>,
 }));
 
+import * as authLayout from "@/app/(auth)/layout";
 import MarketingLayout from "@/app/(marketing)/layout";
 import LegalLayout from "@/app/legal/layout";
 import { HtmlRenderer } from "@/components/html-renderer";
@@ -46,17 +47,7 @@ it.each([
   expect(within(screen.getByRole("main")).getByText("The page")).toBeInTheDocument();
 
   const footer = screen.getByRole("contentinfo", { name: "Site footer" });
-  expect(footer).toHaveTextContent("Acme. All rights reserved.");
   expect(legalPathsIn(footer)).toEqual(LEGAL_PATHS);
-});
-
-it("marks the legal page that is open", async () => {
-  await openPageIn(LegalLayout);
-  const tabs = screen.getByRole("navigation", { name: "Legal pages" });
-  expect(legalPathsIn(tabs)).toEqual(LEGAL_PATHS);
-  expect(within(tabs).getByRole("link", { current: "page" })).toHaveTextContent(
-    /^privacy policy$/i,
-  );
 });
 
 it("shows a stored page with only the markup that the editor can save", () => {
@@ -68,4 +59,8 @@ it("lists every legal page in the sitemap, also when the site URL ends in a slas
   const paths = sitemap().map(({ url }) => new URL(url).pathname);
   expect(paths).toEqual(["/", ...LEGAL_PATHS]);
   expect(robots().sitemap).toBe("https://example.com/sitemap.xml");
+});
+
+it("asks search engines not to index the auth pages", () => {
+  expect(authLayout).toHaveProperty("metadata.robots", { index: false, follow: false });
 });

@@ -13,12 +13,12 @@ interface Join {
 
 const encode = (value: unknown) => btoa(JSON.stringify(value)).replace(/=+$/, "");
 
-export function tokenOf(userId: string, appRole = "standard", version = 1): string {
+export function tokenOf(userId: string, appRole: string | null = "standard", version = 1): string {
   return [
     encode({ alg: "HS256", typ: "JWT" }),
     encode({
       sub: userId,
-      app_role: appRole,
+      app_role: appRole ?? undefined,
       version,
       exp: Math.floor(Date.now() / 1000) + 86_400,
     }),
@@ -63,6 +63,9 @@ export class FakeSupabase {
   sockets: FakeSocket[] = [];
   reads: string[] = [];
   profile = { first_name: "Ada", app_role: "standard" };
+  newSessionRole: string | null = null;
+  newSessionRequests = 0;
+  refuseNewSession: (() => Promise<Response>) | null = null;
   settingValue = "first";
   appServerAnswers: () => Promise<Response> = async () => new Response(null);
   answerJoin: (join: Join) => JoinAnswer = ({ topic, token }) =>
@@ -119,8 +122,10 @@ export class FakeSupabase {
     const token = new Headers(init?.headers).get("authorization")?.replace("Bearer ", "");
     const { sub } = claimsOf(token);
     if (url.includes("/auth/v1/token")) {
+      this.newSessionRequests += 1;
+      if (this.refuseNewSession) return this.refuseNewSession();
       return Response.json({
-        access_token: tokenOf(sub ?? "user-1", this.profile.app_role, 2),
+        access_token: tokenOf(sub ?? "user-1", this.newSessionRole ?? this.profile.app_role, 2),
         refresh_token: "refresh-2",
         token_type: "bearer",
         expires_in: 86_400,
@@ -169,9 +174,6 @@ export class FakeSupabase {
           is_public: true,
         },
       ]);
-    }
-    if (name === "get_admin_users") {
-      return Response.json({ data: [], total: 0, page: 1, page_size: 10, total_pages: 0 });
     }
     if (name === "get_my_organizations") return Response.json([]);
     return Response.json({ code: "42883", message: `unknown ${name}` }, { status: 404 });

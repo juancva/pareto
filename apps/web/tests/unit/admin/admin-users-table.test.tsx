@@ -38,14 +38,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ERROR_TEXT } from "@repo/db/errors";
 import { RAW_ADMIN_USER, rawUsersPage, withOnePendingInvitation } from "../../utils/raw-admin-user";
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
 window.scrollTo = vi.fn();
 Element.prototype.scrollIntoView = vi.fn();
 window.matchMedia = vi.fn().mockReturnValue({

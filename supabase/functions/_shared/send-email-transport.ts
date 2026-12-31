@@ -109,7 +109,7 @@ async function sendViaMailpit(payload: TransportPayload): Promise<TransportResul
     await rawSmtpSend(host, port, payload);
 
     const durationMs = Date.now() - startTime;
-    const devId = `mailpit_${Date.now()}`;
+    const devId = `mailpit_${crypto.randomUUID()}`;
 
     logger.info("email-transport:mailpit", "email captured by Mailpit", {
       action: "mailpit_send",

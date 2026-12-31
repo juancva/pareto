@@ -12,11 +12,13 @@ export type SendEmailParams = {
 };
 
 export type SendEmailResult = {
-  data: { id: string } | null;
+  data: { id: string | null } | null;
+  isInFlight?: boolean;
   error: { code: string; message: string; providerError?: string } | null;
 };
 
-const ALREADY_REQUESTED = ["concurrent_idempotent_requests", "invalid_idempotent_request"];
+const IN_FLIGHT = "concurrent_idempotent_requests";
+const ALREADY_REQUESTED = [IN_FLIGHT, "invalid_idempotent_request"];
 const NOT_SENT = "Email could not be sent. Please try again.";
 
 const failure = (code: string, message: string, providerError?: string): SendEmailResult => ({
@@ -68,7 +70,7 @@ async function sendThroughResend(
       logOutcome("outbound email already requested, not sent again", {
         responseSummary: error.name,
       });
-      return { data: null, error: null };
+      return { data: null, isInFlight: error.name === IN_FLIGHT, error: null };
     }
 
     if (error) {
@@ -80,7 +82,7 @@ async function sendThroughResend(
       return failure("EMAIL_001", NOT_SENT, error.name);
     }
 
-    const id = data?.id ?? "unknown";
+    const id = data?.id ?? null;
     logOutcome("outbound email sent", { statusCode: 200, responseSummary: `id=${id}` });
     return { data: { id }, error: null };
   } catch (err) {

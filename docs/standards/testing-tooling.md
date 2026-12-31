@@ -24,6 +24,11 @@ Both suites take their addresses and keys from the local Supabase of this checko
 
 E2E also needs `agent-browser` on the PATH, in the version that `AGENT_BROWSER` names in `web-ci.yml`, and the email mode `mailpit` (`pnpm email:status`). Run it before the integration suite, which publishes new terms in the database: the sign-up page keeps the earlier ones for five minutes, and then asks to accept them again.
 
+## What earns a test
+
+- A test names a break: a line of the product whose removal turns this test red and leaves the others green. Break that line once and see it, because a test written after the code can pass without proving anything. A test whose break another one already catches only adds time and work to each change.
+- Before you delete or merge a test, break what it guarded and see a retained one go red. A clean-up that only read the code lost thirteen guards.
+
 ## What gates what
 
 | Gate                                     | When                                                                                | What it runs                                                                                                                                                                                                               |

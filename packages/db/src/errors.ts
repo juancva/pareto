@@ -13,8 +13,10 @@ export const ERROR_TEXT = {
   record_in_use: "A related record is missing or still in use.",
   conflict: "This record was changed by someone else. Reload and try again.",
 
-  invalid_credentials: "Invalid email or password.",
-  wrong_current_password: "Current password is incorrect.",
+  invalid_credentials:
+    "That email and password didn't work. Try again, or reset your password to get in now.",
+  wrong_current_password:
+    "This password didn't work. It may be wrong, or paused for a while after too many wrong tries.",
   email_not_confirmed: "This email is not confirmed yet. Sign up again with it to get a new code.",
   email_exists: "An account with this email already exists.",
   sign_up_closed: "New accounts are closed. Ask an admin to create yours.",

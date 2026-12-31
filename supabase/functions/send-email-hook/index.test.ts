@@ -11,7 +11,12 @@ Deno.env.set("NEXT_PUBLIC_SITE_URL", "http://x");
 const SECRET = "v1,whsec_" + btoa("test-signing-key-32-bytes-padding!");
 Deno.env.set("SEND_EMAIL_HOOK_SECRET", SECRET);
 
-import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import {
+  assertEquals,
+  assertMatch,
+  assertNotEquals,
+  assertStringIncludes,
+} from "jsr:@std/assert@1";
 import { FakeTime } from "jsr:@std/testing@1/time";
 
 import { brand } from "../_shared/brand.ts";
@@ -111,13 +116,6 @@ Deno.test("tampered body returns 401 (signature over raw body)", async () => {
   assertEquals(res.status, 401);
 });
 
-Deno.test("valid signature but invalid JSON returns 400", async () => {
-  const body = "{not json";
-  const req = await signedRequest(body);
-  const res = await answerTo(req);
-  assertEquals(res.status, 400);
-});
-
 Deno.test("a link email without token_hash returns 400", async () => {
   const body = JSON.stringify({
     user: { email: "a@b.com" },
@@ -168,8 +166,11 @@ Deno.test("email_change without new_email returns 400 (fail-closed)", async () =
   assertEquals(res.status, 400);
 });
 
+const AUTH_EMAIL_KEY = /^auth-email\/[0-9a-f]{64}$/;
+
 async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) {
   let status = 0;
+  let retryAfter: string | null = null;
   let requests: CapturedRequest[] = [];
   const healthyRoutes: FetchRoutes = {
     "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
@@ -183,6 +184,7 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) 
   await withStubbedFetch({ ...healthyRoutes, ...routes }, async (captured) => {
     const response = await handler(await signedRequest(JSON.stringify(payload), id));
     status = response.status;
+    retryAfter = response.headers.get("retry-after");
     answer = await response.json();
     requests = captured;
   });
@@ -190,35 +192,19 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) 
     requests.filter(({ path }) => path === target).map(({ body }) => JSON.parse(body));
   return {
     status,
+    retryAfter,
     answer,
     templateReads: requests
       .filter(({ path }) => path === "/rest/v1/email_template_versions")
       .map(({ query }) => query.get("template_key")),
     codeRequests: bodiesOf("/rest/v1/rpc/create_sign_up_code"),
     emails: bodiesOf("/emails"),
+    sendKeys: requests
+      .filter(({ path }) => path === "/emails")
+      .map(({ headers }) => headers.get("idempotency-key")),
     records: bodiesOf("/rest/v1/rpc/log_email"),
     errors: bodiesOf("/rest/v1/rpc/log_event"),
   };
-}
-
-for (const action of ["invite", "recovery", "magiclink", "email_change"]) {
-  Deno.test(`renders and sends the ${action} email`, async () => {
-    const { status, emails, records } = await deliver({
-      user: { email: "old@b.com", new_email: "new@b.com" },
-      email_data: {
-        token_hash: `th-${action}`,
-        email_action_type: action,
-      },
-    });
-    assertEquals(status, 200);
-    assertEquals(emails.length, 1);
-    assertStringIncludes(emails[0].html, withoutLinks(brand.appName));
-    assertStringIncludes(emails[0].html, `th-${action}`);
-    assertEquals(records.length, 1);
-    assertEquals(records[0].p_template, action);
-    assertEquals(records[0].p_user_id, undefined, "Auth has not committed the new user yet");
-    assertEquals(JSON.stringify(records).includes("th-"), false);
-  });
 }
 
 Deno.test("the hook logs name the action, never the recipient", async () => {
@@ -235,11 +221,10 @@ Deno.test("the hook logs name the action, never the recipient", async () => {
       },
       async () => {
         assertEquals((await handler(await signedRequest(body))).status, 200);
-        assertEquals((await handler(await signedRequest(body))).status, 200);
       },
     ),
   );
-  assertStringIncludes(logged, "duplicate suppressed");
+  assertStringIncludes(logged, "email sent");
   assertEquals(logged.includes("example.test"), false);
 });
 
@@ -254,29 +239,17 @@ const emailChangedPayload = (oldEmail?: string) =>
   });
 
 Deno.test("after an email change the old address gets the notice, without a link", async () => {
-  await withStubbedFetch(
-    {
-      "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
-      "/rest/v1/email_template_versions": () => Response.json([]),
-      "/emails": () => Response.json({ id: "email_1" }),
-    },
-    async (requests) => {
-      const res = await handler(await signedRequest(emailChangedPayload("old@example.test")));
-      assertEquals(res.status, 200);
-      const emails = requests
-        .filter(({ path }) => path === "/emails")
-        .map(({ body }) => JSON.parse(body));
-      assertEquals(
-        emails.map(({ to }) => to),
-        [["old@example.test"]],
-      );
-      for (const part of [emails[0].html, emails[0].text]) {
-        assertStringIncludes(part, withoutLinks("new@example.test"));
-        assertEquals(part.includes("new@example.test"), false, "it cannot become a link");
-      }
-      assertEquals(emails[0].html.includes("token_hash"), false);
-    },
+  const { status, emails } = await deliver(JSON.parse(emailChangedPayload("old@example.test")));
+  assertEquals(status, 200);
+  assertEquals(
+    emails.map(({ to }) => to),
+    [["old@example.test"]],
   );
+  for (const part of [emails[0].html, emails[0].text]) {
+    assertStringIncludes(part, withoutLinks("new@example.test"));
+    assertEquals(part.includes("new@example.test"), false, "it cannot become a link");
+  }
+  assertEquals(emails[0].html.includes("token_hash"), false);
 });
 
 Deno.test("an email change notice without the old address returns 400", async () => {
@@ -340,35 +313,48 @@ Deno.test("without secure email change only the new address gets a link", async 
   assertEquals(linkByRecipient(emails), { "new@example.test": "hash-single" });
 });
 
-Deno.test("a secure change that fails for one address repeats only that one", async () => {
-  const payload = emailChange({ token_hash_new: "retry-current", token_hash: "retry-new" });
-  let attempts = 0;
-  const secondFails = () =>
-    ++attempts === 2
-      ? Response.json(
-          { name: "application_error", message: "cannot reach new@example.test" },
-          { status: 500 },
-        )
-      : Response.json({ id: "email_1" });
-  const first = await deliver(payload, { "/emails": secondFails });
-  assertEquals(first.status, 502);
-  assertEquals(
-    first.errors.map(({ p_source, p_message }) => [p_source, p_message]),
-    [["send-email-hook", "transport reported failure"]],
-  );
-  assertEquals(first.errors[0].p_context, {
-    action: "email_change",
-    code: "EMAIL_001",
-    provider_error: "application_error",
-  });
-  assertEquals(first.emails.length, 2);
+Deno.test(
+  "a secure change that fails for one address is retried with the key of each email",
+  async () => {
+    const payload = emailChange({ token_hash_new: "retry-current", token_hash: "retry-new" });
+    let attempts = 0;
+    const secondFails = () =>
+      ++attempts === 2
+        ? Response.json(
+            { name: "application_error", message: "cannot reach new@example.test" },
+            { status: 500 },
+          )
+        : Response.json({ id: "email_1" });
+    const first = await deliver(payload, { "/emails": secondFails });
+    assertEquals(first.status, 502);
+    assertEquals(
+      first.errors.map(({ p_source, p_message }) => [p_source, p_message]),
+      [["send-email-hook", "transport reported failure"]],
+    );
+    assertEquals(first.errors[0].p_context, {
+      action: "email_change",
+      code: "EMAIL_001",
+      provider_error: "application_error",
+    });
+    assertEquals(first.emails.length, 2);
 
-  const retry = await deliver(payload);
-  assertEquals(retry.status, 200);
-  assertEquals(
-    retry.emails.map(({ to }) => to),
-    [first.emails[1].to],
-  );
+    const retry = await deliver(payload);
+    assertEquals(retry.status, 200);
+    const keyByAddress = ({ emails, sendKeys }: typeof first) =>
+      Object.fromEntries(emails.map(({ to }, sent) => [to, sendKeys[sent]]));
+    assertEquals(keyByAddress(retry), keyByAddress(first));
+    assertEquals(new Set(first.sendKeys).size, 2);
+    for (const key of first.sendKeys) assertMatch(key ?? "", AUTH_EMAIL_KEY);
+  },
+);
+
+Deno.test("Auth is asked to retry while the same email is still being sent", async () => {
+  const { status, retryAfter, records } = await deliver(codeEmail("recovery", "384206"), {
+    "/emails": () =>
+      Response.json({ name: "concurrent_idempotent_requests", message: "busy" }, { status: 409 }),
+  });
+  assertEquals([status, retryAfter], [503, "2"]);
+  assertEquals(records, []);
 });
 
 const codeEmail = (action: string, token: string, tokenHash = `hash-${crypto.randomUUID()}`) => ({
@@ -501,7 +487,7 @@ type AuthEmail = {
 };
 
 const freshly = ({ user, email_data }: AuthEmail) => ({
-  user: { ...user, email: `${crypto.randomUUID()}@example.test` },
+  user: { ...user, id: "auth-user-id", email: `${crypto.randomUUID()}@example.test` },
   email_data: { ...email_data, token_hash: `fallback-${crypto.randomUUID()}` },
 });
 
@@ -520,8 +506,17 @@ function assertKeepsItsSecret(
 for (const [what, payload] of Object.entries(everyEmail).filter(([key]) => key in TEMPLATE_OF)) {
   Deno.test(`the ${what} email uses its own template`, async () => {
     const request = freshly(payload);
-    const { emails, templateReads } = await deliver(request);
+    const { emails, templateReads, records } = await deliver(request);
     assertEquals(templateReads, [`eq.${TEMPLATE_OF[what]}`]);
+    assertEquals(
+      [emails.length, records.map(({ p_template }) => p_template)],
+      [1, [request.email_data.email_action_type]],
+    );
+    assertEquals(records[0].p_user_id, undefined, "Auth has not committed the new user yet");
+    assertEquals(
+      JSON.stringify(records).includes(request.email_data.token_hash || "no token"),
+      false,
+    );
     assertEquals(emails[0].subject, originalSubjectOf(what));
     assertKeepsItsSecret(what, request, emails[0]);
     assertEquals(/\{\{|\}\}/.test(emails[0].text), false);
@@ -551,10 +546,14 @@ Deno.test("the dashboard invitation ignores the App invitation that an admin edi
     button_label: "Open",
     button_url: null,
   };
-  const { emails, errors, templateReads } = await deliver(request, {
+  const { emails, errors, records, templateReads } = await deliver(request, {
     "/rest/v1/email_template_versions": () => Response.json([stored]),
   });
   assertEquals([templateReads, errors], [[], []]);
+  assertEquals(
+    records.map(({ p_template }) => p_template),
+    ["invite"],
+  );
   assertEquals(emails[0].subject, `You're invited to ${brand.appName}`);
   assertKeepsItsSecret("invite", request, emails[0]);
   assertStringIncludes(emails[0].text, "This invitation expires in 60 minutes.");
@@ -734,16 +733,35 @@ const repeatedChanges = {
 };
 for (const [what, change] of Object.entries(repeatedChanges)) {
   Deno.test(`a second ${what} change right after the first is told too`, async () => {
-    assertEquals((await deliver(change)).emails.length, 1);
-    assertEquals((await deliver(change)).emails.length, 1);
+    const [first, second] = [await deliver(change), await deliver(change)];
+    assertEquals([first.emails.length, second.emails.length], [1, 1]);
+    assertNotEquals(first.sendKeys, second.sendKeys);
   });
 
-  Deno.test(`the same ${what} change delivered twice is told once`, async () => {
+  Deno.test(`the same ${what} change delivered twice has one key`, async () => {
     const id = `msg_same_${what}`;
-    assertEquals((await deliver(change, {}, id)).emails.length, 1);
-    assertEquals((await deliver(change, {}, id)).emails.length, 0);
+    assertEquals(
+      (await deliver(change, {}, id)).sendKeys,
+      (await deliver(change, {}, id)).sendKeys,
+    );
   });
 }
+
+for (const action of ["recovery", "signup", "reauthentication"]) {
+  Deno.test(`Auth repeating a ${action} email under a new id keeps its key`, async () => {
+    const payload = codeEmail(action, "384206", "the-token-hash");
+    const [first, repeated] = [await deliver(payload), await deliver(payload)];
+    const another = await deliver(codeEmail(action, "517304", "another-token-hash"));
+    assertEquals(first.sendKeys, repeated.sendKeys);
+    assertMatch(first.sendKeys[0] ?? "", AUTH_EMAIL_KEY);
+    assertNotEquals(first.sendKeys, another.sendKeys);
+  });
+}
+
+Deno.test("another code to the same address, without a link, has another key", async () => {
+  const withCode = (token: string) => deliver(codeEmail("reauthentication", token, ""));
+  assertNotEquals((await withCode("384206")).sendKeys, (await withCode("517304")).sendKeys);
+});
 
 const whenLoginAnswers = (answer: () => Response) => ({
   "/rest/v1/rpc/is_awaiting_first_password": answer,

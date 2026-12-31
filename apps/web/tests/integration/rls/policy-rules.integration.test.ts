@@ -58,17 +58,21 @@ describe.skipIf(!RUN)("policies outside the tables of the app (integration)", ()
     expect(runSqlLocally(LEAKY_STORAGE_POLICIES)).toBe("");
   });
 
-  it.each([
-    "for all to authenticated using (bucket_id = 'files')",
-    "for select using (bucket_id in ('app-assets', 'files'))",
-    "for select to authenticated using ((storage.foldername(name))[1] is not null)",
-    "for all to authenticated using (bucket_id <> 'app-assets' or (select public.is_admin()))",
-    "for select to authenticated using ((storage.foldername(name))[1] = (select public.get_my_actor_id())::text or bucket_id = 'avatars')",
-    "for select to authenticated using (bucket_id = 'avatars')",
-    "for select to authenticated using (bucket_id = 'files' and (storage.foldername(name))[1] = (select public.get_my_actor_id())::text)",
-  ])("would report a storage policy that leaks files: %s", (rule) => {
-    const leak = `create policy leak on storage.objects ${rule}`;
-    expect(reportedAfter(leak, LEAKY_STORAGE_POLICIES)).toBe("leak");
+  it("would report every storage policy that leaks files", () => {
+    const leaks = [
+      "for all to authenticated using (bucket_id = 'files')",
+      "for select using (bucket_id in ('app-assets', 'files'))",
+      "for select to authenticated using ((storage.foldername(name))[1] is not null)",
+      "for all to authenticated using (bucket_id <> 'app-assets' or (select public.is_admin()))",
+      "for select to authenticated using ((storage.foldername(name))[1] = (select public.get_my_actor_id())::text or bucket_id = 'avatars')",
+      "for select to authenticated using (bucket_id = 'avatars')",
+      "for select to authenticated using (bucket_id = 'files' and (storage.foldername(name))[1] = (select public.get_my_actor_id())::text)",
+    ].map((rule, index) => ({ name: `leak_${index}`, rule }));
+    const policies = leaks.map(
+      ({ name, rule }) => `create policy ${name} on storage.objects ${rule}`,
+    );
+    const reported = reportedAfter(policies.join(";\n"), LEAKY_STORAGE_POLICIES).split("\n");
+    expect(leaks.filter(({ name }) => !reported.includes(name))).toEqual([]);
   });
 
   it("let nobody upload a private file without a signed URL", () => {

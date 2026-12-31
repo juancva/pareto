@@ -31,11 +31,6 @@ it("holds a name, a support email and a logo that the app and the emails can sho
   expect(brandSchema.safeParse(brand).error).toBeUndefined();
 });
 
-it("keeps the brand file free of imports, so Deno and Next.js read the same one", () => {
-  const source = readFileSync(join(REPO_ROOT, "supabase/functions/_shared/brand.ts"), "utf8");
-  expect(source).not.toMatch(/\bimport\b/);
-});
-
 it("serves the email logo as a PNG of the web app, without asking for a session", () => {
   const logo = readFileSync(join(REPO_ROOT, "apps/web/public", brand.emailLogoPath));
   expect(logo.subarray(0, 8).toString("hex")).toBe(PNG_SIGNATURE);

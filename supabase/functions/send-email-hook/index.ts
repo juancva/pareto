@@ -19,7 +19,6 @@ import {
 } from "../_shared/confirm-link.ts";
 import { buildFrom } from "../_shared/build-from.ts";
 import { createSignUpCode, TooManyCodesError } from "./create-sign-up-code.ts";
-import { pruneExpired, recordSent, shouldSuppress } from "./dedup.ts";
 
 const SOURCE = "send-email-hook";
 const admin = createServiceClient();
@@ -28,11 +27,7 @@ const service = { admin, trackError };
 
 const MAX_BODY_BYTES = 32_768;
 
-const DEDUP_TTL_MS = 5 * 60 * 1000;
-
 const MAX_FIRST_PASSWORD_CHECK_MS = 1000;
-
-const dedupStore = new Map<string, number>();
 
 type SendEmailHookPayload = {
   user: {
@@ -52,7 +47,7 @@ type SendEmailHookPayload = {
 
 type EmailPlan = {
   recipient: string;
-  dedupKey: string;
+  sameEmail: string;
   compose: () => ReturnType<typeof composeEmail>;
 };
 
@@ -145,7 +140,7 @@ function planEmailChangedNotice(
   const oldEmail = email_data.old_email ?? "";
   return {
     recipient: oldEmail,
-    dedupKey: deliveryId,
+    sameEmail: deliveryId,
     compose: () => composeEmail("email_changed", { new_email: user.email }, service),
   };
 }
@@ -162,7 +157,7 @@ async function isFirstPassword({ user, email_data }: SendEmailHookPayload): Prom
 function planPasswordChangedNotice({ user }: SendEmailHookPayload, deliveryId: string): EmailPlan {
   return {
     recipient: user.email,
-    dedupKey: deliveryId,
+    sameEmail: deliveryId,
     compose: () => composeEmail("password_changed", {}, service),
   };
 }
@@ -170,7 +165,7 @@ function planPasswordChangedNotice({ user }: SendEmailHookPayload, deliveryId: s
 function planSignUpEmail({ user, email_data }: SendEmailHookPayload): EmailPlan {
   return {
     recipient: user.email,
-    dedupKey: `${email_data.token_hash}:signup`,
+    sameEmail: `${email_data.token_hash}:signup`,
     compose: async () => {
       const secret = await createSignUpCode(admin, user.email, email_data.token_hash);
       return composeEmail("confirm_email", { secret }, service);
@@ -182,7 +177,7 @@ function planReauthenticationEmail({ user, email_data }: SendEmailHookPayload): 
   const code = email_data.token ?? "";
   return {
     recipient: user.email,
-    dedupKey: `${user.email}:${code}:reauthentication`,
+    sameEmail: `${user.email}:${code}:reauthentication`,
     compose: () => composeEmail("verification_code", { secret: code }, service),
   };
 }
@@ -200,7 +195,7 @@ function planLinkEmail(
 ): EmailPlan {
   return {
     recipient,
-    dedupKey: `${tokenHash}:${actionType}`,
+    sameEmail: `${tokenHash}:${actionType}`,
     compose: () => {
       const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
       return compose(buildConfirmLink(actionType, tokenHash, siteUrl, redirectTo));
@@ -249,15 +244,24 @@ function planEmails(payload: SendEmailHookPayload, deliveryId: string): EmailPla
   }
 }
 
-async function sendPlanned(plan: EmailPlan, action: string): Promise<boolean> {
+async function idempotencyKeyOf({ sameEmail }: EmailPlan): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sameEmail));
+  const hex = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0"));
+  return `auth-email/${hex.join("")}`;
+}
+
+type Outcome = "sent" | "failed" | "in_flight";
+
+async function sendPlanned(plan: EmailPlan, action: string): Promise<Outcome> {
   const { subject, html, text } = await plan.compose();
-  const { error } = await sendViaTransport({
+  const { error, isInFlight } = await sendViaTransport({
     to: plan.recipient,
     subject,
     html,
     text,
     from: buildFrom(),
     template: action,
+    idempotencyKey: await idempotencyKeyOf(plan),
   });
   if (error) {
     trackError("transport reported failure", {
@@ -265,11 +269,11 @@ async function sendPlanned(plan: EmailPlan, action: string): Promise<boolean> {
       code: error.code,
       provider_error: error.providerError,
     });
-    return false;
+    return "failed";
   }
-  recordSent(dedupStore, plan.dedupKey, Date.now());
+  if (isInFlight) return "in_flight";
   logger.info(SOURCE, "email sent", { action });
-  return true;
+  return "sent";
 }
 
 export async function handler(req: Request): Promise<Response> {
@@ -324,21 +328,12 @@ export async function handler(req: Request): Promise<Response> {
     return jsonResponse(200, {});
   }
 
-  const now = Date.now();
-  if (dedupStore.size > 256) pruneExpired(dedupStore, now, DEDUP_TTL_MS);
-  const pending = planEmails(validated.payload, deliveryId ?? "").filter(
-    ({ dedupKey }) => !shouldSuppress(dedupStore, dedupKey, now, DEDUP_TTL_MS),
-  );
-  if (pending.length === 0) {
-    logger.info(SOURCE, "duplicate suppressed", { action });
-    return jsonResponse(200, {});
-  }
-
   try {
-    const sent = await Promise.all(pending.map((plan) => sendPlanned(plan, action)));
-    return sent.every(Boolean)
-      ? jsonResponse(200, {})
-      : jsonResponse(502, { error: "Email could not be sent" });
+    const outcomes = await Promise.all(
+      planEmails(validated.payload, deliveryId ?? "").map((plan) => sendPlanned(plan, action)),
+    );
+    if (outcomes.includes("failed")) return jsonResponse(502, { error: "Email could not be sent" });
+    return outcomes.includes("in_flight") ? askAuthToRetry() : jsonResponse(200, {});
   } catch (err) {
     if (err instanceof TooManyCodesError) {
       logger.warn(SOURCE, "too many sign-up codes for one address", { action });
@@ -355,6 +350,12 @@ export async function handler(req: Request): Promise<Response> {
 
 function refuseThroughAuth(httpCode: number, message: string): Response {
   return jsonResponse(200, { error: { http_code: httpCode, message } });
+}
+
+function askAuthToRetry(): Response {
+  const response = jsonResponse(503, { error: "The same email is still being sent" });
+  response.headers.set("Retry-After", "2");
+  return response;
 }
 
 function jsonResponse(status: number, body: Record<string, unknown>): Response {

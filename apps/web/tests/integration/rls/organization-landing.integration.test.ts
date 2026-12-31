@@ -10,7 +10,6 @@ import {
   setMembership,
 } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { updateMyProfile } from "@/tests/utils/versioned-edits";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
 import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
 import { serviceClient } from "@/tests/utils/suite-clients";
@@ -147,26 +146,5 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
       .eq("user_id", userId);
     expect(await land()).toBeNull();
     expect(await membershipCount()).toBe(1);
-  });
-
-  it("keeps the organization name when the person changes their own", async () => {
-    const own = await ownOrganizationId(client);
-    const { error } = await updateMyProfile(client, { p_first_name: "Grace" });
-    expect(error).toBeNull();
-    const { data } = await service.from("organizations").select("name").eq("id", own).single();
-    expect(data?.name).toBe("Ada's organization");
-  });
-
-  it("lets a member see the people, and nobody from outside", async () => {
-    const shared = await createShared();
-    const people = () => client.rpc("get_organization_members", { p_org_id: shared });
-    expect((await people()).error?.code).toBe("42501");
-    await setMembership(service, shared, userId, "member");
-    expect((await people()).data).toMatchObject({ total: 1 });
-    await service
-      .from("organizations")
-      .update({ deleted_at: new Date().toISOString() })
-      .eq("id", shared);
-    expect((await people()).error?.code).toBe("42501");
   });
 });

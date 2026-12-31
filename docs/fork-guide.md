@@ -87,7 +87,7 @@ Import the repo, set the root directory to `apps/web` and the install command to
 | `SUPABASE_SERVICE_ROLE_KEY`            | The secret key, `sb_secret_...`                   |
 | `NEXT_PUBLIC_SITE_URL`                 | The address of the app in that environment        |
 
-The optional ones are in `apps/web/.env.example`. Until the Preview project exists leave its variables empty: the preview build fails, which is better than a preview that writes to production data. Once `[remotes.production]` below has the project ref, a preview build whose Supabase URL contains it stops with an error; a custom Supabase domain is not recognized.
+The optional ones are in `apps/web/.env.example`, with the key of the captcha, which production requires [before the public can reach it](operations-sop/first-deploy-checklist.md#turnstile). Until the Preview project exists leave its variables empty: the preview build fails, which is better than a preview that writes to production data. Once `[remotes.production]` below has the project ref, a preview build whose Supabase URL contains it stops with an error; a custom Supabase domain is not recognized.
 
 **Addresses.** In the Supabase dashboard of each project open Authentication, URL Configuration. Set the Site URL to the `NEXT_PUBLIC_SITE_URL` of that environment and add `<that address>/**` to the redirect URLs, or a sign-in link or button cannot return to the page it started from.
 
@@ -126,6 +126,9 @@ enable_confirmations = true
 [remotes.production.auth.sessions]
 timebox = "8h"
 inactivity_timeout = "30m"
+
+[remotes.production.auth.hook.password_verification_attempt]
+enabled = false
 ```
 
 - Keep `enable_confirmations` and `double_confirm_changes` on together: without the first, Supabase Auth ignores the second, and a stolen session can move the account to another address with one link. Every environment that sends real invitations needs the first one: without it a stranger can register an invited address and accept the invitation.
@@ -133,6 +136,37 @@ inactivity_timeout = "30m"
 - A sign-up is finished with the emailed code of six digits, which only the send-email hook makes and sends: until it is on, nobody can finish a sign-up. `otp_length` is the code of Supabase Auth that nobody receives; keep it at 10, because its endpoint is public and does not count tries by code.
 - Session limits need the Supabase Pro plan; on the free plan leave them out. `8h` and `30m` for financial or health data, `12h` and `1h` for internal tools, `24h` and `8h` for consumer products.
 - Closed sign-up: set `enable_signup = false` only in `[remotes.production.auth]`. In `[remotes.production.auth.email]` it also turns off password login for everyone. With sign-up closed, a person without an account cannot accept an invitation, to an organization or to the app: create each account, the first admin included, in the Supabase dashboard. With it open, a stranger can register but sees no organization except their own.
+
+### Password Pause
+
+After 10 wrong passwords the password of an account stops working for 15 minutes, and for one hour after each further 10. Supabase Auth asks the database on each login, through its Password Verification Attempt hook. Local has it on. A hosted project needs the Team or Enterprise plan of Supabase for that hook, so it stays off until you turn it on. Without it, the captcha and the limits by IP address are the only brakes on someone who guesses passwords.
+
+The first pause sends the owner one email, "Password paused", and each pause leaves a row in the Audit Log. When either fails, the pause stays. `system_logs` says so and an alert goes out, with one exception: a request that never reaches the function, because of a 404 or a timeout, shows only in `net._http_response`, which keeps each answer for 6 hours. So repeat the proof below after you rotate the secret key.
+
+These steps were not yet proved on a hosted project, because none on the Team plan was available.
+
+**Turn it off.** Read this first: while the hook is on, a missing function or a lost permission stops every login with a password. In the dashboard open Authentication, Hooks, "Password Verification Attempt", and disable it. It works at once and needs no deploy.
+
+**Turn it on.**
+
+1. Check that the Vault holds `project_url` and `secret_key`, row 8 of the [first deploy checklist](operations-sop/first-deploy-checklist.md). This must return both names: `select name from vault.secrets where name in ('project_url', 'secret_key')`. Without them the pause works, but its owner gets no email and nobody is alerted when a part of the pause fails.
+2. Deploy the migrations and all the Edge Functions, because `send-security-notice` sends that email. Check in the SQL editor that this answers `true`:
+
+   ```sql
+   select has_function_privilege('supabase_auth_admin', 'public.password_verification_attempt_hook(jsonb)', 'execute');
+   ```
+
+3. In the dashboard open Authentication, Hooks, "Password Verification Attempt", choose Postgres and enable `public.password_verification_attempt_hook`.
+4. In `[remotes.production.auth.hook.password_verification_attempt]` set `enabled = true`, or the next comparison shows a false difference.
+
+**Prove it**, with a test account of your own:
+
+1. Log in with one wrong password and then with the right one. The first is refused and the second gets in. If the right one is refused or the page shows another error, turn the hook off.
+2. Log out and try 10 wrong passwords, then the right one. It must be refused with the same text as the wrong ones.
+3. The email "Your password is paused for 15 minutes" arrives at that account. If it does not, read what the function answered: `select status_code, error_msg, content from net._http_response order by id desc limit 3`. A 401 means that `secret_key` in the Vault is not a secret key of this project, and a 404 that the function is not deployed.
+4. In `/admin/audit-logs`, a search for the address of that account shows one "Password paused" row, with 15 minutes.
+5. Reset the password with the button of the email. You get in at once.
+6. This must return no rows: `select * from system_logs where source in ('auth.password_pause', 'send-security-notice') and created_at > now() - interval '1 hour'`. Make the interval cover your proof and nothing older. The message of a row says what failed: the count, the Audit Log row, the email or its request, or the end of the pause by the new password.
 
 ### What is not in the migrations
 

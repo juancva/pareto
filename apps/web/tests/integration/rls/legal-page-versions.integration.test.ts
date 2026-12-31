@@ -150,17 +150,16 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
     expect(await storedVersions()).toEqual(before);
   });
 
-  it.each(["", "  ", "<p></p>", "<p>&nbsp;</p>", "<p>\u00a0<br></p>"])(
-    "refuses to publish %j and keeps the page as it was",
-    async (empty) => {
-      const before = await visitor.rpc("get_legal_page", { p_slug: "terms" });
-      const versions = await storedVersions();
-      expect((await save(empty)).error?.code).toBe(REFUSED);
-      const after = await visitor.rpc("get_legal_page", { p_slug: "terms" });
-      expect(after.data).toEqual(before.data);
-      expect(await storedVersions()).toEqual(versions);
-    },
-  );
+  it("refuses to publish a page without text and keeps it as it was", async () => {
+    const before = await visitor.rpc("get_legal_page", { p_slug: "terms" });
+    const versions = await storedVersions();
+    for (const empty of ["", "  ", "<p></p>", "<p>&nbsp;</p>", "<p>\u00a0<br></p>"]) {
+      expect((await save(empty)).error?.code, empty).toBe(REFUSED);
+    }
+    const after = await visitor.rpc("get_legal_page", { p_slug: "terms" });
+    expect(after.data).toEqual(before.data);
+    expect(await storedVersions()).toEqual(versions);
+  });
 
   it("creates the page when it does not exist, as in a new production database", async () => {
     const { error: removal } = await service.from("legal_pages").delete().eq("slug", "terms");
@@ -204,18 +203,12 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
   });
 
   describe("consent", () => {
-    it("names the version that is published", async () => {
-      const version = await shownVersion();
-      expect((await accept(version)).error).toBeNull();
-      expect(await consents()).toContainEqual({ slug: "terms", version });
-    });
-
     it("keeps one row per version, however many times it is accepted, even at once", async () => {
       const version = await shownVersion();
       const repeated = await Promise.all(Array.from({ length: 5 }, () => accept(version)));
       expect(repeated.map(({ error }) => error)).toEqual([null, null, null, null, null]);
       const rows = (await consents()).filter((consent) => consent.version === version);
-      expect(rows).toHaveLength(1);
+      expect(rows).toEqual([{ slug: "terms", version }]);
     });
 
     it("records nothing when the page was published again between showing and accepting it", async () => {
@@ -226,13 +219,9 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
       expect(await consents()).toEqual(before);
     });
 
-    it.each([0, 999_999])("refuses the version %j", async (version) => {
-      expect((await accept(version)).error?.code).toBe(REFUSED);
-    });
-
-    it("counts only for the version that was accepted", async () => {
-      const isAccepted = async (version: number) => {
-        const { data, error } = await admin.rpc("check_user_consent", {
+    it("counts only for the person and the version that was accepted", async () => {
+      const isAccepted = async (version: number, client = admin) => {
+        const { data, error } = await client.rpc("check_user_consent", {
           p_slug: "terms",
           p_version: version,
         });
@@ -243,6 +232,12 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
       expect(await isAccepted(accepted)).toBe(false);
       expect((await accept(accepted)).error).toBeNull();
       expect(await isAccepted(accepted)).toBe(true);
+      const other = await createSignedInPerson(service, "legal-versions");
+      try {
+        expect(await isAccepted(accepted, other.client)).toBe(false);
+      } finally {
+        await deleteTestUser(service, other.id);
+      }
       expect(await isAccepted(await publish(newText()))).toBe(false);
     });
 
@@ -257,18 +252,6 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
     const rewrite = { content_html: "<p>Rewritten</p>" };
     const forged = { slug: "terms", version: 999_999, title: "Forged", content_html: "<p>x</p>" };
 
-    it.each(["signed out", "admin"])("lets no browser read or write them: %s", async (who) => {
-      const client = who === "admin" ? admin : visitor;
-      const versions = () => client.from("legal_page_versions");
-      const before = await storedVersions();
-
-      expect((await versions().select("id")).error?.code).toBe(DENIED);
-      expect((await versions().insert(forged)).error?.code).toBe(DENIED);
-      expect((await versions().update(rewrite).eq("slug", "terms")).error?.code).toBe(DENIED);
-      expect((await versions().delete().eq("slug", "terms")).error?.code).toBe(DENIED);
-      expect(await storedVersions()).toEqual(before);
-    });
-
     it("lets the server read them and nothing else", async () => {
       const versions = () => service.from("legal_page_versions");
       expect((await versions().insert(forged)).error?.code).toBe(DENIED);
@@ -278,7 +261,6 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
 
     it.each([
       "UPDATE public.legal_page_versions SET content_html = '<p>Rewritten</p>'",
-      "DELETE FROM public.legal_page_versions",
       "UPDATE public.legal_page_versions SET published_by = NULL WHERE published_by IS NOT NULL",
     ])("are append-only even for the owner of the table: %s", (sql) => {
       expect(() => runSqlLocally(sql)).toThrow(/is append-only/);

@@ -67,33 +67,12 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
       .toContain(`${LAST_ORGANIZATION_COOKIE}=${publicId}`);
 
   it(
-    "opens the link of an organization and returns to the last visit",
+    "opens an own organization first, then keeps the last one visited across links, on Back and on reload",
     async () => {
       await open(`${APP_URL}/portal`);
       const own = await waitForUrlContains("/portal/o/", 20_000);
-      await seesTitle("Dashboard");
+      expect([sharedPublicId, otherPublicId]).not.toContain(own.split("/").at(-1));
 
-      await setMembership(admin, shared, person.userId, "member");
-      await open(`${APP_URL}/portal/o/${sharedPublicId}`);
-      await seesTitle("Dashboard");
-      await remembersTheVisit(sharedPublicId);
-      await open(`${APP_URL}/portal`);
-      expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(`/portal/o/${sharedPublicId}`);
-      await seesTitle("Dashboard");
-      expect(own).not.toContain(sharedPublicId);
-      await open(`${APP_URL}/portal/o/${sharedPublicId}/organization`);
-      await expect
-        .poll(() => evalJs("document.querySelector('[data-sidebar=header] button')?.innerText"), {
-          timeout: 20_000,
-        })
-        .toContain("Shared");
-    },
-    E2E_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "keeps the opened organization across links, on Back and on reload",
-    async () => {
       await setMembership(admin, shared, person.userId, "member");
       await setMembership(admin, other, person.userId, "owner");
       const showsOrganization = (name: string) =>
@@ -105,8 +84,6 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
           .toContain(name);
 
       for (const [publicId, name] of [
-        [sharedPublicId, "Shared"],
-        [otherPublicId, "Other"],
         [sharedPublicId, "Shared"],
         [otherPublicId, "Other"],
       ] as const) {
@@ -130,8 +107,6 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
       await open(`${APP_URL}/portal`);
       expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(`/portal/o/${sharedPublicId}`);
 
-      await open(`${APP_URL}/portal/o/org_1111111111111111`);
-      await seesTitle("This organization is not available to you");
       for (const damaged of [sharedPublicId.slice(0, -1), shared]) {
         await open(`${APP_URL}/portal/o/${damaged}`);
         await seesTitle("Page not found");
@@ -169,19 +144,6 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
 
       await setMembership(admin, shared, person.userId, "member");
       await seesTitle("Dashboard");
-    },
-    E2E_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "waits on a page of its own with a person who left them all, until someone adds them",
-    async () => {
-      await setMembership(admin, shared, person.userId, "member");
-      await leave(shared);
-      await open(`${APP_URL}/portal`);
-      await seesTitle("You do not belong to an organization");
-      await setMembership(admin, shared, person.userId, "member");
-      expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(`/portal/o/${sharedPublicId}`);
     },
     E2E_TEST_TIMEOUT_MS,
   );

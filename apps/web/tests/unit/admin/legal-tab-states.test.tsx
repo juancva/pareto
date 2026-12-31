@@ -72,12 +72,6 @@ describe("legal page in the admin settings", () => {
     expect(await screen.findByText("The terms")).toBeInTheDocument();
   });
 
-  it("opens an empty editor when nobody has written the page yet", async () => {
-    rpc.mockResolvedValue({ data: [], error: null });
-    openTab();
-    expect(await screen.findByText("editor: new")).toBeInTheDocument();
-  });
-
   it("keeps the editor open when a later refresh fails, says so and offers to retry", async () => {
     rpc.mockResolvedValueOnce({ data: [TERMS], error: null }).mockResolvedValue(REFUSED);
     const client = openTab();

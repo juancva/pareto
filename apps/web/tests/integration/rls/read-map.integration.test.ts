@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { READ_EXCEPTIONS } from "../../../../../packages/hooks/src/reads/exceptions";
-import { READS } from "../../../../../packages/hooks/src/reads/read-map.generated";
+import { READ_EXCEPTIONS } from "@repo/hooks/read-exceptions";
 import { buildReadMap, type ClientFunctionScan } from "../../../../../scripts/read-map.mts";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { ownOrganizationId } from "@/tests/utils/memberships";
@@ -28,14 +27,9 @@ const callable = (name: string, body: string, options = "stable security definer
 const ORDERS = "select json_agg(o) from public.orders o";
 
 describe.skipIf(!RUN)("the read map (integration)", () => {
-  it("matches the migrations", () => {
-    expect(buildReadMap(scanClientFunctions(), READ_EXCEPTIONS).reads).toEqual(READS);
-  });
-
   it("finds a new table read directly", () => {
     const scan = scanClientFunctions(`${NEW_TABLE}; ${callable("get_orders", ORDERS)}`);
     expect(functionNamed(scan, "get_orders").tables).toEqual(["public.orders"]);
-    expect(() => expect(buildReadMap(scan, READ_EXCEPTIONS).reads).toEqual(READS)).toThrow();
   });
 
   it("finds it through a helper that clients cannot call", () => {

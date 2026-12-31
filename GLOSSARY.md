@@ -39,6 +39,10 @@ _Avoid_: Invitation on its own, sign-up link
 A User an App Admin has blocked from the platform. The Profile and its history stay, and access can be restored.
 _Avoid_: Deleted user, banned user
 
+**Password Pause**:
+The time in which a Login refuses every password, the right one too, after too many wrong ones. It ends by itself or with a new password. The other ways to log in and the open sessions keep working.
+_Avoid_: Lockout, blocked user, ban, Deactivated User
+
 ## Organizations
 
 **Organization**:
@@ -98,6 +102,10 @@ _Avoid_: Placeholder, merge tag
 **Notice**:
 A message that tells an open screen which table changed, and nothing else. It goes to each person who sees that row or whose access depends on it.
 _Avoid_: Notification, which a person reads
+
+**Security Notice**:
+An email that tells the owner of a Login about its security, such as a changed password or a Password Pause. It is always on. A Notice is for a screen and this one is for a person.
+_Avoid_: Notice on its own, alert
 
 ## Legal
 

@@ -114,7 +114,7 @@ function resendCode() {
       onChangeEmail={vi.fn()}
     />,
   );
-  for (let second = 0; second <= 60; second++) act(() => vi.advanceTimersByTime(1000));
+  act(() => vi.advanceTimersByTime(60_000));
   vi.useRealTimers();
   press("Send a new code");
 }
@@ -124,7 +124,7 @@ async function resendMagicLink() {
   auth.signInWithOtp.mockResolvedValueOnce({ data: REFUSED.data, error: null });
   askForMagicLink();
   await act(async () => widget().callback("first"));
-  for (let second = 0; second <= 60; second++) act(() => vi.advanceTimersByTime(1000));
+  act(() => vi.advanceTimersByTime(60_000));
   vi.useRealTimers();
   auth.signInWithOtp.mockClear();
   press("Send a new link");
@@ -229,27 +229,15 @@ describe("with a Turnstile site key", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it("asks between the button that confirms the email and the one that sends a new code", async () => {
-    resendCode();
-    const box = screen.getByTestId("human-check");
-    const confirm = screen.getByRole("button", { name: "Confirm email" });
-    const newCode = screen.getByRole("button", { name: "Sending..." });
-    expect(confirm.compareDocumentPosition(box)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(box.compareDocumentPosition(newCode)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-
-  it("says so at once when the script is blocked", async () => {
-    script.answers = "onError";
+  it.each([
+    ["the first form", "onError"],
+    ["a later form, where Next still calls onLoad", "onLoad"],
+  ])("says so at once when the script is blocked, in %s", async (_form, answer) => {
+    script.answers = answer;
     delete window.turnstile;
     logIn();
     expect(await screen.findByText(NOT_HUMAN)).toBeInTheDocument();
     expect(auth.signInWithPassword).not.toHaveBeenCalled();
-  });
-
-  it("fails at once in a later form after the script was blocked, where Next still calls onLoad", async () => {
-    delete window.turnstile;
-    logIn();
-    expect(await screen.findByText(NOT_HUMAN)).toBeInTheDocument();
   });
 
   it("starts over with a new widget after a failure, and reports the code of Cloudflare", async () => {
@@ -265,20 +253,10 @@ describe("with a Turnstile site key", () => {
     await waitFor(() => expect(passwordProof()).toBe("proof-2"));
   });
 
-  it("takes space in the form only when the person has to act", () => {
+  it("tells a screen reader when the person has to act", () => {
     render(<LoginForm supportEmail="help@example.test" shownVersions={null} />);
-    expect(screen.getByTestId("human-check")).toHaveClass("absolute");
     act(() => widget()["before-interactive-callback"]());
-    expect(screen.getByTestId("human-check")).not.toHaveClass("absolute");
     expect(screen.getByText("Confirm that you are human to continue.")).toBeInTheDocument();
-  });
-
-  it("gives that space back for the next try", async () => {
-    logIn();
-    act(() => widget()["before-interactive-callback"]());
-    await act(async () => widget().callback("proof-1"));
-    await screen.findByText(NOT_HUMAN);
-    expect(screen.getByTestId("human-check")).toHaveClass("absolute");
   });
 });
 

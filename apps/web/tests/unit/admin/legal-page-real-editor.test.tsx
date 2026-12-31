@@ -56,11 +56,6 @@ async function openPage(initialContent = STORED) {
   const { rerender } = render(page(), { wrapper });
   return {
     editor: await editorOnScreen(),
-    async visitAnotherTab() {
-      rerender(<p>The general settings</p>);
-      rerender(page());
-      return editorOnScreen();
-    },
     anotherAdminPublishes: () => rerender(theirPage),
     async anotherAdminPublishesDuringAVisitToAnotherTab() {
       rerender(<p>The general settings</p>);
@@ -79,23 +74,11 @@ const pressSave = () => fireEvent.click(screen.getByRole("button", { name: "Save
 const isSaved = () =>
   waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
 
-it.each([
-  ["a page with text", STORED],
-  ["a page without text", ""],
-])("does not ask once the only change is undone, in %s", async (_which, stored) => {
-  const { editor } = await openPage(stored);
+it("does not ask once the only change is undone, in a page without text", async () => {
+  const { editor } = await openPage("");
   add(editor, "x");
   expect(asks()).toBe(true);
   act(() => void editor.commands.undo());
-  expect(asks()).toBe(false);
-});
-
-it("does not ask once the change is deleted after a visit to another tab", async () => {
-  const { editor, visitAnotherTab } = await openPage();
-  add(editor, "new");
-  const editorAgain = await visitAnotherTab();
-  expect(asks()).toBe(true);
-  removeFirst(editorAgain, 3);
   expect(asks()).toBe(false);
 });
 
@@ -121,30 +104,6 @@ it.each([
   expect(asks()).toBe(false);
 });
 
-it("does not ask once a change after a save is undone", async () => {
-  const { editor } = await openPage();
-  add(editor, "B");
-  pressSave();
-  await isSaved();
-  expect(asks()).toBe(false);
-  add(editor, "x");
-  expect(asks()).toBe(true);
-  removeFirst(editor, 1);
-  expect(asks()).toBe(false);
-});
-
-it("asks after a save that failed", async () => {
-  upsert.mockResolvedValue(actionFail("forbidden"));
-  const { editor } = await openPage();
-  add(editor, "B");
-  pressSave();
-  await screen.findByRole("alert");
-  await isSaved();
-  expect(asks()).toBe(true);
-  removeFirst(editor, 1);
-  expect(asks()).toBe(false);
-});
-
 describe("when another admin publishes and there is no edit left here", () => {
   async function continuesFromTheirs() {
     expect(await screen.findByText("The rule of another admin.")).toBeVisible();
@@ -163,7 +122,9 @@ describe("when another admin publishes and there is no edit left here", () => {
   it("continues from their text once the only change was undone", async () => {
     const { editor, anotherAdminPublishes } = await openPage();
     add(editor, "x");
+    expect(asks()).toBe(true);
     act(() => void editor.commands.undo());
+    expect(asks()).toBe(false);
     anotherAdminPublishes();
     await continuesFromTheirs();
   });
@@ -182,7 +143,9 @@ describe("when another admin publishes and there is no edit left here", () => {
     add(editor, "x");
     const editorAgain = await anotherAdminPublishesDuringAVisitToAnotherTab();
     expect(screen.queryByText("The rule of another admin.")).toBeNull();
+    expect(asks()).toBe(true);
     removeFirst(editorAgain, 1);
+    expect(asks()).toBe(false);
     await continuesFromTheirs();
   });
 

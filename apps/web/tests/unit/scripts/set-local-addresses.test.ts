@@ -15,6 +15,7 @@ import { commitAll, fakeCommand, git, pathWith, writeFile } from "../../utils/sc
 import { setLocalAddresses } from "../../utils/set-local-addresses";
 
 const CONFIG = "supabase/config.toml";
+const OWN_SUPABASE_URL = `http://127.0.0.1:${TEMPLATE_PORTS.api}`;
 const COPIED = ["scripts/local-ports.sh", "scripts/supabase.sh", ".github/workflows/web-ci.yml"];
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -69,12 +70,6 @@ it.each(SUITES)("vitest.config.ts gives the addresses to the suite behind %s", a
   expect(mocked).toHaveBeenCalledOnce();
 });
 
-const ownAddresses = () => {
-  const env: Record<string, string> = {};
-  setLocalAddresses(env, clone);
-  return env;
-};
-
 const messageOf = (start: () => void) => {
   try {
     start();
@@ -84,18 +79,17 @@ const messageOf = (start: () => void) => {
   return "no error";
 };
 
-it.each(SUITES)("with only %s on, refuses the addresses of another project", (flag) => {
-  const own = ownAddresses();
-  for (const name of ["SUPABASE_URL", "MAILPIT_URL"]) {
-    for (const other of ["https://other.supabase.co", "http://127.0.0.1:1", `${own[name]}@o.com`]) {
-      expect(messageOf(() => setLocalAddresses({ [flag]: "1", [name]: other }, clone))).toContain(
-        `${name} is ${other} in this shell, but this checkout uses ${own[name]}.`,
-      );
-    }
-  }
-  const start = () => setLocalAddresses({ [flag]: "1", APP_URL: "https://other.app" }, clone);
-  if (flag === "E2E") expect(start).toThrow("APP_URL is https://other.app");
-  else expect(start).not.toThrow();
+it.each([
+  ["E2E", "SUPABASE_URL", "https://other.supabase.co"],
+  ["E2E", "SUPABASE_URL", "http://127.0.0.1:1"],
+  ["E2E", "SUPABASE_URL", `${OWN_SUPABASE_URL}@o.com`],
+  ["E2E", "MAILPIT_URL", "http://127.0.0.1:1"],
+  ["E2E", "APP_URL", "https://other.app"],
+  ["SUPABASE_INTEGRATION", "SUPABASE_URL", "https://other.supabase.co"],
+])("with only %s on, refuses the %s of another project: %s", (flag, name, other) => {
+  expect(() => setLocalAddresses({ [flag]: "1", [name]: other }, clone)).toThrow(
+    `${name} is ${other} in this shell, but this checkout uses http://`,
+  );
 });
 
 describe("a suite that writes", () => {
@@ -151,7 +145,8 @@ describe("a suite that writes", () => {
   );
 
   it("accepts its own addresses, written with localhost too", () => {
-    const own = ownAddresses();
+    const own: Record<string, string> = {};
+    setLocalAddresses(own, clone);
     const env = {
       [flag]: "1",
       SUPABASE_URL: `${own.SUPABASE_URL}`,

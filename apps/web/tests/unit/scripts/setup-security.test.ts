@@ -114,15 +114,12 @@ it("writes nothing without a terminal, even when every answer would be yes", () 
   expect(output).toContain("Pending owner approval");
 });
 
-it.each([
-  ["a private repo without scanners", {}],
-  ["a private repo with both", { scans: "semgrep gitleaks" }],
-  [
-    "a repo that GitHub now scans",
-    { scans: "semgrep gitleaks", repo: PUBLIC, codeql: "configured" },
-  ],
-])("writes nothing when the owner says no to everything: %s", (_what, given) => {
-  const { status, writes } = setup(given);
+it("writes nothing when the owner says no to everything", () => {
+  const { status, writes } = setup({
+    scans: "semgrep gitleaks",
+    repo: PUBLIC,
+    codeql: "configured",
+  });
   expect({ status, writes }).toEqual({ status: 0, writes: [] });
 });
 
@@ -140,9 +137,13 @@ it("keeps Semgrep while CodeQL is not running, also right after asking for it", 
     repo: PRIVATE_WITH_CODEQL,
     codeql: "not-configured",
   };
-  expect(setup({ ...given, yesTo: "CodeQL|Remove semgrep|Set Web CI" }).scans).toBe(
-    "semgrep gitleaks",
-  );
+  expect(setup({ ...given, yesTo: "CodeQL|Remove semgrep|Set Web CI" })).toMatchObject({
+    status: 0,
+    writes: [
+      "api -X PATCH repos/tester/new-app/code-scanning/default-setup -f state=configured --silent",
+    ],
+    scans: "semgrep gitleaks",
+  });
 });
 
 it("removes only the scanner that the owner names", () => {

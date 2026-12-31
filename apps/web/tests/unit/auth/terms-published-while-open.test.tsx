@@ -96,22 +96,12 @@ vi.mock("@/components/auth/auth-split-layout", () => ({
 }));
 
 import ConfirmPage from "@/app/(auth)/confirm/page";
-import ForgotPasswordPage from "@/app/(auth)/forgot-password/page";
 import AuthLayout from "@/app/(auth)/layout";
 import LoginPage from "@/app/(auth)/login/page";
 import LogoutPage from "@/app/(auth)/logout/page";
 import SignUpPage from "@/app/(auth)/sign-up/page";
 import UpdatePasswordPage from "@/app/(auth)/update-password/page";
 import { QueryProvider } from "@/components/providers/query-provider";
-
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
 
 const pagesWithTerms: Record<string, () => ReactNode | Promise<ReactNode>> = {
   "/sign-up": SignUpPage,
@@ -288,16 +278,6 @@ it("still hears a publication on a page where the session ended, and ends it onc
   expect(requestLogout).toHaveBeenCalledOnce();
   expect(mockSignOut).toHaveBeenCalledOnce();
   expect(router.push).toHaveBeenCalledOnce();
-});
-
-it("keeps the email typed on /forgot-password", async () => {
-  await openPage(() => <ForgotPasswordPage />);
-  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "me@example.test" } });
-
-  await publish(1);
-
-  expect(refresh).toHaveBeenCalledOnce();
-  expect(screen.getByLabelText("Email")).toHaveValue("me@example.test");
 });
 
 it("keeps /update-password unlocked, with what was typed", async () => {

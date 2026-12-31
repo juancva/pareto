@@ -31,12 +31,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ManagedUsers } from "@/components/admin/managed-users";
 import { RAW_ADMIN_USER, rawUsersPage, withOnePendingInvitation } from "../../utils/raw-admin-user";
 
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-
 const user = (id: string, email: string) => ({
   ...RAW_ADMIN_USER,
   id,
@@ -87,7 +81,6 @@ const refuse = (code: string) => () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 });
 
 describe("deactivating a user from the table", () => {

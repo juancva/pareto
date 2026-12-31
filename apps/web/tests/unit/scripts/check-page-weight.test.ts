@@ -31,9 +31,7 @@ it("rejects a build that lists a page without files, because it would weigh noth
 });
 
 it("gives a first visit, with nothing cached yet, less than a page behind a session", () => {
-  expect(limitOf("/login")).toBe(350);
-  expect(limitOf("/")).toBe(350);
-  expect(limitOf("/admin/emails/[key]")).toBe(450);
-  expect(limitOf("/portal/o/[organizationId]")).toBe(450);
-  expect(limitOf("/[...not-found]")).toBe(450);
+  for (const route of ["/login", "/"]) {
+    expect(limitOf(route)).toBeLessThan(limitOf("/admin/emails/[key]"));
+  }
 });

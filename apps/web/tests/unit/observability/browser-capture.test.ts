@@ -68,3 +68,19 @@ it("reports an uncaught error of the browser, without the personal data of its m
   expect(JSON.stringify(exception)).not.toMatch(/maria|secret/);
   expect(JSON.stringify(exception)).not.toContain(PERSON_ID);
 });
+
+it("sends where a click happened, without the text or the attributes of what was clicked", async () => {
+  await loadConsentedPostHog();
+  document.body.innerHTML = `
+    <section title="Maria Lopez">
+      <a href="https://social.example/maria" aria-label="Maria Lopez" class="maria">
+        <span>Maria Lopez</span>
+      </a>
+    </section>`;
+  document.querySelector("span")!.click();
+  document.body.replaceChildren();
+
+  const click = sent.find(({ event }) => event === "$autocapture");
+  expect(click?.properties.$elements_chain).toContain("span:nth-child");
+  expect(JSON.stringify(sent)).not.toMatch(/maria|lopez/i);
+});

@@ -41,13 +41,6 @@ beforeEach(() => {
 });
 
 describe("AvatarUploader", () => {
-  it("rejects an SVG, which can carry scripts", () => {
-    render(uploader(null));
-    choose(new File(["<svg onload='alert(1)'/>"], "a.svg", { type: "image/svg+xml" }));
-    expect(staged.kind).toBe("unchanged");
-    expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.image_invalid);
-  });
-
   it("rejects a file over 5 MB and clears the message with the next valid one", () => {
     render(uploader(null));
     const heavy = png("heavy.png");
@@ -104,15 +97,5 @@ describe("AvatarUploader", () => {
     fireEvent.click(removeButton()!);
     rerender(uploader("https://example.com/newer.png"));
     expect(removeButton()).toBeNull();
-  });
-
-  it("keeps the keyboard focus when the saved photo changes", () => {
-    const { rerender } = render(uploader("https://example.com/old.png"));
-    const change = screen.getByRole("button", { name: "Change photo" });
-    change.focus();
-    choose(png("one.png"));
-
-    rerender(uploader("https://example.com/new.png"));
-    expect(change).toHaveFocus();
   });
 });

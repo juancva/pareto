@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { scanClientFunctions } from "@/tests/utils/scan-client-functions";
 import { inViewerTest } from "@/tests/utils/viewers/check-viewers";
-import { READ_EXCEPTIONS } from "../../../../../packages/hooks/src/reads/exceptions";
+import { READ_EXCEPTIONS } from "@repo/hooks/read-exceptions";
 import { buildReadMap, type ClientFunctionScan } from "../../../../../scripts/read-map.mts";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");

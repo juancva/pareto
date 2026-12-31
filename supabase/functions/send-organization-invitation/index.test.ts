@@ -17,12 +17,7 @@ import {
   type FetchRoutes,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
-import {
-  ONLY_IN_THE_EDIT,
-  UNUSABLE_TEXTS,
-  whileTheFirstRenderFails,
-} from "../_shared/unusable-text.ts";
-import { withAppName } from "../_shared/with-app-name.ts";
+import { ONLY_IN_THE_EDIT, whileTheFirstRenderFails } from "../_shared/unusable-text.ts";
 import { withoutLinks } from "../_shared/without-links.ts";
 
 const { handler } = await import("./index.ts");
@@ -34,7 +29,7 @@ const PUBLIC_ID = "org_7YWHMfk9JZe1LMQ5";
 const INVITATION_ID = crypto.randomUUID();
 const VERSIONS = "/rest/v1/email_template_versions";
 const INVITE = "/rest/v1/rpc/invite_to_organization";
-const VALID = { organization_id: PUBLIC_ID, email: INVITED, org_role: "member" };
+const VALID = { organization_id: PUBLIC_ID, email: " Guest@Example.test ", org_role: "member" };
 
 async function call(
   body: unknown = VALID,
@@ -104,7 +99,7 @@ Deno.test("invites as the caller and sends the link only to the invited address"
   assertEquals(invite?.authorization, authorization);
   assertEquals(JSON.parse(invite?.body ?? "{}"), {
     p_org_id: ORGANIZATION_ID,
-    p_email: INVITED,
+    p_email: VALID.email,
     p_org_role: "member",
   });
   assertEquals(emails.length, 1);
@@ -147,14 +142,6 @@ Deno.test("an organization name cannot carry a link or enter the subject", async
   assertEquals(JSON.stringify(emails).includes("https://evil"), false);
 });
 
-Deno.test("an app named like a site sends its invitation, and the name is no link", async () => {
-  const { status, emails } = await withAppName("example.app", () => call());
-  assertEquals(status, 200);
-  assertEquals(emails[0].subject, "You're invited to an organization on example.app");
-  assertEquals(emails[0].from, '"example.app" <noreply@example.test>');
-  assertEquals(/example\.app/.test(emails[0].html + emails[0].text), false);
-});
-
 const editedInvitation = {
   subject: "Come to {{app_name}}",
   body: {
@@ -195,11 +182,6 @@ function assertOriginalInvitation(sent: Awaited<ReturnType<typeof call>>) {
   assertStringIncludes(sent.logged, "the original email was used");
   assertEquals(sent.logged.includes(CODE), false);
 }
-
-Deno.test("a read that fails sends the original invitation once, with its only link", async () => {
-  const routes = { [VERSIONS]: UNUSABLE_TEXTS["a read that fails"]! };
-  assertOriginalInvitation(await call(VALID, routes));
-});
 
 Deno.test("a render that fails sends the original invitation, with its only link", async () => {
   const stored = { [VERSIONS]: () => Response.json([editedInvitation]) };

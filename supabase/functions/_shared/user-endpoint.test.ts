@@ -23,14 +23,19 @@ const authorization = `Bearer ${fakeUserJwt(USER_ID)}`;
 const signedIn = () => new Request(URL, { method: "POST", headers: { authorization } });
 
 Deno.test("a preflight, another method and a call without a session never reach Auth", async () => {
-  const requests = [{ method: "OPTIONS" }, { method: "GET" }, { method: "POST", body: "{}" }];
+  const requests = [
+    { method: "OPTIONS" },
+    { method: "GET" },
+    { method: "POST", body: "{}" },
+    { method: "POST", headers: { authorization: "Basic abc" } },
+  ];
   await withStubbedFetch({}, async (sent) => {
     const answers = await Promise.all(
       requests.map((init) => endpoint("refusals")(new Request(URL, init))),
     );
     assertEquals(
       answers.map(({ status }) => status),
-      [204, 405, 401],
+      [204, 405, 401, 401],
     );
     assertEquals(sent, []);
   });

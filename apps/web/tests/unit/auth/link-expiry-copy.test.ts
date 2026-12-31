@@ -75,6 +75,17 @@ it("the invitation from the Supabase dashboard says how long its link lasts", ()
   expect(inSeconds(DASHBOARD_INVITATION.expires_in)).toBe(lifeInSupabaseAuth());
 });
 
+it("says how long the first pause of a password lasts", () => {
+  const { subject, body } = EMAIL_CATALOG.password_paused.original;
+  const times = `${subject} ${JSON.stringify(body)}`.match(/\d+ (?:minute|hour|day)s?/g) ?? [];
+  expect(times).toHaveLength(3);
+  const pause = intervalInForce(
+    "password_verification_attempt_hook",
+    /c_first_pause\s+constant interval := interval '([^']+)'/,
+  );
+  expect(new Set(times.map(inSeconds))).toEqual(new Set([pause]));
+});
+
 it("says on every screen how long a link of Supabase Auth lasts", () => {
   const screens = ["auth", "admin"].flatMap((folder) =>
     readdirSync(join(ROOT, "apps/web/components", folder))

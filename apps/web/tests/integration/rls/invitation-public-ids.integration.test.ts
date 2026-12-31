@@ -14,19 +14,18 @@ const TIMEOUT_MS = 60_000;
 
 describe.skipIf(!RUN)("an invitation that names its organization by ID (integration)", () => {
   const service = serviceClient();
-  const people = {} as Record<"owner" | "admin" | "member" | "revoked" | "unrelated", TestPerson>;
+  const people = {} as Record<"owner" | "member" | "revoked" | "unrelated", TestPerson>;
   let acme: string;
   let publicId: string;
 
   beforeAll(async () => {
     acme = await createOrganization(service, "Acme");
     publicId = await publicIdOf(service, "organizations", acme);
-    for (const name of ["owner", "admin", "member", "revoked", "unrelated"] as const) {
+    for (const name of ["owner", "member", "revoked", "unrelated"] as const) {
       people[name] = await createSignedInPerson(service, `invite-${name}`);
     }
     const roles: [keyof typeof people, OrgRole][] = [
       ["owner", "owner"],
-      ["admin", "admin"],
       ["member", "member"],
       ["revoked", "admin"],
     ];
@@ -59,12 +58,12 @@ describe.skipIf(!RUN)("an invitation that names its organization by ID (integrat
     return data;
   };
 
-  it.each(["owner", "admin"] as const)(
-    "reaches the organization when an %s writes its ID, and the emailed code opens it",
-    async (name) => {
-      const email = `guest-${randomUUID()}@example.test`;
+  it(
+    "reaches the organization when an owner writes its ID, and the emailed code opens it",
+    async () => {
+      const { email, client } = people.unrelated;
       const since = new Date();
-      const { status, data } = await invite(people[name].client, publicId, email);
+      const { status, data } = await invite(people.owner.client, publicId, email);
       expect(status).toBe(200);
       const [saved] = await invitationsTo(email);
       expect(saved?.organization_id).toBe(acme);
@@ -77,7 +76,10 @@ describe.skipIf(!RUN)("an invitation that names its organization by ID (integrat
         }),
       );
       expect([...link.searchParams.keys()]).toEqual(["token"]);
-      expect(link.searchParams.get("token")).toMatch(/^[0-9a-f]{64}$/);
+      const { data: invitation } = await client.rpc("get_my_invitation", {
+        p_code: link.searchParams.get("token"),
+      });
+      expect(invitation).toMatchObject({ organization_name: "Acme", org_role: "member" });
     },
     TIMEOUT_MS,
   );

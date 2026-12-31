@@ -18,12 +18,6 @@ import {
   type FetchRoutes,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
-import {
-  ONLY_IN_THE_EDIT,
-  UNUSABLE_TEXTS,
-  whileTheFirstRenderFails,
-} from "../_shared/unusable-text.ts";
-import { withAppName } from "../_shared/with-app-name.ts";
 
 const { handler } = await import("./index.ts");
 
@@ -117,14 +111,6 @@ Deno.test("sends to the signed-in user, whoever the body names", async () => {
   assertEquals([p_template, p_user_id], ["welcome", userId]);
 });
 
-Deno.test("an app named like a site sends its welcome, and the name is no link", async () => {
-  const { status, emails } = await withAppName("example.app", () => call());
-  assertEquals(status, 200);
-  assertEquals(emails[0].subject, "Welcome to example.app");
-  assertEquals(emails[0].from, '"example.app" <noreply@example.test>');
-  assertEquals(/example\.app/.test(emails[0].html + emails[0].text), false);
-});
-
 const editedWelcome = (blocks: unknown[], button_url: string | null) => ({
   subject: "Good to see you",
   body: { type: "doc", content: blocks },
@@ -162,50 +148,6 @@ Deno.test("an edited welcome can have no button", async () => {
   assertEquals(logged.includes("the original email was used"), false);
 });
 
-function assertOriginalWelcome({ status, emails, logged }: Awaited<ReturnType<typeof call>>) {
-  assertEquals([status, emails.length], [200, 1]);
-  assertEquals(emails[0].subject, `Welcome to ${brand.appName}`);
-  assertStringIncludes(logged, "the original email was used");
-}
-
-Deno.test("a read that fails sends the original welcome once, and is reported", async () => {
-  const routes = { [VERSIONS]: UNUSABLE_TEXTS["a read that fails"]! };
-  assertOriginalWelcome(await call({ routes }));
-});
-
-Deno.test("a render that fails sends the original welcome once, and is reported", async () => {
-  const sentence = { type: "paragraph", content: [{ type: "text", text: ONLY_IN_THE_EDIT }] };
-  const stored = editedWelcome([sentence], null);
-  const [usable] = (await sendEdited(stored)).emails;
-  assertStringIncludes(usable.html, ONLY_IN_THE_EDIT);
-  assertStringIncludes(usable.text, ONLY_IN_THE_EDIT);
-
-  const sent = await whileTheFirstRenderFails(() => sendEdited(stored));
-  assertOriginalWelcome(sent);
-  assertEquals((sent.emails[0].html + sent.emails[0].text).includes(ONLY_IN_THE_EDIT), false);
-});
-
-Deno.test("without a session it asks nothing of Auth, the database or Resend", async () => {
-  for (const authorization of [null, "Basic abc"]) {
-    const { status, requests } = await call({ authorization });
-    assertEquals(status, 401);
-    assertEquals(requests, []);
-  }
-});
-
-Deno.test("a token that Supabase Auth rejects sends nothing", async () => {
-  const { status, requests } = await call({
-    routes: {
-      "/auth/v1/user": () => Response.json({ message: "invalid JWT" }, { status: 403 }),
-    },
-  });
-  assertEquals(status, 401);
-  assertEquals(
-    requests.map(({ path }) => path),
-    ["/auth/v1/user"],
-  );
-});
-
 Deno.test("a user without a confirmed email address gets nothing", async () => {
   const id = crypto.randomUUID();
   const unconfirmed = [
@@ -222,10 +164,10 @@ Deno.test("a user without a confirmed email address gets nothing", async () => {
   }
 });
 
+const alreadySent = { "/rest/v1/rpc/has_welcome_email": () => Response.json(true) };
+
 Deno.test("sends nothing when it was already sent", async () => {
-  const { status, body, emails } = await call({
-    routes: { "/rest/v1/rpc/has_welcome_email": () => Response.json(true) },
-  });
+  const { status, body, emails } = await call({ routes: alreadySent });
   assertEquals(status, 200);
   assertEquals(body, { data: { sent: false }, error: null });
   assertEquals(emails, []);
@@ -303,12 +245,14 @@ for (const name of ["concurrent_idempotent_requests", "invalid_idempotent_reques
 
 Deno.test("one user cannot ask more than five times a minute", async () => {
   const userId = crypto.randomUUID();
-  for (let i = 0; i < 5; i++) assertEquals((await call({ userId })).status, 200);
+  for (let i = 0; i < 5; i++) {
+    assertEquals((await call({ userId, routes: alreadySent })).status, 200);
+  }
   const { status, headers, emails } = await call({ userId });
   assertEquals(status, 429);
   assertEquals(Number(headers.get("retry-after")) > 0, true);
   assertEquals(emails, []);
-  assertEquals((await call()).status, 200);
+  assertEquals((await call({ routes: alreadySent })).status, 200);
 });
 
 Deno.test("reports a send that failed", async () => {

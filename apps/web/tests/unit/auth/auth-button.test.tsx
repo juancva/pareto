@@ -83,12 +83,6 @@ it("shows a new name and email without a reload", async () => {
   );
 });
 
-it("has no photo when the profile has none", async () => {
-  rpc.mockResolvedValue({ data: { ...PROFILE, avatar_url: null }, error: null });
-  await openPage();
-  expect(menuProps()).toMatchObject({ user: { firstName: "Ada", avatarUrl: null } });
-});
-
 it("falls back to the email and the standard role when the profile does not load", async () => {
   rpc.mockResolvedValue({ data: null, error: { message: "down", code: "XX000" } });
   await openPage();

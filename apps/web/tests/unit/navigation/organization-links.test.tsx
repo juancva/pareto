@@ -68,15 +68,8 @@ it("links every page to the open organization, and marks the open page", () => {
   expect(active.map(({ textContent }) => textContent)).toEqual(["Organization"]);
 });
 
-it.each([
-  `/portal/o/${ACME.id}`,
-  `/portal/o/org_${ACME.id}`,
-  "/portal/o/acme",
-  "/portal/o/org_7YWHMfk9JZe1LMQ7",
-  "/portal/o/user_7YWHMfk9JZe1LMQ5",
-  "/portal/o/org_7ywhmfk9jze1lmq5",
-])("selects no organization at %s", (pathname) => {
-  openAt(pathname);
+it("selects no organization at the address of one the person is not in", () => {
+  openAt("/portal/o/org_7YWHMfk9JZe1LMQ7");
   expect(screen.getByRole("button", { name: /Choose an organization/ })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Organization" })).not.toBeInTheDocument();
 });

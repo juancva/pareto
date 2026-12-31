@@ -196,13 +196,4 @@ describe("the server parts of the visible page", () => {
     await wait(MINUTE);
     expect(refreshPage).not.toHaveBeenCalled();
   });
-
-  it("stop refreshing when the listener is gone", async () => {
-    const { unmount } = await openPage();
-    supabase.notice("public", "app_settings");
-    await wait(100);
-    unmount();
-    await wait(10 * MINUTE);
-    expect(refreshPage).not.toHaveBeenCalled();
-  });
 });

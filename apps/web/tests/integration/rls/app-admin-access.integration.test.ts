@@ -86,29 +86,25 @@ describe.skipIf(!RUN)("who is an App Admin and who is active (integration)", () 
   });
 
   it("writes the activity of a person at most once a minute", async () => {
-    const lastActiveAt = async () => {
-      const { data } = await service
-        .from("user_activity")
-        .select("last_active_at")
-        .eq("user_id", standard.id)
-        .maybeSingle();
-      return data?.last_active_at ?? null;
-    };
-    const touchAfter = async (seconds: number) => {
-      const stored = new Date(Date.now() - seconds * 1_000).toISOString();
-      await service
-        .from("user_activity")
-        .update({ last_active_at: stored })
-        .eq("user_id", standard.id);
-      const before = await lastActiveAt();
+    const touch = async () =>
       expect((await standard.client.rpc("touch_user_activity")).error).toBeNull();
-      return (await lastActiveAt()) === before ? "kept" : "written";
+    const setLastActive = async (secondsAgo: number) => {
+      const last_active_at = new Date(Date.now() - secondsAgo * 1_000).toISOString();
+      const mine = service.from("user_activity").update({ last_active_at });
+      expect((await mine.eq("user_id", standard.id)).error).toBeNull();
+    };
+    const secondsSinceActive = async () => {
+      const mine = service.from("user_activity").select("last_active_at");
+      const { data } = await mine.eq("user_id", standard.id).single();
+      return (Date.now() - Date.parse(data!.last_active_at)) / 1_000;
     };
 
-    expect(await lastActiveAt()).toBeNull();
-    await standard.client.rpc("touch_user_activity");
-    expect(await lastActiveAt()).not.toBeNull();
-    expect(await touchAfter(30)).toBe("kept");
-    expect(await touchAfter(90)).toBe("written");
+    await touch();
+    await setLastActive(30);
+    await touch();
+    expect(await secondsSinceActive()).toBeGreaterThan(20);
+    await setLastActive(90);
+    await touch();
+    expect(await secondsSinceActive()).toBeLessThan(20);
   });
 });

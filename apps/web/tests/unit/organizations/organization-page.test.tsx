@@ -114,16 +114,9 @@ const chooseInMenu = (name: string) => fireEvent.click(screen.getByRole("menuite
 
 const calls = (name: string) => rpc.mock.calls.filter(([called]) => called === name);
 
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  vi.stubGlobal("ResizeObserver", ResizeObserverStub);
   invoke.mockResolvedValue({ data: { data: { sent: true }, error: null }, error: null });
 });
 

@@ -29,12 +29,10 @@ describe("resolveDestination", () => {
     expect(report).toHaveBeenCalledExactlyOnceWith(outage);
   });
 
-  it.each(["/portal", "/portal/account"])(
-    "respects %s when it was asked for, without reading the token",
-    async (page) => {
-      const getClaims = vi.fn();
-      expect(await resolveDestination(withClaims(getClaims), page, vi.fn())).toBe(page);
-      expect(getClaims).not.toHaveBeenCalled();
-    },
-  );
+  it("respects the page that was asked for, without reading the token", async () => {
+    const getClaims = vi.fn();
+    const page = "/portal/account";
+    expect(await resolveDestination(withClaims(getClaims), page, vi.fn())).toBe(page);
+    expect(getClaims).not.toHaveBeenCalled();
+  });
 });

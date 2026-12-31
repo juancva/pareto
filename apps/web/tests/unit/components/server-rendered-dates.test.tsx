@@ -48,15 +48,11 @@ function dateRangeFilter(): ReactElement {
   );
 }
 
-function userCell(columnId: "last_active" | "last_login" | "joined"): ReactElement {
-  const cell = columnsFor("me", () => undefined).find(({ id }) => id === columnId)?.cell;
-  if (typeof cell !== "function") throw new Error(`the ${columnId} column has no cell`);
-  const user = {
-    lastActiveAt: ALREADY_NEXT_DAY_IN_UTC,
-    lastSignInAt: ALREADY_NEXT_DAY_IN_UTC,
-    createdAt: ALREADY_NEXT_DAY_IN_UTC,
-  } as AdminUser;
-  const content = cell({ row: { original: user } } as Parameters<typeof cell>[0]);
+function lastLogin(): ReactElement {
+  const cell = columnsFor("me", () => undefined).find(({ id }) => id === "last_login")?.cell;
+  if (typeof cell !== "function") throw new Error("the last login column has no cell");
+  const row = { original: { lastSignInAt: ALREADY_NEXT_DAY_IN_UTC } as AdminUser };
+  const content = cell({ row } as Parameters<typeof cell>[0]);
   return <TooltipProvider>{content as ReactElement}</TooltipProvider>;
 }
 
@@ -116,28 +112,15 @@ it.each([
   },
 );
 
-it.each([
-  ["the last activity of a user", () => userCell("last_active")],
-  ["the last login of a user", () => userCell("last_login")],
-  ["the join date of a user", () => userCell("joined")],
-])("%s hydrates when a minute passes after the server render", async (_name, element) => {
+it("the date of a user hydrates when a minute passes after the server render", async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: secondsAfterTheDate(119) });
-  const serverHtml = renderToString(element());
+  const serverHtml = renderToString(lastLogin());
   vi.setSystemTime(secondsAfterTheDate(181));
 
-  const { container, hydrationErrors } = await hydrate(element, serverHtml);
+  const { container, hydrationErrors } = await hydrate(lastLogin, serverHtml);
 
   expect(hydrationErrors).toEqual([]);
   expect(container.textContent).toMatch(/3 minutes ago/);
-});
-
-it.each([
-  [6, /^6 days ago$/],
-  [7, /^Jan 5, 2026$/],
-])("shows the last login of %d days ago as %s", (days, text) => {
-  vi.useFakeTimers({ toFake: ["Date"], now: secondsAfterTheDate(days * 86_400) });
-  const { container } = render(userCell("last_login"));
-  expect(container.textContent).toMatch(text);
 });
 
 it("shows the audit details in the zone of the viewer", () => {

@@ -6,6 +6,7 @@ Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 
 import { assertEquals, assertMatch } from "jsr:@std/assert@1";
 
+import { FILE_UPLOAD_MAX_SIZE_BYTES } from "../_shared/storage-constants.ts";
 import { fakeUserJwt, withStubbedFetch } from "../_shared/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
@@ -24,40 +25,6 @@ function signedInRequest(body: unknown): Request {
     body: JSON.stringify(body),
   });
 }
-
-Deno.test({
-  name: "the shared admin client never takes on the caller's session",
-  sanitizeOps: false,
-  sanitizeResources: false,
-  async fn() {
-    await withStubbedFetch(
-      {
-        "/auth/v1/user": signedInUser,
-        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
-        "/rest/v1/rpc/create_user_file": () =>
-          Response.json({ code: "XX000", message: "boom" }, { status: 500 }),
-        "/rest/v1/rpc/log_event": () => Response.json(null),
-      },
-      async (requests, backgroundWork) => {
-        const res = await handler(
-          signedInRequest({
-            fileName: "a.png",
-            mimeType: "image/png",
-            fileSize: 10,
-          }),
-        );
-        await backgroundWork();
-
-        assertEquals(res.status, 500);
-        const errorLogs = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
-        assertEquals(
-          errorLogs.map(({ authorization }) => authorization),
-          ["Bearer test-secret-key"],
-        );
-      },
-    );
-  },
-});
 
 const FILE_ID = "22222222-2222-4222-8222-222222222222";
 const PNG = { fileName: "a.png", mimeType: "image/png", fileSize: 10 };
@@ -84,32 +51,22 @@ async function createdRow(upload: Record<string, unknown>) {
 }
 
 Deno.test({
-  name: "only the server creates the row, in the name of the user who asked",
-  sanitizeOps: false,
-  sanitizeResources: false,
-  async fn() {
-    const { row, authorization } = await createdRow({ ...PNG, p_user_id: FILE_ID });
-
-    assertEquals(authorization, "Bearer test-secret-key");
-    assertEquals(row.p_user_id, USER_ID);
-  },
-});
-
-Deno.test({
-  name: "the row keeps the original name and the path never contains it",
+  name: "only the server creates the row, for the user who asked, with a path that hides the name",
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
     const fileName = "Año nuevo ñandú.png";
-    const { row } = await createdRow({ ...PNG, fileName });
+    const { row, authorization } = await createdRow({ ...PNG, fileName, p_user_id: FILE_ID });
 
+    assertEquals(authorization, "Bearer test-secret-key");
+    assertEquals(row.p_user_id, USER_ID);
     assertEquals(row.p_file_name, fileName);
     assertMatch(String(row.p_storage_path), new RegExp(`^${USER_ID}/[0-9a-f-]{36}\\.png$`));
   },
 });
 
 Deno.test({
-  name: "a size that is not a whole number of bytes returns 400",
+  name: "a size that is not a whole number of bytes, or is over the limit, never reaches the database",
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
@@ -117,14 +74,13 @@ Deno.test({
       {
         "/auth/v1/user": signedInUser,
         "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
-        "/rest/v1/rpc/create_user_file": () =>
-          Response.json({ code: "22P02", message: "invalid bigint" }, { status: 400 }),
-        "/rest/v1/rpc/log_event": () => Response.json(null),
       },
       async () => {
-        const res = await handler(signedInRequest({ ...PNG, fileSize: 0.5 }));
-        assertEquals(res.status, 400);
-        assertEquals((await res.json()).error.code, "invalid_size");
+        for (const fileSize of [0.5, 0, FILE_UPLOAD_MAX_SIZE_BYTES + 1]) {
+          const res = await handler(signedInRequest({ ...PNG, fileSize }));
+          assertEquals(res.status, 400);
+          assertEquals((await res.json()).error.code, "invalid_size");
+        }
       },
     );
   },

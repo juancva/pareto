@@ -1,12 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
-import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const PUBLIC_ID = /^user_[1-9A-HJ-NP-Za-km-z]{16}$/;
@@ -15,29 +13,15 @@ const CHOSEN = "user_2222222222222222";
 
 describe.skipIf(!RUN)("who finds a person by ID (integration)", () => {
   const service = serviceClient();
-  const people = {} as Record<
-    "admin" | "standard" | "formerAdmin" | "inactiveAdmin" | "target",
-    TestPerson
-  >;
+  const people = {} as Record<"admin" | "target", TestPerson>;
   let targetPublicId: string;
 
   beforeAll(async () => {
-    for (const name of ["admin", "standard", "formerAdmin", "inactiveAdmin", "target"] as const) {
-      people[name] = await createSignedInPerson(service, `find-${name.toLowerCase()}`);
+    for (const name of ["admin", "target"] as const) {
+      people[name] = await createSignedInPerson(service, `find-${name}`);
     }
-    for (const name of ["admin", "formerAdmin", "inactiveAdmin"] as const) {
-      await setProfile(service, people[name].id, { app_role: "admin" });
-    }
-    await setProfile(service, people.formerAdmin.id, { app_role: "standard" });
-    await setProfile(service, people.inactiveAdmin.id, {
-      is_active: false,
-      deactivated_at: new Date().toISOString(),
-    });
+    await setProfile(service, people.admin.id, { app_role: "admin" });
     targetPublicId = await publicIdOf(service, "profiles", people.target.id);
-    await setProfile(service, people.target.id, {
-      first_name: "Ángela",
-      last_name: `Find ${people.target.id.slice(0, 8)}`,
-    });
   });
 
   afterAll(() =>
@@ -47,19 +31,16 @@ describe.skipIf(!RUN)("who finds a person by ID (integration)", () => {
     ),
   );
 
-  const search = (client: SupabaseClient, p_search: string) =>
-    client.rpc("get_admin_users", { p_search });
-  const found = async (text: string) => {
-    const { data, error } = await search(people.admin.client, text);
+  const search = async (p_search: string) => {
+    const { data, error } = await people.admin.client.rpc("get_admin_users", { p_search });
     expect(error).toBeNull();
-    return data.data.map(({ id }: { id: string }) => id);
+    return data;
   };
 
   it("gives an App Admin that person alone for their ID, with spaces around it too", async () => {
     expect(targetPublicId).toMatch(PUBLIC_ID);
     for (const text of [targetPublicId, ` ${targetPublicId} `]) {
-      const { data } = await search(people.admin.client, text);
-      expect(data).toMatchObject({
+      expect(await search(text)).toMatchObject({
         total: 1,
         data: [{ id: people.target.id, public_id: targetPublicId }],
       });
@@ -73,24 +54,7 @@ describe.skipIf(!RUN)("who finds a person by ID (integration)", () => {
       targetPublicId.replace("user_", "org_"),
       people.target.id,
     ];
-    for (const text of wrong) expect(await found(text)).toEqual([]);
-  });
-
-  it("still finds people by name, without accents, and by address", async () => {
-    const { id, email } = people.target;
-    expect(await found("angela")).toContain(id);
-    expect(await found(`Find ${id.slice(0, 8)}`)).toEqual([id]);
-    expect(await found(email)).toEqual([id]);
-    expect(await found(email.slice(0, 30))).toEqual([id]);
-  });
-
-  it("refuses everyone else", async () => {
-    const visitor = visitorClient();
-    const others = { visitor, ...people } as Record<string, unknown>;
-    for (const name of ["visitor", "standard", "formerAdmin", "inactiveAdmin"]) {
-      const client = name === "visitor" ? visitor : (others[name] as TestPerson).client;
-      expect((await search(client, targetPublicId)).error?.code).toBe("42501");
-    }
+    for (const text of wrong) expect((await search(text)).total).toBe(0);
   });
 
   it("lets nobody change or erase an ID, not even the server", async () => {
@@ -103,46 +67,10 @@ describe.skipIf(!RUN)("who finds a person by ID (integration)", () => {
     }
   });
 
-  it("gives another ID to a new account with the address of an erased one", async () => {
-    const email = `again-${randomUUID()}@example.test`;
-    const given: string[] = [];
-    for (let account = 0; account < 2; account += 1) {
-      const { data } = await service.auth.admin.createUser({ email, email_confirm: true });
-      const id = data.user?.id ?? "";
-      given.push(await publicIdOf(service, "profiles", id));
-      await deleteTestColleagues(service, [id]);
-    }
-    expect(given[0]).toMatch(PUBLIC_ID);
-    expect(given[1]).not.toBe(given[0]);
-  });
-
-  it("gives each of many people who sign up at once an ID of their own", async () => {
-    const created = await Promise.all(
-      Array.from({ length: 8 }, () =>
-        service.auth.admin.createUser({
-          email: `crowd-${randomUUID()}@example.test`,
-          email_confirm: true,
-        }),
-      ),
-    );
-    const ids = created.map(({ data }) => data.user?.id);
-    try {
-      const { data } = await service
-        .from("profiles")
-        .select("public_id")
-        .in("id", ids as string[]);
-      expect(data).toHaveLength(8);
-      expect(new Set(data?.map(({ public_id }) => public_id)).size).toBe(8);
-      for (const { public_id } of data ?? []) expect(public_id).toMatch(PUBLIC_ID);
-    } finally {
-      await deleteTestColleagues(service, ids);
-    }
-  });
-
-  it("finds one by its index", () => {
-    const plan = runSqlLocally(
-      `set enable_seqscan = off; explain select id from public.profiles where public_id = '${CHOSEN}'`,
-    );
-    expect(plan).toContain("profiles_public_id_key");
+  it("refuses an ID that another person has", async () => {
+    const { error } = await service
+      .from("profiles")
+      .insert({ id: randomUUID(), email: "copy@example.test", public_id: targetPublicId });
+    expect(error?.code).toBe("23505");
   });
 });

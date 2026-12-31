@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import type { ReadExceptions } from "../../../../../packages/hooks/src/reads/exceptions";
+import type { ReadExceptions } from "@repo/hooks/read-exceptions";
 import {
   buildReadMap,
   renderReadMap,
