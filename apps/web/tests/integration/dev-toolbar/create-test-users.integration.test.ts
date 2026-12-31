@@ -81,6 +81,10 @@ describe.skipIf(!RUN)("the test users of a preview (integration)", () => {
     for (const id of ids) await deleteTestUser(serviceClient(), id);
   });
 
+  it("finds every listed user in the case that supabase/seed.sql gives after pnpm supabase:reset", () => {
+    expect(runSqlLocally(findUsersOutOfTheirCase())).toBe("");
+  });
+
   it("creates each user in its case, and a second run changes nothing", () => {
     expect(outOfTheirCase()).toEqual([]);
     const before = everyRow();

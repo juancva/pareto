@@ -6,6 +6,42 @@ VALUES
 
 SET session_replication_role = 'replica';
 
+INSERT INTO profiles (
+  id, email, first_name, last_name, app_role,
+  is_active, deactivated_at, deactivated_by, updated_by
+)
+VALUES
+  (
+    '00000000-0000-0000-0000-000000000010',
+    'admin@example.test', 'Rachel', 'Peterson', 'admin',
+    true, NULL, NULL, NULL
+  ),
+  (
+    '00000000-0000-0000-0000-000000000011',
+    'owner@example.test', 'Andrew', 'Philips', 'standard',
+    true, NULL, NULL, NULL
+  ),
+  (
+    '00000000-0000-0000-0000-000000000012',
+    'member@example.test', 'Maya', 'Scott', 'standard',
+    true, NULL, NULL, NULL
+  ),
+  (
+    '00000000-0000-0000-0000-000000000013',
+    'owner-empty@example.test', 'Marcus', 'Hill', 'standard',
+    true, NULL, NULL, NULL
+  ),
+  (
+    '00000000-0000-0000-0000-000000000014',
+    'invited@example.test', 'Sofia', 'Turner', 'standard',
+    true, NULL, NULL, NULL
+  ),
+  (
+    '00000000-0000-0000-0000-000000000015',
+    'deactivated@example.test', 'Ethan', 'Brooks', 'standard',
+    false, now(), '00000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000010'
+  );
+
 INSERT INTO auth.users (
   id, instance_id, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, aud, role,
@@ -17,193 +53,32 @@ INSERT INTO auth.users (
   reauthentication_token,
   is_sso_user, is_anonymous
 )
-VALUES
-  (
-    '00000000-0000-0000-0000-000000000010',
-    '00000000-0000-0000-0000-000000000000',
-    'admin@example.test',
-    extensions.crypt('Password123!', extensions.gen_salt('bf')),
-    now(),
-    '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "Rachel", "last_name": "Peterson"}'::jsonb,
-    'authenticated', 'authenticated',
-    now(), now(),
-    '', '',
-    '', '', '',
-    0,
-    NULL, '', '',
-    '',
-    false, false
-  ),
-  (
-    '00000000-0000-0000-0000-000000000011',
-    '00000000-0000-0000-0000-000000000000',
-    'owner@example.test',
-    extensions.crypt('Password123!', extensions.gen_salt('bf')),
-    now(),
-    '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "Andrew", "last_name": "Philips"}'::jsonb,
-    'authenticated', 'authenticated',
-    now(), now(),
-    '', '',
-    '', '', '',
-    0,
-    NULL, '', '',
-    '',
-    false, false
-  ),
-  (
-    '00000000-0000-0000-0000-000000000012',
-    '00000000-0000-0000-0000-000000000000',
-    'member@example.test',
-    extensions.crypt('Password123!', extensions.gen_salt('bf')),
-    now(),
-    '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "Maya", "last_name": "Scott"}'::jsonb,
-    'authenticated', 'authenticated',
-    now(), now(),
-    '', '',
-    '', '', '',
-    0,
-    NULL, '', '',
-    '',
-    false, false
-  ),
-  (
-    '00000000-0000-0000-0000-000000000013',
-    '00000000-0000-0000-0000-000000000000',
-    'owner-empty@example.test',
-    extensions.crypt('Password123!', extensions.gen_salt('bf')),
-    now(),
-    '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "Marcus", "last_name": "Hill"}'::jsonb,
-    'authenticated', 'authenticated',
-    now(), now(),
-    '', '',
-    '', '', '',
-    0,
-    NULL, '', '',
-    '',
-    false, false
-  ),
-  (
-    '00000000-0000-0000-0000-000000000014',
-    '00000000-0000-0000-0000-000000000000',
-    'invited@example.test',
-    extensions.crypt('Password123!', extensions.gen_salt('bf')),
-    now(),
-    '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "Sofia", "last_name": "Turner"}'::jsonb,
-    'authenticated', 'authenticated',
-    now(), now(),
-    '', '',
-    '', '', '',
-    0,
-    NULL, '', '',
-    '',
-    false, false
-  ),
-  (
-    '00000000-0000-0000-0000-000000000015',
-    '00000000-0000-0000-0000-000000000000',
-    'deactivated@example.test',
-    extensions.crypt('Password123!', extensions.gen_salt('bf')),
-    now(),
-    '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "Ethan", "last_name": "Brooks"}'::jsonb,
-    'authenticated', 'authenticated',
-    now(), now(),
-    '', '',
-    '', '', '',
-    0,
-    NULL, '', '',
-    '',
-    false, false
-  );
+SELECT
+  id,
+  '00000000-0000-0000-0000-000000000000',
+  email,
+  extensions.crypt('Password123!', extensions.gen_salt('bf')),
+  now(),
+  '{"provider": "email", "providers": ["email"]}',
+  jsonb_build_object('first_name', first_name, 'last_name', last_name),
+  'authenticated', 'authenticated',
+  now(), now(),
+  '', '',
+  '', '', '',
+  0,
+  NULL, '', '',
+  '',
+  false, false
+FROM profiles;
 
 INSERT INTO auth.identities (
   id, user_id, identity_data, provider, provider_id,
   last_sign_in_at, created_at, updated_at
 )
-VALUES
-  (
-    '00000000-0000-0000-0000-000000000010',
-    '00000000-0000-0000-0000-000000000010',
-    '{"sub": "00000000-0000-0000-0000-000000000010", "email": "admin@example.test"}'::jsonb,
-    'email', '00000000-0000-0000-0000-000000000010',
-    now(), now(), now()
-  ),
-  (
-    '00000000-0000-0000-0000-000000000011',
-    '00000000-0000-0000-0000-000000000011',
-    '{"sub": "00000000-0000-0000-0000-000000000011", "email": "owner@example.test"}'::jsonb,
-    'email', '00000000-0000-0000-0000-000000000011',
-    now(), now(), now()
-  ),
-  (
-    '00000000-0000-0000-0000-000000000012',
-    '00000000-0000-0000-0000-000000000012',
-    '{"sub": "00000000-0000-0000-0000-000000000012", "email": "member@example.test"}'::jsonb,
-    'email', '00000000-0000-0000-0000-000000000012',
-    now(), now(), now()
-  ),
-  (
-    '00000000-0000-0000-0000-000000000013',
-    '00000000-0000-0000-0000-000000000013',
-    '{"sub": "00000000-0000-0000-0000-000000000013", "email": "owner-empty@example.test"}'::jsonb,
-    'email', '00000000-0000-0000-0000-000000000013',
-    now(), now(), now()
-  ),
-  (
-    '00000000-0000-0000-0000-000000000014',
-    '00000000-0000-0000-0000-000000000014',
-    '{"sub": "00000000-0000-0000-0000-000000000014", "email": "invited@example.test"}'::jsonb,
-    'email', '00000000-0000-0000-0000-000000000014',
-    now(), now(), now()
-  ),
-  (
-    '00000000-0000-0000-0000-000000000015',
-    '00000000-0000-0000-0000-000000000015',
-    '{"sub": "00000000-0000-0000-0000-000000000015", "email": "deactivated@example.test"}'::jsonb,
-    'email', '00000000-0000-0000-0000-000000000015',
-    now(), now(), now()
-  );
-
-INSERT INTO profiles (
-  id, email, first_name, last_name, app_role
-)
-VALUES
-  (
-    '00000000-0000-0000-0000-000000000010',
-    'admin@example.test', 'Rachel', 'Peterson', 'admin'
-  ),
-  (
-    '00000000-0000-0000-0000-000000000011',
-    'owner@example.test', 'Andrew', 'Philips', 'standard'
-  ),
-  (
-    '00000000-0000-0000-0000-000000000012',
-    'member@example.test', 'Maya', 'Scott', 'standard'
-  ),
-  (
-    '00000000-0000-0000-0000-000000000013',
-    'owner-empty@example.test', 'Marcus', 'Hill', 'standard'
-  ),
-  (
-    '00000000-0000-0000-0000-000000000014',
-    'invited@example.test', 'Sofia', 'Turner', 'standard'
-  );
-
-INSERT INTO profiles (
-  id, email, first_name, last_name, app_role,
-  is_active, deactivated_at, deactivated_by, updated_by
-)
-VALUES
-  (
-    '00000000-0000-0000-0000-000000000015',
-    'deactivated@example.test', 'Ethan', 'Brooks', 'standard',
-    false, now(), '00000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000010'
-  );
+SELECT
+  id, id, jsonb_build_object('sub', id, 'email', email), 'email', id::text,
+  now(), now(), now()
+FROM profiles;
 
 INSERT INTO auth.users (
   id, instance_id, email, encrypted_password, email_confirmed_at,
@@ -282,13 +157,8 @@ FROM profiles p
 WHERE p.email LIKE 'bulk-%@example.test';
 
 INSERT INTO identity_private.logins (issuer_key, subject, user_id)
-SELECT 'supabase', u.id::text, p.id
-FROM auth.users u JOIN public.profiles p ON p.id = u.id
-WHERE u.email IN (
-    'admin@example.test', 'owner@example.test', 'member@example.test',
-    'owner-empty@example.test', 'invited@example.test', 'deactivated@example.test'
-  )
-   OR u.email LIKE 'bulk-%@example.test';
+SELECT 'supabase', id::text, id
+FROM profiles;
 
 SET session_replication_role = 'origin';
 
