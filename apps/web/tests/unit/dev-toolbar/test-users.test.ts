@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { expect, it } from "vitest";
-import { TEST_USERS } from "@/lib/dev-toolbar/test-users";
+import { PENDING_INVITATION_CODE, TEST_USERS } from "@/lib/dev-toolbar/test-users";
 import { readCheckout } from "../../utils/checkout-addresses";
 
 const seed = readCheckout("supabase/seed.sql");
@@ -25,6 +25,12 @@ it.each(TEST_USERS)(
     );
   },
 );
+
+it("opens the invitation that the seed sends", () => {
+  expect(valuesOf("organization_invitations")).toMatch(
+    new RegExp(`'invited@example\\.test'[^;]*'${PENDING_INVITATION_CODE}'`),
+  );
+});
 
 it("names each test user once", () => {
   expect(new Set(TEST_USERS.map(({ id }) => id)).size).toBe(TEST_USERS.length);

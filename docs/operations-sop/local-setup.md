@@ -13,15 +13,20 @@ pnpm dev:start
 
 ## Test users
 
-The seed creates them when the local database is created: the first `pnpm dev:start` or `pnpm supabase:start`, and every `pnpm supabase:reset`. The password of all three is `Password123!`. `supabase/config.toml` keeps the seed off, because Supabase Branching applies that file to every preview branch and these passwords are public: `scripts/supabase.sh` turns it on, only for the local database, so a bare `supabase start` creates no users.
+The seed creates them when the local database is created: the first `pnpm dev:start` or `pnpm supabase:start`, and every `pnpm supabase:reset`. The password of all six is `Password123!`. `supabase/config.toml` keeps the seed off, because Supabase Branching applies that file to every preview branch and these passwords are public: `scripts/supabase.sh` turns it on, only for the local database, so a bare `supabase start` creates no users.
 
 The Dev Toolbar, the button at the bottom right, changes from one to another without a password, and opens Mailpit and Studio of this copy. It works at the address that `dev:start` prints, not at `127.0.0.1`. The list is `apps/web/lib/dev-toolbar/test-users.ts`.
 
-| Email               | Name            | App role | Org role      | Organization    |
-| ------------------- | --------------- | -------- | ------------- | --------------- |
-| admin@example.test  | Rachel Peterson | admin    | owner         | Northwind       |
-| owner@example.test  | Andrew Philips  | standard | owner         | Acme            |
-| member@example.test | Maya Scott      | standard | member, admin | Northwind, Acme |
+| Email                    | Name            | App role | Org role      | Organization    | Case                                                       |
+| ------------------------ | --------------- | -------- | ------------- | --------------- | ---------------------------------------------------------- |
+| admin@example.test       | Rachel Peterson | admin    | owner         | Northwind       |                                                            |
+| owner@example.test       | Andrew Philips  | standard | owner         | Acme            |                                                            |
+| member@example.test      | Maya Scott      | standard | member, admin | Northwind, Acme |                                                            |
+| owner-empty@example.test | Marcus Hill     | standard | owner         | Juniper Studio  | Nobody else in the organization                            |
+| invited@example.test     | Sofia Turner    | standard |               |                 | A pending invitation to Northwind, which the toolbar opens |
+| deactivated@example.test | Ethan Brooks    | standard | member        | Northwind       | Deactivated: the app refuses the login                     |
+
+Sofia leaves her case when she answers the invitation, or opens the dashboard, which creates an organization of her own. `pnpm supabase:reset` brings it back.
 
 There are also 10,000 people, `bulk-00001@example.test` to `bulk-10000@example.test`, with the same password, for lists and pagination. A database created before a change to the seed keeps its old accounts until `pnpm supabase:reset`, which deletes all local data.
 
