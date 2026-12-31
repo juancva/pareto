@@ -24,9 +24,11 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
 
-import { ERROR_TEXT } from "@repo/db/errors";
 import { LoginForm } from "@/components/auth/login-form";
 import { reportError } from "@/lib/observability";
+
+const FAILED_LOGIN =
+  "That email and password didn't work. Try again, or reset your password to get in now.";
 
 function openLogin(search = "") {
   address.search = search;
@@ -113,16 +115,28 @@ describe("a refused login", () => {
 
   it("reports a banned account and still answers like a wrong password", async () => {
     const banned = new AuthApiError("User is banned", 400, "user_banned");
-    expect(await logInRefusedWith(banned)).toHaveTextContent(ERROR_TEXT.invalid_credentials);
+    expect(await logInRefusedWith(banned)).toHaveTextContent(FAILED_LOGIN);
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       banned,
       expect.objectContaining({ source: "login", providerCode: "user_banned" }),
     );
   });
 
+  it.each(["invalid_credentials", "user_not_found", "user_banned"])(
+    "says the same for %s, with the reset at hand",
+    async (code) => {
+      const alert = await logInRefusedWith(new AuthApiError("raw", 400, code));
+      expect(alert.textContent).toBe(FAILED_LOGIN);
+      expect(screen.getByRole("link", { name: "Forgot your password?" })).toHaveAttribute(
+        "href",
+        "/forgot-password",
+      );
+    },
+  );
+
   it("does not report a wrong password", async () => {
     const wrong = new AuthApiError("Invalid login credentials", 400, "invalid_credentials");
-    expect(await logInRefusedWith(wrong)).toHaveTextContent(ERROR_TEXT.invalid_credentials);
+    expect(await logInRefusedWith(wrong)).toHaveTextContent(FAILED_LOGIN);
     expect(reportError).not.toHaveBeenCalled();
   });
 });
