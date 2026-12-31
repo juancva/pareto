@@ -242,9 +242,11 @@ jobs:
           pnpm supabase:gen:types
           git diff --exit-code -- packages/types/database.types.ts supabase/functions/_shared/database.types.ts packages/hooks/read-map.generated.ts
 
-      - name: Supabase security advisors find no error
+      - name: Supabase finds nothing to fix in the database
         if: strategy.job-index == 0
-        run: npx "supabase@$SUPABASE_CLI" db advisors --type security --fail-on error
+        run: |
+          npx "supabase@$SUPABASE_CLI" db advisors --level warn --fail-on warn
+          npx "supabase@$SUPABASE_CLI" db lint --level warning --fail-on warning
 
       - name: Integration tests
         env:
