@@ -1,15 +1,13 @@
 "use client";
 
-import { TriangleAlert } from "lucide-react";
 import { ERROR_TEXT } from "@repo/db/errors";
 import { useAdminUsers, type AdminUser } from "@repo/hooks";
 import { isSameEmail } from "@repo/validators";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { WarningAlert } from "@/components/admin/warning-alert";
 import { APP_ROLE_LABEL } from "@/lib/admin/utils";
 
-const ANY_USER = {
+const FIRST_OF_ANY_USER = {
   page: 1,
   pageSize: 100,
   role: null,
@@ -31,26 +29,23 @@ export function AccountWarning({
   onEditUser,
   onShowUser,
 }: AccountWarningProps) {
-  const { data, isPending } = useAdminUsers({ ...ANY_USER, search: email });
+  const { data, isPending } = useAdminUsers({ ...FIRST_OF_ANY_USER, search: email });
   if (isPending) return null;
 
   const user = data?.users.find((found) => isSameEmail(found.email, email));
   const { text, action } = adviceAbout(user, currentUserId);
   return (
-    <Alert>
-      <TriangleAlert aria-hidden="true" />
-      <AlertDescription>{text}</AlertDescription>
-      {user && action && (
-        <Button
-          type="button"
-          variant="outline"
-          className="col-start-2 mt-2 justify-self-start"
-          onClick={() => (action === "Edit user" ? onEditUser(user) : onShowUser(user))}
-        >
-          {action}
-        </Button>
-      )}
-    </Alert>
+    <WarningAlert
+      action={
+        user &&
+        action && {
+          label: action,
+          onClick: () => (action === "Edit user" ? onEditUser(user) : onShowUser(user)),
+        }
+      }
+    >
+      {text}
+    </WarningAlert>
   );
 }
 

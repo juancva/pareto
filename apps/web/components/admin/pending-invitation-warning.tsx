@@ -1,11 +1,9 @@
 "use client";
 
-import { TriangleAlert } from "lucide-react";
 import { useAppInvitations, type AppInvitation } from "@repo/hooks";
 import { isSameEmail } from "@repo/validators";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { WarningAlert } from "@/components/admin/warning-alert";
 import { LocalDateTime } from "@/components/viewer-time";
 import { APP_ROLE_LABEL } from "@/lib/admin/utils";
 import { useIsUsable } from "@/lib/hooks/use-is-usable";
@@ -27,26 +25,14 @@ export function PendingInvitationWarning({
   if (isPending || wasClosedMeanwhile) return null;
 
   return (
-    <Alert>
-      <TriangleAlert aria-hidden="true" />
-      <AlertDescription>
-        {invitation ? (
-          <Offer invitation={invitation} />
-        ) : (
-          "This address already has a pending invitation."
-        )}{" "}
-        Sending it again replaces its link and uses the role below.
-      </AlertDescription>
-      <Button
-        type="button"
-        variant="outline"
-        className="col-start-2 mt-2 justify-self-start"
-        disabled={isSending}
-        onClick={onSendAgain}
-      >
-        Send again
-      </Button>
-    </Alert>
+    <WarningAlert action={{ label: "Send again", isDisabled: isSending, onClick: onSendAgain }}>
+      {invitation ? (
+        <Offer invitation={invitation} />
+      ) : (
+        "This address already has a pending invitation."
+      )}{" "}
+      Sending it again replaces its link and uses the role below.
+    </WarningAlert>
   );
 }
 

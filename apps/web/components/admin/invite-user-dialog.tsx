@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { TriangleAlert } from "lucide-react";
 import { useFormContext } from "react-hook-form";
 import { toAppError, type AppErrorCode } from "@repo/db/errors";
 import type { AdminUser, AppInvitation } from "@repo/hooks";
@@ -10,9 +9,9 @@ import { inviteToAppSchema, isSameEmail, type InviteToAppValues } from "@repo/va
 import { AccountWarning } from "@/components/admin/account-warning";
 import { AppRoleField } from "@/components/admin/app-role-field";
 import { PendingInvitationWarning } from "@/components/admin/pending-invitation-warning";
+import { WarningAlert } from "@/components/admin/warning-alert";
 import { EMAIL_ERRORS, EmailField } from "@/components/auth/email-field";
 import { FormDialog } from "@/components/form-dialog";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "@/components/ui/sonner";
 import { useSubmitForm } from "@/lib/forms/use-submit-form";
 import { useInviteToApp } from "@/lib/hooks/use-admin-users";
@@ -124,13 +123,10 @@ function AdminConfirmation({ isSubmitting }: { isSubmitting: boolean }) {
   const { control } = useFormContext<InviteToAppValues>();
   return (
     <>
-      <Alert>
-        <TriangleAlert aria-hidden="true" />
-        <AlertDescription>
-          An Admin can change every user and setting of the app. Repeat the address to confirm who
-          gets this access.
-        </AlertDescription>
-      </Alert>
+      <WarningAlert>
+        An Admin can change every user and setting of the app. Repeat the address to confirm who
+        gets this access.
+      </WarningAlert>
       <EmailField
         control={control}
         name="repeatedEmail"
