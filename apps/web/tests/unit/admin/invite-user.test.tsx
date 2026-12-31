@@ -464,23 +464,28 @@ describe("Pending invitations", () => {
     await readAgain();
     await screen.findAllByText("Admin", { selector: "[data-slot=badge]" });
     fireEvent.click(question.getByRole("button", { name: "Withdraw" }));
-    expect(await question.findByRole("alert")).toHaveTextContent("no longer pending");
+    expect(await question.findByRole("alert")).toHaveTextContent(
+      "This invitation is no longer pending. It was answered or withdrawn.",
+    );
     expect(withdraw).toHaveBeenCalledExactlyOnceWith({
       p_invitation_id: `invitation of ${GUEST}`,
     });
     expect(success).not.toHaveBeenCalled();
   });
 
-  it("says when the invitation was answered before it was withdrawn", async () => {
-    arePending(invitationOf(GUEST));
-    withdraw.mockReturnValue({ data: null, error: { code: "INV10", message: "x" } });
-    open(PENDING_TAB);
-    await choose(GUEST, "Withdraw invitation");
-    fireEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "This invitation is no longer pending. It was answered or withdrawn.",
-    );
-    expect(success).not.toHaveBeenCalled();
+  it("searches from the first page", async () => {
+    pending = () => rawUsersPage([invitationOf(GUEST)], 11);
+    open(`${PENDING_TAB}&pending-page=2`);
+    expect(await screen.findByText(GUEST)).toBeVisible();
+    const pagesRead = (search: string) =>
+      rpc.mock.calls
+        .filter(([name, args]) => name === "get_app_invitations" && args.p_search === search)
+        .map(([, args]) => args.p_page);
+    expect(pagesRead("")).toContain(2);
+    fireEvent.change(screen.getByRole("textbox", { name: "Search invitations" }), {
+      target: { value: "guest" },
+    });
+    await waitFor(() => expect(pagesRead("guest")).toEqual([1]));
   });
 
   it("says when they cannot be read, and tries again", async () => {
