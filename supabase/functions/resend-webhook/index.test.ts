@@ -165,7 +165,7 @@ Deno.test("a repeated event answers 200 and says it was not recorded again", asy
   assertEquals(json.data, { recorded: false });
 });
 
-for (const type of ["bounced", "complained"]) {
+for (const type of ["bounced", "complained", "failed", "suppressed"]) {
   const failed = { ...opened, type: `email.${type}`, data: { email_id: "e1", to: ["p@x.test"] } };
 
   Deno.test(`an email ${type} alerts once, without the address`, async () => {

@@ -60,7 +60,7 @@ CREATE TABLE public.email_events (
   svix_id     text        NOT NULL UNIQUE,
   email_id    text        NOT NULL,
   event_type  text        NOT NULL
-                          CHECK (event_type IN ('sent', 'delivered', 'delivery_delayed', 'opened', 'clicked', 'bounced', 'complained')),
+                          CHECK (event_type IN ('sent', 'delivered', 'delivery_delayed', 'opened', 'clicked', 'bounced', 'complained', 'failed', 'suppressed')),
   occurred_at timestamptz NOT NULL,
   created_at  timestamptz NOT NULL DEFAULT now()
 );

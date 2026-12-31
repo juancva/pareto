@@ -18,9 +18,11 @@ const EVENT_TYPE_MAP: Record<string, string> = {
   "email.clicked": "clicked",
   "email.bounced": "bounced",
   "email.complained": "complained",
+  "email.failed": "failed",
+  "email.suppressed": "suppressed",
 };
 
-const NEEDS_ATTENTION = new Set(["bounced", "complained"]);
+const NEEDS_ATTENTION = new Set(["bounced", "complained", "failed", "suppressed"]);
 
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
