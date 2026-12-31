@@ -51,6 +51,20 @@ Deno.test("alerts to check the Vault when it refuses a secret key", async () => 
   assertStringIncludes(String(logs[0]?.p_message), "check secret_key in the Vault");
 });
 
+Deno.test("answers 500 and leaves one record when the list of leftovers fails", async () => {
+  using _twoMinutesLater = new FakeTime(Date.now() + 122_000);
+  const { response, logs } = await answerWithStubbedLogs(
+    handler,
+    new Request(FUNCTION_URL, { method: "POST", headers: { apikey: "test-secret-key" } }),
+    { [LEFTOVERS]: () => Response.json({ message: "down", code: "XX000" }, { status: 500 }) },
+  );
+  assertEquals(response.status, 500);
+  assertEquals(
+    logs.map(({ p_source, p_message }) => [p_source, p_message]),
+    [["storage-remove-leftovers", "get_leftover_uploads RPC failed"]],
+  );
+});
+
 Deno.test("accepts any secret key of the project, so one can be rotated", async () => {
   await withStubbedFetch({ [LEFTOVERS]: () => Response.json([]) }, async () => {
     assertEquals((await call("test-second-key")).status, 200);
