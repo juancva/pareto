@@ -118,6 +118,7 @@ export async function readDocumentCookie(opts?: RunOptions): Promise<string> {
 }
 
 export async function fill(selector: string, text: string, opts?: RunOptions): Promise<void> {
+  await waitForHydration(selector);
   await run(["fill", selector, text], opts);
 }
 
