@@ -272,6 +272,21 @@ describe("next.config dev toolbar", () => {
     });
   });
 
+  it("is on in a preview that turned it on, with no address of a local tool", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("TEST_USER_SIGN_IN", "true");
+    const { default: config } = await build("preview", "https://testref.supabase.co", LOCAL_TOOLS);
+    expect(config.env?.DEV_TOOLBAR_PLACE).toBe("preview");
+    expect(config.env).not.toHaveProperty("DEV_TOOLBAR_EMAILS_URL");
+    expect(config.env).not.toHaveProperty("DEV_TOOLBAR_DATABASE_URL");
+  });
+
+  it("is off in a preview that did not", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const { default: config } = await build("preview", "https://testref.supabase.co", LOCAL_TOOLS);
+    expect(config.env?.DEV_TOOLBAR_PLACE).toBe("");
+  });
+
   it("is off in a production build, and a variable of the shell does not turn it on", async () => {
     const { default: config } = await load({ NODE_ENV: "production", DEV_TOOLBAR_PLACE: "local" });
     expect(config.env?.DEV_TOOLBAR_PLACE).toBe("");
@@ -284,12 +299,6 @@ describe("next.config dev toolbar", () => {
     vi.stubEnv("NODE_ENV", node);
     vi.stubEnv("TEST_USER_SIGN_IN", "false");
     await expect(build(vercel, "https://prodref.supabase.co")).rejects.toThrow("TEST_USER_SIGN_IN");
-  });
-
-  it("lets a preview build with that variable", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("TEST_USER_SIGN_IN", "true");
-    await expect(build("preview", "https://testref.supabase.co")).resolves.toBeDefined();
   });
 });
 

@@ -1,7 +1,11 @@
 // @vitest-environment node
 
 import { expect, it } from "vitest";
-import { PENDING_INVITATION_CODE, TEST_USERS } from "@/lib/dev-toolbar/test-users";
+import {
+  PENDING_INVITATION_CODE,
+  TEST_ORGANIZATIONS,
+  TEST_USERS,
+} from "@/lib/dev-toolbar/test-users";
 import { readCheckout } from "../../utils/checkout-addresses";
 
 const seed = readCheckout("supabase/seed.sql");
@@ -25,6 +29,48 @@ it.each(TEST_USERS)(
     );
   },
 );
+
+const idOf = (rows: string, text: string) =>
+  new RegExp(`'([0-9a-f-]{36})',\\s*'${text}'`).exec(rows)?.[1] ?? `no id for ${text}`;
+const seededOrganizations = valuesOf("organizations");
+const organizationId = (name: keyof typeof TEST_ORGANIZATIONS) =>
+  idOf(seededOrganizations, TEST_ORGANIZATIONS[name].publicId);
+
+it.each(Object.values(TEST_ORGANIZATIONS))(
+  "$name is an organization of the seed",
+  (organization) => {
+    expect(seededOrganizations).toContain(`'${organization.publicId}', '${organization.name}'`);
+  },
+);
+
+it.each(TEST_USERS)("$email has the case that the seed gives it", (user) => {
+  const id = idOf(profiles, user.email);
+  const memberships = [
+    ...valuesOf("organization_members").matchAll(/\('([^']+)', '([^']+)', '([^']+)'\)/g),
+  ].filter(([, , person]) => person === id);
+  expect(memberships.map(([, organization, , orgRole]) => [organization, orgRole])).toEqual(
+    user.memberships.map(({ organization, orgRole }) => [organizationId(organization), orgRole]),
+  );
+
+  const [, appRole, state] =
+    new RegExp(`'${user.email}', '[^']+', '[^']+', '(\\w+)'(,\\s*false, now\\(\\))?`).exec(
+      profiles,
+    ) ?? [];
+  expect(appRole).toBe(user.role === "Admin" ? "admin" : "standard");
+  expect(state !== undefined).toBe(user.isDeactivated ?? false);
+});
+
+it("invites a test user to the organization and role of the seed", () => {
+  const invited = TEST_USERS.flatMap(({ email, invitation }) =>
+    invitation ? [{ email, ...invitation }] : [],
+  );
+  expect(invited).toHaveLength(1);
+  for (const { email, organization, orgRole } of invited) {
+    expect(valuesOf("organization_invitations")).toMatch(
+      new RegExp(`'${organizationId(organization)}',\\s*'${email}', '${orgRole}'`),
+    );
+  }
+});
 
 it("opens the invitation that the seed sends", () => {
   expect(valuesOf("organization_invitations")).toMatch(

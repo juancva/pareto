@@ -22,7 +22,7 @@ const ACCESS: Record<string, Access> = {
   },
   "POST /api/test-user-sign-in": {
     publicBecause:
-      "it opens the session of a test user, and answers 404 outside a local copy (sign-in-route.test.ts)",
+      "it opens the session of a test user, and answers 404 outside a local copy and a preview that turned it on (sign-in-route.test.ts)",
   },
   "GET /api/internal/[[...path]]": DECOY,
   "POST /api/internal/[[...path]]": DECOY,

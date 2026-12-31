@@ -6,6 +6,7 @@ const LOCAL_TOOLS = [
 ];
 
 export function ToolbarFooter() {
+  if (process.env.DEV_TOOLBAR_PLACE !== "local") return null;
   return (
     <div className="flex items-center justify-end gap-1 border-t px-4 py-2">
       {LOCAL_TOOLS.map(({ label, href }) => (

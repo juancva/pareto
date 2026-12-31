@@ -44,11 +44,11 @@ The time in which a Login refuses every password, the right one too, after too m
 _Avoid_: Lockout, blocked user, ban, Deactivated User
 
 **Test User**:
-An invented person of the seed, for one case, whose session the Dev Toolbar opens without a password. The list is fixed in code.
+An invented person, for one case, whose session the Dev Toolbar opens without a password. The list is fixed in code.
 _Avoid_: Seed user, demo account, fake user
 
 **Dev Toolbar**:
-The button and panel that change the Test User on a local copy. It is not part of a production build.
+The button and panel that change the Test User on a local copy, and on a Preview that turned it on. It is not part of a production build.
 _Avoid_: Debug bar, admin toolbar
 
 ## Organizations

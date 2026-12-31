@@ -17,12 +17,24 @@ import * as route from "@/app/api/test-user-sign-in/route";
 const LOCAL_COPY = {
   NODE_ENV: "development",
   VERCEL_ENV: undefined,
+  TEST_USER_SIGN_IN: undefined,
   NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+};
+
+const PREVIEW = {
+  NODE_ENV: "production",
+  VERCEL_ENV: "preview",
+  NEXT_PUBLIC_SUPABASE_URL: "https://testref.supabase.co",
+  TEST_USER_SIGN_IN: "true",
 };
 
 interface Attempt {
   body?: string;
   origin?: string | null;
+}
+
+function useSettings(settings: Record<string, string | undefined>) {
+  for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
 }
 
 function signIn({ body = '{"id":"owner"}', origin = SITE }: Attempt = {}): Promise<Response> {
@@ -34,7 +46,7 @@ function signIn({ body = '{"id":"owner"}', origin = SITE }: Attempt = {}): Promi
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const [name, value] of Object.entries(LOCAL_COPY)) vi.stubEnv(name, value);
+  useSettings(LOCAL_COPY);
   generateLink.mockResolvedValue({
     data: { properties: { hashed_token: "one-time" }, user: {} },
     error: null,
@@ -53,6 +65,24 @@ it.each(["http://127.0.0.1:54321", "http://localhost:54321", "http://[::1]:54321
   },
 );
 
+it("gives a one-time token on a preview that turned it on", async () => {
+  useSettings(PREVIEW);
+  expect((await signIn()).status).toBe(200);
+});
+
+it.each([undefined, "", "false", "TRUE", "1", " true"])(
+  "answers 404 on a preview with TEST_USER_SIGN_IN as %j",
+  async (flag) => {
+    useSettings({ ...PREVIEW, TEST_USER_SIGN_IN: flag });
+    await expectRefused(signIn());
+  },
+);
+
+it("answers 404 on a preview to another origin", async () => {
+  useSettings(PREVIEW);
+  await expectRefused(signIn({ origin: "https://example.com" }));
+});
+
 it("asks for a link that Supabase refuses to an unknown address, or it would create an account", async () => {
   await signIn();
   expect(generateLink).toHaveBeenCalledExactlyOnceWith({
@@ -69,10 +99,8 @@ it.each<[string, Record<string, string>]>([
   ["with production settings", { NODE_ENV: "production", VERCEL_ENV: "production" }],
   ["in a production build on this machine", { NODE_ENV: "production" }],
   ["when Vercel says production", { VERCEL_ENV: "production" }],
-  [
-    "on a preview, with its flag too",
-    { NODE_ENV: "production", VERCEL_ENV: "preview", TEST_USER_SIGN_IN: "true" },
-  ],
+  ["in production, with the flag of a preview", { ...PREVIEW, VERCEL_ENV: "production" }],
+  ["in a hosted build that Vercel does not name", { ...PREVIEW, VERCEL_ENV: "" }],
   ["with a hosted database", { NEXT_PUBLIC_SUPABASE_URL: "https://ref.supabase.co" }],
   [
     "with a host that only starts as this machine",
@@ -84,7 +112,7 @@ it.each<[string, Record<string, string>]>([
   ],
   ["with no database address", { NEXT_PUBLIC_SUPABASE_URL: "" }],
 ])("answers 404 %s", async (_place, settings) => {
-  for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
+  useSettings(settings);
   await expectRefused(signIn());
 });
 
