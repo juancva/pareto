@@ -52,21 +52,27 @@ Deno.test({
 });
 
 Deno.test({
-  name: "trackError stores no email address, at any depth",
+  name: "trackError stores no email address and no token, at any depth",
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
     await withStubbedFetch(
       { "/rest/v1/rpc/log_event": () => Response.json(null) },
       async (requests, backgroundWork) => {
-        makeTrackError("test", admin)("no mailbox for sarah@example.test", {
-          code: "E1",
-          detail: { to: ["sarah@example.test"] },
-        });
+        makeTrackError("test", admin)(
+          "no mailbox for sarah@example.test at https://app.test/a?signature=abc123",
+          {
+            code: "E1",
+            detail: { to: ["sarah@example.test"], token: "abc123" },
+          },
+        );
         await backgroundWork();
         const { p_message, p_context } = JSON.parse(requests[0]?.body ?? "{}");
-        assertEquals(p_message, "no mailbox for [REDACTED]");
-        assertEquals(p_context, { code: "E1", detail: { to: ["[REDACTED]"] } });
+        assertEquals(p_message, "no mailbox for [REDACTED] at https://app.test/a?[REDACTED]");
+        assertEquals(p_context, {
+          code: "E1",
+          detail: { to: ["[REDACTED]"], token: "[REDACTED]" },
+        });
       },
     );
   },
@@ -106,11 +112,20 @@ Deno.test({
   async fn() {
     Deno.env.set("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
     try {
-      const [alert = "", ...more] = await alertsSentFor(1, "no mailbox for sarah@example.test");
+      const [alert = "", ...more] = await alertsSentFor(
+        1,
+        "no mailbox for sarah@example.test at https://app.test/a?signature=abc123",
+      );
       const { properties } = JSON.parse(alert).batch[0];
       assertEquals(more, []);
-      assertEquals(properties.$exception_list[0].value, "no mailbox for [REDACTED]");
-      assertEquals(properties.$exception_fingerprint, "test: no mailbox for [REDACTED]");
+      assertEquals(
+        properties.$exception_list[0].value,
+        "no mailbox for [REDACTED] at https://app.test/a?[REDACTED]",
+      );
+      assertEquals(
+        properties.$exception_fingerprint,
+        "test: no mailbox for [REDACTED] at https://app.test/a?[REDACTED]",
+      );
       assertEquals([properties.user_id, properties.detail], [undefined, undefined]);
       assertEquals(
         (await alertsSentFor(alertsPerMinute + 1, "it broke again")).length,

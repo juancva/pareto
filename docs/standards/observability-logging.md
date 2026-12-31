@@ -4,7 +4,6 @@
 
 - A browser failure goes only to PostHog. Never grant the log functions to the browser: anyone could flood the tables with a public key.
 - A mutation hook with its own `onError` calls `reportFailure()` there, or nobody hears of the failure.
-- Never import `posthog-js` or `posthog-node` outside `apps/web/lib/observability/`. In an Edge Function, use `trackError`.
 
 ## Logging on the server
 
@@ -17,7 +16,7 @@ Never send PostHog a name or a phone: the cleaning finds emails, not those. Name
 
 - The query of a URL is removed from a message, not from a string in the context: do not put a full URL there.
 - Session replay hides every text and input, but a photo still shows: put `ph-no-capture` on an image that must not.
-- In an Edge Function, `logger` and `trackError` hide only email addresses: never pass them a token or a link.
+- In an Edge Function, `logger` and `trackError` hide emails, tokens and links, not a name or a 6-digit code: never pass them one.
 
 ## Errors: one code, one text
 

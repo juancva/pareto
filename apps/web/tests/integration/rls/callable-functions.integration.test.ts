@@ -167,6 +167,32 @@ const FUNCTIONS: Record<string, Row> = {
   },
 };
 
+interface ForeignRecords {
+  ownOrgId: string;
+  invitationId: string;
+  memberId: string;
+  fileId: string;
+}
+
+const RECORD_OF_ANOTHER: Record<string, (records: ForeignRecords) => Record<string, unknown>> = {
+  confirm_user_file: ({ fileId }) => ({ p_file_id: fileId }),
+  remove_organization_member: ({ ownOrgId, memberId }) => ({
+    p_org_id: ownOrgId,
+    p_user_id: memberId,
+  }),
+  revoke_organization_invitation: ({ ownOrgId, invitationId }) => ({
+    p_org_id: ownOrgId,
+    p_invitation_id: invitationId,
+  }),
+  soft_delete_user_file: ({ fileId }) => ({ p_file_id: fileId }),
+  update_member_role: ({ ownOrgId, memberId }) => ({
+    p_org_id: ownOrgId,
+    p_user_id: memberId,
+    p_new_role: "admin",
+    p_expected_role: "member",
+  }),
+};
+
 describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)", () => {
   const service = serviceClient();
   const clients = {} as Record<Persona, SupabaseClient>;
@@ -283,4 +309,68 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
       expect(asked.data).toBe(false);
     },
   );
+
+  describe("a record of another organization or person", () => {
+    const records = {} as ForeignRecords;
+
+    const storedRecords = () =>
+      runSqlLocally(`
+        select to_jsonb(i) from public.organization_invitations i where id = '${records.invitationId}'
+        union all
+        select to_jsonb(m) from public.organization_members m
+        where organization_id = '${fixture.orgId}' and user_id = '${records.memberId}'
+        union all
+        select to_jsonb(f) from public.user_files f where id = '${records.fileId}'
+      `).split("\n");
+
+    beforeAll(async () => {
+      records.ownOrgId = await ownOrganizationId(clients.otherOrgOwner);
+      records.memberId = fixture.ids.member;
+      const invited = await clients.orgOwner.rpc("invite_to_organization", {
+        p_org_id: fixture.orgId,
+        p_email: `foreign_${randomUUID()}@example.test`,
+        p_org_role: "member",
+      });
+      if (invited.error) throw new Error(`invitation setup failed: ${invited.error.message}`);
+      records.invitationId = invited.data.id;
+      const file = await service.rpc("create_user_file", {
+        p_user_id: records.memberId,
+        p_storage_path: `${records.memberId}/${randomUUID()}.pdf`,
+        p_file_name: "report.pdf",
+        p_file_size: 10,
+        p_mime_type: "application/pdf",
+      });
+      if (file.error) throw new Error(`file setup failed: ${file.error.message}`);
+      records.fileId = file.data.file_id;
+      expect(storedRecords()).toHaveLength(3);
+    });
+
+    it("has a case for every function that takes its id and is not only for an App Admin", () => {
+      const takeAnId = runSqlLocally(`
+        select distinct p.proname
+        from pg_proc p
+        cross join lateral unnest(p.proargtypes::oid[], p.proargnames[1:p.pronargs]) arg(type, name)
+        where p.pronamespace = 'public'::regnamespace
+          and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+          and arg.type in ('uuid'::regtype, 'uuid[]'::regtype)
+          and arg.name <> 'p_org_id'
+        order by 1
+      `).split("\n");
+      expect(
+        takeAnId.filter((name) => FUNCTIONS[name]?.allowed !== ADMIN),
+        "Add the function to RECORD_OF_ANOTHER, with a real record that the caller does not own",
+      ).toEqual(Object.keys(RECORD_OF_ANOTHER).sort());
+    });
+
+    it.each(Object.entries(RECORD_OF_ANOTHER))(
+      "%s answers as if it did not exist, and changes nothing",
+      async (name, argsFor) => {
+        const before = storedRecords();
+        const { data, error } = await clients.otherOrgOwner.rpc(name, argsFor(records));
+        expect(data).toBeNull();
+        expect(error?.code).toBe("P0002");
+        expect(storedRecords()).toEqual(before);
+      },
+    );
+  });
 });

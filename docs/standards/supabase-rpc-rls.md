@@ -52,7 +52,7 @@ Offset pages: count the matching rows first and pass the count to `public.offset
 
 `getClaims()` trusts the token, so for up to an hour it misses a ban, a deactivation or a logout. Use it only in `proxy.ts` and to choose what to show, never to grant access.
 
-A protected page calls `requireActiveUser()` or `requireRole()`, which read the profile from the database: no test finds a page outside `/admin` without a guard.
+A protected page calls `requireActiveUser()` or `requireRole()`, which read the profile from the database. The scan of pages covers only the folder `(app)`: no test finds a protected page outside it.
 
 The service role skips row security and has no signed-in user: check the person before the call, and pass their id to a function that asks for the actor.
 

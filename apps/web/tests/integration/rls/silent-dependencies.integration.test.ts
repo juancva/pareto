@@ -46,12 +46,17 @@ describe.skipIf(!RUN)("what fails in silence when it is missing (integration)", 
     expect(runSqlLocally(present).split("\n")).toEqual(expect.arrayContaining(names));
   });
 
-  it("every function in public has an empty search_path", () => {
+  it("every function in a schema of ours has an empty search_path", () => {
     const withoutOne = runSqlLocally(`
-      select oid::regprocedure from pg_proc
-      where pronamespace = 'public'::regnamespace
+      select pg_proc.oid::regprocedure from pg_proc
+      join pg_namespace on pg_namespace.oid = pronamespace
+      where nspowner in ('postgres'::regrole, 'pg_database_owner'::regrole)
+        and nspname <> 'extensions'
         and not coalesce(proconfig, '{}') @> array['search_path=""']
     `);
-    expect(withoutOne).toBe("");
+    expect(
+      withoutOne,
+      "Add set search_path = '' and name the schema of everything: without it, a temporary object with the expected name runs in place of ours.",
+    ).toBe("");
   });
 });

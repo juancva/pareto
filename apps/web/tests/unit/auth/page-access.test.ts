@@ -6,12 +6,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import "../../utils/request-without-session";
 import { RAW_PROFILE } from "../../utils/raw-profile";
 
-const ADMIN = join(__dirname, "../../../app/(app)/admin");
+const APP = join(__dirname, "../../../app/(app)");
+const ADMIN = "admin/";
 const PROFILE_READ = "/rest/v1/rpc/get_my_profile";
 
 const LOADS_NO_ADMIN_DATA: Record<string, string> = {
-  "page.tsx": "it only redirects to the dashboard",
-  "account/[[...tab]]/page.tsx": "it shows the caller's own account, as /portal/account does",
+  "admin/page.tsx": "it only redirects to the dashboard",
+  "admin/account/[[...tab]]/page.tsx": "it shows the caller's own account, as /portal/account does",
+};
+const LOADS_NOTHING: Record<string, string> = {
+  "[...not-found]/page.tsx": "it only answers 404",
+  "admin/page.tsx": "it only redirects to the dashboard",
 };
 
 vi.mock("next/navigation", () => ({
@@ -33,28 +38,34 @@ type PageModule = { default: Page; generateMetadata?: Page };
 
 const pages = new Map<string, Page>();
 const metadata = new Map<string, Page>();
-for (const file of readdirSync(ADMIN, { recursive: true, encoding: "utf8" })) {
+for (const file of readdirSync(APP, { recursive: true, encoding: "utf8" })) {
   if (!/(^|\/)page\.[jt]sx?$/.test(file)) continue;
-  const { default: page, generateMetadata }: PageModule = await import(join(ADMIN, file));
+  const { default: page, generateMetadata }: PageModule = await import(join(APP, file));
   pages.set(file, page);
   if (generateMetadata) metadata.set(file, generateMetadata);
 }
 
+const adminPages = [...pages].filter(([file]) => file.startsWith(ADMIN));
+
 let requests: string[];
 
-function signInAs(app_role: "standard" | "admin") {
+function signInAs(app_role: "standard" | "admin", is_active = true) {
   requests = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const { pathname } = new URL(input instanceof Request ? input.url : input);
     requests.push(pathname);
-    return Response.json(pathname === PROFILE_READ ? { ...RAW_PROFILE, app_role } : []);
+    return Response.json(pathname === PROFILE_READ ? { ...RAW_PROFILE, app_role, is_active } : []);
   });
 }
 
 async function open(page: Page): Promise<string> {
   try {
     await page({
-      params: Promise.resolve({ key: "reset_password" }),
+      params: Promise.resolve({
+        key: "reset_password",
+        tab: ["profile"],
+        organizationId: "missing",
+      }),
       searchParams: Promise.resolve({}),
     });
     return "rendered";
@@ -67,14 +78,14 @@ describe("access to admin pages", () => {
   beforeEach(() => signInAs("standard"));
 
   it("finds the admin pages", () => {
-    expect([...pages.keys()]).toContain("users/page.tsx");
+    expect([...pages.keys()]).toContain("admin/users/page.tsx");
   });
 
   it("keeps no exception for a page that is gone", () => {
     expect(Object.keys(LOADS_NO_ADMIN_DATA).filter((file) => !pages.has(file))).toEqual([]);
   });
 
-  it.each([...pages].filter(([file]) => !(file in LOADS_NO_ADMIN_DATA)))(
+  it.each(adminPages.filter(([file]) => !(file in LOADS_NO_ADMIN_DATA)))(
     "%s sends a member away before any query, because the layout does not stop the page",
     async (file, page) => {
       const outcome = await open(page);
@@ -86,7 +97,7 @@ describe("access to admin pages", () => {
   );
 
   it("sends the admin root to the dashboard without any request", async () => {
-    const outcome = await open(pages.get("page.tsx")!);
+    const outcome = await open(pages.get("admin/page.tsx")!);
     expect({ outcome, requests }).toEqual({
       outcome: "redirect to /admin/dashboard",
       requests: [],
@@ -94,10 +105,10 @@ describe("access to admin pages", () => {
   });
 
   it("finds the pages that build their metadata", () => {
-    expect([...metadata.keys()]).toContain("emails/[key]/page.tsx");
+    expect([...metadata.keys()]).toContain("admin/emails/[key]/page.tsx");
   });
 
-  it.each([...metadata])(
+  it.each([...metadata].filter(([file]) => file.startsWith(ADMIN)))(
     "the metadata of %s asks for nothing but the profile when a member opens it",
     async (file, generateMetadata) => {
       await open(generateMetadata);
@@ -110,7 +121,44 @@ describe("access to admin pages", () => {
 
   it("sees the queries of a page that an admin opens", async () => {
     signInAs("admin");
-    await open(pages.get("users/page.tsx")!);
+    await open(pages.get("admin/users/page.tsx")!);
     expect(requests).toContain("/rest/v1/rpc/get_admin_users");
   });
+});
+
+describe("access to every page behind the login", () => {
+  beforeEach(() => signInAs("standard", false));
+
+  it("finds the pages of the portal", () => {
+    expect([...pages.keys()]).toContain("portal/o/[organizationId]/organization/page.tsx");
+  });
+
+  it("keeps no exception for a page that is gone", () => {
+    expect(Object.keys(LOADS_NOTHING).filter((file) => !pages.has(file))).toEqual([]);
+  });
+
+  it.each([...pages].filter(([file]) => !(file in LOADS_NOTHING)))(
+    "%s sends a deactivated person away before any query",
+    async (file, page) => {
+      const outcome = await open(page);
+      expect(
+        { outcome, requests },
+        `Start ${file} with: await requireActiveUser(). A layout or proxy.ts does not stop the page. If it loads nothing, add it to LOADS_NOTHING with the reason.`,
+      ).toEqual({
+        outcome: expect.stringMatching(/^redirect to \/login\?.*deactivated/),
+        requests: [PROFILE_READ],
+      });
+    },
+  );
+
+  it.each([...metadata])(
+    "the metadata of %s asks for nothing but the profile when a deactivated person opens it",
+    async (file, generateMetadata) => {
+      await open(generateMetadata);
+      expect(
+        requests.filter((path) => path !== PROFILE_READ),
+        `Next.js runs generateMetadata of ${file} even when the page refuses. Start it with: await requireActiveUser().`,
+      ).toEqual([]);
+    },
+  );
 });

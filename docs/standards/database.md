@@ -6,8 +6,6 @@ Tables are plural `snake_case`. Columns are `snake_case`. Booleans start with `i
 
 A URL, a reply or an export shows the `public_id` of a User or an Organization, never the UUID. Resolve it at the boundary with the permissions of the caller: the id grants nothing.
 
-Reference `profiles.id`, never `auth.users`: a login can be replaced. The exception is what must leave with one login, such as `password_tries`.
-
 ## Columns
 
 A table whose rows people edit gets the six audit columns of `user_files`. Ask before you leave one out.
@@ -36,22 +34,17 @@ A payment, an order or any critical creation needs an idempotency key with a uni
 
 ## Function security
 
-Every function sets `search_path = ''`, also in `identity_private`, which no test checks.
-
 Internal functions check the caller with `assert_internal_role()`, never by hand. Pass `p_allow_direct => true` only for functions that seeds, migrations or scheduled jobs call.
 
 Return `TABLE(...)` and not `SETOF`, so a new column does not leak.
 
 ## Migrations
 
-- Never edit, join or delete a migration that already ran in a hosted project: a schema dump loses function revokes, policies outside `public`, cron jobs and the rows of `app_settings`.
-- Test a migration that rewrites rows on rows in the old shape, inserted before it runs. CI migrates before it seeds, so a wrong rewrite can still pass there.
+Test a migration that rewrites rows on rows in the old shape, inserted before it runs. CI migrates before it seeds, so a wrong rewrite can still pass there.
 
 ### New object grants
 
 Add `FORCE ROW LEVEL SECURITY` to a new table. A test asks for it only when the table has an `organization_id`.
-
-When a client must read a table, grant `SELECT` by column, so that a column added later stays private.
 
 ## Indexes
 
