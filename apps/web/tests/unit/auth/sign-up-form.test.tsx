@@ -74,15 +74,6 @@ function fillAccount() {
   });
 }
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
-
 describe("SignUpForm", () => {
   beforeEach(() => {
     vi.clearAllMocks();

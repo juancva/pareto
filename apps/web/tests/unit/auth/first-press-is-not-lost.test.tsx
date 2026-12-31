@@ -76,14 +76,6 @@ describe("the first press on what is under an untouched form", () => {
   });
 
   it("lets the terms checkbox take the focus, so the keyboard works on it next", () => {
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
     render(<SignUpForm shownVersions="terms:1" />);
     expect(fireEvent.mouseDown(screen.getByRole("checkbox"))).toBe(true);
   });

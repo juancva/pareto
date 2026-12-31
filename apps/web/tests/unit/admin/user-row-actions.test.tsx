@@ -4,15 +4,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { UserRowActions } from "@/components/admin/user-row-actions";
 import type { AdminUser } from "@repo/hooks";
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
-
 const user = (fields: Partial<AdminUser>) =>
   ({
     id: "maria",

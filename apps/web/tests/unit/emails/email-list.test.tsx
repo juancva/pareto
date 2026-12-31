@@ -47,14 +47,6 @@ let emails: { data: unknown; error: unknown };
 let settings: { data: unknown; error: unknown };
 let queryClient: QueryClient;
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
 Element.prototype.scrollIntoView = vi.fn();
 Element.prototype.hasPointerCapture = () => false;
 

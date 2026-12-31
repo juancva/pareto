@@ -6,15 +6,6 @@ import { DataTable } from "@/components/data-table/data-table";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AdminUser } from "@repo/hooks";
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
-
 const MINUTE = 60_000;
 const before = (ms: number) => new Date(Date.now() - ms).toISOString();
 const ignore = () => undefined;

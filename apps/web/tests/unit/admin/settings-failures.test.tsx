@@ -48,15 +48,6 @@ const expectToastWith = (reason: string) =>
     ),
   );
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
-
 beforeEach(() => vi.clearAllMocks());
 
 describe("a settings screen that fails says why", () => {

@@ -24,14 +24,6 @@ vi.mock("@repo/db", () => ({
 
 import { AdminAuditLogTable } from "@/components/admin/admin-audit-log-table";
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
 Element.prototype.scrollTo = vi.fn();
 window.scrollTo = vi.fn();
 Element.prototype.scrollIntoView = vi.fn();

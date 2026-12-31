@@ -104,15 +104,6 @@ import SignUpPage from "@/app/(auth)/sign-up/page";
 import UpdatePasswordPage from "@/app/(auth)/update-password/page";
 import { QueryProvider } from "@/components/providers/query-provider";
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
-
 const pagesWithTerms: Record<string, () => ReactNode | Promise<ReactNode>> = {
   "/sign-up": SignUpPage,
   "/login": LoginPage,
