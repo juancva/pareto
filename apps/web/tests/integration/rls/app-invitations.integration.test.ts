@@ -41,6 +41,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
 
   const newAddress = (label = "guest") => `${label}-${randomUUID()}@example.test`;
 
+  const allRows = async () => (await service.from("app_invitations").select("*")).data;
   const forgetSends = () => runSqlLocally("delete from public.app_invitations");
 
   beforeAll(async () => {
@@ -165,10 +166,24 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
 
     it("gives the browser no way to the table, not even to an App Admin", async () => {
       const { id } = await invited(newAddress());
+      const before = await allRows();
+      expect(before).toMatchObject([{ id, app_role: "standard" }]);
       const table = admin.client.from("app_invitations");
       expect((await table.select("id")).error?.code).toBe(DENIED);
+
+      const forged = {
+        email: newAddress(),
+        app_role: "admin",
+        invited_by: admin.id,
+        code_hash: `\\x${createHash("sha256").update("chosen by the browser").digest("hex")}`,
+        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      };
+      expect((await table.insert(forged)).error?.code).toBe(DENIED);
+      expect(await allRows()).toEqual(before);
       expect((await table.update({ app_role: "admin" }).eq("id", id)).error?.code).toBe(DENIED);
+      expect(await allRows()).toEqual(before);
       expect((await table.delete().eq("id", id)).error?.code).toBe(DENIED);
+      expect(await allRows()).toEqual(before);
     });
 
     it("is refused to an App Admin without a confirmed address", async () => {
@@ -612,8 +627,15 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       forgetTheMinute();
       pretendSent(strangers(499), "1 hour");
       expect((await sendAgain(admin, email)).error?.code).toBe(APP_LIMIT);
-      expect((await sendAgain(admin, email, "owner")).error).not.toBeNull();
       expect(await pendingOf(email)).toMatchObject([{ id }]);
+    });
+
+    it("refuses a role that does not exist, and the earlier link keeps working", async () => {
+      const email = newAddress();
+      const { id } = await invited(email);
+      forgetTheMinute();
+      expect((await sendAgain(admin, email, "owner")).error?.code).toBe("22023");
+      expect(await pendingOf(email)).toMatchObject([{ id, app_role: "standard", is_usable: true }]);
     });
 
     it("is refused for an address that got an account, and for one with nothing pending", async () => {
@@ -787,6 +809,30 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       expect(refused.error?.code).toBe(NOT_PENDING);
       expect(await pendingOf(email)).toEqual([]);
     });
+
+    it.each([
+      ["send", (caller: TestPerson) => invite(caller, newAddress())],
+      ["send again", (caller: TestPerson, pending: string) => sendAgain(caller, pending)],
+    ])(
+      "does not %s for an App Admin who was demoted while they waited their turn",
+      async (_what, act) => {
+        const demoted = await createAdmin("demoted-admin");
+        const pending = newAddress();
+        await invited(pending);
+        forgetTheMinute();
+        const before = await allRows();
+        const [refused] = await Promise.all([
+          afterItsLocks(() => act(demoted, pending)),
+          commitOnceSomeoneWaits(
+            `select pg_advisory_xact_lock(hashtextextended('app_invitations', 0));
+             set local app.bypass_columns = 'app_role';
+             update public.profiles set app_role = 'standard' where id = '${demoted.id}'`,
+          ),
+        ]);
+        expect(refused.error?.code).toBe(DENIED);
+        expect(await allRows()).toEqual(before);
+      },
+    );
 
     it("does not withdraw for an App Admin who was demoted during the wait", async () => {
       const demoted = await createAdmin("demoted-admin");

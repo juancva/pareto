@@ -273,6 +273,15 @@ describe("Invite a user who already has a pending invitation", () => {
     send();
     await waitFor(() => expect(callFunction).toHaveBeenCalledTimes(2));
     expect(callFunction.mock.lastCall?.[1]).toEqual({ email: GUEST, app_role: "admin" });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send again" })).toBeEnabled());
+    callFunction.mockResolvedValue({ data: { id: "new" }, error: null });
+    sendAgain();
+    await waitFor(() => expect(success).toHaveBeenCalledWith(`Invitation sent to ${GUEST}`));
+    expect(callFunction).toHaveBeenLastCalledWith("send-app-invitation", {
+      ...SENT_AGAIN,
+      app_role: "admin",
+    });
   });
 
   it("lets the person send again after a failed email, and after the minute", async () => {
@@ -390,9 +399,12 @@ describe("Pending invitations", () => {
     );
   });
 
-  it("says when the email did not go out again, and keeps the invitation in the list", async () => {
-    arePending(invitationOf(GUEST));
-    refusedWith("app_invitation_not_sent");
+  it("says when the email did not go out again, and lists the invitation that was saved", async () => {
+    arePending(invitationOf(GUEST, { is_usable: false }));
+    callFunction.mockImplementation(async () => {
+      arePending(invitationOf(GUEST, { id: "new", expires_at: "2099-03-04T12:00:00Z" }));
+      throw toAppError({ code: "app_invitation_not_sent", message: "x" });
+    });
     open(PENDING_TAB);
     await choose(GUEST, "Send again");
     fireEvent.click(await screen.findByRole("button", { name: "Send again" }));
@@ -400,7 +412,9 @@ describe("Pending invitations", () => {
       "any earlier link stopped working. Send it again in a minute.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(await screen.findByRole("cell", { name: new RegExp(GUEST) })).toBeVisible();
+    expect(await screen.findByRole("cell", { name: /Expires Mar 4, 2099/ })).toHaveTextContent(
+      GUEST,
+    );
   });
 
   it("offers to edit a person who got an account meanwhile", async () => {
@@ -423,7 +437,7 @@ describe("Pending invitations", () => {
     expect(await screen.findByRole("textbox", { name: "Search users" })).toHaveValue(GUEST);
   });
 
-  it("withdraws only after asking, and the invitation that the address has now", async () => {
+  it("withdraws only after asking", async () => {
     arePending(invitationOf(GUEST));
     open(PENDING_TAB);
     await choose(GUEST, "Withdraw invitation");
