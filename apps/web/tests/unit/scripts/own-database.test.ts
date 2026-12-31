@@ -240,7 +240,7 @@ describe("a hosted deploy of migrations", () => {
     deploy = "true",
     listStatusAfter = 0,
   }: {
-    before?: Record<string, string>;
+    before?: Record<string, string | string[]>;
     after?: string[];
     deploy?: string;
     listStatusAfter?: number;
@@ -249,7 +249,7 @@ describe("a hosted deploy of migrations", () => {
     rmSync(deployed, { force: true });
     const rows = Object.entries(before).map(([version, sql]) => ({
       version,
-      statements: [sql],
+      statements: [sql].flat(),
     }));
     fakeCommand(
       bin,
@@ -358,6 +358,18 @@ esac`,
     expect(() => supabase(`db push ${REMOTE}`)).toThrow(message);
     expect(deployCalls()).toBeNull();
     expect(recorded()).toEqual([]);
+  });
+
+  it("reads a file of several statements, and sees a change inside a string", () => {
+    writeFile(join(migrations(), FIRST), "select $$a; b$$;\n\nselect 2;\n");
+    hostedProject({ before: { "20260101000000": ["select $$a;b$$", "select 2"] } });
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(/_first.sql: the project ran/);
+    hostedProject({
+      before: { "20260101000000": ["select $$a; b$$", "select 2"] },
+      after: ["20260101000000"],
+    });
+    supabase(`db push ${REMOTE}`);
+    expect(recorded()).toEqual([FIRST]);
   });
 
   it("deploys nothing when the history of the project cannot be read", () => {
