@@ -34,13 +34,18 @@ function secondsToWaitIn(answer: Answer): number {
 describe.skipIf(!RUN)("the limits of each person on the Data API (integration)", () => {
   const service = serviceClient();
   const userIds: string[] = [];
+  const organizationIds: string[] = [];
 
-  afterAll(() => deleteTestColleagues(service, userIds));
+  afterAll(async () => {
+    await deleteTestColleagues(service, userIds);
+    await service.from("organizations").delete().in("id", organizationIds).throwOnError();
+  });
 
   async function createOwner(label: string) {
     const person = await createSignedInPerson(service, `limits-${label}`);
     userIds.push(person.id);
     const organizationId = await createOrganization(service, `Harbor ${randomUUID()}`);
+    organizationIds.push(organizationId);
     await setMembership(service, organizationId, person.id, "owner");
     const { data: created } = await service
       .from("organizations")
@@ -114,6 +119,13 @@ describe.skipIf(!RUN)("the limits of each person on the Data API (integration)",
       where subject = '${subject}'
     `);
 
+  const reachTheLimitOf = ({ subject }: Owner, window: "minute" | "hour") =>
+    runSqlLocally(`
+      update api_gate.write_counts
+      set writes_in_${window} = ${window === "minute" ? WRITES_PER_MINUTE : WRITES_PER_HOUR}
+      where subject = '${subject}'
+    `);
+
   const takeSlots = ({ subject }: Owner, slots: number) =>
     holdInTransaction(`
       select pg_advisory_xact_lock(hashtextextended('api_call:${subject}', slot))
@@ -138,6 +150,9 @@ describe.skipIf(!RUN)("the limits of each person on the Data API (integration)",
     letPass(owner, "minute");
     expect(await owner.write()).toMatchObject(PASSES);
     expect(await owner.savedRows()).toBe(WRITES_PER_MINUTE + 1);
+
+    reachTheLimitOf(owner, "minute");
+    expect(secondsToWaitIn(await owner.write())).toBeGreaterThan(30);
   });
 
   it("saves 1,000 writes in an hour and refuses the next one until the hour is over", async () => {
@@ -156,6 +171,9 @@ describe.skipIf(!RUN)("the limits of each person on the Data API (integration)",
 
     letPass(owner, "hour");
     expect(await owner.write()).toMatchObject(PASSES);
+
+    reachTheLimitOf(owner, "hour");
+    expect(secondsToWaitIn(await owner.write())).toBeGreaterThan(59 * 60);
   });
 
   it("asks to wait for the later of the two limits", async () => {
@@ -165,7 +183,18 @@ describe.skipIf(!RUN)("the limits of each person on the Data API (integration)",
       { writes: WRITES_PER_MINUTE, ago: "0" },
       { writes: WRITES_PER_HOUR, ago: "59 minutes 50 seconds" },
     );
-    expect(secondsToWaitIn(await owner.write())).toBeGreaterThan(30);
+    const seconds = secondsToWaitIn(await owner.write());
+    expect(seconds).toBeGreaterThan(30);
+    expect(seconds).toBeLessThanOrEqual(60);
+  });
+
+  it("gives no role of the API any permission on the counts", () => {
+    const allowed = runSqlLocally(`
+      select rolname from pg_roles
+      where rolname in ('anon', 'authenticated', 'service_role', 'authenticator')
+        and has_table_privilege(oid, 'api_gate.write_counts', 'select, insert, update, delete')
+    `);
+    expect(allowed).toBe("");
   });
 
   it("answers 8 calls of a person at once and refuses the next one, a read too", async () => {
