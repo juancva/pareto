@@ -32,7 +32,7 @@ const PNG = { fileName: "a.png", mimeType: "image/png", fileSize: 10 };
 async function createdRow(upload: Record<string, unknown>) {
   let row: Record<string, unknown> = {};
   let authorization: string | null = null;
-  let mayOverwrite = false;
+  let signedLink = {};
   await withStubbedFetch(
     {
       "/auth/v1/user": signedInUser,
@@ -49,24 +49,35 @@ async function createdRow(upload: Record<string, unknown>) {
       const signed = requests.find(({ path }) =>
         path.startsWith("/storage/v1/object/upload/sign/"),
       );
-      mayOverwrite = signed?.headers.get("x-upsert") === "true";
+      signedLink = {
+        path: signed?.path,
+        replacesAFile: signed?.headers.get("x-upsert") === "true",
+      };
     },
   );
-  return { row, authorization, mayOverwrite };
+  return { row, authorization, signedLink };
 }
 
 Deno.test({
-  name: "only the server creates the row, for the user who asked, with a path that hides the name",
+  name: "only the server creates the row, for the user who asked, and signs a new path that hides the name",
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
     const fileName = "Año nuevo ñandú.png";
-    const { row, authorization } = await createdRow({ ...PNG, fileName, p_user_id: FILE_ID });
+    const { row, authorization, signedLink } = await createdRow({
+      ...PNG,
+      fileName,
+      p_user_id: FILE_ID,
+    });
 
     assertEquals(authorization, "Bearer test-secret-key");
     assertEquals(row.p_user_id, USER_ID);
     assertEquals(row.p_file_name, fileName);
     assertMatch(String(row.p_storage_path), new RegExp(`^${USER_ID}/[0-9a-f-]{36}\\.png$`));
+    assertEquals(signedLink, {
+      path: `/storage/v1/object/upload/sign/files/${row.p_storage_path}`,
+      replacesAFile: false,
+    });
   },
 });
 
@@ -88,16 +99,6 @@ Deno.test({
         }
       },
     );
-  },
-});
-
-Deno.test({
-  name: "the signed link cannot replace a file that is already there",
-  sanitizeOps: false,
-  sanitizeResources: false,
-  async fn() {
-    const { mayOverwrite } = await createdRow(PNG);
-    assertEquals(mayOverwrite, false);
   },
 });
 

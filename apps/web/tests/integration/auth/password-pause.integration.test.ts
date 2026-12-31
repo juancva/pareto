@@ -46,6 +46,18 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     for (let done = 0; done < times; done++) expect(await answerTo(WRONG)).toEqual(REFUSED);
   }
 
+  const countAs = (tries: number) =>
+    runSqlLocally(
+      `insert into identity_private.password_tries (auth_user_id, wrong_tries)
+       values ('${userId}', ${tries})
+       on conflict (auth_user_id) do update set wrong_tries = excluded.wrong_tries`,
+    );
+
+  async function startPause() {
+    countAs(9);
+    await tryWrong(1);
+  }
+
   const countOf = (id = userId) =>
     runSqlLocally(
       `select wrong_tries || ' tries, ' ||
@@ -196,7 +208,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
   });
 
   it("makes one pause of many wrong tries at once", async () => {
-    await tryWrong(8);
+    countAs(8);
     const answers = await Promise.all(Array.from({ length: 20 }, () => answerTo(WRONG)));
     expect(answers).toEqual(answers.map(() => REFUSED));
     expect(countOf()).toBe("10 tries, 15 minutes");
@@ -210,7 +222,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
   });
 
   it("neither extends nor counts with the tries of a pause", async () => {
-    await tryWrong(10);
+    await startPause();
     const end = endOfThePause();
     await tryWrong(3);
     expect(await answerTo(RIGHT)).toEqual(REFUSED);
@@ -228,7 +240,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     };
 
     it("is refused when the other one starts a pause", async () => {
-      await tryWrong(9);
+      countAs(9);
       const answer = await answerAfter(
         `update identity_private.password_tries
          set wrong_tries = 10, pause_ends_at = now() + interval '15 minutes'
@@ -250,7 +262,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
   });
 
   it("pauses for one hour at each further ten", async () => {
-    await tryWrong(10);
+    await startPause();
     endThePause();
     await tryWrong(9);
     expect(countOf()).toBe("19 tries, no pause");
@@ -259,7 +271,8 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     expect(await answerTo(RIGHT)).toEqual(REFUSED);
 
     endThePause();
-    await tryWrong(10);
+    countAs(29);
+    await tryWrong(1);
     expect(countOf()).toBe("30 tries, 60 minutes");
     expect(await pausesInTheAuditLog()).toEqual([pausedFor(15), pausedFor(60), pausedFor(60)]);
     expect(await noticesSent()).toEqual([NOTICE]);
@@ -267,11 +280,11 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
 
   describe("the notice", () => {
     it("is sent again for the first pause of a new count", async () => {
-      await tryWrong(10);
+      await startPause();
       endThePause();
       expect(await answerTo(RIGHT)).toBeNull();
       expect(countOf()).toBe("");
-      await tryWrong(9);
+      countAs(9);
       expect(await noticesSent()).toEqual([NOTICE]);
       await tryWrong(1);
       expect(await noticesSent()).toEqual([NOTICE, NOTICE]);
@@ -283,7 +296,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
       if (error) throw new Error(`unconfirmed fixture failed: ${error.message}`);
       userId = data.user.id;
       expect(await answerTo(RIGHT)).toMatchObject({ code: "email_not_confirmed" });
-      await tryWrong(10);
+      await startPause();
       expect(await answerTo(RIGHT)).toEqual(REFUSED);
       expect(countOf()).toBe("10 tries, 15 minutes");
       expect(await pausesInTheAuditLog()).toEqual([pausedFor(15)]);
@@ -334,7 +347,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
 
     it("leaves the pause in place when it cannot be asked for, and that is recorded", async () => {
       await whileItFails("insert on net.http_request_queue for each row", async () => {
-        await tryWrong(10);
+        await startPause();
         expect(await answerTo(RIGHT)).toEqual(REFUSED);
       });
       expect(await pausesInTheAuditLog()).toEqual([pausedFor(15)]);
@@ -346,7 +359,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     it("alerts when only the notice cannot be asked for", async () => {
       const theNotice = `insert on net.http_request_queue for each row
         when (convert_from(new.body, 'utf8')::jsonb ? 'notice')`;
-      await whileItFails(theNotice, () => tryWrong(10));
+      await whileItFails(theNotice, startPause);
       expect(await failuresOfThePause()).toEqual([
         failure("Nobody was told about a Password Pause", { alert_requested: true }),
       ]);
@@ -356,7 +369,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
 
     it("leaves one System Log row and the pause when the Vault is empty", async () => {
       await whileTheVaultIsEmpty(async () => {
-        await tryWrong(10);
+        await startPause();
         expect(await answerTo(RIGHT)).toEqual(REFUSED);
       });
       expect(lastRequest()).toBe(lastRequestBefore);
@@ -369,7 +382,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
 
   describe("the Audit Log row", () => {
     it("is found by an App Admin who searches for the person", async () => {
-      await tryWrong(10);
+      await startPause();
       const admin = await createSignedInPerson(service, "pause-reader");
       try {
         await setProfile(service, admin.id, { app_role: "admin" });
@@ -388,7 +401,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
       const newPause =
         "insert on public.audit_logs for each row when (new.action = 'password_paused')";
       await whileItFails(newPause, async () => {
-        await tryWrong(10);
+        await startPause();
         expect(await answerTo(RIGHT)).toEqual(REFUSED);
       });
       expect(await pausesInTheAuditLog()).toEqual([]);
@@ -402,7 +415,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
 
   describe("a new password", () => {
     it("ends the pause when a reset is completed, and not when its link is asked for", async () => {
-      await tryWrong(10);
+      await startPause();
       const token_hash = await newLink("recovery");
       expect(await answerTo(RIGHT)).toEqual(REFUSED);
 
@@ -415,14 +428,14 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     });
 
     it("ends the pause when a signed-in person sets it with the current one", async () => {
-      await tryWrong(10);
+      await startPause();
       const changed = await owner.auth.updateUser({ password: NEW, current_password: RIGHT });
       expect(changed.error).toBeNull();
       expect(await answerTo(NEW)).toBeNull();
     });
 
     it("ends the pause when an admin sets it", async () => {
-      await tryWrong(10);
+      await startPause();
       const changed = await service.auth.admin.updateUserById(userId, { password: NEW });
       expect(changed.error).toBeNull();
       expect(await answerTo(NEW)).toBeNull();
@@ -437,7 +450,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     ])(
       "of %s is saved when the count cannot be cleared, and that alerts",
       async (_who, setPassword) => {
-        await tryWrong(10);
+        await startPause();
         await whileItFails(anyChangeOfTheCount(), async () => {
           expect((await setPassword()).error).toBeNull();
         });
@@ -460,7 +473,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
       });
       if (error) throw new Error(`sign-up fixture failed: ${error.message}`);
       userId = data.user.id;
-      await tryWrong(10);
+      await startPause();
 
       const proved = visitorClient();
       const { hashed_token: token_hash } = data.properties;
@@ -471,7 +484,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     });
 
     it("is not the same one stored again with another encryption", async () => {
-      await tryWrong(10);
+      await startPause();
       runSqlLocally(
         `update auth.users set encrypted_password = extensions.crypt('${RIGHT}', extensions.gen_salt('bf', 6)),
            updated_at = now()
@@ -485,7 +498,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
   });
 
   it("keeps the open sessions and the login links working in a pause", async () => {
-    await tryWrong(10);
+    await startPause();
     expect(await answerTo(RIGHT)).toEqual(REFUSED);
     expect((await owner.auth.getUser()).data.user?.id).toBe(userId);
     expect((await owner.auth.refreshSession()).error).toBeNull();

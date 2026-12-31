@@ -1,16 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { updateMyProfile } from "@/tests/utils/versioned-edits";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { setProfile } from "@/tests/utils/test-person";
 import { letTheDatabaseCallEdgeFunctions, whileTheVaultIsEmpty } from "@/tests/utils/vault";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const CONTENT = "%PDF";
 const UPLOAD = {
   fileName: "Año 1 (versión final).pdf",
@@ -18,15 +17,10 @@ const UPLOAD = {
   fileSize: CONTENT.length,
 };
 
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("private files through the storage functions (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY || "unset");
-  const owner = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-  const stranger = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+  const service = serviceClient();
+  const owner = visitorClient();
+  const stranger = visitorClient();
   const userIds: string[] = [];
   const pathsToRemove: string[] = [];
   let ownerId: string;
@@ -63,10 +57,14 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     for (const id of userIds) await deleteTestUser(service, id);
   });
 
-  async function putObject(created: { path: string; token: string }, bytes: string) {
+  async function putObject(
+    created: { path: string; token: string },
+    bytes: string,
+    type = UPLOAD.mimeType,
+  ) {
     const { error } = await owner.storage
       .from("files")
-      .uploadToSignedUrl(created.path, created.token, new Blob([bytes], { type: UPLOAD.mimeType }));
+      .uploadToSignedUrl(created.path, created.token, new Blob([bytes], { type }));
     expect(error).toBeNull();
   }
 
@@ -112,6 +110,11 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     expect(await confirm(other.data.fileId)).toBe(INCOMPLETE);
     const read = await owner.storage.from("files").download(other.data.path);
     expect(read.error).not.toBeNull();
+
+    const image = await call("storage-create-upload-url", UPLOAD);
+    pathsToRemove.push(image.data.path);
+    await putObject(image.data, CONTENT, "image/png");
+    expect(await confirm(image.data.fileId)).toBe(INCOMPLETE);
   });
 
   it("confirms a file once when two confirmations arrive at once", async () => {
@@ -265,7 +268,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     }, 60_000);
 
     it("leaves no file and no photo of a deleted user", async () => {
-      const leaving = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+      const leaving = visitorClient();
       const leavingId = await signUp(leaving);
       const photo = `${leavingId}/${randomUUID()}.webp`;
       const uploaded = await leaving.storage

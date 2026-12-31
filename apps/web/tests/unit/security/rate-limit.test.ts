@@ -70,8 +70,8 @@ describe("checkRateLimit", () => {
 
     const result = checkRateLimit("active-legit", config);
     expect(result.allowed).toBe(true);
-    expect(result.remaining).toBeLessThan(950);
-    expect(result.remaining).toBeGreaterThan(800);
+    expect(result.remaining).toBe(898);
+    expect(checkRateLimit("flood-0", config).remaining).toBe(999);
   });
 
   it("evicts oldest entries when MAX_STORE_SIZE exceeded", async () => {
