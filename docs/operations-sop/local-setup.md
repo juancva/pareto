@@ -15,7 +15,7 @@ pnpm dev:start
 
 The seed creates them when the local database is created: the first `pnpm dev:start` or `pnpm supabase:start`, and every `pnpm supabase:reset`. The password of all six is `Password123!`. `supabase/config.toml` keeps the seed off, because Supabase Branching applies that file to every preview branch and these passwords are public: `scripts/supabase.sh` turns it on, only for the local database, so a bare `supabase start` creates no users.
 
-The Dev Toolbar, the button at the bottom right, opens any screen as one of them without a password: choose the user, and then a screen of that user or "Stay on" the current page, also when that user has no access to it. It also opens Mailpit and Studio of this copy. It works at the address that `dev:start` prints, not at `127.0.0.1`. The lists are `test-users.ts` and `screens.ts` in `apps/web/lib/dev-toolbar/`.
+The Dev Toolbar, the button at the bottom right, opens any screen as one of them without a password: choose the user, and then a screen of that user or "Stay on" the current page, also when that user has no access to it. It also opens Mailpit and Studio of this copy. Its Devices button shows the page at the size of a phone, a tablet or a desktop: only the size, not touch or the Safari engine. It works at the address that `dev:start` prints, not at `127.0.0.1`. The lists are `test-users.ts` and `screens.ts` in `apps/web/lib/dev-toolbar/`.
 
 | Email                    | Name            | App role | Org role      | Organization    | Case                                              |
 | ------------------------ | --------------- | -------- | ------------- | --------------- | ------------------------------------------------- |

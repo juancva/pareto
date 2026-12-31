@@ -110,6 +110,32 @@ The supported Preview address is the one of the `dev` branch, which does not cha
 
 Follow [email-resend.md](operations-sop/email-resend.md). It deploys the Edge Functions and sets their secrets, among them `ALLOWED_ORIGINS`: the address of the app in Vercel, without which sign-up, uploads and invitations fail. Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
 
+### Test users in the Preview
+
+Optional. The Dev Toolbar of a local copy also works in the Preview of `dev`: whoever opens it changes from one test user to another without a password.
+
+**Whoever can open that Preview can become its App Admin.** Accept it only while its Supabase project holds no real data, and turn it off before that changes.
+
+1. Finish the steps above for the Preview project, and declare the [production project](#production) in `supabase/config.toml`: without it the command of step 3 stops, because it cannot tell one from the other.
+2. In the settings of the Vercel project, Deployment Protection, check that Vercel Authentication covers the previews.
+3. Create the users from a terminal. The command checks both things, names the project and waits for you to type `yes`. An agent cannot answer for you:
+
+   ```bash
+   pnpm test-users:create <ref of the Preview project> https://<address of the dev branch>
+   ```
+
+   Each user gets a long random password that the database makes and nobody sees. The command never uses `supabase/seed.sql`, whose password is public. Run it again when the list, `apps/web/lib/dev-toolbar/test-users.ts`, gets a new user: it creates only the accounts that are missing.
+
+4. Turn it on for that branch, and deploy `dev` again. It works only at the `NEXT_PUBLIC_SITE_URL` of Preview:
+
+   ```bash
+   vercel env add TEST_USER_SIGN_IN preview dev --value true --no-sensitive --yes
+   ```
+
+To turn it off, delete `TEST_USER_SIGN_IN` in Vercel and deploy `dev` again. Any value but `true` leaves it off, and a production build stops when the variable exists.
+
+The command never changes an account that exists. When someone used one and it left its case, as Sofia Turner does when she answers her invitation or opens her dashboard, the command names it and ends with an error.
+
 ## Production
 
 Add this to `supabase/config.toml` [before the import in Vercel](#vercel). It changes nothing in the hosted project by itself. Run `pnpm -w run supabase config diff --remote=<ref>`, which only reads. Then, in the dashboard, make the hosted project match `[remotes.production]`, and leave its send-email hook as it is. Never run `config push` with this file: it replaces that hook with the local one, and no auth email goes out.

@@ -1,4 +1,4 @@
-import { settingsOf } from "./config-settings";
+import { settingsOf } from "./config-settings.ts";
 
 const DECLARES_PRODUCTION = /^remotes(?:$|\.production(?:$|\.))/;
 const PLACEHOLDER = /^(["'])<FILL_IN\w*>\1/;
@@ -16,4 +16,8 @@ export function readProductionRef(supabaseConfig: string): string | null {
   throw new Error(
     'supabase/config.toml declares production, but this build cannot read the project_id of [remotes.production], so it cannot tell which database is the production one. Write it in that block as project_id = "<ref>".',
   );
+}
+
+export function namesProject(refOrAddress = "", ref: string): boolean {
+  return refOrAddress.toLowerCase().includes(ref);
 }

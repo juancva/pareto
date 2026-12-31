@@ -63,9 +63,7 @@ const inOrganization = (pathIn: (root: string) => string) => (choice: TestUserCh
   return pathIn(organizationRoot(TEST_ORGANIZATIONS[membership.organization].publicId));
 };
 const throughInvitation = (choice: TestUserChoice) =>
-  !hasSession(choice) || choice.hasPendingInvitation
-    ? invitationPath(PENDING_INVITATION_CODE)
-    : null;
+  !hasSession(choice) || choice.invitation ? invitationPath(PENDING_INVITATION_CODE) : null;
 
 const tab = (label: string, path: string): ScreenInside => ({ kind: "Tab", label, path });
 

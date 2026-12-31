@@ -4,19 +4,27 @@ import { fileURLToPath } from "node:url";
 
 const WEB_DIR = fileURLToPath(new URL("../apps/web", import.meta.url));
 const BUILD_FOLDERS = [".next/static", ".next/server"];
-const PANEL = "components/dev-toolbar/dev-toolbar.tsx";
-const PANEL_TEXT = "Dev toolbar";
+const TEXT_OF_EACH_PART = {
+  "components/dev-toolbar/dev-toolbar.tsx": "Dev toolbar",
+  "components/dev-toolbar/device-frame.tsx": "Device view",
+};
 
 export function filesWithToolbar(webDir) {
-  const hasPanelText = (file) => readFileSync(join(webDir, file)).includes(PANEL_TEXT);
-  if (!hasPanelText(PANEL)) {
-    throw new Error(`${PANEL} has no "${PANEL_TEXT}". Search the build for a text that it shows.`);
+  const read = (file) => readFileSync(join(webDir, file));
+  for (const [part, text] of Object.entries(TEXT_OF_EACH_PART)) {
+    if (!read(part).includes(text)) {
+      throw new Error(`${part} has no "${text}". Search the build for a text that it shows.`);
+    }
   }
+  const hasPartOfToolbar = (file) => {
+    const built = read(file);
+    return Object.values(TEXT_OF_EACH_PART).some((text) => built.includes(text));
+  };
   return BUILD_FOLDERS.flatMap((folder) =>
     readdirSync(join(webDir, folder), { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name).slice(webDir.length + 1)),
-  ).filter(hasPanelText);
+  ).filter(hasPartOfToolbar);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

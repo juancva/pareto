@@ -6,7 +6,6 @@ import {
   TEST_ORGANIZATIONS,
   TEST_USERS,
 } from "@/lib/dev-toolbar/test-users";
-import { isOrganizationId } from "@/lib/routes";
 import { readCheckout } from "../../utils/checkout-addresses";
 
 const seed = readCheckout("supabase/seed.sql");
@@ -31,38 +30,47 @@ it.each(TEST_USERS)(
   },
 );
 
-const organizationIds = new Map(
-  Object.entries(TEST_ORGANIZATIONS).map(([key, { publicId, name }]) => [
-    key,
-    new RegExp(`'([0-9a-f-]{36})', '${publicId}', '${name}'`).exec(valuesOf("organizations"))?.[1],
-  ]),
-);
+const idOf = (rows: string, text: string) =>
+  new RegExp(`'([0-9a-f-]{36})',\\s*'${text}'`).exec(rows)?.[1] ?? `no id for ${text}`;
+const seededOrganizations = valuesOf("organizations");
+const organizationId = (name: keyof typeof TEST_ORGANIZATIONS) =>
+  idOf(seededOrganizations, TEST_ORGANIZATIONS[name].publicId);
 
-it.each(Object.entries(TEST_ORGANIZATIONS))(
-  "%s keeps its address after a reset, because the seed writes its Public ID",
-  (key, { publicId }) => {
-    expect(isOrganizationId(publicId)).toBe(true);
-    expect(organizationIds.get(key), "Write this row in organizations of the seed").toBeDefined();
+it.each(Object.values(TEST_ORGANIZATIONS))(
+  "$name is an organization of the seed",
+  (organization) => {
+    expect(seededOrganizations).toContain(`'${organization.publicId}', '${organization.name}'`);
   },
 );
 
-it.each(TEST_USERS)(
-  "$email has the memberships of the seed, in order",
-  ({ email, memberships }) => {
-    const userId = new RegExp(`'([0-9a-f-]{36})',\\s*'${email}', '`).exec(profiles)?.[1];
-    const seeded = [
-      ...valuesOf("organization_members").matchAll(
-        new RegExp(`'([0-9a-f-]{36})', '${userId}', '(\\w+)'`, "g"),
-      ),
-    ].map(([, organizationId, orgRole]) => ({ organizationId, orgRole }));
-    expect(
-      memberships.map(({ organization, orgRole }) => ({
-        organizationId: organizationIds.get(organization),
-        orgRole,
-      })),
-    ).toEqual(seeded);
-  },
-);
+it.each(TEST_USERS)("$email has the case that the seed gives it", (user) => {
+  const id = idOf(profiles, user.email);
+  const memberships = [
+    ...valuesOf("organization_members").matchAll(/\('([^']+)', '([^']+)', '([^']+)'\)/g),
+  ].filter(([, , person]) => person === id);
+  expect(memberships.map(([, organization, , orgRole]) => [organization, orgRole])).toEqual(
+    user.memberships.map(({ organization, orgRole }) => [organizationId(organization), orgRole]),
+  );
+
+  const [, appRole, state] =
+    new RegExp(`'${user.email}', '[^']+', '[^']+', '(\\w+)'(,\\s*false, now\\(\\))?`).exec(
+      profiles,
+    ) ?? [];
+  expect(appRole).toBe(user.role === "Admin" ? "admin" : "standard");
+  expect(state !== undefined).toBe(user.isDeactivated ?? false);
+});
+
+it("invites a test user to the organization and role of the seed", () => {
+  const invited = TEST_USERS.flatMap(({ email, invitation }) =>
+    invitation ? [{ email, ...invitation }] : [],
+  );
+  expect(invited).toHaveLength(1);
+  for (const { email, organization, orgRole } of invited) {
+    expect(valuesOf("organization_invitations")).toMatch(
+      new RegExp(`'${organizationId(organization)}',\\s*'${email}', '${orgRole}'`),
+    );
+  }
+});
 
 it("opens the invitation that the seed sends", () => {
   expect(valuesOf("organization_invitations")).toMatch(

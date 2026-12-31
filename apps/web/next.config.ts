@@ -10,12 +10,12 @@ import { toolbarPlace } from "./lib/dev-toolbar/place";
 import { LEGAL_SLUGS, legalPath } from "./lib/legal/legal-pages";
 import { readPostHogConfig } from "./lib/observability/posthog-config";
 import { INVITATION_ROUTE } from "./lib/routes";
-import { readProductionRef } from "./lib/supabase/production-ref";
+import { namesProject, readProductionRef } from "./lib/supabase/production-ref";
 import { findUnfinishedSetup } from "./lib/unfinished-setup";
 
 if (process.env.VERCEL_ENV === "preview") {
   const production = readProductionRef(readFileSync("../../supabase/config.toml", "utf8"));
-  if (production && process.env.NEXT_PUBLIC_SUPABASE_URL?.toLowerCase().includes(production)) {
+  if (production && namesProject(process.env.NEXT_PUBLIC_SUPABASE_URL, production)) {
     throw new Error(
       `This preview uses the production database (${production}). In Vercel, give NEXT_PUBLIC_SUPABASE_URL and the keys of another Supabase project to Preview.`,
     );
@@ -42,9 +42,12 @@ if (process.env.VERCEL_ENV === "production") {
   }
 }
 
+const toolbar = toolbarPlace();
+const appMayFrameItself = toolbar !== null || process.env.VERCEL_ENV === "preview";
+
 const securityHeaders = [
   { key: "X-DNS-Prefetch-Control", value: "on" },
-  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Frame-Options", value: appMayFrameItself ? "SAMEORIGIN" : "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
@@ -94,7 +97,7 @@ const securityHeaders = [
         "font-src 'self'",
         "worker-src 'self' blob:",
         "object-src 'none'",
-        "frame-ancestors 'none'",
+        `frame-ancestors ${appMayFrameItself ? "'self'" : "'none'"}`,
         "form-action 'self'",
         "base-uri 'self'",
       ].join("; ");
@@ -109,10 +112,9 @@ const askTheServerEachTime = {
   value: "private, no-cache",
 };
 
-const toolbar = toolbarPlace();
 const toolbarEnv = {
   DEV_TOOLBAR_PLACE: toolbar ?? "",
-  ...(toolbar && readLocalTools(readFileSync("../../supabase/config.toml", "utf8"))),
+  ...(toolbar === "local" && readLocalTools(readFileSync("../../supabase/config.toml", "utf8"))),
 };
 
 const buildId = process.env.NEXT_PUBLIC_BUILD_ID ?? randomUUID();

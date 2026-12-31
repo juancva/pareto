@@ -20,6 +20,7 @@
     "supabase:migration:new": "bash scripts/supabase.sh migration new",
     "supabase:migration:up": "bash scripts/supabase.sh migration up",
     "supabase:gen:types": "bash scripts/gen-types.sh",
+    "test-users:create": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/create-test-users.mts",
     "typecheck": "turbo run typecheck",
     "depcruise:check": "depcruise --config .dependency-cruiser.mjs --output-type err apps packages",
     "prepare": "husky",

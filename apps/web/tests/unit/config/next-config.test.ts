@@ -41,17 +41,41 @@ describe("next.config redirects", () => {
   });
 });
 
-async function securityHeader(name: string): Promise<string> {
-  const [everyRoute] = await nextConfig.headers!();
+async function securityHeader(name: string, config = nextConfig): Promise<string> {
+  const [everyRoute] = await config.headers!();
   const header = everyRoute?.headers.find(({ key }) => key === name);
   if (!header) throw new Error(`next.config does not send ${name}`);
   return header.value;
 }
 
 describe("next.config security headers", () => {
-  it("forbids framing in both the old and the new header", async () => {
-    expect(await securityHeader("Content-Security-Policy")).toContain("frame-ancestors 'none'");
-    expect(await securityHeader("X-Frame-Options")).toBe("DENY");
+  const CONFIG = `${PRODUCTION}\n[studio]\nport = 54373\n\n[local_smtp]\nport = 54374\n`;
+  const framing = async (vercel: string, node: string, supabaseUrl: string) => {
+    vi.stubEnv("NODE_ENV", node);
+    const { default: config } = await build(vercel, supabaseUrl, CONFIG);
+    const policy = await securityHeader("Content-Security-Policy", config);
+    return [
+      await securityHeader("X-Frame-Options", config),
+      policy.split("; ").find((rule) => rule.startsWith("frame-ancestors")),
+    ];
+  };
+
+  it.each([
+    ["production on Vercel", "production", "production", "https://prodref.supabase.co"],
+    ["a production build outside Vercel", "", "production", "http://127.0.0.1:54371"],
+    ["a dev server with a hosted database", "", "development", "https://testref.supabase.co"],
+  ])("refuses every frame in %s", async (_place, vercel, node, supabaseUrl) => {
+    expect(await framing(vercel, node, supabaseUrl)).toEqual(["DENY", "frame-ancestors 'none'"]);
+  });
+
+  it.each([
+    ["a local copy", "", "development", "http://127.0.0.1:54371"],
+    ["a Vercel Preview", "preview", "production", "https://testref.supabase.co"],
+  ])("lets only the app frame itself in %s", async (_place, vercel, node, supabaseUrl) => {
+    expect(await framing(vercel, node, supabaseUrl)).toEqual([
+      "SAMEORIGIN",
+      "frame-ancestors 'self'",
+    ]);
   });
 
   it("forces HTTPS on this host only, because a fork's other subdomains may still need HTTP", async () => {
@@ -272,6 +296,21 @@ describe("next.config dev toolbar", () => {
     });
   });
 
+  it("is on in a preview that turned it on, with no address of a local tool", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("TEST_USER_SIGN_IN", "true");
+    const { default: config } = await build("preview", "https://testref.supabase.co", LOCAL_TOOLS);
+    expect(config.env?.DEV_TOOLBAR_PLACE).toBe("preview");
+    expect(config.env).not.toHaveProperty("DEV_TOOLBAR_EMAILS_URL");
+    expect(config.env).not.toHaveProperty("DEV_TOOLBAR_DATABASE_URL");
+  });
+
+  it("is off in a preview that did not", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const { default: config } = await build("preview", "https://testref.supabase.co", LOCAL_TOOLS);
+    expect(config.env?.DEV_TOOLBAR_PLACE).toBe("");
+  });
+
   it("is off in a production build, and a variable of the shell does not turn it on", async () => {
     const { default: config } = await load({ NODE_ENV: "production", DEV_TOOLBAR_PLACE: "local" });
     expect(config.env?.DEV_TOOLBAR_PLACE).toBe("");
@@ -284,12 +323,6 @@ describe("next.config dev toolbar", () => {
     vi.stubEnv("NODE_ENV", node);
     vi.stubEnv("TEST_USER_SIGN_IN", "false");
     await expect(build(vercel, "https://prodref.supabase.co")).rejects.toThrow("TEST_USER_SIGN_IN");
-  });
-
-  it("lets a preview build with that variable", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("TEST_USER_SIGN_IN", "true");
-    await expect(build("preview", "https://testref.supabase.co")).resolves.toBeDefined();
   });
 });
 

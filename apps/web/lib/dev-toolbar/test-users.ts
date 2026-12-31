@@ -1,26 +1,28 @@
+export const TEST_ORGANIZATIONS = {
+  northwind: { publicId: "org_NorthwindSeed111", name: "Northwind" },
+  acme: { publicId: "org_AcmeSeed11111111", name: "Acme" },
+  juniper: { publicId: "org_JuniperSeed11111", name: "Juniper Studio" },
+} as const;
+
+interface TestMembership {
+  organization: keyof typeof TEST_ORGANIZATIONS;
+  orgRole: "owner" | "admin" | "member";
+}
+
 export interface TestUser {
   id: string;
   firstName: string;
   lastName: string;
   email: string;
   role: "Admin" | "Owner" | "Member";
+  memberships: readonly TestMembership[];
+  invitation?: TestMembership;
+  isDeactivated?: boolean;
   note?: string;
   isPreferred?: boolean;
-  hasPendingInvitation?: boolean;
-  isDeactivated?: boolean;
-  memberships: readonly {
-    organization: keyof typeof TEST_ORGANIZATIONS;
-    orgRole: "owner" | "admin" | "member";
-  }[];
 }
 
 export const PENDING_INVITATION_CODE = "invitation-of-sofia-turner";
-
-export const TEST_ORGANIZATIONS = {
-  northwind: { publicId: "org_NorthwindSeed111", name: "Northwind" },
-  acme: { publicId: "org_AcmeSeed11111111", name: "Acme" },
-  juniper: { publicId: "org_JuniperSeed11111", name: "Juniper Studio" },
-} as const;
 
 export const TEST_USERS: readonly TestUser[] = [
   {
@@ -29,8 +31,8 @@ export const TEST_USERS: readonly TestUser[] = [
     lastName: "Peterson",
     email: "admin@example.test",
     role: "Admin",
-    isPreferred: true,
     memberships: [{ organization: "northwind", orgRole: "owner" }],
+    isPreferred: true,
   },
   {
     id: "owner",
@@ -38,9 +40,9 @@ export const TEST_USERS: readonly TestUser[] = [
     lastName: "Philips",
     email: "owner@example.test",
     role: "Owner",
+    memberships: [{ organization: "acme", orgRole: "owner" }],
     note: "Acme",
     isPreferred: true,
-    memberships: [{ organization: "acme", orgRole: "owner" }],
   },
   {
     id: "member",
@@ -48,12 +50,12 @@ export const TEST_USERS: readonly TestUser[] = [
     lastName: "Scott",
     email: "member@example.test",
     role: "Member",
-    note: "Northwind",
-    isPreferred: true,
     memberships: [
       { organization: "northwind", orgRole: "member" },
       { organization: "acme", orgRole: "admin" },
     ],
+    note: "Northwind",
+    isPreferred: true,
   },
   {
     id: "owner-empty",
@@ -61,8 +63,8 @@ export const TEST_USERS: readonly TestUser[] = [
     lastName: "Hill",
     email: "owner-empty@example.test",
     role: "Owner",
-    note: "Empty organization",
     memberships: [{ organization: "juniper", orgRole: "owner" }],
+    note: "Empty organization",
   },
   {
     id: "invited",
@@ -70,9 +72,9 @@ export const TEST_USERS: readonly TestUser[] = [
     lastName: "Turner",
     email: "invited@example.test",
     role: "Member",
-    note: "Invitation pending",
-    hasPendingInvitation: true,
     memberships: [],
+    invitation: { organization: "northwind", orgRole: "member" },
+    note: "Invitation pending",
   },
   {
     id: "deactivated",
@@ -80,8 +82,8 @@ export const TEST_USERS: readonly TestUser[] = [
     lastName: "Brooks",
     email: "deactivated@example.test",
     role: "Member",
-    note: "Deactivated",
-    isDeactivated: true,
     memberships: [{ organization: "northwind", orgRole: "member" }],
+    isDeactivated: true,
+    note: "Deactivated",
   },
 ];
