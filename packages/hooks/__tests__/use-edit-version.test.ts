@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { saveVersioned, useEditVersion } from "../src/use-edit-version";
+import { saveVersioned, useEditVersion } from "../src/index";
 
 describe("useEditVersion", () => {
   const start = () =>

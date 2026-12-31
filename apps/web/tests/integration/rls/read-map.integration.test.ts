@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { READ_EXCEPTIONS } from "../../../../../packages/hooks/src/reads/exceptions";
-import { READS } from "../../../../../packages/hooks/src/reads/read-map.generated";
+import { READ_EXCEPTIONS } from "@repo/hooks/read-exceptions";
+import { READS } from "@repo/hooks/read-map";
 import { buildReadMap, type ClientFunctionScan } from "../../../../../scripts/read-map.mts";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { ownOrganizationId } from "@/tests/utils/memberships";

@@ -29,8 +29,8 @@ vi.mock("browser-image-compression", () => ({
 }));
 
 import imageCompression from "browser-image-compression";
-import { uploadAvatar, removeUnsavedAvatar, removeUnusedAvatars } from "./avatar";
-import { makeJpegFile, makePhoto } from "./_internal/test-helpers";
+import { uploadAvatar, removeUnsavedAvatar, removeUnusedAvatars } from "../src/index";
+import { makeJpegFile, makePhoto } from "./photos";
 
 const SIZE = [0, 0, 0, 0];
 

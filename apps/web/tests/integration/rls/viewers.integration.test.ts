@@ -10,7 +10,7 @@ import {
   type CheckedStep,
   type Reads,
 } from "@/tests/utils/viewers/check-viewers";
-import { READ_EXCEPTIONS } from "../../../../../packages/hooks/src/reads/exceptions";
+import { READ_EXCEPTIONS } from "@repo/hooks/read-exceptions";
 import { buildReadMap, type ClientFunctionScan } from "../../../../../scripts/read-map.mts";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");

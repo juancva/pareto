@@ -1,5 +1,13 @@
+import { readdirSync, readFileSync } from "node:fs";
+
+const PACKAGE_ENTRIES = readdirSync("packages").flatMap((name) => {
+  const { exports } = JSON.parse(readFileSync(`packages/${name}/package.json`, "utf8"));
+  return Object.values(exports).map((file) => `^packages/${name}/${file.replace("./", "")}$`);
+});
+const TESTS = "(^|/)(__tests__|tests)/|\\.(test|spec)\\.tsx?$";
+
 /** @type {import('dependency-cruiser').IConfiguration} */
-module.exports = {
+const config = {
   forbidden: [
     {
       name: "no-circular",
@@ -33,6 +41,21 @@ module.exports = {
       },
       to: { path: "^apps/web/components/rich-text/" },
     },
+    {
+      name: "tests-by-entry",
+      severity: "error",
+      comment:
+        "Test a package through the entry points of its package.json, never its inner files.",
+      from: { path: TESTS },
+      to: { path: "^packages/[^/]+/src/", pathNot: PACKAGE_ENTRIES },
+    },
+    {
+      name: "tests-stay-private",
+      severity: "error",
+      comment: "Only a test imports from a tests folder.",
+      from: { pathNot: [TESTS, "vitest\\.(config|setup)\\.ts$"] },
+      to: { path: TESTS },
+    },
   ],
 
   options: {
@@ -44,8 +67,6 @@ module.exports = {
         "\\.turbo",
         "node_modules",
         "supabase/functions",
-        "\\.(test|spec)\\.tsx?$",
-        "__tests__",
         "packages/types/src/database\\.types\\.ts",
       ],
     },
@@ -57,3 +78,5 @@ module.exports = {
     },
   },
 };
+
+export default config;

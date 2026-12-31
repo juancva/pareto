@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { changedNames } from "../src/person-name";
+import { changedNames } from "../src/index";
 
 const saved = { firstName: "Ana", lastName: null };
 

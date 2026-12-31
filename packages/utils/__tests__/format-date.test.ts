@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  formatDate,
-  formatDateLong,
-  formatDateTime,
-  formatExactDateTime,
-} from "../src/format-date";
+import { formatDate, formatDateLong, formatDateTime, formatExactDateTime } from "../src/index";
 
 const nextDayInUtc = "2026-01-06T02:30:07.000Z";
 
