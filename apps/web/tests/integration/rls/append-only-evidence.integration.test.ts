@@ -12,6 +12,8 @@ interface Evidence {
   change: Record<string, string | boolean>;
 }
 
+const EXPIRED = "2000-01-01T00:00:00Z";
+
 describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integration)", () => {
   const service = serviceClient();
 
@@ -90,7 +92,18 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
     expect(() => runSqlLocally(rewrite)).toThrow("Table email_events is append-only");
   });
 
-  const EXPIRED = "2000-01-01T00:00:00Z";
+  it("an email event that the provider sends twice is stored once", async () => {
+    const id = `append-only.${randomUUID()}`;
+    const event = {
+      p_svix_id: id,
+      p_email_id: id,
+      p_event_type: "clicked",
+      p_occurred_at: EXPIRED,
+    };
+    const record = async () => (await service.rpc("record_email_event", event)).data;
+    expect([await record(), await record()]).toEqual([true, false]);
+  });
+
   it.each([
     [
       "system_logs",
