@@ -154,7 +154,7 @@ function Refusal({ refusal, email, isSigningOut, problem, onSwitchAccount }: Ref
         description="It expired, was used or was withdrawn. Ask the person who invited you for a new one."
       >
         <Button asChild variant="outline" className="w-full">
-          <Link href={PORTAL_ROUTES.home}>Go to my organization</Link>
+          <Link href={PORTAL_ROUTES.home}>Go to the app</Link>
         </Button>
       </AuthStep>
     );

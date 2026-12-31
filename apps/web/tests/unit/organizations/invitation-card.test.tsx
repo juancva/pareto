@@ -119,6 +119,7 @@ describe("InvitationCard", () => {
     expect(
       await screen.findByRole("heading", { name: "This invitation no longer works" }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to the app" })).toHaveAttribute("href", "/portal");
   });
 
   it("does not read the invitation again while the answer is sent, nor after it succeeds", async () => {
