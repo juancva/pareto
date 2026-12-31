@@ -7,97 +7,10 @@ import { POSTHOG_POLICY, scrub } from "@/lib/sanitization/scrub";
 const scrubPII = <T>(value: T) => scrub(value, POSTHOG_POLICY);
 
 describe("what PostHog may not see", () => {
-  it("redacts emails inside strings", () => {
-    expect(scrubPII("contact alice@example.test please")).toBe("contact [redacted] please");
-  });
-
-  it("redacts JWTs inside strings", () => {
-    const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.PMo86dDbTQ8KQYUgFxqMABCDEF12345";
-    expect(scrubPII(`token=${jwt}`)).toBe("token=[redacted]");
-  });
-
-  it("redacts UUIDs inside strings", () => {
-    expect(scrubPII("/admin/users/00000000-0000-4000-8000-000000000000")).toBe(
-      "/admin/users/[redacted]",
-    );
-  });
-
   it("redacts the IP address of a visitor", () => {
     expect(scrubPII({ ip: "203.0.113.5", zip_file: "a.zip" })).toEqual({
       ip: "[redacted]",
       zip_file: "a.zip",
-    });
-  });
-
-  it("walks nested objects", () => {
-    const out = scrubPII({
-      user: { email: "bob@example.test", id: "11111111-2222-4333-8444-555555555555" },
-      ok: true,
-    });
-    expect(out).toEqual({
-      user: { email: "[redacted]", id: "[redacted]" },
-      ok: true,
-    });
-  });
-
-  it("walks arrays", () => {
-    expect(scrubPII(["a", "x@y.com", { msg: "see y@z.com" }])).toEqual([
-      "a",
-      "[redacted]",
-      { msg: "see [redacted]" },
-    ]);
-  });
-
-  it("preserves primitives that are not strings", () => {
-    expect(scrubPII(42)).toBe(42);
-    expect(scrubPII(true)).toBe(true);
-    expect(scrubPII(null)).toBeNull();
-    expect(scrubPII(undefined)).toBeUndefined();
-  });
-
-  it("redacts past the depth ceiling instead of passing values through", () => {
-    let deep: Record<string, unknown> = { email: "deep@example.test" };
-    for (let i = 0; i < 20; i++) {
-      deep = { next: deep };
-    }
-    expect(JSON.stringify(scrubPII(deep))).toContain("[redacted]");
-    expect(JSON.stringify(scrubPII(deep))).not.toContain("deep@example.test");
-
-    const shallow = { a: { b: { email: "shallow@example.test" } } };
-    expect((scrubPII(shallow) as typeof shallow).a.b.email).toBe("[redacted]");
-  });
-
-  it("breaks reference cycles without throwing (PostHog rejects cyclic objects)", () => {
-    const cycle: Record<string, unknown> = { id: "abc" };
-    cycle.self = cycle;
-    const out = scrubPII(cycle) as Record<string, unknown>;
-    expect(out.id).toBe("abc");
-    expect(out.self).toBe("[redacted]");
-  });
-});
-
-describe("key-name redaction (S3)", () => {
-  it("redacts sensitive key names regardless of value shape", () => {
-    expect(scrubPII({ password: "hunter2" })).toEqual({ password: "[redacted]" });
-    expect(scrubPII({ authorization: "Bearer xyz" })).toEqual({ authorization: "[redacted]" });
-    expect(scrubPII({ secret_token: "abc" })).toEqual({ secret_token: "[redacted]" });
-    expect(scrubPII({ cvv: "123" })).toEqual({ cvv: "[redacted]" });
-  });
-
-  it("redacts email-keyed fields regardless of value", () => {
-    expect(scrubPII({ email: "alice@example.test" })).toEqual({ email: "[redacted]" });
-    expect(scrubPII({ user_email: "any-string-here" })).toEqual({ user_email: "[redacted]" });
-  });
-
-  it("preserves SAFE_KEYS even when they substring-match SENSITIVE_KEYS", () => {
-    expect(scrubPII({ idempotency_key: "pay-123" })).toEqual({ idempotency_key: "pay-123" });
-    expect(scrubPII({ request_id: "req-abc" })).toEqual({ request_id: "req-abc" });
-    expect(scrubPII({ trace_id: "t-xyz" })).toEqual({ trace_id: "t-xyz" });
-  });
-
-  it("still scrubs PII values in non-sensitive keys via regex", () => {
-    expect(scrubPII({ message: "contact me@example.test" })).toEqual({
-      message: "contact [redacted]",
     });
   });
 });

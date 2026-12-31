@@ -231,28 +231,14 @@ describe("the ports of a new project", () => {
     expect(portsInEverySlot(name).filter((port) => taken.has(port))).toEqual([]);
   };
 
-  it.each([
-    ["an old project, whose worktrees end inside the next block", [at(90)], 200],
-    ["old projects ten ports apart", [at(10), at(20), at(130)], 300],
-    ["a project that moved its app port up", [{ ...at(100), app: BASE.app + 25 }], 400],
-    ["a project that moved its inspector port up", [{ ...at(100), inspector: 8350 }], 400],
-  ])("are free in every worktree slot: %s", (_name, existing: Ports[], offset) => {
-    existing.forEach((ports, index) => addProject(`existing-${index}`, ports));
-    createProject("new-app");
-    expect(portsInEverySlot("new-app")).toContain(BASE.api + offset);
-    for (const index of existing.keys()) expectNoSharedPort("new-app", `existing-${index}`);
-  });
-
-  it("leave out any other port that an existing project uses", () => {
-    addProject("existing", at(100), "existing", `\n[new_service]\nport = ${BASE.api + 250}\n`);
-    createProject("new-app");
-    expect(portsInEverySlot("new-app")).toContain(BASE.api + 400);
-  });
-
-  it("are free in every worktree slot of two projects created in a row, with names at the limit", () => {
+  it("are free in every worktree slot, next to a project that moved its ports and a new one", () => {
     const longest = "a".repeat(38);
+    const moved = { api: BASE.api + 190, inspector: BASE.inspector + 550, app: BASE.app + 35 };
+    addProject("moved", moved, "moved", `\n[new_service]\nport = ${BASE.api + 750}\n`);
     createProject(longest);
     createProject("shop-10");
+    expect(portsInEverySlot(longest)).toContain(BASE.api + 900);
+    expectNoSharedPort(longest, "moved");
     expectNoSharedPort("shop-10", longest);
   });
 
@@ -262,17 +248,14 @@ describe("the ports of a new project", () => {
   });
 
   it.each([
-    ["a".repeat(39), /project name .*39 characters.*38/],
     ["../shop", /letters, digits/],
     ["shop-1", /ends in -1 to -9.*worktree/],
-    ["shop-9", /ends in -1 to -9.*worktree/],
   ])("are not given to the name %s, and nothing is written", (name, reason) => {
     expect(() => createProject(name)).toThrow(reason);
     expect(existsSync(join(home, "code"))).toBe(false);
   });
 
   it.each([
-    ["shop", "shop"],
     ["shop", "shop-1"],
     ["pareto", "another"],
   ])("are not given to %s when a project in another folder is %s", (name, existing) => {

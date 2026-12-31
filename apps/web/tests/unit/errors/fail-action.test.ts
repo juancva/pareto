@@ -36,7 +36,8 @@ describe("failAction", () => {
   });
 
   it("alerts when a service is down, since the browser may not be allowed to report it", () => {
-    failAction("orders.create", { code: "", message: "fetch failed" });
+    const result = failAction("orders.create", { code: "", message: "fetch failed" });
+    expect(result.error.code).toBe("unavailable");
     expect(mockLogError.mock.calls[0]?.[3]).toEqual({ alert: true });
   });
 
@@ -51,10 +52,6 @@ describe("failAction", () => {
     expect(failAction("admin.x", error, { user_not_found: "not_found" }).error.code).toBe(
       "not_found",
     );
-  });
-
-  it("does not blame the user's connection when the server lost its own", () => {
-    expect(failAction("x", { code: "", message: "fetch failed" }).error.code).toBe("unavailable");
   });
 });
 

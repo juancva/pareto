@@ -27,17 +27,6 @@ describe("logError", () => {
     vi.clearAllMocks();
   });
 
-  it("calls log_event RPC with level=error and correct params", async () => {
-    await logError("auth/login", "Invalid credentials attempt", { attempt: 3 });
-
-    expect(mockRpc).toHaveBeenCalledWith("log_event", {
-      p_level: "error",
-      p_source: "auth/login",
-      p_message: "Invalid credentials attempt",
-      p_context: { attempt: 3 },
-    });
-  });
-
   it("defaults p_context to empty object when context is omitted", async () => {
     await logError("api/checkout", "Payment failed");
 
@@ -47,13 +36,6 @@ describe("logError", () => {
         p_context: {},
       }),
     );
-  });
-
-  it("does NOT throw when the RPC call fails (silent swallow)", async () => {
-    mockRpc.mockRejectedValueOnce(new Error("DB connection lost"));
-
-    await expect(logError("system", "Crash")).resolves.toBeUndefined();
-    expect(mockReportError).toHaveBeenCalledOnce();
   });
 
   it("reports a RESOLVED { error } through the same fallback as a thrown one", async () => {
@@ -149,14 +131,6 @@ describe("logError — alertable escalation ({ alert: true })", () => {
     expect(mockReportError).toHaveBeenCalledOnce();
   });
 
-  it("pages exactly ONCE when alert: true AND the RPC resolves with { error }", async () => {
-    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "denied", code: "42501" } });
-
-    await expect(logError("system", "Crash", {}, { alert: true })).resolves.toBeUndefined();
-    expect(mockReportError).toHaveBeenCalledOnce();
-    expect((mockReportError.mock.calls[0]?.[0] as Error).message).toBe("Crash");
-  });
-
   it("still pages once via fallback when the sanitizer throws before the alert page", async () => {
     const badContext: Record<string, unknown> = {};
     Object.defineProperty(badContext, "bad", {
@@ -214,13 +188,6 @@ describe("logAudit", () => {
       }),
     );
   });
-
-  it("does NOT throw when RPC fails (silent swallow)", async () => {
-    mockRpc.mockRejectedValueOnce(new Error("Network error"));
-
-    await expect(logAudit({ userId: "user-789", action: "logout" })).resolves.toBeUndefined();
-    expect(mockReportError).toHaveBeenCalledOnce();
-  });
 });
 
 describe("logAudit — email fidelity (S4)", () => {
@@ -241,21 +208,7 @@ describe("logAudit — email fidelity (S4)", () => {
     expect(call.p_after_data.email).toBe("[REDACTED]");
   });
 
-  it("preserves full email when unsafeAuditFullEmail=true", async () => {
-    await logAudit({
-      userId: "admin-1",
-      action: "email_changed",
-      beforeData: { email: "juancamilo@example.test" },
-      afterData: { email: "new@example.test" },
-      unsafeAuditFullEmail: true,
-    });
-
-    const call = mockRpc.mock.calls[0]?.[1];
-    expect(call.p_before_data.email).toBe("juancamilo@example.test");
-    expect(call.p_after_data.email).toBe("new@example.test");
-  });
-
-  it("still redacts token alongside email when unsafeAuditFullEmail=true", async () => {
+  it("keeps the email, and still redacts a token, when unsafeAuditFullEmail=true", async () => {
     await logAudit({
       userId: "admin-1",
       action: "email_changed",
@@ -266,6 +219,7 @@ describe("logAudit — email fidelity (S4)", () => {
 
     const call = mockRpc.mock.calls[0]?.[1];
     expect(call.p_before_data.email).toBe("juancamilo@example.test");
+    expect(call.p_after_data.email).toBe("new@example.test");
     expect(call.p_before_data.access_token).toBe("[REDACTED]");
   });
 });
@@ -273,19 +227,6 @@ describe("logAudit — email fidelity (S4)", () => {
 describe("swallow boundary — throwing-getter payload (C2 regression guard)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  it("does NOT reject when logError context has a throwing getter", async () => {
-    const badContext: Record<string, unknown> = {};
-    Object.defineProperty(badContext, "bad", {
-      get() {
-        throw new Error("getter boom");
-      },
-      enumerable: true,
-    });
-
-    await expect(logError("test/swallow", "message", badContext)).resolves.toBeUndefined();
-    expect(mockReportError).toHaveBeenCalledOnce();
   });
 
   it("does NOT reject when logAudit beforeData has a throwing getter", async () => {

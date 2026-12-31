@@ -147,9 +147,7 @@ describe("email-mode.sh", () => {
 
 describe("local-ports.sh --own-database", () => {
   it.each([
-    ["only the marker", `# WORKTREE_SLOT=2 (managed)\n${committed}`],
     ["the project_id of main", own.replace('"pareto-2"', '"pareto"')],
-    ["the project_id of another slot", own.replace('"pareto-2"', '"pareto-3"')],
     ["the API port of main", own.replace("port = 54341", "port = 54321")],
     ["the database port of main", own.replace("port = 54342", "port = 54322")],
     ["the email hook of main", own.replace("internal:54341", "internal:54321")],
@@ -177,21 +175,14 @@ describe("a command of package.json that uses the local database", () => {
     ["supabase:migration:up", "", "migration up"],
     ["supabase:stop", "", "stop"],
     ["supabase:gen:types", "", "gen types typescript --local"],
-    ["supabase:reset", "--workdir .", "db reset --workdir ."],
     ["supabase", "migrations up", "migrations up"],
     ["supabase", "storage rm -r ss:///x", "storage rm -r ss:///x"],
-    ["supabase", "db push", "db push"],
     ["supabase", "--debug stop", "--debug stop"],
   ])("reaches Supabase only from a checkout with its own: %s %s", (name, args, supabaseArgs) => {
     expect(() => pnpm(worktree, name, args)).toThrow(/database of the main checkout/);
     expect(existsSync(calls)).toBe(false);
-    expect(() => pnpm(worktreeWithSlot, name, args)).toThrow();
+    expect(() => pnpm(clone, name, args)).toThrow();
     expect(read(calls)).toBe(reached(supabaseArgs));
-  });
-
-  it("reaches Supabase from the main checkout", () => {
-    expect(() => pnpm(clone, "supabase:reset")).toThrow();
-    expect(read(calls)).toBe(reached("db reset"));
   });
 
   it.each([

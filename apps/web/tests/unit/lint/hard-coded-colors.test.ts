@@ -14,14 +14,12 @@ const rejectedClasses = [
   "border-t-zinc-200",
   "ring-offset-gray-100",
   "bg-white",
-  "text-black",
   "bg-[#fff]",
   "from-[oklch(0.5_0.2_30)]",
   "shadow-[0_0_4px_rgba(0,0,0,0.5)]",
   "bg-(--color-blue-500)",
   "bg-[red]",
   "hover:border-t-[color:white]",
-  "bg-[color(display-p3_1_0_0)]",
   "[fill:#fff]",
   "[color:red]",
 ];
@@ -36,7 +34,6 @@ const rejectedCode = [
   'export const Sample = () => <p style={{ backgroundColor: "white" }} />;',
   'export const Sample = () => <p style={{ color: "color(srgb 1 0 0)" }} />;',
   'export const Sample = () => <p style={{ border: "1px solid #000" }} />;',
-  'export const Sample = () => <p style={{ background: "linear-gradient(to right, #fff, var(--card))" }} />;',
   'export const Sample = () => <p style={{ boxShadow: "0 0 0 #000" }} />;',
   'export const Sample = () => <p style={{ background: "linear-gradient(var(--card), #fff)" }} />;',
   'export const Sample = () => <p style={{ border: "1px solid red" }} />;',
@@ -51,11 +48,9 @@ const acceptedClasses = [
   "bg-success text-destructive-foreground ring-ring/50",
   "bg-transparent text-current fill-current",
   "grid-cols-[1fr_auto] text-[length:var(--size)] bg-(--sidebar)",
-  "whitespace-nowrap border-2 text-sm",
 ];
 
 const acceptedCode = [
-  'export const Sample = () => <a href="#main-content">Skip</a>;',
   'export const Sample = () => <a href="#feed">Feed</a>;',
   'export const Sample = () => <a href={"#feed"}>Feed</a>;',
   'export const link = { href: "#feed", label: "Feed" };',

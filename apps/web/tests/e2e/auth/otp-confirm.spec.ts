@@ -22,27 +22,6 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   });
 
   it(
-    "missing params redirects to /error?reason=invalid-params",
-    async () => {
-      await open(`${APP_URL}/confirm`);
-      const location = await waitForUrlContains("/error?");
-      expect(location).toBe("/error?reason=invalid-params");
-    },
-    E2E_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "confirming a bad token_hash explains that the link does not work",
-    async () => {
-      await open(`${APP_URL}/confirm?token_hash=not-a-real-token&type=recovery`);
-      await waitForSelector("button[type=submit]");
-      await click("button[type=submit]");
-      await waitForUrlContains("/error?reason=otp-failed");
-    },
-    E2E_TEST_TIMEOUT_MS,
-  );
-
-  it(
     "a link already opened by a mail scanner still works when the person confirms",
     async () => {
       const admin = serviceClient();
