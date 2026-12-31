@@ -55,8 +55,6 @@ export const ERROR_TEXT = {
   too_many_app_invitations_to_address:
     "Too many invitations were sent to this address. Try again {when}.",
   invitation_not_pending: "This invitation is no longer pending. It was answered or withdrawn.",
-  app_invitation_not_sent:
-    "The invitation is saved, but its email did not go out, and any earlier link stopped working. Send it again in a minute.",
   confirm_email_first: "Confirm your email address first.",
 
   legal_page_empty: "Write the text of the page before you publish it.",
@@ -98,7 +96,6 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["INV09", "too_many_app_invitations_to_address"],
   ["INV10", "invitation_not_pending"],
   ["send_failed", "invitation_not_sent"],
-  ["app_invitation_not_sent", "app_invitation_not_sent"],
   ["no_confirmed_email", "confirm_email_first"],
   ["PGRST116", "not_found"],
   ["PGRST000", "unavailable"],

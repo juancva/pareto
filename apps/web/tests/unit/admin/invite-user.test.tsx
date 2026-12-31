@@ -221,7 +221,7 @@ describe("Invite a user", () => {
     ["INV10", undefined, "This invitation is no longer pending. It was answered or withdrawn."],
     ["INV08", 5400, "Try again in 1 hour and 30 minutes."],
     ["INV09", 42, "Try again in 42 seconds."],
-    ["app_invitation_not_sent", undefined, "The invitation is saved, but its email did not go out"],
+    ["send_failed", undefined, "The invitation is saved, but its email did not go out"],
   ])("says why %s was refused and keeps what was written", async (code, retryAfter, text) => {
     refusedWith(code, retryAfter);
     openDialog();
@@ -287,7 +287,7 @@ describe("Invite a user who already has a pending invitation", () => {
   it("lets the person send again after a failed email, and after the minute", async () => {
     openDialog();
     arePending(invitationOf(GUEST));
-    refusedWith("app_invitation_not_sent");
+    refusedWith("send_failed");
     invite();
     expect(await screen.findByText(/its email did not go out/)).toBeVisible();
     await screen.findByText(/already has a pending invitation as Standard/);
@@ -403,13 +403,13 @@ describe("Pending invitations", () => {
     arePending(invitationOf(GUEST, { is_usable: false }));
     callFunction.mockImplementation(async () => {
       arePending(invitationOf(GUEST, { id: "new", expires_at: "2099-03-04T12:00:00Z" }));
-      throw toAppError({ code: "app_invitation_not_sent", message: "x" });
+      throw toAppError({ code: "send_failed", message: "x" });
     });
     open(PENDING_TAB);
     await choose(GUEST, "Send again");
     fireEvent.click(await screen.findByRole("button", { name: "Send again" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "any earlier link stopped working. Send it again in a minute.",
+      "any earlier link stopped working. Send it again.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(await screen.findByRole("cell", { name: /Expires Mar 4, 2099/ })).toHaveTextContent(

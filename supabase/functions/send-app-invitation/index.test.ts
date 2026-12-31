@@ -223,7 +223,7 @@ Deno.test("reports an email that did not go out", async () => {
   const { status, body, logged } = await call(VALID, {
     "/emails": () => Response.json({ message: "down" }, { status: 500 }),
   });
-  assertEquals([status, body.error.code], [502, "app_invitation_not_sent"]);
+  assertEquals([status, body.error.code], [502, "send_failed"]);
   assertStringIncludes(logged, "the invitation email was not sent");
   assertEquals(logged.includes(CODE), false);
 });

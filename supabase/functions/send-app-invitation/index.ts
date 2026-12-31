@@ -66,7 +66,7 @@ async function invite(call: UserCall): Promise<Response> {
   });
   if (sent.error) {
     trackError("the invitation email was not sent", { user_id: userId, code: sent.error.code });
-    return fail("app_invitation_not_sent", sent.error.message, 502);
+    return fail("send_failed", sent.error.message, 502);
   }
   return ok({ id: data.id });
 }

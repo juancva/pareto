@@ -41,7 +41,7 @@ interface KnownAddress {
 const WHAT_THE_REFUSAL_FOUND: Partial<Record<AppErrorCode, KnownAddress["has"]>> = {
   has_account: "account",
   already_invited: "pending invitation",
-  app_invitation_not_sent: "pending invitation",
+  invitation_not_sent: "pending invitation",
 };
 
 interface InviteUserDialogProps {
@@ -72,7 +72,7 @@ export function InviteUserDialog({ sentBefore, onClose, ...account }: InviteUser
         const { code } = toAppError(error);
         const has = WHAT_THE_REFUSAL_FOUND[code];
         if (has) setKnown({ email: values.email, has });
-        if (!has || code === "app_invitation_not_sent") throw error;
+        if (!has || code === "invitation_not_sent") throw error;
         submission.form.setFocus("email");
         return;
       }
