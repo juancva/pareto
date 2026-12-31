@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
-import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 import { serviceClient } from "@/tests/utils/suite-clients";
@@ -74,12 +73,6 @@ describe.skipIf(!RUN)("search in the Audit Log (integration)", () => {
     expect(await found({ p_search: `${TAG}-3` })).toEqual(["3"]);
     expect(await found({ p_search: `zoe${TAG}`, p_entity_type: "door" })).toEqual(["0", "2"]);
     expect(await found({ p_search: other.email, p_entity_type: "door" })).toEqual(["4"]);
-  });
-
-  it("finds who acted only by their complete public ID", async () => {
-    const authorId = await publicIdOf(service, "profiles", author.id);
-    expect(await found({ p_search: ` ${authorId} `, p_entity_type: "door" })).toEqual(["0", "2"]);
-    expect(await found({ p_search: authorId.slice(0, -1), p_entity_type: "door" })).toEqual([]);
   });
 
   it("reads the wildcards of a search as text", async () => {

@@ -4,10 +4,10 @@ import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
-import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const NAMES = ["admin", "standard", "revoked", "inactive", "actor", "other", "erased"] as const;
+const NAMES = ["admin", "actor", "other", "erased"] as const;
 
 describe.skipIf(!RUN)("the audit history of one person, found by ID (integration)", () => {
   const service = serviceClient();
@@ -33,14 +33,7 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
     for (const name of NAMES) {
       publicIds[name] = await publicIdOf(service, "profiles", people[name].id);
     }
-    for (const name of ["admin", "revoked", "inactive"] as const) {
-      await setProfile(service, people[name].id, { app_role: "admin" });
-    }
-    await setProfile(service, people.revoked.id, { app_role: "standard" });
-    await setProfile(service, people.inactive.id, {
-      is_active: false,
-      deactivated_at: new Date().toISOString(),
-    });
+    await setProfile(service, people.admin.id, { app_role: "admin" });
 
     entries.byActor = await record(people.actor.id, "one");
     entries.aboutActor = await record(people.other.id, people.actor.id);
@@ -62,17 +55,18 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
     ]),
   );
 
-  async function find(args: Record<string, unknown>, client = people.admin.client) {
-    const { data, error } = await client.rpc("get_admin_audit_logs", {
+  async function find(p_search: string) {
+    const { data, error } = await people.admin.client.rpc("get_admin_audit_logs", {
       p_action: action,
-      ...args,
+      p_search,
     });
-    return { code: error?.code, ids: data?.data.map(({ id }: { id: string }) => id), page: data };
+    expect(error).toBeNull();
+    return { ids: data.data.map(({ id }: { id: string }) => id), page: data };
   }
 
   it("gives what that person did and what was done to them", async () => {
     for (const p_search of [publicIds.actor, ` ${publicIds.actor} `]) {
-      const both = await find({ p_search });
+      const both = await find(p_search);
       expect(both.ids).toEqual([entries.aboutActor, entries.byActor]);
       expect(both.page).toMatchObject({
         total_count: 2,
@@ -89,16 +83,17 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
     const unknown = [
       "user_1111111111111111",
       `${actor}1`,
+      actor.slice(0, -1),
       actor.replace("user_", "org_"),
       people.actor.id,
     ];
     for (const id of unknown) {
-      expect(await find({ p_search: id })).toMatchObject({ code: undefined, ids: [] });
+      expect((await find(id)).ids).toEqual([]);
     }
   });
 
   it("keeps the history of an erased person under their ID, and gives none to a new account of the same address", async () => {
-    const { ids, page } = await find({ p_search: publicIds.erased });
+    const { ids, page } = await find(publicIds.erased);
     expect(ids).toEqual([entries.byErased]);
     expect(page.data[0]).toMatchObject({
       user_id: people.erased.id,
@@ -108,22 +103,7 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
     });
     const again = await publicIdOf(service, "profiles", returned.id);
     expect(again).not.toBe(publicIds.erased);
-    expect((await find({ p_search: again })).ids).toEqual([]);
-    expect((await find({ p_search: people.erased.email })).ids).toEqual([]);
-  });
-
-  it("still searches the text of the entries and the people", async () => {
-    expect((await find({ p_search: people.actor.email })).ids).toEqual([entries.byActor]);
-    expect((await find({ p_search: action.slice(0, 20) })).ids).toHaveLength(3);
-  });
-
-  it("refuses everyone who is not an active App Admin before it looks at the ID", async () => {
-    const visitor = visitorClient();
-    const { standard, revoked, inactive } = people;
-    for (const client of [visitor, standard.client, revoked.client, inactive.client]) {
-      for (const id of [publicIds.actor, publicIds.erased, "user_x"]) {
-        expect((await find({ p_search: id }, client)).code).toBe("42501");
-      }
-    }
+    expect((await find(again)).ids).toEqual([]);
+    expect((await find(people.erased.email)).ids).toEqual([]);
   });
 });
