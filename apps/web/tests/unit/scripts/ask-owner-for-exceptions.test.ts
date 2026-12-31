@@ -8,8 +8,8 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = join(__dirname, "../../../../..");
 const HOOK = join(ROOT, ".claude/hooks/ask-owner-for-exceptions.mjs");
-const EXCEPTIONS = "packages/hooks/src/reads/exceptions.ts";
-const CALLERS = "packages/hooks/src/reads/authorization-callers.ts";
+const EXCEPTIONS = "packages/hooks/exceptions.ts";
+const CALLERS = "packages/hooks/authorization-callers.ts";
 
 async function answerTo(tool: string, input: Record<string, string>, mode = "default") {
   const running = promisify(execFile)("node", [HOOK]);
@@ -46,9 +46,9 @@ describe.concurrent("the owner answers for the lists that take a read out of cov
     `perl -pi -e 's/a/b/' ${CALLERS}`,
     `cp /tmp/new.ts ${EXCEPTIONS}`,
     `mv ${EXCEPTIONS} /tmp/old.ts`,
-    "rm -rf packages/hooks/src/reads",
-    "cd packages/hooks/src/reads && sed -i '' 's/a/b/' exceptions.ts",
-    "sed -i '' 's/a/b/' packages/hooks/src/reads/*.ts",
+    "rm -rf packages/hooks",
+    "cd packages/hooks && sed -i '' 's/a/b/' exceptions.ts",
+    "sed -i '' 's/a/b/' packages/hooks/*.ts",
     `F=${EXCEPTIONS}; sed -i '' 's/a/b/' "$F"`,
     `git checkout main -- ${EXCEPTIONS}`,
     `git restore ${CALLERS}`,
@@ -64,14 +64,14 @@ describe.concurrent("the owner answers for the lists that take a read out of cov
   it.each([
     `cat ${EXCEPTIONS}`,
     `sed -n 1,40p ${EXCEPTIONS}`,
-    "grep -rn get_my_profile packages/hooks/src/reads 2>/dev/null > /tmp/found.txt",
+    "grep -rn get_my_profile packages/hooks 2>/dev/null > /tmp/found.txt",
     `git diff main -- ${CALLERS} | head -20`,
     `git add ${EXCEPTIONS} ${CALLERS}`,
     `git show main:${EXCEPTIONS}`,
     `cp ${EXCEPTIONS} /tmp/copy.ts`,
     `cat ${EXCEPTIONS}; rm /tmp/copy.ts`,
     `node -e "console.log(require('fs').readFileSync('${EXCEPTIONS}', 'utf8'))"`,
-    "echo x > packages/hooks/src/reads/exceptions-notes.txt",
+    "echo x > packages/hooks/exceptions-notes.txt",
     "git checkout main",
     "pnpm test",
   ])("leaves the shell command %s free", async (command) => {
@@ -79,7 +79,7 @@ describe.concurrent("the owner answers for the lists that take a read out of cov
   });
 
   it.each([
-    ["Edit", { file_path: join(ROOT, "packages/hooks/src/reads/read-map.generated.ts") }],
+    ["Edit", { file_path: join(ROOT, "packages/hooks/read-map.generated.ts") }],
     ["Write", { file_path: join(ROOT, "apps/web/lib/exceptions.ts") }],
   ])("leaves %s on another file free: %o", async (tool, input) => {
     expect((await answerTo(tool, input)).decision).toBe("free");

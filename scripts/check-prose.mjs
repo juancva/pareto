@@ -71,7 +71,10 @@ export function checkDocWords(docs, max) {
 }
 
 function readTracked(...patterns) {
-  return execFileSync("git", ["ls-files", "-z", "--", ...patterns], { cwd: ROOT, encoding: "utf8" })
+  return execFileSync("git", ["ls-files", "-z", "--deduplicate", "--", ...patterns], {
+    cwd: ROOT,
+    encoding: "utf8",
+  })
     .split("\0")
     .filter((name) => name && lstatSync(join(ROOT, name), { throwIfNoEntry: false })?.isFile())
     .map((name) => ({ name, text: readFileSync(join(ROOT, name), "utf8") }));

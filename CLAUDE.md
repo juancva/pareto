@@ -32,7 +32,7 @@ One commit per task of the plan. Fix the review findings that matter before you 
 
 - **Backend:** the first that fits: RPC > Edge Function > Route Handler > Server Action. A webhook always goes in an Edge Function.
 - **Prose:** no comments and no `COMMENT ON`. A reason goes in a name, a type or a test that fails without it. Only a vendor or platform fact that none of them can carry stays, approved by the owner in the list of its check.
-- **Realtime:** a screen that shows data that changes is live. Only the owner approves an exception, in `packages/hooks/src/reads/`.
+- **Realtime:** a screen that shows data that changes is live. Only the owner approves an exception, in `packages/hooks/exceptions.ts`.
 - **Logging:** every server `catch` that handles an error calls `logError()`; one that rethrows keeps `cause` and does not log.
 
 ## Security

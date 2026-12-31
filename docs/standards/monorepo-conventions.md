@@ -7,8 +7,9 @@
 
 ## What a package may import
 
-- Never add `next`, `next-themes`, `react-dom`, `nuqs`, a Radix package or PostHog to the code of a package: they tie it to one app. Move that code to `apps/web` or receive the dependency as an argument. The one exception is `packages/hooks/src/live/live-updates.ts`, which takes `useRouter` from `next/navigation` to refresh the server parts of a page.
-- The app reads its environment variables and passes the values. The exceptions read only public ones: `packages/db/src/client.ts` and `packages/hooks/src/live/server-page.ts`.
+- Packages are deep modules: read [packages/README.md](../../packages/README.md) before you add or import one.
+- Never add `next`, `next-themes`, `react-dom`, `nuqs`, a Radix package or PostHog to the code of a package: they tie it to one app. Move that code to `apps/web` or receive the dependency as an argument. The one exception is `packages/hooks/lib/live/live-updates.ts`, which takes `useRouter` from `next/navigation` to refresh the server parts of a page.
+- The app reads its environment variables and passes the values. The exceptions read only public ones: `packages/db/client.ts` and `packages/hooks/lib/live/server-page.ts`.
 
 ## Environment variables
 

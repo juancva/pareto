@@ -21,7 +21,7 @@
     "supabase:migration:up": "bash scripts/supabase.sh migration up",
     "supabase:gen:types": "bash scripts/gen-types.sh",
     "typecheck": "turbo run typecheck",
-    "depcruise:check": "depcruise --config .dependency-cruiser.mjs --output-type err apps packages",
+    "depcruise:check": "depcruise --config .dependency-cruiser.mjs --output-type err apps packages scripts supabase/functions",
     "prepare": "husky",
     "knip": "knip"
   },

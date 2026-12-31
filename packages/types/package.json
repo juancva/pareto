@@ -6,8 +6,8 @@
     "typecheck": "tsc --noEmit"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./database": "./src/database.types.ts",
-    "./auth": "./src/auth.ts"
+    ".": "./index.ts",
+    "./database": "./database.types.ts",
+    "./auth": "./auth.ts"
   }
 }

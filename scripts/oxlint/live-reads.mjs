@@ -7,12 +7,12 @@ import { createTracer } from "./trace-values.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const APPROVED_PATHS = new Set([
-  "packages/hooks/src/reads/live-query.ts",
-  "packages/hooks/src/reads/server-read.ts",
+  "packages/hooks/lib/reads/live-query.ts",
+  "packages/hooks/lib/reads/server-read.ts",
 ]);
 
 const BUILD_A_QUERY =
-  "Build a query with liveQueryOptions, in packages/hooks/src/queries, and use its hook, " +
+  "Build a query with liveQueryOptions, in packages/hooks/lib/queries, and use its hook, " +
   "so the screen stays live (docs/standards/data-fetching.md).";
 
 /** @type {Parameters<import("oxlint/plugins-dev").RuleTester["run"]>[1]} */
@@ -27,7 +27,7 @@ export const liveReads = {
       restAddress: `Do not call the REST address of the database. ${BUILD_A_QUERY}`,
       gate:
         "{{name}} only decides access. Only the files that the owner approved in " +
-        "packages/hooks/src/reads/authorization-callers.ts call it.",
+        "packages/hooks/authorization-callers.ts call it.",
       write:
         "{{name}} is not a read. Call it inside the mutationFn of a mutation, a Server Action or a Route Handler.",
       unknownName:
@@ -35,7 +35,7 @@ export const liveReads = {
       alias: "Call {{name}} directly. A copy of it hides which data a screen reads.",
       query:
         "{{name}} takes only what a function named *QueryOptions returns, unchanged. " +
-        "That function builds it with liveQueryOptions, in packages/hooks/src/queries.",
+        "That function builds it with liveQueryOptions, in packages/hooks/lib/queries.",
       factory:
         "Return what liveQueryOptions returns, unchanged. Lint trusts every function named *QueryOptions.",
     },

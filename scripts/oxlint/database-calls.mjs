@@ -1,10 +1,10 @@
-import { AUTHORIZATION_CALLERS } from "../../packages/hooks/src/reads/authorization-callers.ts";
-import { GATES, READS } from "../../packages/hooks/src/reads/read-map.generated.ts";
-import { SERVER_READS } from "../../packages/hooks/src/reads/server-read-names.ts";
+import { AUTHORIZATION_CALLERS } from "../../packages/hooks/authorization-callers.ts";
+import { GATES, READS } from "../../packages/hooks/read-map.generated.ts";
+import { SERVER_READS } from "../../packages/hooks/server-read-names.ts";
 import { ancestorsOf, isFunction, keyOf } from "./trace-values.mjs";
 
 const ROUTE_HANDLER = /^apps\/[^/]+\/(?:src\/)?app\/(?:.*\/)?route\.[jt]sx?$/;
-const FILE_WRITES = "packages/storage/src/file.ts";
+const FILE_WRITES = "packages/storage/lib/file.ts";
 const REST_ADDRESS = /\brest\/v1\b/;
 
 const isUseServer = ({ directive }) => directive === "use server";

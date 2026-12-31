@@ -23,7 +23,7 @@ The page and the client build params with one `toXParams()` from `search-params.
 
 ## Cache freshness
 
-Take `staleTime` from `CACHE_TIERS` (`packages/hooks/src/query-config.ts`), never a number.
+Take `staleTime` from `CACHE_TIERS` (`packages/hooks/lib/query-config.ts`), never a number.
 
 ## Mutations
 

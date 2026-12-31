@@ -106,4 +106,4 @@ Do not add a topic for an organization: a former member could keep hearing it fo
 
 ## Exceptions to live reads
 
-Only the owner approves an entry in `packages/hooks/src/reads/`. With permission prompts off no hook asks: get the yes in the chat first.
+Only the owner approves an entry in `exceptions.ts` or `authorization-callers.ts` of `packages/hooks/`. With permission prompts off no hook asks: get the yes in the chat first.

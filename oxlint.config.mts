@@ -5,7 +5,7 @@ const codeLines = { skipBlankLines: true, skipComments: true };
 const vendoredUi = ["apps/*/components/ui/**"];
 const appCode = ["apps/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"];
 const appScripts = ["apps/**/*.{ts,tsx,mts,js,jsx,mjs}", "packages/**/*.{ts,tsx,mts,js,jsx,mjs}"];
-const tests = ["apps/*/tests/**", "**/__tests__/**", "**/*.test.{ts,tsx}"];
+const tests = ["{apps,packages}/*/tests/**", "**/*.test.{ts,tsx}"];
 const testSuites = ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"];
 const approvedComments = {
   "apps/web/lib/supabase/proxy.ts": 1,

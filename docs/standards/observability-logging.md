@@ -21,7 +21,7 @@ Never send PostHog a name or a phone: the cleaning finds emails, not those. Name
 
 ## Errors: one code, one text
 
-Never branch on the text of an error, and never write one in a hook or component: codes and texts live in `packages/db/src/errors.ts`.
+Never branch on the text of an error, and never write one in a hook or component: codes and texts live in `packages/db/errors.ts`.
 
 - A refusal that is expected goes in `FIXED_BY_THE_PERSON`, or PostHog counts it as an error. `rate_limited` and `email_rate_limited` stay out: they can mean abuse.
 
