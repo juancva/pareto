@@ -59,14 +59,18 @@ function protectMain(
 esac`;
   fakeCommand(sandbox, "gh", FAKE_GH);
   writeFile(join(sandbox, "live"), JSON.stringify(live ?? { rules: [] }));
-  const { status, stdout } = spawnSync("bash", [join(ROOT, "scripts/protect-main.sh"), ...args], {
-    env: { ...process.env, PATH: pathWith(sandbox) },
-    encoding: "utf8",
-  });
+  const { status, stdout, stderr } = spawnSync(
+    "bash",
+    [join(ROOT, "scripts/protect-main.sh"), ...args],
+    {
+      env: { ...process.env, PATH: pathWith(sandbox) },
+      encoding: "utf8",
+    },
+  );
   const ruleset = JSON.parse(readFileSync(join(sandbox, "live"), "utf8"));
   const parametersOf = (type: string) =>
     ruleset.rules.find((rule: Rule) => rule.type === type)?.parameters;
-  return { status, lines: stdout.trim().split("\n"), ruleset, parametersOf };
+  return { status, stderr, lines: stdout.trim().split("\n"), ruleset, parametersOf };
 }
 
 describe("Web CI", () => {
@@ -92,7 +96,7 @@ describe("Web CI", () => {
 
   const LINT = "Lint, Typecheck, Test, Build";
   const STRICTER: Ruleset = {
-    conditions: { ref_name: { include: ["refs/heads/main", "refs/heads/release"], exclude: [] } },
+    conditions: { ref_name: { include: ["refs/heads/main"], exclude: [] } },
     bypass_actors: [{ actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always" }],
     rules: [
       { type: "required_signatures" },
@@ -110,6 +114,7 @@ describe("Web CI", () => {
           required_status_checks: [
             { context: "Vercel", integration_id: 8329 },
             { context: LINT, integration_id: 42 },
+            { context: "E2E tests (agent-browser)" },
           ],
         },
       },
@@ -129,8 +134,9 @@ describe("Web CI", () => {
   });
 
   it("keeps the stricter rules that main already has", () => {
-    const { status, ruleset, parametersOf } = protectMain([], { live: STRICTER });
+    const { status, stderr, ruleset, parametersOf } = protectMain([], { live: STRICTER });
     expect(status).toBe(0);
+    expect(stderr).toContain("some roles can skip every rule of main");
     expect(ruleset).toMatchObject({
       conditions: STRICTER.conditions,
       bypass_actors: STRICTER.bypass_actors,
@@ -142,8 +148,17 @@ describe("Web CI", () => {
       required_review_thread_resolution: true,
     });
     const { required_status_checks } = parametersOf("required_status_checks");
-    expect(required_status_checks).toHaveLength(4);
+    expect(required_status_checks).toHaveLength(5);
     expect(required_status_checks).toContainEqual({ context: "Vercel", integration_id: 8329 });
+    expect(required_status_checks).toContainEqual({ context: LINT, integration_id: 42 });
+  });
+
+  it("changes nothing when the ruleset also covers a branch that Web CI does not check", () => {
+    const include = ["refs/heads/main", "refs/heads/release"];
+    const live = { ...STRICTER, conditions: { ref_name: { include, exclude: [] } } };
+    const { status, stderr, ruleset } = protectMain([], { live });
+    expect({ status, ruleset }).toEqual({ status: 1, ruleset: live });
+    expect(stderr).toContain("refs/heads/release");
   });
 
   it("fails when GitHub takes the ruleset and main stays open", () => {

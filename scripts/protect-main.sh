@@ -64,11 +64,6 @@ missing() {
           then empty else .context end)'
 }
 
-if [[ $# -gt 0 ]]; then
-  missing
-  exit
-fi
-
 if ! RULESET_ID=$(gh api "repos/$REPO/rulesets?includes_parents=false" --jq ".[] | select(.name == \"$RULESET\") | .id"); then
   echo "main of $REPO is not protected. A private repo needs GitHub Pro or Team for rulesets." >&2
   exit 1
@@ -76,23 +71,40 @@ fi
 
 if [ -n "$RULESET_ID" ]; then
   METHOD=PUT ENDPOINT="repos/$REPO/rulesets/$RULESET_ID"
-  BODY=$(gh api "$ENDPOINT" | jq --argjson template "$TEMPLATE" '
+  LIVE=$(gh api "$ENDPOINT")
+  if jq -e '.bypass_actors // [] | length > 0' <<< "$LIVE" >/dev/null; then
+    echo "WARNING: some roles can skip every rule of main. Review them: https://github.com/$REPO/rules/$RULESET_ID" >&2
+  fi
+fi
+
+if [[ $# -gt 0 ]]; then
+  missing
+  exit
+fi
+
+if [ -n "$RULESET_ID" ]; then
+  OTHERS=$(jq -r '.conditions.ref_name.include - ["refs/heads/main", "~DEFAULT_BRANCH"] | join(", ")' <<< "$LIVE")
+  if [ -n "$OTHERS" ]; then
+    echo "\"$RULESET\" also covers $OTHERS, where Web CI never reports these checks. Give those branches their own ruleset first." >&2
+    exit 1
+  fi
+  BODY=$(jq --argjson template "$TEMPLATE" '
     def old(type): first(.rules[] | select(.type == type) | .parameters) // {};
     . as $live
+    | [$template.rules[].parameters.required_status_checks[]?] as $ours
     | old("pull_request") as $pull_request
     | old("required_status_checks") as $checks
     | $template
-    | .conditions = $live.conditions
-    | .conditions.ref_name.include |= (. + $template.conditions.ref_name.include | unique)
     | .bypass_actors = ($live.bypass_actors // [])
     | .rules |= map(
         if .type == "pull_request" then
           .parameters |= . + $pull_request + {allowed_merge_methods, required_review_thread_resolution}
         elif .type == "required_status_checks" then
           .parameters |= . + $checks + {required_status_checks: (.required_status_checks
-            + [$checks.required_status_checks[]? | select(.context | IN($template.rules[].parameters.required_status_checks[]?.context) | not)])}
+            + [$checks.required_status_checks[]? | . as $check | select(any($ours[];
+                .context == $check.context and ($check.integration_id // .integration_id) == .integration_id) | not)])}
         else . end)
-    | .rules += [$live.rules[] | select(.type | IN($template.rules[].type) | not)]')
+    | .rules += [$live.rules[] | select(.type | IN($template.rules[].type) | not)]' <<< "$LIVE")
 else
   METHOD=POST ENDPOINT="repos/$REPO/rulesets" BODY=$TEMPLATE
 fi
