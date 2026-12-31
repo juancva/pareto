@@ -18,7 +18,7 @@ const DARK: typeof LIGHT = {
   onButton: "#18181b",
 };
 
-export const EMAIL_FONT = { family: "Geist", path: "/email-font.woff2" };
+export const EMAIL_FONT = { family: "Inter", path: "/email-font.woff2" };
 
 const FONT_STACK = `${EMAIL_FONT.family}, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
 const CODE_FONT_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
