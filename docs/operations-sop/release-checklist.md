@@ -47,4 +47,4 @@ Delete the test account when you finish: first its row in `profiles`, then its l
 
 ## First day
 
-Watch `system_logs`, failed email deliveries in Resend, and 429 responses in the Vercel logs. There is no health endpoint or uptime check: add the ones your product needs.
+Watch `system_logs`, failed email deliveries in Resend, and 429 responses in the Vercel logs and in the API logs of Supabase. There is no health endpoint or uptime check: add the ones your product needs.

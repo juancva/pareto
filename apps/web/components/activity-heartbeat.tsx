@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { createClient } from "@repo/db";
+import { toAppError } from "@repo/db/errors";
 import { reportHiddenFailure } from "@/lib/errors/report-failure";
 
 const INTERVAL_MS = 60_000;
@@ -14,7 +15,9 @@ export function ActivityHeartbeat() {
     function ping() {
       if (document.visibilityState !== "visible") return;
       void supabase.rpc("touch_user_activity").then((result) => {
-        if (result.error && !cancelled) reportHiddenFailure("activity-heartbeat", result.error);
+        if (!result.error || cancelled) return;
+        const failure = toAppError(result.error);
+        if (failure.code !== "rate_limited") reportHiddenFailure("activity-heartbeat", failure);
       });
     }
 

@@ -15,6 +15,7 @@ import {
   type CapturedRequest,
   fakeUserJwt,
   type FetchRoutes,
+  refusedByTheCallLimit,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
 import { ONLY_IN_THE_EDIT, whileTheFirstRenderFails } from "../_shared/unusable-text.ts";
@@ -206,6 +207,20 @@ for (const [code, status, retryAfter] of [
     assertEquals(refused.emails, []);
     assertEquals(refused.headers.get("retry-after"), retryAfter);
   });
+}
+
+for (const refusedCall of ["find_my_organization", "invite_to_organization"]) {
+  Deno.test(
+    `over the limit of the Data API in ${refusedCall}, the caller hears when to come back and nobody is alerted`,
+    async () => {
+      const refused = await call(VALID, {
+        [`/rest/v1/rpc/${refusedCall}`]: () => refusedByTheCallLimit(17),
+      });
+      assertEquals([refused.status, refused.body.error.code], [429, "rate_limit_exceeded"]);
+      assertEquals(refused.headers.get("retry-after"), "17");
+      assertEquals([refused.emails, refused.logged], [[], ""]);
+    },
+  );
 }
 
 Deno.test("another failure of the database is reported without its message", async () => {

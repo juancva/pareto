@@ -6,7 +6,12 @@ Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 
 import { assertEquals } from "jsr:@std/assert@1";
 
-import { fakeUserJwt, withStubbedFetch } from "../_shared/stub-fetch.ts";
+import {
+  answerWithStubbedLogs,
+  fakeUserJwt,
+  refusedByTheCallLimit,
+  withStubbedFetch,
+} from "../_shared/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
 
@@ -89,3 +94,21 @@ Deno.test({
     );
   },
 });
+
+Deno.test(
+  "a person over the limit of the Data API hears when to come back, and nobody is alerted",
+  async () => {
+    const { response, logs } = await answerWithStubbedLogs(
+      handler,
+      signedInRequest({ fileId: FILE_ID }),
+      {
+        "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
+        "/rest/v1/rpc/soft_delete_user_file": () => refusedByTheCallLimit(17),
+      },
+    );
+    assertEquals([response.status, response.headers.get("retry-after")], [429, "17"]);
+    assertEquals((await response.json()).error.code, "rate_limit_exceeded");
+    assertEquals(logs, []);
+  },
+);

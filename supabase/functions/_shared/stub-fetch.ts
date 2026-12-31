@@ -70,6 +70,12 @@ export async function answerWithStubbedLogs(
   return { response, logs };
 }
 
+export const refusedByTheCallLimit = (seconds: number) =>
+  Response.json(
+    { code: "rate_limit_exceeded", message: "Too many requests", details: String(seconds) },
+    { status: 429, headers: { "Retry-After": String(seconds) } },
+  );
+
 const base64Url = (value: unknown) =>
   btoa(JSON.stringify(value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 

@@ -9,6 +9,7 @@ import {
   answerWithStubbedLogs,
   type FetchRoutes,
   fakeUserJwt,
+  refusedByTheCallLimit,
   withStubbedFetch,
 } from "./stub-fetch.ts";
 
@@ -59,6 +60,24 @@ Deno.test({
     assertEquals(await answerWith(down), [503, 1]);
   },
 });
+
+Deno.test(
+  "a caller over the limit of the Data API hears when to come back, and nobody is alerted",
+  async () => {
+    const request = new Request(URL, {
+      method: "POST",
+      headers: { authorization, origin: "http://localhost:3000" },
+    });
+    const { response, logs } = await answerWithStubbedLogs(endpoint("over-limit"), request, {
+      "/auth/v1/user": () => Response.json({ id: USER_ID, aud: "authenticated" }),
+      "/rest/v1/rpc/get_my_actor_id": () => refusedByTheCallLimit(17),
+    });
+    assertEquals([response.status, response.headers.get("retry-after")], [429, "17"]);
+    assertEquals(response.headers.get("access-control-expose-headers"), "Retry-After");
+    assertEquals((await response.json()).error.code, "rate_limit_exceeded");
+    assertEquals(logs, []);
+  },
+);
 
 Deno.test({
   name: "an unexpected error is recorded, and the caller never sees its text",
