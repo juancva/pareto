@@ -134,6 +134,13 @@ describe("a refused login", () => {
     },
   );
 
+  it("says that the email is not confirmed, because Supabase Auth says it only after the right password", async () => {
+    const unconfirmed = new AuthApiError("Email not confirmed", 400, "email_not_confirmed");
+    expect(await logInRefusedWith(unconfirmed)).toHaveTextContent(
+      "This email is not confirmed yet. Sign up again with it to get a new code.",
+    );
+  });
+
   it("does not report a wrong password", async () => {
     const wrong = new AuthApiError("Invalid login credentials", 400, "invalid_credentials");
     expect(await logInRefusedWith(wrong)).toHaveTextContent(FAILED_LOGIN);

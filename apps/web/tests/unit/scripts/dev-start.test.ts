@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   copyFileSync,
   cpSync,
@@ -234,7 +234,16 @@ case "$1" in ps) echo supabase_db_pareto ;; exec) cat > "${input}" ;; esac`,
       "docker",
       `case "$1" in ps) echo supabase_db_pareto ;; exec) echo refused >&2; exit 1 ;; esac`,
     );
-    expect(devStart(main)).toContain(`next dev on ${FORK.app} `);
+    stub(
+      "pnpm",
+      `if [ "$1" = --filter ]; then echo "next dev on $PORT "
+else printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=sb_secret_local\\n"; fi`,
+    );
+    const { status, stdout, stderr } = spawnSync("bash", ["scripts/dev-start.sh"], options(main));
+    expect(status).toBe(0);
+    expect(stdout).toContain(`next dev on ${FORK.app} `);
+    expect(stderr).toContain("no one gets the notice of a Password Pause");
+    expect(stdout + stderr).not.toContain("sb_secret_local");
   });
 
   it("stops when Supabase does not give its keys", () => {
