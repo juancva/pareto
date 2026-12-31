@@ -136,6 +136,27 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     });
   });
 
+  it("waits for whoever is demoting the caller, and then refuses the call", async () => {
+    const demoted = await createSignedInPerson(service, "c6-demoted-admin");
+    await setProfile(service, demoted.id, { app_role: "admin" });
+    try {
+      const demotion = commitOnceSomeoneWaits(`
+        set local app.bypass_columns = 'app_role';
+        update public.profiles set app_role = 'standard' where id = '${demoted.id}'
+      `);
+      const [{ error }] = await Promise.all([
+        vi
+          .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
+          .then(() => demoted.client.rpc("deactivate_user", { p_user_id: adminBId })),
+        demotion,
+      ]);
+      expect(error?.code).toBe("42501");
+      expect((await profileOf(adminBId)).is_active).toBe(true);
+    } finally {
+      await deleteTestUser(service, demoted.id);
+    }
+  });
+
   it.each([
     ["deactivate_user", "is_active = false, deactivated_at = now()"],
     ["reactivate_user", "is_active = true, deactivated_at = null"],

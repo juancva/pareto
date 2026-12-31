@@ -7,7 +7,9 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@repo/utils";
 
 interface SearchInputProps {
+  initialSearch?: string;
   onChange: (value: string) => void;
+  onPendingChange?: (isPending: boolean) => void;
   placeholder: string;
   "aria-label": string;
   className?: string;
@@ -15,18 +17,21 @@ interface SearchInputProps {
 
 const MIN_LENGTH = 3;
 
-function useDebouncedSearch(onChange: SearchInputProps["onChange"]) {
-  const [value, setValue] = useState("");
-  const onChangeRef = useRef(onChange);
+type SearchListeners = Pick<SearchInputProps, "onChange" | "onPendingChange">;
+
+function useDebouncedSearch(initialSearch: string, listeners: SearchListeners) {
+  const [value, setValue] = useState(initialSearch);
+  const listenersRef = useRef(listeners);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const lastFiredRef = useRef("");
+  const lastFiredRef = useRef(initialSearch);
 
   useEffect(() => {
-    onChangeRef.current = onChange;
+    listenersRef.current = listeners;
   });
 
   const fire = useCallback((search: string) => {
-    onChangeRef.current(search);
+    listenersRef.current.onChange(search);
+    listenersRef.current.onPendingChange?.(false);
     lastFiredRef.current = search;
   }, []);
 
@@ -37,8 +42,12 @@ function useDebouncedSearch(onChange: SearchInputProps["onChange"]) {
     const search = isTooShort ? "" : value;
     if (search === lastFiredRef.current) return;
 
+    listenersRef.current.onPendingChange?.(true);
     timerRef.current = setTimeout(() => fire(search), 300);
-    return () => clearTimeout(timerRef.current);
+    return () => {
+      clearTimeout(timerRef.current);
+      listenersRef.current.onPendingChange?.(false);
+    };
   }, [value, fire]);
 
   const clear = () => {
@@ -51,18 +60,23 @@ function useDebouncedSearch(onChange: SearchInputProps["onChange"]) {
 }
 
 export function SearchInput({
+  initialSearch = "",
   onChange,
+  onPendingChange,
   placeholder,
   "aria-label": ariaLabel,
   className,
 }: SearchInputProps) {
-  const { value, setValue, clear } = useDebouncedSearch(onChange);
+  const { value, setValue, clear } = useDebouncedSearch(initialSearch, {
+    onChange,
+    onPendingChange,
+  });
   const inputRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
   const showHint = value.length > 0 && value.length < MIN_LENGTH;
 
   return (
-    <div className={cn("w-full min-w-0 lg:max-w-sm", className)}>
+    <div className={cn("w-full min-w-0", className)}>
       <div className="relative">
         <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
         <Input

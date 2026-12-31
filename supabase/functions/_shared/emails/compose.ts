@@ -3,6 +3,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.121.0";
 import type { Database } from "../database.types.ts";
 import type { makeTrackError } from "../track-error.ts";
 import {
+  DASHBOARD_INVITATION,
   EMAIL_CATALOG,
   type EmailContent,
   type EmailKey,
@@ -23,10 +24,12 @@ type PrivatePart<K extends EmailKey> = Catalog[K]["action"] extends "link" | "co
   ? "secret"
   : never;
 
-type OnlyTheSenderKnows<K extends EmailKey> = Record<
-  PrivatePart<K> | Extract<Catalog[K]["variables"][number], WrittenByPeople>,
+export type WrittenValues<K extends EmailKey> = Record<
+  Extract<Catalog[K]["variables"][number], WrittenByPeople>,
   string
 >;
+
+type OnlyTheSenderKnows<K extends EmailKey> = WrittenValues<K> & Record<PrivatePart<K>, string>;
 
 interface Service {
   admin: SupabaseClient<Database>;
@@ -117,6 +120,9 @@ export async function composeEmail<K extends EmailKey>(
   const fill = await prepareEmail(key, service);
   return fill(values);
 }
+
+export const composeDashboardInvitation = (secret: string): Promise<RenderedEmail> =>
+  renderEmail(DASHBOARD_INVITATION, DASHBOARD_INVITATION.original, { secret });
 
 export async function previewEmail(
   key: EmailKey,

@@ -8,8 +8,10 @@ import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
 
 const MIGRATIONS_DIR = join(__dirname, "../../../../../supabase/migrations");
 const FUNCTION_DEFINITION =
-  /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+"?public"?\."?(\w+)"?([\s\S]*?)(?=CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION|$)/gi;
-const AUDIT_INSERT = /INSERT INTO "?public"?\."?audit_logs"?[^;]*?'([a-z_.]+)'\s*,\s*'([a-z_]+)'/g;
+  /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+"?(?:public|identity_private)"?\."?(\w+)"?([\s\S]*?)(?=CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION|$)/gi;
+const AUDIT_INSERT =
+  /INSERT INTO "?public"?\."?audit_logs"?[^;]*?('[a-z_.]+'|\bCASE\b[^;]*?\bEND)\s*,\s*'([a-z_]+)'/g;
+const ACTION_WRITTEN = /(?:^|\bTHEN\s+|\bELSE\s+)'([a-z_.]+)'/g;
 
 function newestFunctionBodies(): Map<string, string> {
   const bodies = new Map<string, string>();
@@ -23,7 +25,9 @@ function newestFunctionBodies(): Map<string, string> {
 }
 
 const auditRowsWrittenBySql = [...newestFunctionBodies()].flatMap(([name, body]) =>
-  [...body.matchAll(AUDIT_INSERT)].map(([, action, entityType]) => ({ name, action, entityType })),
+  [...body.matchAll(AUDIT_INSERT)].flatMap(([, written = "", entityType]) =>
+    [...written.matchAll(ACTION_WRITTEN)].map(([, action]) => ({ name, action, entityType })),
+  ),
 );
 
 function renderAction(action: string) {
@@ -43,8 +47,16 @@ describe("audit log filters", () => {
 
   it("finds the database functions that write audit rows", () => {
     expect(auditRowsWrittenBySql.map(({ name }) => name)).toEqual(
-      expect.arrayContaining(["deactivate_user", "reactivate_user", "update_user_app_role"]),
+      expect.arrayContaining(["deactivate_user", "reactivate_user", "change_app_role"]),
     );
+  });
+
+  it("finds both actions of a function that chooses one of them", () => {
+    const answers = auditRowsWrittenBySql.filter(({ name }) => name === "answer_my_app_invitation");
+    expect(answers.map(({ action }) => action)).toEqual([
+      "app_invitation.accepted",
+      "app_invitation.declined",
+    ]);
   });
 
   it.each(auditRowsWrittenBySql)(

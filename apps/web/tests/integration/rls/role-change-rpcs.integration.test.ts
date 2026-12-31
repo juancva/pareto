@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHash, randomUUID } from "node:crypto";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -41,6 +42,12 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       .eq("entity_id", memberPublicId);
     if (error) throw new Error(`audit count failed: ${error.message}`);
     return count ?? 0;
+  }
+
+  async function newLink(email: string) {
+    const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
+    if (error) throw new Error(`recovery link failed: ${error.message}`);
+    return data.properties;
   }
 
   beforeAll(async () => {
@@ -108,10 +115,16 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     const before = await auditCount();
     const profile = () => admin.from("profiles").select("updated_at").eq("id", member.id);
     const { data } = await profile();
+    const link = await newLink(member.email);
     const { error } = await changeAppRole(admin, owner.client, member.id, "admin");
     expect(error).toBeNull();
     expect((await profile()).data).toEqual(data);
     expect(await auditCount()).toBe(before);
+    const opened = await visitorClient().auth.verifyOtp({
+      type: "recovery",
+      token_hash: link.hashed_token,
+    });
+    expect(opened.error).toBeNull();
   });
 
   it("refuses the change of an admin who lost the role while waiting", async () => {
@@ -133,13 +146,8 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
   it("cancels the links and codes sent to a user before they became an admin", async () => {
     const { email } = otherOwner;
-    const newLink = async () => {
-      const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
-      if (error) throw new Error(`recovery link failed: ${error.message}`);
-      return data.properties;
-    };
     const visitor = () => visitorClient().auth;
-    const before = await newLink();
+    const before = await newLink(email);
 
     const { error } = await changeAppRole(admin, owner.client, otherOwner.id, "admin");
     expect(error).toBeNull();
@@ -149,9 +157,97 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     const byCode = await visitor().verifyOtp({ type: "recovery", email, token: before.email_otp });
     expect(byCode.error?.code).toBe("otp_expired");
 
-    const after = await newLink();
+    const after = await newLink(email);
     const fresh = await visitor().verifyOtp({ type: "recovery", token_hash: after.hashed_token });
     expect(fresh.error).toBeNull();
+  });
+
+  describe("an invitation to the app that was sent before", () => {
+    const code = randomUUID();
+    const address = `role-invited-${RUN_ID}@example.test`;
+    let invitationId: string;
+    let guest: TestPerson;
+
+    async function guestWithAddress(email: string) {
+      const { data, error } = await admin
+        .from("app_invitations")
+        .insert({
+          email: address,
+          app_role: "admin",
+          invited_by: owner.id,
+          code_hash: `\\x${createHash("sha256").update(code).digest("hex")}`,
+          expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+        })
+        .select("id")
+        .single();
+      if (error) throw error;
+      invitationId = data.id;
+      guest = await createSignedInPerson(admin, "role-invited", email);
+    }
+
+    afterEach(async () => {
+      await admin.from("app_invitations").delete().eq("id", invitationId);
+      await deleteTestColleagues(admin, [guest.id]);
+    });
+
+    const changeRole = async (newRole: "admin" | "standard") =>
+      expect((await changeAppRole(admin, owner.client, guest.id, newRole)).error).toBeNull();
+
+    async function expectRefusedAsStandard() {
+      const reply = await guest.client.rpc("answer_my_invitation", {
+        p_code: code,
+        p_accept: true,
+      });
+      expect(reply.error?.code).toBe("INV01");
+      const { data } = await admin.from("profiles").select("app_role").eq("id", guest.id);
+      expect(data).toEqual([{ app_role: "standard" }]);
+    }
+
+    it("is withdrawn, so its link never brings back the earlier role", async () => {
+      await guestWithAddress(address);
+      await changeRole("standard");
+      const unchanged = await guest.client.rpc("get_my_invitation", { p_code: code });
+      expect(unchanged.error, "the same role is not a change").toBeNull();
+
+      await changeRole("admin");
+      const { data: withdrawals } = await admin
+        .from("audit_logs")
+        .select("user_id, action, before_data")
+        .eq("entity_id", invitationId);
+      expect(withdrawals).toEqual([
+        {
+          user_id: owner.id,
+          action: "app_invitation.withdrawn",
+          before_data: { app_role: "admin" },
+        },
+      ]);
+      await changeRole("standard");
+      await expectRefusedAsStandard();
+    });
+
+    const demoteWhileItIsSent = () =>
+      Promise.all([
+        vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(() => changeRole("standard")),
+        commitOnceSomeoneWaits(
+          "select pg_advisory_xact_lock(hashtextextended('app_invitations', 0))",
+          `update public.app_invitations set created_at = clock_timestamp() where id = '${invitationId}'`,
+        ),
+      ]);
+
+    it.each([
+      ["after it was sent", () => changeRole("standard")],
+      ["while it was being sent", demoteWhileItIsSent],
+    ])("gives nothing to a person demoted %s who gets its address later", async (_when, demote) => {
+      await guestWithAddress(`role-before-${randomUUID()}@example.test`);
+      await changeRole("admin");
+      await demote();
+      const moved = await admin.auth.admin.updateUserById(guest.id, {
+        email: address,
+        email_confirm: true,
+      });
+      expect(moved.error).toBeNull();
+      await expectRefusedAsStandard();
+    });
   });
 
   it("rejects an org admin demoting an owner, even when another owner exists", async () => {
@@ -214,8 +310,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
     it("promotes one confirmed login, cancels its pending link and leaves an audit row", async () => {
       const { email } = member;
-      const link = await admin.auth.admin.generateLink({ type: "recovery", email });
-      if (link.error) throw link.error;
+      const link = await newLink(email);
       const before = await auditCount();
 
       expect(promote(` ${email.toUpperCase()} `)).toBe(member.id);
@@ -229,7 +324,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       });
       const opened = await visitorClient().auth.verifyOtp({
         type: "recovery",
-        token_hash: link.data.properties.hashed_token,
+        token_hash: link.hashed_token,
       });
       expect(opened.error?.code).toBe("otp_expired");
       expect(() => promote(email)).toThrow("query returned no rows");

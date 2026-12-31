@@ -14,8 +14,8 @@ export interface TestPerson {
 export async function createSignedInPerson(
   service: SupabaseClient,
   label: string,
+  email = `${label}-${randomUUID()}@example.test`,
 ): Promise<TestPerson> {
-  const email = `${label}-${randomUUID()}@example.test`;
   const created = await service.auth.admin.createUser({
     email,
     password_hash: LOW_COST_HASH_OF_PASSWORD,

@@ -1,0 +1,139 @@
+"use client";
+
+import { useState } from "react";
+import { useFormContext } from "react-hook-form";
+import { toAppError, type AppErrorCode } from "@repo/db/errors";
+import type { AdminUser, AdminUsersParams, AppInvitation } from "@repo/hooks";
+import { inviteToAppSchema, isSameEmail, type InviteToAppValues } from "@repo/validators";
+
+import { AccountWarning } from "@/components/admin/account-warning";
+import { AppRoleField } from "@/components/admin/app-role-field";
+import { PendingInvitationWarning } from "@/components/admin/pending-invitation-warning";
+import { WarningAlert } from "@/components/admin/warning-alert";
+import { EMAIL_ERRORS, EmailField } from "@/components/auth/email-field";
+import { FormDialog } from "@/components/form-dialog";
+import { toast } from "@/components/ui/sonner";
+import { useSubmitForm } from "@/lib/forms/use-submit-form";
+import { useInviteToApp } from "@/lib/hooks/use-admin-users";
+
+const ABOUT_THE_ADDRESS = {
+  ...EMAIL_ERRORS,
+  too_many_app_invitations_to_address: "email",
+} as const;
+
+const FIRST_TIME = {
+  title: "Invite a user",
+  description: "They get an email with a link to open their account. It expires in 7 days.",
+  submitLabel: "Send invitation",
+};
+
+const AGAIN = {
+  title: "Send invitation again",
+  description: "They get an email with a new link, and the earlier one stops working.",
+  submitLabel: "Send again",
+};
+
+interface KnownAddress {
+  email: string;
+  has: "account" | "pending invitation";
+}
+
+const WHAT_THE_REFUSAL_FOUND: Partial<Record<AppErrorCode, KnownAddress["has"]>> = {
+  has_account: "account",
+  already_invited: "pending invitation",
+  invitation_not_sent: "pending invitation",
+};
+
+interface InviteUserDialogProps {
+  sentBefore?: AppInvitation;
+  currentUserId: string;
+  onEditUser: (user: AdminUser, foundWith: AdminUsersParams) => void;
+  onShowUser: (user: AdminUser) => void;
+  onClose: () => void;
+}
+
+export function InviteUserDialog({ sentBefore, onClose, ...account }: InviteUserDialogProps) {
+  const { mutateAsync } = useInviteToApp();
+  const [known, setKnown] = useState<KnownAddress | null>(null);
+
+  const submission = useSubmitForm<InviteToAppValues>({
+    schema: inviteToAppSchema,
+    defaultValues: {
+      email: sentBefore?.email ?? "",
+      appRole: sentBefore?.appRole ?? "standard",
+      repeatedEmail: "",
+      sendAgain: sentBefore !== undefined,
+    },
+    fieldOf: ABOUT_THE_ADDRESS,
+    onSubmit: async (values) => {
+      try {
+        await mutateAsync(values);
+      } catch (error) {
+        const { code } = toAppError(error);
+        const has = WHAT_THE_REFUSAL_FOUND[code];
+        if (has) setKnown({ email: values.email, has });
+        if (!has || code === "invitation_not_sent") throw error;
+        submission.form.setFocus("email");
+        return;
+      }
+      toast.success(`Invitation sent to ${values.email}`);
+      onClose();
+    },
+  });
+  const { form, isSubmitting, submit } = submission;
+  const [email, appRole] = form.watch(["email", "appRole"]);
+  const found = known && isSameEmail(known.email, email) ? known.has : null;
+
+  const sendAgain = async () => {
+    form.setValue("sendAgain", true);
+    await submit();
+    form.setValue("sendAgain", false);
+  };
+
+  return (
+    <FormDialog
+      {...submission}
+      {...(sentBefore ? AGAIN : FIRST_TIME)}
+      submittingLabel="Sending..."
+      onClose={onClose}
+    >
+      <EmailField
+        control={form.control}
+        name="email"
+        autoComplete="off"
+        readOnly={isSubmitting || sentBefore !== undefined}
+        className={sentBefore && "bg-muted"}
+      />
+      {found === "account" && <AccountWarning key={email} email={email} {...account} />}
+      {found === "pending invitation" && !sentBefore && (
+        <PendingInvitationWarning
+          key={email}
+          email={email}
+          isSending={isSubmitting}
+          onSendAgain={() => void sendAgain()}
+        />
+      )}
+      <AppRoleField disabled={isSubmitting} />
+      {appRole === "admin" && <AdminConfirmation isSubmitting={isSubmitting} />}
+    </FormDialog>
+  );
+}
+
+function AdminConfirmation({ isSubmitting }: { isSubmitting: boolean }) {
+  const { control } = useFormContext<InviteToAppValues>();
+  return (
+    <>
+      <WarningAlert>
+        An Admin can change every user and setting of the app. Repeat the address to confirm who
+        gets this access.
+      </WarningAlert>
+      <EmailField
+        control={control}
+        name="repeatedEmail"
+        label="Repeat the email"
+        autoComplete="off"
+        readOnly={isSubmitting}
+      />
+    </>
+  );
+}

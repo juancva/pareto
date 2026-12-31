@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
@@ -54,7 +54,7 @@ const invitation = (email: string, org_role: OrgRole, is_usable = true) => ({
   id: `id-${email}`,
   email,
   org_role,
-  expires_at: "2026-12-30T12:00:00+00:00",
+  expires_at: "2099-01-01T12:00:00+00:00",
   is_usable,
 });
 
@@ -80,7 +80,7 @@ function openPageAs(
       person("other-member", "member"),
     ]),
     get_organization_invitations: [
-      invitation("late@example.test", "member", false),
+      invitation("late@example.test", "admin", false),
       invitation("future-owner@example.test", "owner"),
     ],
   };
@@ -120,6 +120,8 @@ beforeEach(() => {
   invoke.mockResolvedValue({ data: { data: { sent: true }, error: null }, error: null });
 });
 
+afterEach(() => vi.useRealTimers());
+
 describe("what each role sees of an organization", () => {
   it("gives a member the people and the way out, and nothing to manage", async () => {
     await openPageAs("member");
@@ -151,6 +153,26 @@ describe("what each role sees of an organization", () => {
     openPendingInvitations();
     expect(await screen.findByText(`No longer works. ${who}`)).toBeVisible();
     expect(peopleWithMenu().includes("late-owner@example.test")).toBe(role === "owner");
+  });
+
+  it("stops saying that an invitation works when its time passes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const inTwoMinutes = new Date(Date.now() + 120_000).toISOString();
+    await openPageAs("admin", {
+      get_organization_invitations: {
+        data: [
+          { ...invitation("guest@example.test", "member"), expires_at: inTwoMinutes },
+          { ...invitation("future-owner@example.test", "owner"), expires_at: inTwoMinutes },
+        ],
+        error: null,
+      },
+    });
+    openPendingInvitations();
+    expect(await screen.findAllByText(/^Expires/)).toHaveLength(2);
+    await act(() => vi.advanceTimersByTimeAsync(180_000));
+    expect(screen.queryAllByText(/^Expires/)).toEqual([]);
+    expect(screen.getByText("No longer works. Send it again.")).toBeVisible();
+    expect(screen.getByText("No longer works. Only an owner can send it again.")).toBeVisible();
   });
 
   it("lets an owner manage everyone, and change their own role but not remove themselves", async () => {
@@ -685,7 +707,7 @@ describe("inviting to an organization", () => {
     chooseInMenu("Send again");
     await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
     expect(invoke.mock.calls[0]?.[1]).toEqual({
-      body: { organization_id: ACME_PUBLIC_ID, email: "late@example.test", org_role: "member" },
+      body: { organization_id: ACME_PUBLIC_ID, email: "late@example.test", org_role: "admin" },
     });
   });
 
@@ -723,5 +745,23 @@ describe("inviting to an organization", () => {
         { p_org_id: ACME, p_invitation_id: "id-late@example.test" },
       ],
     ]);
+  });
+
+  it("does not show the failed withdrawal of one invitation on the next", async () => {
+    await openPageAs("owner", { revoke_organization_invitation: refused("INV01") });
+    openPendingInvitations();
+    await screen.findByText("late@example.test");
+    await openMenuOf("late@example.test");
+    chooseInMenu("Withdraw invitation");
+    const first = within(await screen.findByRole("alertdialog"));
+    fireEvent.click(first.getByRole("button", { name: "Withdraw" }));
+    expect(await first.findByRole("alert")).toHaveTextContent("no longer works");
+    fireEvent.click(first.getByRole("button", { name: "Cancel" }));
+
+    await openMenuOf("future-owner@example.test");
+    chooseInMenu("Withdraw invitation");
+    const next = await screen.findByRole("alertdialog");
+    expect(next).toHaveTextContent("future-owner@example.test");
+    expect(within(next).queryByRole("alert")).toBeNull();
   });
 });

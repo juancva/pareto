@@ -40,6 +40,8 @@ export const ERROR_TEXT = {
   cannot_modify_self: "Change your own email or password from your account page.",
   cannot_change_own_role: "You can't change your own role. Ask another admin to do it.",
   cannot_deactivate_self: "You can't deactivate your own account.",
+  too_many_to_export:
+    "Too many users to export at once. Filter by search, role or status, and try again.",
   organization_needs_owner:
     "An organization needs an active owner. Make someone else an owner first, or reactivate the owner it has.",
   invitation_closed: "This invitation no longer works. Ask for a new one.",
@@ -49,6 +51,12 @@ export const ERROR_TEXT = {
   too_many_to_address: "Too many invitations were sent to this address. Try again tomorrow.",
   invitation_not_sent:
     "The invitation is saved, but its email did not go out, and any earlier link stopped working. Send it again.",
+  has_account: "This person already has an account.",
+  already_invited: "This address already has an invitation that still works.",
+  too_many_app_invitations: "The app reached its limit of invitations for a day. Try again {when}.",
+  too_many_app_invitations_to_address:
+    "Too many invitations were sent to this address. Try again {when}.",
+  invitation_not_pending: "This invitation is no longer pending. It was answered or withdrawn.",
   confirm_email_first: "Confirm your email address first.",
 
   legal_page_empty: "Write the text of the page before you publish it.",
@@ -78,11 +86,17 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["40001", "conflict"],
   ["P0002", "not_found"],
   ["ORG01", "organization_needs_owner"],
+  ["EXP01", "too_many_to_export"],
   ["INV01", "invitation_closed"],
   ["INV02", "invitation_for_another"],
   ["INV03", "already_member"],
   ["INV04", "too_many_invitations"],
   ["INV05", "too_many_to_address"],
+  ["INV06", "has_account"],
+  ["INV07", "already_invited"],
+  ["INV08", "too_many_app_invitations"],
+  ["INV09", "too_many_app_invitations_to_address"],
+  ["INV10", "invitation_not_pending"],
   ["send_failed", "invitation_not_sent"],
   ["no_confirmed_email", "confirm_email_first"],
   ["PGRST116", "not_found"],
@@ -135,21 +149,23 @@ const REFUSED_BY_THE_EMAIL_HOOK: ReadonlyMap<unknown, AppErrorCode> = new Map([
 
 const EMPTY_CODE_OF_A_FAILED_FETCH = "";
 
+type ErrorValues = Record<string, string | number>;
+
 interface AppErrorOptions {
   cause?: unknown;
   reference?: string;
-  values?: Record<string, string | number>;
+  values?: ErrorValues;
 }
+
+const textOf = (code: AppErrorCode, values: ErrorValues): string =>
+  ERROR_TEXT[code].replace(/\{(\w+)\}/g, (_match, name: string) => String(values[name]));
 
 export class AppError extends Error {
   readonly code: AppErrorCode;
   readonly reference: string | undefined;
 
   constructor(code: AppErrorCode, { cause, reference, values = {} }: AppErrorOptions = {}) {
-    super(
-      ERROR_TEXT[code].replace(/\{(\w+)\}/g, (_match, name: string) => String(values[name])),
-      cause === undefined ? undefined : { cause },
-    );
+    super(textOf(code, values), cause === undefined ? undefined : { cause });
     this.name = "AppError";
     this.code = code;
     this.reference = code === "unexpected" ? (reference ?? createReference()) : undefined;
@@ -161,11 +177,16 @@ export function isErrorCode(value: string): value is AppErrorCode {
 }
 
 export function toAppError(error: unknown): AppError {
-  return error instanceof AppError ? error : new AppError(codeOf(error), { cause: error });
+  return error instanceof AppError
+    ? error
+    : new AppError(codeOf(error), {
+        cause: error,
+        values: valuesOf(error),
+      });
 }
 
 export function errorText(error: unknown): string {
-  if (!(error instanceof AppError)) return ERROR_TEXT[codeOf(error)];
+  if (!(error instanceof AppError)) return textOf(codeOf(error), valuesOf(error));
   return error.reference ? `${error.message} Reference: ${error.reference}` : error.message;
 }
 
@@ -177,6 +198,23 @@ export function errorDetail(error: unknown): { message: string; providerCode?: s
     message: typeof message === "string" ? message : "Error without a message",
     ...(typeof code === "string" && code !== "" ? { providerCode: code } : {}),
   };
+}
+
+const counted = (amount: number, unit: string) => `${amount} ${unit}${amount === 1 ? "" : "s"}`;
+
+function timeFromNow(seconds: number): string {
+  if (seconds < 60) return `in ${counted(seconds, "second")}`;
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 60) return `in ${counted(minutes, "minute")}`;
+  const hours = counted(Math.floor(minutes / 60), "hour");
+  const rest = minutes % 60;
+  return rest === 0 ? `in ${hours}` : `in ${hours} and ${counted(rest, "minute")}`;
+}
+
+function valuesOf(error: unknown): ErrorValues {
+  const { retryAfter }: { retryAfter?: unknown } = Object(error);
+  const isTime = typeof retryAfter === "number" && retryAfter > 0;
+  return { when: isTime ? timeFromNow(retryAfter) : "later" };
 }
 
 type ErrorFields = { [field in "name" | "message" | "code" | "status" | "statusCode"]?: unknown };

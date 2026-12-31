@@ -22,7 +22,7 @@ E2E=1 pnpm turbo test:e2e --filter=@repo/web
 
 Both suites take their addresses and keys from the local Supabase of this checkout, and stop when it is not running or when the shell names another project. In GitHub Actions the workflow gives the keys.
 
-E2E also needs `agent-browser` on the PATH, in the version that `AGENT_BROWSER` names in `web-ci.yml`, and the email mode `mailpit` (`pnpm email:status`).
+E2E also needs `agent-browser` on the PATH, in the version that `AGENT_BROWSER` names in `web-ci.yml`, and the email mode `mailpit` (`pnpm email:status`). Run it before the integration suite, which publishes new terms in the database: the sign-up page keeps the earlier ones for five minutes, and then asks to accept them again.
 
 ## What earns a test
 

@@ -52,6 +52,7 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
         }}
         placeholder="Search members"
         aria-label="Search members"
+        className="lg:max-w-sm"
       />
       <LoadedContent name="the members" query={query}>
         <DataTable

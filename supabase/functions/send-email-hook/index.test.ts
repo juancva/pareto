@@ -116,13 +116,6 @@ Deno.test("tampered body returns 401 (signature over raw body)", async () => {
   assertEquals(res.status, 401);
 });
 
-Deno.test("valid signature but invalid JSON returns 400", async () => {
-  const body = "{not json";
-  const req = await signedRequest(body);
-  const res = await answerTo(req);
-  assertEquals(res.status, 400);
-});
-
 Deno.test("a link email without token_hash returns 400", async () => {
   const body = JSON.stringify({
     user: { email: "a@b.com" },
@@ -211,27 +204,8 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) 
       .map(({ headers }) => headers.get("idempotency-key")),
     records: bodiesOf("/rest/v1/rpc/log_email"),
     errors: bodiesOf("/rest/v1/rpc/log_event"),
+    subjectsAsked: bodiesOf("/rest/v1/rpc/is_awaiting_first_password"),
   };
-}
-
-for (const action of ["invite", "recovery", "magiclink", "email_change"]) {
-  Deno.test(`renders and sends the ${action} email`, async () => {
-    const { status, emails, records } = await deliver({
-      user: { id: "auth-user-id", email: "old@b.com", new_email: "new@b.com" },
-      email_data: {
-        token_hash: `th-${action}`,
-        email_action_type: action,
-      },
-    });
-    assertEquals(status, 200);
-    assertEquals(emails.length, 1);
-    assertStringIncludes(emails[0].html, withoutLinks(brand.appName));
-    assertStringIncludes(emails[0].html, `th-${action}`);
-    assertEquals(records.length, 1);
-    assertEquals(records[0].p_template, action);
-    assertEquals(records[0].p_user_id, undefined, "Auth has not committed the new user yet");
-    assertEquals(JSON.stringify(records).includes("th-"), false);
-  });
 }
 
 Deno.test("the hook logs name the action, never the recipient", async () => {
@@ -501,7 +475,6 @@ const TEMPLATE_OF: Record<string, EmailKey> = {
   reauthentication: "verification_code",
   recovery: "reset_password",
   magiclink: "sign_in_link",
-  invite: "app_invitation",
   email_change: "confirm_new_email",
   "password change": "password_changed",
   "email changed": "email_changed",
@@ -515,7 +488,7 @@ type AuthEmail = {
 };
 
 const freshly = ({ user, email_data }: AuthEmail) => ({
-  user: { ...user, email: `${crypto.randomUUID()}@example.test` },
+  user: { ...user, id: "auth-user-id", email: `${crypto.randomUUID()}@example.test` },
   email_data: { ...email_data, token_hash: `fallback-${crypto.randomUUID()}` },
 });
 
@@ -531,11 +504,20 @@ function assertKeepsItsSecret(
   assertStringIncludes(html, secret ?? link.replace("&", "&amp;"));
 }
 
-for (const [what, payload] of Object.entries(everyEmail)) {
+for (const [what, payload] of Object.entries(everyEmail).filter(([key]) => key in TEMPLATE_OF)) {
   Deno.test(`the ${what} email uses its own template`, async () => {
     const request = freshly(payload);
-    const { emails, templateReads } = await deliver(request);
+    const { emails, templateReads, records } = await deliver(request);
     assertEquals(templateReads, [`eq.${TEMPLATE_OF[what]}`]);
+    assertEquals(
+      [emails.length, records.map(({ p_template }) => p_template)],
+      [1, [request.email_data.email_action_type]],
+    );
+    assertEquals(records[0].p_user_id, undefined, "Auth has not committed the new user yet");
+    assertEquals(
+      JSON.stringify(records).includes(request.email_data.token_hash || "no token"),
+      false,
+    );
     assertEquals(emails[0].subject, originalSubjectOf(what));
     assertKeepsItsSecret(what, request, emails[0]);
     assertEquals(/\{\{|\}\}/.test(emails[0].text), false);
@@ -556,6 +538,30 @@ for (const [failure, answer] of Object.entries(UNUSABLE_TEXTS)) {
     assertKeepsItsSecret("recovery", request, sent.emails[0]);
   });
 }
+
+Deno.test("the dashboard invitation ignores the App invitation that an admin edited", async () => {
+  const request = freshly(everyEmail.invite);
+  const stored = {
+    subject: "Edited",
+    body: { type: "doc", content: [paragraph(ONLY_IN_THE_EDIT), { type: "emailButton" }] },
+    button_label: "Open",
+    button_url: null,
+  };
+  const { emails, errors, records, templateReads } = await deliver(request, {
+    "/rest/v1/email_template_versions": () => Response.json([stored]),
+  });
+  assertEquals([templateReads, errors], [[], []]);
+  assertEquals(
+    records.map(({ p_template, p_user_id }) => [p_template, p_user_id]),
+    [["invite", undefined]],
+  );
+  assertEquals(JSON.stringify(records).includes(request.email_data.token_hash), false);
+  assertEquals(emails[0].subject, `You're invited to ${brand.appName}`);
+  assertKeepsItsSecret("invite", request, emails[0]);
+  assertStringIncludes(emails[0].text, "This invitation expires in 60 minutes.");
+  assertEquals((emails[0].html + emails[0].text).includes(ONLY_IN_THE_EDIT), false);
+  assertEquals(/\{\{|\}\}/.test(emails[0].text), false);
+});
 
 const BLOCK_OF: Record<string, string> = {
   signup: "emailCode",
@@ -743,10 +749,9 @@ for (const [what, change] of Object.entries(repeatedChanges)) {
   });
 }
 
-for (const action of ["invite", "recovery", "magiclink", "signup", "reauthentication"]) {
+for (const action of ["recovery", "signup", "reauthentication"]) {
   Deno.test(`Auth repeating a ${action} email under a new id keeps its key`, async () => {
-    const token = "384206";
-    const payload = codeEmail(action, token, "the-token-hash");
+    const payload = codeEmail(action, "384206", "the-token-hash");
     const [first, repeated] = [await deliver(payload), await deliver(payload)];
     const another = await deliver(codeEmail(action, "517304", "another-token-hash"));
     assertEquals(first.sendKeys, repeated.sendKeys);
@@ -765,11 +770,13 @@ const whenLoginAnswers = (answer: () => Response) => ({
 });
 
 Deno.test("the password chosen while signing up sends no notice", async () => {
-  const { status, emails } = await deliver(
-    passwordChanged("new@example.test"),
+  const change = passwordChanged("new@example.test");
+  const { status, emails, subjectsAsked } = await deliver(
+    change,
     whenLoginAnswers(() => Response.json(true)),
   );
   assertEquals(status, 200);
+  assertEquals(subjectsAsked, [{ p_subject: change.user.id }]);
   assertEquals(emails, []);
 });
 

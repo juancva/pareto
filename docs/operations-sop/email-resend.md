@@ -9,7 +9,7 @@ How to set email up and what the provider does not tell you. How the code is bui
 
 ## Limits
 
-Resend limits the emails of each day and month, the domains and the requests per second of each plan: [resend.com/pricing](https://resend.com/pricing).
+Resend limits the emails of each day and month, the domains and the requests per second of each plan: [resend.com/pricing](https://resend.com/pricing). The free plan sends 100 emails a day, and every email shares them: a hundred invitations in a day leave no email for a sign-up code or a password reset. The app allows 500 App Invitations a day, so check the plan before you invite many people.
 
 Supabase has its own limits, in `[auth.rate_limit]` and `[auth.email]` of `supabase/config.toml`:
 

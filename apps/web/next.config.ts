@@ -6,6 +6,7 @@ import { withPostHogConfig } from "@posthog/nextjs-config";
 import { readTurnstileSiteKey, TURNSTILE_ORIGIN } from "./lib/auth/turnstile";
 import { LEGAL_SLUGS, legalPath } from "./lib/legal/legal-pages";
 import { readPostHogConfig } from "./lib/observability/posthog-config";
+import { INVITATION_ROUTE } from "./lib/routes";
 import { readProductionRef } from "./lib/supabase/production-ref";
 
 if (process.env.VERCEL_ENV === "preview") {
@@ -109,6 +110,10 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: securityHeaders,
+      },
+      {
+        source: INVITATION_ROUTE,
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
       {
         source: "/email-font.woff2",

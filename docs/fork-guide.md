@@ -9,7 +9,7 @@ Set the project up with [local-setup.md](operations-sop/local-setup.md), then ch
 | Question                                      | Default                    | Cost of changing later                                                                                                              |
 | --------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Can one user belong to several organizations? | Yes, with one role in each | High. It changes the schema and every policy                                                                                        |
-| Is sign-up open?                              | Yes                        | Low. Organization invitations need it open (see Production)                                                                         |
+| Is sign-up open?                              | Yes                        | Low. Both kinds of invitation need it open (see Production)                                                                         |
 | Can users deactivate their own account?       | No, only an admin can      | Medium, see below                                                                                                                   |
 | How is English text capitalized?              | Sentence case everywhere   | Low, but pick one and write it in [DESIGN.md](../DESIGN.md). A common alternative is Title Case for navigation and page titles only |
 | Another backend than Supabase?                | Not supported              | High. Auth, row security, migrations and hooks depend on it                                                                         |
@@ -135,7 +135,7 @@ enabled = false
 - Keep the `enable_confirmations` of email and of SMS on, although nobody signs up by phone: with either one off, Supabase Auth names a taken email, and sign-up says who has an account.
 - A sign-up is finished with the emailed code of six digits, which only the send-email hook makes and sends: until it is on, nobody can finish a sign-up. `otp_length` is the code of Supabase Auth that nobody receives; keep it at 10, because its endpoint is public and does not count tries by code.
 - Session limits need the Supabase Pro plan; on the free plan leave them out. `8h` and `30m` for financial or health data, `12h` and `1h` for internal tools, `24h` and `8h` for consumer products.
-- Closed sign-up: set `enable_signup = false` only in `[remotes.production.auth]`. In `[remotes.production.auth.email]` it also turns off password login for everyone. With sign-up closed, an invited person without an account cannot accept: create each account, the first admin included, in the Supabase dashboard. With it open, a stranger can register but sees no organization except their own.
+- Closed sign-up: set `enable_signup = false` only in `[remotes.production.auth]`. In `[remotes.production.auth.email]` it also turns off password login for everyone. With sign-up closed, a person without an account cannot accept an invitation, to an organization or to the app: create each account, the first admin included, in the Supabase dashboard. With it open, a stranger can register but sees no organization except their own.
 
 ### Password Pause
 

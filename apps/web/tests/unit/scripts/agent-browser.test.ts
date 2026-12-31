@@ -18,6 +18,8 @@ async function browserThat(script: string) {
   vi.resetModules();
   return import("../../e2e/auth/helpers/agent-browser");
 }
+type Browser = Awaited<ReturnType<typeof browserThat>>;
+
 const failureOf = async (action: Promise<unknown>) => {
   const error = await action.then(
     () => expect.unreachable("the action must fail"),
@@ -73,11 +75,14 @@ it("shows what the browser says about a click, without the query of an address",
   expect(failure).not.toContain(SECRET);
 });
 
-it("shows the page and its text, without any query, when an address never comes", async () => {
+it.each([
+  ["an address", (browser: Browser) => browser.waitForUrlContains("/portal", 50), /"\/portal"/],
+  ["an element", (browser: Browser) => browser.waitForSelector("#code"), /#code/],
+])("shows the page and its text, without any query, when %s never comes", async (_, wait, says) => {
   const browser = await browserThat(
-    `echo "/confirm?token_hash=${SECRET}"; echo "Link expired, see ${LINK}"`,
+    `[ "$1" = wait ] && exit 1; echo "/confirm?token_hash=${SECRET}"; echo "Link expired, see ${LINK}"`,
   );
-  const failure = await failureOf(browser.waitForUrlContains("/portal", 50));
-  expect(failure).toMatch(/"\/portal"[^]*\/confirm[^]*Link expired/);
+  const failure = await failureOf(wait(browser));
+  expect(failure).toMatch(new RegExp(`${says.source}[^]*/confirm[^]*Link expired`));
   expect(failure).not.toContain(SECRET);
 });

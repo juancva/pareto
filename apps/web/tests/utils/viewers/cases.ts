@@ -50,12 +50,13 @@ export const READ_CALLS: Record<string, readonly string[]> = {
   get_admin_audit_logs: ["get_admin_audit_logs(p_page_size => 100, p_date_from => now())"],
   get_admin_users: ["get_admin_users(p_page_size => 100, p_search => 'viewer-')"],
   get_all_legal_pages: ["get_all_legal_pages()"],
+  get_app_invitations: ["get_app_invitations(p_page_size => 100, p_search => 'viewer-')"],
   get_app_settings: ["get_app_settings()"],
   get_email_template_history: ["get_email_template_history('viewer_email')"],
   get_email_template_version: ["get_email_template_version('viewer_email', 1)"],
   get_email_templates: ["get_email_templates()"],
   get_legal_page: ["get_legal_page('terms')", "get_legal_page('privacy')"],
-  get_my_invitation: ["invited", "otherInvited"].map(
+  get_my_invitation: ["invited", "otherInvited", "outsider"].map(
     (name) => `get_my_invitation('${invitationCode(name)}')`,
   ),
   get_my_organizations: ["get_my_organizations()"],
@@ -76,6 +77,11 @@ const setMembership = (person: Person, values: string) =>
    where user_id = ${id(person)} and organization_id = ${id("south")}`;
 const setInvitation = (person: Person, values: string) =>
   `update public.organization_invitations set ${values} where id = ${id(`invitation of ${person}`)}`;
+const inviteOutsiderToTheApp = `insert into public.app_invitations (id, email, app_role, invited_by, code_hash, expires_at)
+  values (${id("app invitation")}, 'viewer-outsider@example.test', 'admin', ${id("otherAdmin")},
+          sha256(convert_to('${invitationCode("outsider")}', 'UTF8')), now() + interval '7 days')`;
+const setAppInvitation = (values: string) =>
+  `update public.app_invitations set ${values} where id = ${id("app invitation")}`;
 const setSetting = (key: string, values: string) =>
   `update public.app_settings set ${values} where key = '${key}'`;
 const setPage = (slug: string, values: string) =>
@@ -466,6 +472,121 @@ const ORGANIZATION_CASES: ViewerCase[] = [
   },
 ];
 
+const APP_INVITATION_CASES: ViewerCase[] = [
+  {
+    name: "a person without an account is invited to the app",
+    steps: [
+      {
+        as: "admin",
+        do: "select public.invite_to_app('viewer-nobody@example.test', 'standard')",
+        hears: { app_invitations: ADMINS, audit_logs: ADMINS },
+      },
+    ],
+  },
+  {
+    name: "a person who signed up is invited to the app, and the invitation is withdrawn",
+    steps: [
+      {
+        as: "service",
+        do: inviteOutsiderToTheApp,
+        hears: { app_invitations: [...ADMINS, "outsider"] },
+      },
+      {
+        as: "service",
+        do: setAppInvitation("revoked_at = now()"),
+        hears: { app_invitations: [...ADMINS, "outsider"] },
+      },
+      {
+        as: "service",
+        do: setAppInvitation("expires_at = now()"),
+        hears: { app_invitations: [] },
+      },
+    ],
+  },
+  {
+    name: "an App Admin sends an invitation to the app again, and withdraws one",
+    steps: [
+      {
+        before: `insert into public.app_invitations (email, app_role, invited_by, code_hash, expires_at, created_at)
+          values ('viewer-nobody@example.test', 'standard', ${id("otherAdmin")}, sha256('nobody'),
+                  now() + interval '7 days', now() - interval '1 hour')`,
+        as: "admin",
+        do: "select public.invite_to_app('viewer-nobody@example.test', 'admin', true)",
+        hears: { app_invitations: ADMINS, audit_logs: ADMINS },
+      },
+      {
+        before: inviteOutsiderToTheApp,
+        as: "admin",
+        do: `select public.withdraw_app_invitation(${id("app invitation")})`,
+        hears: { app_invitations: [...ADMINS, "outsider"], audit_logs: ADMINS },
+      },
+    ],
+  },
+  {
+    name: "an invitation to the app is declined",
+    steps: [
+      {
+        before: inviteOutsiderToTheApp,
+        as: "outsider",
+        do: `select public.answer_my_invitation('${invitationCode("outsider")}', false)`,
+        hears: { app_invitations: [...ADMINS, "outsider"], audit_logs: ADMINS },
+      },
+    ],
+  },
+  {
+    name: "an invitation to the app is accepted",
+    steps: [
+      {
+        before: inviteOutsiderToTheApp,
+        as: "outsider",
+        do: `select public.answer_my_invitation('${invitationCode("outsider")}', true)`,
+        hears: {
+          app_invitations: [...ADMINS, "outsider"],
+          profiles: [...ADMINS, "outsider"],
+          audit_logs: [...ADMINS, "outsider"],
+        },
+      },
+    ],
+  },
+  {
+    name: "who invited to the app is demoted, restored, deactivated and reactivated",
+    steps: [
+      {
+        before: inviteOutsiderToTheApp,
+        as: "service",
+        do: setProfile("otherAdmin", "app_role = 'standard'"),
+        hears: { profiles: [...ADMINS, "outsider"] },
+      },
+      {
+        as: "service",
+        do: setProfile("otherAdmin", "app_role = 'admin'"),
+        hears: { profiles: [...ADMINS, "outsider"] },
+      },
+      {
+        as: "service",
+        do: setProfile("otherAdmin", "is_active = false, deactivated_at = now()"),
+        hears: { profiles: [...ADMINS, "outsider"] },
+      },
+      {
+        as: "service",
+        do: setProfile("otherAdmin", "is_active = true, deactivated_at = null"),
+        hears: { profiles: [...ADMINS, "outsider"] },
+      },
+    ],
+  },
+  {
+    name: "an open invitation to the app is deleted for good",
+    steps: [
+      {
+        before: inviteOutsiderToTheApp,
+        as: "service",
+        do: `delete from public.app_invitations where id = ${id("app invitation")}`,
+        hears: { app_invitations: [...ADMINS, "outsider"] },
+      },
+    ],
+  },
+];
+
 const APP_CASES: ViewerCase[] = [
   {
     name: "a private setting is saved, published, saved again and unpublished",
@@ -598,5 +719,6 @@ export const VIEWER_CASES: readonly ViewerCase[] = [
   ...PROFILE_CASES,
   ...MEMBERSHIP_CASES,
   ...ORGANIZATION_CASES,
+  ...APP_INVITATION_CASES,
   ...APP_CASES,
 ];

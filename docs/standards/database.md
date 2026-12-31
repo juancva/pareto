@@ -67,7 +67,7 @@ A new table derives its active state from `deactivated_at IS NULL` and stores no
 
 Delete and insert at most 2,000 rows in each batch.
 
-**Duplicates.** Critical mutations such as payments and orders need an idempotency key with a unique constraint. `invite_to_organization` has none: a second call sends another email and cancels the earlier link, so never retry it automatically. For a rule that ignores deleted rows, use a partial index: `CREATE UNIQUE INDEX ... WHERE deleted_at IS NULL`.
+**Duplicates.** Critical mutations such as payments and orders need an idempotency key with a unique constraint. `invite_to_organization` has none: a second call sends another email and cancels the earlier link, so never retry it automatically. `invite_to_app` refuses the second call instead, while the first invitation works, and only `p_send_again` replaces it. For a rule that ignores deleted rows, use a partial index: `CREATE UNIQUE INDEX ... WHERE deleted_at IS NULL`.
 
 **Two people editing the same row.** Detect the conflict with the `updated_at` that the form loaded:
 
