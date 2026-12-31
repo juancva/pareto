@@ -110,11 +110,11 @@ async function createTestUsers(args: string[]): Promise<void> {
     );
     await waitForYes();
     runSql(ref, "--yes", createMissingUsers());
-  }
 
-  const left = readUsersOutOfTheirCase(ref);
-  if (left.missing.length > 0) throw new Error(`Still missing: ${left.missing.join(", ")}`);
-  refuseChangedUsers(left.changed);
+    const left = readUsersOutOfTheirCase(ref);
+    if (left.missing.length > 0) throw new Error(`Still missing: ${left.missing.join(", ")}`);
+    refuseChangedUsers(left.changed);
+  }
   console.log(`Every test user is in its case in ${ref}.`);
 }
 

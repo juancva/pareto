@@ -109,7 +109,7 @@ it("asks nothing and writes nothing when every user is in its case", async () =>
   setState("state", []);
   const { status, output, calls } = await run({ typed: null });
   expect(status).toBe(0);
-  expect(calls).not.toContain("write");
+  expect(calls).toEqual(["read"]);
   expect(output).toContain("Every test user is in its case");
 });
 
