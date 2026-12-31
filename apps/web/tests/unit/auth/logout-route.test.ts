@@ -109,10 +109,15 @@ describe("POST /api/auth/logout — audit attribution", () => {
   });
 
   it("does NOT write an audit row when there is no authenticated user", async () => {
-    mockActor.mockResolvedValue({ ok: false, reason: "rpc_failed", detail: { code: "28000" } });
+    mockActor.mockResolvedValue({
+      ok: false,
+      error: { message: "Not authenticated", code: "28000" },
+    });
     const res = await POST(makeRequest({ origin: "https://example.test" }));
     expect(res.status).toBe(200);
     expect(mockLogAudit).not.toHaveBeenCalled();
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockLogError).not.toHaveBeenCalled();
   });
 });
 
