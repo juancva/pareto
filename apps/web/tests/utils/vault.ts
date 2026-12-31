@@ -7,7 +7,7 @@ type Secrets = Record<string, string | undefined>;
 
 const quoted = (value = "") => `'${value.replaceAll("'", "''")}'`;
 
-export function setVaultSecrets(secrets: Secrets): void {
+function setVaultSecrets(secrets: Secrets): void {
   const creations = Object.entries(secrets).map(
     ([name, value]) => `select vault.create_secret(${quoted(value)}, ${quoted(name)});`,
   );
@@ -16,16 +16,28 @@ export function setVaultSecrets(secrets: Secrets): void {
   );
 }
 
-export function letTheDatabaseCallEdgeFunctions(): () => void {
-  const previous: Secrets = JSON.parse(
+function replaceVaultSecrets(secrets: Secrets): () => void {
+  const found: Secrets = JSON.parse(
     runSqlLocally(
       `select coalesce(json_object_agg(name, decrypted_secret), '{}')
        from vault.decrypted_secrets where name in ${SECRET_NAMES}`,
     ),
   );
-  setVaultSecrets({
+  setVaultSecrets(secrets);
+  return () => setVaultSecrets(found);
+}
+
+export const letTheDatabaseCallEdgeFunctions = () =>
+  replaceVaultSecrets({
     project_url: GATEWAY_INSIDE_DOCKER,
     secret_key: process.env.SUPABASE_SERVICE_ROLE_KEY,
   });
-  return () => setVaultSecrets(previous);
+
+export async function whileTheVaultIsEmpty(attempt: () => Promise<void>): Promise<void> {
+  const restore = replaceVaultSecrets({});
+  try {
+    await attempt();
+  } finally {
+    restore();
+  }
 }

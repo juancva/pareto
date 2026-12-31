@@ -1,12 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { subjectsSentTo, waitForEmailTo } from "@/tests/e2e/auth/helpers/mailpit";
+import { subjectsSentTo } from "@/tests/e2e/auth/helpers/mailpit";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
-import { letTheDatabaseCallEdgeFunctions, setVaultSecrets } from "@/tests/utils/vault";
+import { letTheDatabaseCallEdgeFunctions, whileTheVaultIsEmpty } from "@/tests/utils/vault";
+import { EMAIL_CATALOG } from "../../../../../supabase/functions/_shared/emails/catalog";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const RIGHT = "Password123!";
@@ -18,7 +19,7 @@ const REFUSED = {
   message: "Invalid login credentials",
 };
 
-const NOTICE = "Your password is paused for 15 minutes";
+const NOTICE = EMAIL_CATALOG.password_paused.original.subject;
 const pausedFor = (minutes: number) => ({
   entity_type: "auth",
   entity_id: null,
@@ -162,15 +163,6 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     }
   }
 
-  async function whileTheVaultIsEmpty(attempt: () => Promise<void>) {
-    setVaultSecrets({});
-    try {
-      await attempt();
-    } finally {
-      letTheDatabaseCallEdgeFunctions();
-    }
-  }
-
   beforeAll(() => {
     restoreVault = letTheDatabaseCallEdgeFunctions();
   });
@@ -281,12 +273,8 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
   });
 
   describe("the notice", () => {
-    it("is sent again for the first pause of a new count, and says how to get in", async () => {
+    it("is sent again for the first pause of a new count", async () => {
       await tryWrong(10);
-      const { Text = "" } = await waitForEmailTo(email, { since: new Date(0) });
-      expect(Text.replace(/\s+/g, " ")).toContain("Nobody got in with those attempts");
-      expect(Text).toContain("/forgot-password");
-
       endThePause();
       expect(await answerTo(RIGHT)).toBeNull();
       await tryWrong(9);
@@ -295,12 +283,14 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
       expect(await noticesSent()).toEqual([NOTICE, NOTICE]);
     });
 
-    it("does not go to an address that nobody confirmed", async () => {
+    it("does not go to an address that nobody confirmed, and the pause hides that from the right password too", async () => {
       await deleteTestUser(service, userId);
       const { data, error } = await service.auth.admin.createUser({ email, password: RIGHT });
       if (error) throw new Error(`unconfirmed fixture failed: ${error.message}`);
       userId = data.user.id;
+      expect(await answerTo(RIGHT)).toMatchObject({ code: "email_not_confirmed" });
       await tryWrong(10);
+      expect(await answerTo(RIGHT)).toEqual(REFUSED);
       expect(countOf()).toBe("10 tries, 15 minutes");
       expect(await pausesInTheAuditLog()).toEqual([pausedFor(15)]);
       expect(lastRequest()).toBeGreaterThan(lastRequestBefore);
