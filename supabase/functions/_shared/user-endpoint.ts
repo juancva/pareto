@@ -28,6 +28,9 @@ export interface UserCall extends EndpointCall {
   refuse: (error: DatabaseError, whatFailed: string, ownCodes?: Record<string, number>) => Response;
 }
 
+const isMissingGrant = ({ code, message }: DatabaseError) =>
+  code === "42501" && message.startsWith("permission denied for");
+
 function refusalFor({ code, message, details }: DatabaseError, status: number): Response {
   const refusal = envelopeError(code, message, status);
   if (status === 429 && details) refusal.headers.set("Retry-After", details);
@@ -86,7 +89,7 @@ async function openCall(
 
   const refuse: UserCall["refuse"] = (refused, whatFailed, ownCodes = {}) => {
     const status = ownCodes[refused.code] ?? STATUS_OF_REFUSAL[refused.code];
-    if (status) return refusalFor(refused, status);
+    if (status && !isMissingGrant(refused)) return refusalFor(refused, status);
     trackError(whatFailed, { ...errorContext, code: refused.code, error: refused.message });
     return envelopeUnexpected();
   };

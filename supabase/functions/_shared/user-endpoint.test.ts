@@ -199,3 +199,15 @@ Deno.test(
     });
   },
 );
+
+Deno.test("tells a rule that says no from a grant that is missing", async () => {
+  const answerTo = async (message: string) => {
+    const handler = userEndpoint("grants", ({ refuse }) =>
+      Promise.resolve(refuse({ code: "42501", message, details: "" }, "the call failed")),
+    );
+    const { response, logs } = await answerWithStubbedLogs(handler, signedIn(), activeUser);
+    return [response.status, (await response.json()).error.code, logs.length];
+  };
+  assertEquals(await answerTo("Access denied"), [403, "42501", 0]);
+  assertEquals(await answerTo("permission denied for function is_admin"), [500, "unexpected", 1]);
+});

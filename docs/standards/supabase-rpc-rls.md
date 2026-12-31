@@ -12,7 +12,7 @@ Never grant a function that counts tries to `anon` or `authenticated`: the calle
 
 **A bulk action is a single call with a cap of rows**, such as an import or an edit of many records. One call for each row reaches the limit, and stops halfway.
 
-In an Edge Function, answer the error of every database call with `call.refuse()`, or a person over the limit gets a 500 instead of a 429.
+In a `userEndpoint()`, when the person should see why the database said no, answer with `call.refuse()`, or a person over the limit gets a 500 instead of a 429.
 
 ## RLS policy rules
 

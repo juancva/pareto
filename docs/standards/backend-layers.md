@@ -23,6 +23,6 @@ Server code logs a change with `logAudit()` after it. If the server fails in bet
 ## Edge Functions
 
 - Create a client that carries a person's session per request, or sessions leak between users. The secret-key client holds no session and may be module level.
-- Build a function that a signed-in person calls with `userEndpoint()`, and one that only the database calls with `databaseEndpoint()`. Pass the error of a database call to `refuse()`, with only the codes of your own function.
+- Build a function that a signed-in person calls with `userEndpoint()`, and one that only the database calls with `databaseEndpoint()`. In the first, `refuse()` answers a database refusal: give it only the codes of your own function.
 - `checkRateLimit()` counts in one instance and forgets on restart: for a paid call or a code that can be guessed, count in Postgres.
 - A caller can invent any header with an address. `getClientIp()` in the web app trusts only `x-forwarded-for`, because Vercel overwrites it. On another host, change the header first.
