@@ -1,10 +1,10 @@
 import { buildFrom } from "../_shared/build-from.ts";
 import { composeEmail } from "../_shared/emails/compose.ts";
 import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
-import { isRecord } from "../_shared/is-record.ts";
+import { parseObject } from "../_shared/parse-object.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
 import { createServiceClient, hasSecretKey } from "../_shared/supabase-client.ts";
-import { makeTrackError } from "../_shared/track-error.ts";
+import { makeTrackError, trackOncePerMinute } from "../_shared/track-error.ts";
 
 const SOURCE = "send-security-notice";
 const EMAIL_NOTICES = ["password_paused"] as const;
@@ -14,15 +14,6 @@ const trackError = makeTrackError(SOURCE, admin);
 type EmailNotice = (typeof EMAIL_NOTICES)[number];
 
 const failUnexpectedly = () => envelopeError("unexpected", "An unexpected error occurred.", 500);
-
-async function readBody(req: Request): Promise<Record<string, unknown>> {
-  try {
-    const body: unknown = await req.json();
-    return isRecord(body) ? body : {};
-  } catch {
-    return {};
-  }
-}
 
 async function sendNotice(notice: EmailNotice, authUserId: string): Promise<Response> {
   const { data, error } = await admin.rpc("get_security_notice_recipient", {
@@ -61,13 +52,25 @@ async function sendNotice(notice: EmailNotice, authUserId: string): Promise<Resp
 }
 
 export async function handler(req: Request): Promise<Response> {
-  if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-  if (!hasSecretKey(req)) return envelopeError("unauthorized", "Unauthorized", 401);
+  if (req.method !== "POST") {
+    return envelopeError("method_not_allowed", "Method not allowed", 405);
+  }
+  if (!hasSecretKey(req)) {
+    trackOncePerMinute(
+      `${SOURCE}:unauthorized`,
+      trackError,
+      "a call without a valid secret key was refused: check secret_key in the Vault",
+      {},
+    );
+    return envelopeError("unauthorized", "Unauthorized", 401);
+  }
 
-  const { notice, auth_user_id: authUserId } = await readBody(req);
-  if (notice === "password_pause_failed") {
-    trackError("a password was checked without the pause", { auth_user_id: String(authUserId) });
-    return envelopeOk({ sent: false });
+  const { notice, alert: failure, auth_user_id: authUserId } = parseObject(await req.text()) ?? {};
+  if (failure === "password_pause_failed") {
+    trackError("a part of the password pause failed, and the System Log says which", {
+      auth_user_id: String(authUserId),
+    });
+    return envelopeOk({ alerted: true });
   }
   const emailNotice = EMAIL_NOTICES.find((known) => known === notice);
   if (!emailNotice || typeof authUserId !== "string") {

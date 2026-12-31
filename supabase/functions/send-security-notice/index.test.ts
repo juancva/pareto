@@ -9,6 +9,7 @@ Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
 Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://app.example.com");
 
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { FakeTime } from "jsr:@std/testing@1/time";
 
 import { captureConsole } from "../_shared/capture-console.ts";
 import { type CapturedRequest, type FetchRoutes, withStubbedFetch } from "../_shared/stub-fetch.ts";
@@ -84,13 +85,23 @@ const refused = {
 };
 for (const [what, headers] of Object.entries(refused)) {
   Deno.test(`reads and sends nothing for ${what}`, async () => {
-    const { status, requests } = await call({ headers });
-    assertEquals([status, requests], [401, []]);
+    const { status, asked, emails } = await call({ headers });
+    assertEquals([status, asked, emails], [401, [], []]);
   });
 }
 
+Deno.test("alerts once a minute, without the key, when it refuses a secret key", async () => {
+  using _aMinuteLater = new FakeTime(Date.now() + 61_000);
+  const oldKey = { headers: { apikey: "sb_secret_revoked" } };
+  const [first, second] = [await call(oldKey), await call(oldKey)];
+  assertEquals([first.alerts.length, second.alerts.length], [1, 0]);
+  assertStringIncludes(first.alerts[0]!, "check secret_key in the Vault");
+  assertEquals(JSON.stringify([first.systemLogs, first.alerts]).includes("revoked"), false);
+});
+
 Deno.test("refuses other methods", async () => {
-  assertEquals((await call({ method: "GET" })).status, 405);
+  const { status, answer } = await call({ method: "GET" });
+  assertEquals([status, JSON.parse(answer).error.code], [405, "method_not_allowed"]);
 });
 
 Deno.test("writes to the address of the Login, whatever address the request names", async () => {
@@ -164,19 +175,25 @@ Deno.test("alerts when it cannot read who to tell", async () => {
   assertEquals([status, emails, alerts.length], [500, [], 1]);
 });
 
-Deno.test(
-  "alerts that a password was checked without the pause, and writes to nobody",
-  async () => {
-    const { status, asked, emails, alerts } = await call({
-      body: { notice: "password_pause_failed", auth_user_id: AUTH_USER_ID },
-    });
-    assertEquals([status, asked, emails, alerts.length], [200, [], [], 1]);
-    assertStringIncludes(alerts[0]!, "a password was checked without the pause");
-  },
-);
+Deno.test("alerts that a part of the password pause failed, and writes to nobody", async () => {
+  const { status, asked, emails, alerts } = await call({
+    body: { alert: "password_pause_failed", auth_user_id: AUTH_USER_ID },
+  });
+  assertEquals([status, asked, emails, alerts.length], [200, [], [], 1]);
+  assertStringIncludes(
+    alerts[0]!,
+    "a part of the password pause failed, and the System Log says which",
+  );
+});
 
 Deno.test("alerts for a notice that it does not know, or without a Login", async () => {
-  const bodies = [{ ...PAUSED, notice: "welcome" }, { notice: "password_paused" }, "text", null];
+  const bodies = [
+    { ...PAUSED, notice: "welcome" },
+    { ...PAUSED, notice: "password_pause_failed" },
+    { notice: "password_paused" },
+    "text",
+    null,
+  ];
   for (const body of bodies) {
     const { status, asked, emails, systemLogs } = await call({ body });
     assertEquals([status, asked, emails, systemLogs.length], [400, [], [], 1]);

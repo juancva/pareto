@@ -2,7 +2,7 @@ import { readWithBodyCap } from "./body-cap.ts";
 import { corsHeaders } from "./cors.ts";
 import { envelopeError, envelopeOk } from "./envelope.ts";
 import { isOutage } from "./is-outage.ts";
-import { isRecord } from "./is-record.ts";
+import { parseObject } from "./parse-object.ts";
 import { checkRateLimit, rateLimitHeaders, type RateLimitResult } from "./rate-limit.ts";
 import { createAuthClient, createServiceClient } from "./supabase-client.ts";
 import { makeTrackError, trackOncePerMinute } from "./track-error.ts";
@@ -45,15 +45,6 @@ function tooManyRequests(limit: RateLimitResult, origin: string | null): Respons
   }
   response.headers.set("Retry-After", String(Math.ceil((limit.resetAt - Date.now()) / 1000)));
   return response;
-}
-
-function parseObject(raw: string): Record<string, unknown> | null {
-  try {
-    const value: unknown = JSON.parse(raw || "{}");
-    return isRecord(value) ? value : null;
-  } catch {
-    return null;
-  }
 }
 
 async function openCall(

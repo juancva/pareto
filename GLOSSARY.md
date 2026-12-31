@@ -99,6 +99,10 @@ _Avoid_: Placeholder, merge tag
 A message that tells an open screen which table changed, and nothing else. It goes to each person who sees that row or whose access depends on it.
 _Avoid_: Notification, which a person reads
 
+**Security Notice**:
+An email that tells the owner of a Login about its security, such as a changed password or a Password Pause. It is always on. A Notice is for a screen and this one is for a person.
+_Avoid_: Notice on its own, alert
+
 ## Legal
 
 **Legal Page**:
