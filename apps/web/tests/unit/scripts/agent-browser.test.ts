@@ -1,9 +1,10 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspect } from "node:util";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { fakeCommand } from "../../utils/script-sandbox";
 
 const SECRET = "sentinel-secret";
 const LINK = `http://localhost:3000/confirm?token_hash=${SECRET}`;
@@ -12,9 +13,8 @@ const ECHOES_EVERYTHING = 'echo "$*"; echo "$*" >&2; exit 3';
 let sandbox: string;
 
 async function browserThat(script: string) {
-  const bin = join(sandbox, "agent-browser");
-  writeFileSync(bin, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
-  vi.stubEnv("AGENT_BROWSER_BIN", bin);
+  fakeCommand(sandbox, "agent-browser", script);
+  vi.stubEnv("AGENT_BROWSER_BIN", join(sandbox, "agent-browser"));
   vi.resetModules();
   return import("../../e2e/auth/helpers/agent-browser");
 }
@@ -47,11 +47,12 @@ it.each([
   const browser = await browserThat(script);
   const opts = { timeoutMs: ms };
   const failures = {
-    open: await failureOf(browser.open(withASecret.open, opts)),
-    cookies: await failureOf(browser.setCookie(withASecret.cookies, opts)),
-    fill: await failureOf(browser.fill("#password", withASecret.fill, opts)),
+    open: failureOf(browser.open(withASecret.open, opts)),
+    cookies: failureOf(browser.setCookie(withASecret.cookies, opts)),
+    fill: failureOf(browser.fill("#password", withASecret.fill, opts)),
   };
-  for (const [operation, failure] of Object.entries(failures)) {
+  for (const [operation, pending] of Object.entries(failures)) {
+    const failure = await pending;
     expect(failure).toMatch(new RegExp(`agent-browser ${operation} ${says.source} .*\\d+ms`));
     expect(failure).not.toContain(SECRET);
   }

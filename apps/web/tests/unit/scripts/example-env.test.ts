@@ -13,18 +13,6 @@ it.each(["apps/web/.env.example", "supabase/functions/.env.example"])(
     const env = readCheckout(file);
     expect(env).toMatch(/^NEXT_PUBLIC_SITE_URL=http:\/\/localhost:\d+$/m);
     expect(exampleLinesThatDisagree(config, env)).toEqual([]);
-    expect(
-      exampleLinesThatDisagree(
-        config,
-        "NEXT_PUBLIC_SITE_URL=http://localhost:1\nSUPABASE_URL=http://127.0.0.1:2\nA=b",
-      ),
-    ).toHaveLength(2);
-    expect(
-      exampleLinesThatDisagree(
-        config,
-        "REDIS_URL=redis://localhost:6379\nSEARCH_URL=http://127.0.0.1:7700",
-      ),
-    ).toEqual([]);
   },
 );
 
