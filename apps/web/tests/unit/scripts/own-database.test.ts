@@ -317,6 +317,7 @@ esac`,
 
   it.each([
     ["was edited after it ran", { "20260101000000": "select 8" }, /_first.sql: the project ran/],
+    ["changed only a space", { "20260101000000": "select1" }, /_first.sql: the project ran/],
     ["ran from outside and has no file", { "20260103000000": "x" }, /20260103000000: .*no file/],
   ])("deploys and records nothing when a migration %s", (_what, before, message) => {
     hostedProject({ before });
