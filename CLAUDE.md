@@ -6,14 +6,16 @@ A template that `scripts/create-project.sh` copies into each new project.
 
 ## Read first
 
-Existing code that breaks a standard is debt to fix, never a pattern to copy.
-
 - [CODING_STANDARDS.md](CODING_STANDARDS.md) indexes `docs/standards/`: load the files that your work touches.
 - [GLOSSARY.md](GLOSSARY.md): the words of the domain, before you name anything.
 - [.claude/rules/supabase-project.md](.claude/rules/supabase-project.md): which Supabase project a command may touch.
 - [docs/fork-guide.md](docs/fork-guide.md): from a new project to its first deploy.
 
-Until the project has its first real user, prefer a deep refactor or a better tool over a patch when it leaves the code simpler, and replace the old way completely, with no compatibility layer.
+## Code as context
+
+Agents copy the code they read, so the code is the main instruction: keep only patterns worth copying, and fix one that breaks a standard instead of following it.
+
+Pareto itself never has real users, and a project made from it has none until its first one. Until then, refactor as deep as the result needs, even a complete rewrite: "keep the change small" is no reason to stop. The result must be simpler, and it replaces the old way completely, with no compatibility layer.
 
 ## Commands
 
