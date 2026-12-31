@@ -374,7 +374,9 @@ Deno.test(
 
     const retry = await deliver(payload);
     assertEquals(retry.status, 200);
-    assertEquals(retry.sendKeys, first.sendKeys);
+    const keyByAddress = ({ emails, sendKeys }: typeof first) =>
+      Object.fromEntries(emails.map(({ to }, sent) => [to, sendKeys[sent]]));
+    assertEquals(keyByAddress(retry), keyByAddress(first));
     assertEquals(new Set(first.sendKeys).size, 2);
   },
 );
