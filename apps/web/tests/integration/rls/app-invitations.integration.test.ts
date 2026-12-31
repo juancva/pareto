@@ -698,13 +698,18 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       ]);
     });
 
-    it("checks again after waiting for whoever withdrew the invitation", async () => {
+    it.each([
+      ["whoever withdrew the invitation", false],
+      ["an admin who changes the role, without a deadlock", true],
+    ])("checks again after waiting for %s", async (_who, locksProfileFirst) => {
       const { guest, id, code } = await guestWith("admin");
+      const close = `update public.app_invitations set revoked_at = now() where id = '${id}'`;
+      const lockProfile = `select 1 from public.profiles where id = '${guest.id}' for update`;
       const [accepted] = await Promise.all([
         afterItsLocks(() => answer(guest, code)),
-        commitOnceSomeoneWaits(
-          `update public.app_invitations set revoked_at = now() where id = '${id}'`,
-        ),
+        locksProfileFirst
+          ? commitOnceSomeoneWaits(lockProfile, close)
+          : commitOnceSomeoneWaits(close),
       ]);
       expect(accepted.error?.code).toBe(CLOSED);
       expect(await roleOf(guest)).toBe("standard");
@@ -752,7 +757,6 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
     });
 
     const acceptance = ({ guest, id }: { guest: TestPerson; id: string }) => `
-      select 1 from public.app_invitations where id = '${id}' for update;
       select 1 from public.profiles where id = '${guest.id}' for update;
       update public.app_invitations set accepted_at = now() where id = '${id}'`;
 
@@ -814,21 +818,31 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       },
     );
 
-    it("does not withdraw for an App Admin who was demoted during the wait", async () => {
-      const demoted = await createAdmin("demoted-admin");
-      const email = newAddress();
-      const { id } = await invited(email);
-      const [refused] = await Promise.all([
-        afterItsLocks(() => withdraw(demoted, id)),
-        commitOnceSomeoneWaits(
-          `select 1 from public.app_invitations where id = '${id}' for update;
+    it.each([
+      ["withdraw", (caller: TestPerson, { id }: { id: string }) => withdraw(caller, id)],
+      [
+        "send again",
+        (caller: TestPerson, { email }: { email: string }) => sendAgain(caller, email),
+      ],
+    ])(
+      "does not %s for an App Admin demoted while the invitation was locked",
+      async (_what, act) => {
+        const demoted = await createAdmin("demoted-admin");
+        const email = newAddress();
+        const { id } = await invited(email);
+        forgetTheMinute();
+        const [refused] = await Promise.all([
+          afterItsLocks(() => act(demoted, { id, email })),
+          commitOnceSomeoneWaits(
+            `select 1 from public.app_invitations where id = '${id}' for update;
            set local app.bypass_columns = 'app_role';
            update public.profiles set app_role = 'standard' where id = '${demoted.id}'`,
-        ),
-      ]);
-      expect(refused.error?.code).toBe(DENIED);
-      expect(await pendingOf(email)).toMatchObject([{ id }]);
-    });
+          ),
+        ]);
+        expect(refused.error?.code).toBe(DENIED);
+        expect(await pendingOf(email)).toMatchObject([{ id }]);
+      },
+    );
 
     it("leaves one pending when two App Admins send again", async () => {
       const email = newAddress();

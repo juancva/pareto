@@ -28,11 +28,12 @@ describe.skipIf(!RUN)("how long invitations to the app are kept (integration)", 
     const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
     const invitations = {
       "recent-expiry": { expires_at: daysAgo(89) },
-      "recent-answer": { expires_at: daysAgo(95), accepted_at: daysAgo(89) },
-      "recent-withdrawal": { expires_at: daysAgo(95), revoked_at: daysAgo(89) },
+      "recent-answer": { expires_at: daysAgo(85), accepted_at: daysAgo(89) },
+      "recent-withdrawal": { expires_at: daysAgo(85), revoked_at: daysAgo(89) },
       "old-expiry": { expires_at: daysAgo(91) },
       "old-answer": { expires_at: daysAgo(91), accepted_at: daysAgo(91) },
       "old-withdrawal": { expires_at: daysAgo(80), revoked_at: daysAgo(91) },
+      "old-expiry-withdrawn-late": { expires_at: daysAgo(91), revoked_at: daysAgo(1) },
     };
     for (const [name, dates] of Object.entries(invitations)) {
       const { error } = await service.from("app_invitations").insert({
@@ -45,7 +46,7 @@ describe.skipIf(!RUN)("how long invitations to the app are kept (integration)", 
     }
 
     expect((await admin.client.rpc("purge_app_invitations")).error?.code).toBe("42501");
-    expect((await service.rpc("purge_app_invitations")).data).toBe(3);
+    expect((await service.rpc("purge_app_invitations")).data).toBe(4);
     const { data } = await service.from("app_invitations").select("email").order("email");
     expect(data?.map(({ email }) => email)).toEqual([
       "recent-answer@example.test",

@@ -173,6 +173,7 @@ BEGIN
   FROM public.app_invitations
   WHERE email = v_email AND accepted_at IS NULL AND revoked_at IS NULL
   FOR UPDATE;
+  PERFORM public.require_admin();
 
   IF public.has_account(v_email) THEN
     RAISE EXCEPTION 'This address already has an account' USING ERRCODE = 'INV06';
@@ -207,7 +208,7 @@ EXCEPTION WHEN check_violation OR not_null_violation THEN
   RAISE EXCEPTION 'Invalid email or role' USING ERRCODE = '22023';
 END;
 $$;
-COMMENT ON FUNCTION public.invite_to_app(text, text, boolean) IS 'Creates the invitation of an address without an account and returns the code of its link, once. It never replaces an invitation that still works, unless p_send_again asks for it; that one needs a pending invitation, whether it still works or not. It waits for an answer or a withdrawal in progress before it looks, so it never follows an invitation that was already closed. The caller may see the code without harm, because accepting needs a session whose confirmed address is the invited one.';
+COMMENT ON FUNCTION public.invite_to_app(text, text, boolean) IS 'Creates the invitation of an address without an account and returns the code of its link, once. It never replaces an invitation that still works, unless p_send_again asks for it; that one needs a pending invitation, whether it still works or not. It waits for an answer or a withdrawal in progress before it looks, so it never follows an invitation that was already closed, and checks the App Admin again after that wait. The caller may see the code without harm, because accepting needs a session whose confirmed address is the invited one.';
 GRANT EXECUTE ON FUNCTION public.invite_to_app(text, text, boolean) TO authenticated;
 
 CREATE FUNCTION public.answer_my_app_invitation(p_code text, p_accept boolean)
@@ -219,8 +220,8 @@ DECLARE
   v_invitation public.app_invitations := public.my_open_app_invitation(p_code);
   v_app_role   text;
 BEGIN
-  PERFORM 1 FROM public.app_invitations WHERE id = v_invitation.id FOR UPDATE;
   SELECT app_role INTO v_app_role FROM public.profiles WHERE id = v_uid FOR UPDATE;
+  PERFORM 1 FROM public.app_invitations WHERE id = v_invitation.id FOR UPDATE;
   v_invitation := public.my_open_app_invitation(p_code);
 
   UPDATE public.app_invitations
@@ -242,7 +243,7 @@ BEGIN
   END IF;
 END;
 $$;
-COMMENT ON FUNCTION public.answer_my_app_invitation(text, boolean) IS 'Internal: answer_my_invitation() calls it. It locks the invitation and then the Profile of the caller, and checks both again. It locks no other Profile: a demotion locks every App Admin in id order, so locking the inviter after the caller could deadlock. The role only goes up, from standard; an App Admin who accepts keeps theirs.';
+COMMENT ON FUNCTION public.answer_my_app_invitation(text, boolean) IS 'Internal: answer_my_invitation() calls it. It locks the Profile of the caller and then the invitation, in the order of change_app_role(), and checks both again. It locks no other Profile: a demotion locks every App Admin in id order, so locking the inviter after the caller could deadlock. The role only goes up, from standard; an App Admin who accepts keeps theirs.';
 
 -- replaces get_my_invitation from 20260101000300_invitations.sql
 CREATE OR REPLACE FUNCTION public.get_my_invitation(p_code text)

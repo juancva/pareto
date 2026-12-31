@@ -1,25 +1,28 @@
 "use client";
 
 import { ERROR_TEXT } from "@repo/db/errors";
-import { useAdminUsers, type AdminUser } from "@repo/hooks";
+import { useAdminUsers, type AdminUser, type AdminUsersParams } from "@repo/hooks";
 import { isSameEmail } from "@repo/validators";
 
 import { WarningAlert } from "@/components/admin/warning-alert";
 import { APP_ROLE_LABEL } from "@/lib/admin/utils";
 
-const FIRST_OF_ANY_USER = {
+const ENOUGH_TO_SEE_A_SECOND_USER = 2;
+
+const usersWithAddress = (email: string): AdminUsersParams => ({
   page: 1,
-  pageSize: 1,
+  pageSize: ENOUGH_TO_SEE_A_SECOND_USER,
+  search: email,
   role: null,
   status: null,
   sortBy: "email",
   sortDir: "asc",
-};
+});
 
 interface AccountWarningProps {
   email: string;
   currentUserId: string;
-  onEditUser: (user: AdminUser) => void;
+  onEditUser: (user: AdminUser, foundWith: AdminUsersParams) => void;
   onShowUser: (user: AdminUser) => void;
 }
 
@@ -29,18 +32,19 @@ export function AccountWarning({
   onEditUser,
   onShowUser,
 }: AccountWarningProps) {
-  const { data, isPending } = useAdminUsers({ ...FIRST_OF_ANY_USER, search: email });
+  const params = usersWithAddress(email);
+  const { data, isPending } = useAdminUsers(params);
   if (isPending) return null;
 
-  const user = data?.users.find((found) => isSameEmail(found.email, email));
-  const { text, action } = adviceAbout(user, currentUserId);
+  const [user, second] = data?.users.filter((found) => isSameEmail(found.email, email)) ?? [];
+  const { text, action } = second ? SHARED_ADDRESS : adviceAbout(user, currentUserId);
   return (
     <WarningAlert
       action={
         user &&
         action && {
           label: action,
-          onClick: () => (action === "Edit user" ? onEditUser(user) : onShowUser(user)),
+          onClick: () => (action === "Edit user" ? onEditUser(user, params) : onShowUser(user)),
         }
       }
     >
@@ -53,6 +57,11 @@ interface Advice {
   text: string;
   action?: "Edit user" | "Show in the table";
 }
+
+const SHARED_ADDRESS: Advice = {
+  text: "More than one user has this address.",
+  action: "Show in the table",
+};
 
 function adviceAbout(user: AdminUser | undefined, currentUserId: string): Advice {
   if (!user) return { text: ERROR_TEXT.has_account };

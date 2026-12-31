@@ -58,12 +58,8 @@ async function invite(call: UserCall): Promise<Response> {
   if (!isInvitation(data)) throw new Error("invite_to_app answered without an invitation");
 
   const { id, email: invitedEmail, code } = data;
-  const sent = await send({ email: invitedEmail, code, inviter_email: confirmedEmail });
-  if (sent.error) {
-    trackError("the invitation email was not sent", { user_id: userId, code: sent.error.code });
-    return fail("send_failed", sent.error.message, 502);
-  }
-  return ok({ id });
+  const failure = await send({ email: invitedEmail, code, inviter_email: confirmedEmail });
+  return failure ?? ok({ id });
 }
 
 export const handler = userEndpoint(SOURCE, invite, {

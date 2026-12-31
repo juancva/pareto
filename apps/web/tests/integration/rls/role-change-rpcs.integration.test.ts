@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
@@ -159,6 +160,46 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     const after = await newLink(email);
     const fresh = await visitor().verifyOtp({ type: "recovery", token_hash: after.hashed_token });
     expect(fresh.error).toBeNull();
+  });
+
+  it("withdraws the pending invitation of the person, so an old link never brings back a role", async () => {
+    const code = randomUUID();
+    const email = `role-invited-${RUN_ID}@example.test`;
+    const { data: invitation } = await admin
+      .from("app_invitations")
+      .insert({
+        email,
+        app_role: "admin",
+        invited_by: owner.id,
+        code_hash: `\\x${createHash("sha256").update(code).digest("hex")}`,
+        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      })
+      .select("id")
+      .single();
+    const guest = await createSignedInPerson(admin, "role-invited", email);
+    const readInvitation = () => guest.client.rpc("get_my_invitation", { p_code: code });
+    await changeAppRole(admin, owner.client, guest.id, "standard");
+    expect((await readInvitation()).error, "the same role is not a change").toBeNull();
+
+    await changeAppRole(admin, owner.client, guest.id, "admin");
+    const demotion = await changeAppRole(admin, owner.client, guest.id, "standard");
+    expect(demotion.error).toBeNull();
+    const accepted = await guest.client.rpc("answer_my_invitation", {
+      p_code: code,
+      p_accept: true,
+    });
+    expect(accepted.error?.code).toBe("INV01");
+    const { data: profile } = await admin.from("profiles").select("app_role").eq("id", guest.id);
+    expect(profile).toEqual([{ app_role: "standard" }]);
+    const { data: withdrawals } = await admin
+      .from("audit_logs")
+      .select("user_id, action, before_data")
+      .eq("entity_id", invitation!.id);
+    expect(withdrawals).toEqual([
+      { user_id: owner.id, action: "app_invitation.withdrawn", before_data: { app_role: "admin" } },
+    ]);
+    await admin.from("app_invitations").delete().eq("id", invitation!.id);
+    await deleteTestColleagues(admin, [guest.id]);
   });
 
   it("rejects an org admin demoting an owner, even when another owner exists", async () => {

@@ -16,10 +16,21 @@ export async function prepareInvitationSender<K extends InvitationKey>(
   const invitationUrl = new URL("/invitation", Deno.env.get("NEXT_PUBLIC_SITE_URL"));
   const from = buildFrom();
   const fill = await prepareEmail(template, call);
-  return async (invitation: InvitationToSend<K>) => {
+  return async (invitation: InvitationToSend<K>): Promise<Response | null> => {
     const acceptUrl = new URL(invitationUrl);
     acceptUrl.searchParams.set("token", invitation.code);
     const composed = await fill({ ...invitation, secret: acceptUrl.href });
-    return await sendViaTransport({ to: invitation.email, ...composed, from, template });
+    const { error } = await sendViaTransport({
+      to: invitation.email,
+      ...composed,
+      from,
+      template,
+    });
+    if (!error) return null;
+    call.trackError("the invitation email was not sent", {
+      user_id: call.userId,
+      code: error.code,
+    });
+    return call.fail("send_failed", error.message, 502);
   };
 }

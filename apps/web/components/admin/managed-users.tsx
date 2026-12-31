@@ -25,7 +25,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 const PEOPLE_TABS = ["users", "pending"] as const;
 
 type DialogTarget =
-  { action: UserAction; user: AdminUser } | { action: "invite"; sentBefore?: AppInvitation };
+  | { action: UserAction; user: AdminUser; foundWith?: AdminUsersParams }
+  | { action: "invite"; sentBefore?: AppInvitation };
 
 export function ManagedUsers({ currentUserId }: { currentUserId: string }) {
   const [tab, setTab] = useQueryState(
@@ -83,7 +84,7 @@ export function ManagedUsers({ currentUserId }: { currentUserId: string }) {
         target={target}
         params={table.params}
         currentUserId={currentUserId}
-        onEditUser={(user) => act("edit", user)}
+        onEditUser={(user, foundWith) => setTarget({ action: "edit", user, foundWith })}
         onShowUser={(user) => {
           table.showOnly(user.email);
           void setTab("users");
@@ -99,13 +100,14 @@ interface UserDialogsProps {
   target: DialogTarget | null;
   params: AdminUsersParams;
   currentUserId: string;
-  onEditUser: (user: AdminUser) => void;
+  onEditUser: (user: AdminUser, foundWith: AdminUsersParams) => void;
   onShowUser: (user: AdminUser) => void;
   onClose: () => void;
 }
 
 function UserDialogs({ target, params, ...dialog }: UserDialogsProps) {
-  const { data } = useAdminUsers(params);
+  const foundWith = target && "foundWith" in target ? target.foundWith : undefined;
+  const { data } = useAdminUsers(foundWith ?? params);
   if (!target) return null;
   if (target.action === "invite") {
     return <InviteUserDialog sentBefore={target.sentBefore} {...dialog} />;

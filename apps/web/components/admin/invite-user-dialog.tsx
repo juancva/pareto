@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { toAppError, type AppErrorCode } from "@repo/db/errors";
-import type { AdminUser, AppInvitation } from "@repo/hooks";
+import type { AdminUser, AdminUsersParams, AppInvitation } from "@repo/hooks";
 import { inviteToAppSchema, isSameEmail, type InviteToAppValues } from "@repo/validators";
 
 import { AccountWarning } from "@/components/admin/account-warning";
@@ -47,7 +47,7 @@ const WHAT_THE_REFUSAL_FOUND: Partial<Record<AppErrorCode, KnownAddress["has"]>>
 interface InviteUserDialogProps {
   sentBefore?: AppInvitation;
   currentUserId: string;
-  onEditUser: (user: AdminUser) => void;
+  onEditUser: (user: AdminUser, foundWith: AdminUsersParams) => void;
   onShowUser: (user: AdminUser) => void;
   onClose: () => void;
 }

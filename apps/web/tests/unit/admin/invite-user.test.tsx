@@ -15,7 +15,11 @@ vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/admin/server-actions", () => ({}));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success, error: vi.fn() } }));
 vi.mock("@/components/admin/edit-user-dialog", () => ({
-  EditUserDialog: ({ user }: { user: { email: string } }) => <p>Editing {user.email}</p>,
+  EditUserDialog: ({ user }: { user: { email: string; appRole: string } }) => (
+    <p>
+      Editing {user.email} as {user.appRole}
+    </p>
+  ),
 }));
 
 import { toAppError } from "@repo/db/errors";
@@ -160,8 +164,33 @@ describe("Invite a user", () => {
       `This person already has an account as ${label}. Change their role instead.`,
     );
     fireEvent.click(screen.getByRole("button", { name: "Edit user" }));
-    expect(await screen.findByText("Editing Guest@example.test")).toBeInTheDocument();
+    expect(
+      await screen.findByText(`Editing Guest@example.test as ${app_role}`),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send invitation" })).toBeNull();
+  });
+
+  it("keeps the opened person up to date, also outside the table", async () => {
+    refusedWith("INV06");
+    usersFoundBySearch({ ...RAW_ADMIN_USER, email: GUEST });
+    openDialog();
+    invite();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit user" }));
+    expect(await screen.findByText(`Editing ${GUEST} as standard`)).toBeInTheDocument();
+    usersFoundBySearch({ ...RAW_ADMIN_USER, email: GUEST, app_role: "admin" });
+    await readAgain();
+    expect(await screen.findByText(`Editing ${GUEST} as admin`)).toBeInTheDocument();
+  });
+
+  it("does not choose between two people with the same address", async () => {
+    refusedWith("INV06");
+    const shared = { ...RAW_ADMIN_USER, email: GUEST };
+    usersFoundBySearch(shared, { ...shared, id: "left-behind" });
+    openDialog();
+    invite();
+    expect(await screen.findByRole("alert")).toHaveTextContent("More than one user has this");
+    expect(screen.queryByRole("button", { name: "Edit user" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Show in the table" })).toBeEnabled();
   });
 
   it("shows a deactivated person in the table, where they can be reactivated", async () => {
@@ -425,7 +454,7 @@ describe("Pending invitations", () => {
     await choose(GUEST, "Send again");
     fireEvent.click(await screen.findByRole("button", { name: "Send again" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit user" }));
-    expect(await screen.findByText(`Editing ${GUEST}`)).toBeInTheDocument();
+    expect(await screen.findByText(`Editing ${GUEST} as standard`)).toBeInTheDocument();
   });
 
   it("goes to the Users tab to show a deactivated person who was invited from here", async () => {

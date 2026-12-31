@@ -77,12 +77,12 @@ DECLARE
 BEGIN
   PERFORM public.assert_internal_role(true);
   DELETE FROM public.app_invitations
-  WHERE COALESCE(accepted_at, revoked_at, expires_at) < now() - interval '90 days';
+  WHERE LEAST(accepted_at, revoked_at, expires_at) < now() - interval '90 days';
   GET DIAGNOSTICS v_deleted = ROW_COUNT;
   RETURN v_deleted;
 END;
 $$;
-COMMENT ON FUNCTION public.purge_app_invitations() IS 'Each invitation keeps the address of someone who may have no account. The Audit Log keeps the evidence, without the address.';
+COMMENT ON FUNCTION public.purge_app_invitations() IS 'Each invitation keeps the address of someone who may have no account. The 90 days start when it stops working, so a late withdrawal does not extend them. The Audit Log keeps the evidence, without the address.';
 GRANT EXECUTE ON FUNCTION public.purge_app_invitations() TO service_role;
 
 SELECT cron.schedule('purge-app-invitations', '10 4 * * *', 'SELECT public.purge_app_invitations()');
