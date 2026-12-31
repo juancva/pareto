@@ -10,7 +10,7 @@ import {
   type AppInvitation,
 } from "@repo/hooks";
 
-import { ALL_APP_INVITATIONS } from "@/app/(app)/admin/users/search-params";
+import { APP_INVITATIONS_COUNT_PARAMS } from "@/app/(app)/admin/users/search-params";
 import { AdminUsersTable } from "@/components/admin/admin-users-table";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
 import { InviteUserDialog } from "@/components/admin/invite-user-dialog";
@@ -33,7 +33,7 @@ export function ManagedUsers({ currentUserId }: { currentUserId: string }) {
     parseAsStringLiteral(PEOPLE_TABS).withDefault("users"),
   );
   const table = useUsersTableState();
-  const { data: invitations } = useAppInvitations(ALL_APP_INVITATIONS);
+  const { data: invitations } = useAppInvitations(APP_INVITATIONS_COUNT_PARAMS);
   const [target, setTarget] = useState<DialogTarget | null>(null);
   const invite = () => setTarget({ action: "invite" });
   const act = useCallback((action: UserAction, user: AdminUser) => setTarget({ action, user }), []);

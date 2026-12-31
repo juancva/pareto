@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getQueryClient } from "@/lib/get-query-client";
 import { adminUsersQueryOptions, appInvitationsQueryOptions } from "@repo/hooks";
 import {
-  ALL_APP_INVITATIONS,
+  APP_INVITATIONS_COUNT_PARAMS,
   loadAdminUsersSearchParams,
   toAdminUsersParams,
   toAppInvitationsParams,
@@ -34,7 +34,7 @@ export default async function AdminUsersPage({
     queryClient.prefetchQuery(
       appInvitationsQueryOptions(supabase, toAppInvitationsParams(state, "")),
     ),
-    queryClient.prefetchQuery(appInvitationsQueryOptions(supabase, ALL_APP_INVITATIONS)),
+    queryClient.prefetchQuery(appInvitationsQueryOptions(supabase, APP_INVITATIONS_COUNT_PARAMS)),
   ]);
 
   return (

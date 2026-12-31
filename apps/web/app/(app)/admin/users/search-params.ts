@@ -52,4 +52,10 @@ export function toAppInvitationsParams(
   return { page: state["pending-page"], pageSize: state["pending-page-size"], search };
 }
 
-export const ALL_APP_INVITATIONS: AppInvitationsParams = { page: 1, pageSize: 10, search: "" };
+export const APP_INVITATIONS_COUNT_PARAMS = toAppInvitationsParams(
+  {
+    "pending-page": parseAsPage.defaultValue,
+    "pending-page-size": parseAsPageSize.defaultValue,
+  },
+  "",
+);
