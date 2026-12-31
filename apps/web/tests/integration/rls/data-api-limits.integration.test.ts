@@ -192,7 +192,10 @@ describe.skipIf(!RUN)("the limits of each person on the Data API (integration)",
     const allowed = runSqlLocally(`
       select rolname from pg_roles
       where rolname in ('anon', 'authenticated', 'service_role', 'authenticator')
-        and has_table_privilege(oid, 'api_gate.write_counts', 'select, insert, update, delete')
+        and (
+          has_any_column_privilege(oid, 'api_gate.write_counts', 'select, insert, update, references')
+          or has_table_privilege(oid, 'api_gate.write_counts', 'delete, truncate, trigger, maintain')
+        )
     `);
     expect(allowed).toBe("");
   });
