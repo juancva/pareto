@@ -86,7 +86,7 @@ function readTracked(...patterns) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const problems = [
     ...checkSqlComments(readTracked("*.sql"), approvedSqlComments),
-    ...checkDocWords(readTracked("*.md", "*.mdx", ":!.agents/skills/shadcn"), MAX_DOC_WORDS),
+    ...checkDocWords(readTracked("*.md", "*.mdx", ":!.agents/skills"), MAX_DOC_WORDS),
   ];
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);

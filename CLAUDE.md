@@ -11,6 +11,8 @@ A template that `scripts/create-project.sh` copies into each new project.
 - [.claude/rules/supabase-project.md](.claude/rules/supabase-project.md): which Supabase project a command may touch.
 - [docs/fork-guide.md](docs/fork-guide.md): from a new project to its first deploy.
 
+Where a skill of `.agents/skills/` differs from these files, these files win.
+
 ## Code as context
 
 Agents copy the code they read, so the code is the main instruction: keep only patterns worth copying, and fix one that breaks a standard instead of following it.
