@@ -79,13 +79,13 @@ it("the invitation from the Supabase dashboard says how long its link lasts", ()
   expect(inSeconds(DASHBOARD_INVITATION.expires_in)).toBe(lifeInSupabaseAuth());
 });
 
-it("says how long the first pause of a password lasts", () => {
+it("says how long the pause of a password lasts", () => {
   const { subject, body } = EMAIL_CATALOG.password_paused.original;
   const times = `${subject} ${JSON.stringify(body)}`.match(/\d+ (?:minute|hour|day)s?/g) ?? [];
   expect(times).toHaveLength(3);
   const pause = intervalInForce(
     "password_verification_attempt_hook",
-    /c_first_pause\s+constant interval := interval '([^']+)'/,
+    /c_pause\s+constant interval := interval '([^']+)'/,
   );
   expect(new Set(times.map(inSeconds))).toEqual(new Set([pause]));
 });

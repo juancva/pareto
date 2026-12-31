@@ -150,7 +150,7 @@ enabled = false
 
 ### Password Pause
 
-After 10 wrong passwords the password of an account stops working for 15 minutes, and for one hour after each further 10. Supabase Auth asks the database on each login, through its Password Verification Attempt hook. Local has it on. A hosted project needs the Team or Enterprise plan of Supabase for that hook, so it stays off until you turn it on. Without it, the captcha and the limits by IP address are the only brakes on someone who guesses passwords.
+After 10 wrong passwords the password of an account stops working for one hour, and again after each further 10. Supabase Auth asks the database on each login, through its Password Verification Attempt hook. Local has it on. A hosted project needs the Team or Enterprise plan of Supabase for that hook, so it stays off until you turn it on. Without it, the captcha and the limits by IP address are the only brakes on someone who guesses passwords.
 
 The first pause sends the owner one email, "Password paused", and each pause leaves a row in the Audit Log. When either fails, the pause stays. `system_logs` says so and an alert goes out, with one exception: a request that never reaches the function, because of a 404 or a timeout, shows only in `net._http_response`, which keeps each answer for 6 hours. So prove the call after you rotate the secret key, with step 3 of [secret rotation](operations-sop/secret-rotation.md#steps).
 
@@ -174,8 +174,8 @@ These steps were not yet proved on a hosted project, because none on the Team pl
 
 1. Log in with one wrong password and then with the right one. The first is refused and the second gets in. If the right one is refused or the page shows another error, turn the hook off.
 2. Log out and try 10 wrong passwords, then the right one. It must be refused with the same text as the wrong ones.
-3. The email "Your password is paused for 15 minutes" arrives at that account. If it does not, read what the function answered: `select status_code, error_msg, content from net._http_response order by id desc limit 3`. A 401 means that `secret_key` in the Vault is not a secret key of this project, and a 404 that the function is not deployed.
-4. In `/admin/audit-logs`, a search for the address of that account shows one "Password paused" row, with 15 minutes.
+3. The email "Your password is paused for 1 hour" arrives at that account. If it does not, read what the function answered: `select status_code, error_msg, content from net._http_response order by id desc limit 3`. A 401 means that `secret_key` in the Vault is not a secret key of this project, and a 404 that the function is not deployed.
+4. In `/admin/audit-logs`, a search for the address of that account shows one "Password paused" row, with 60 minutes.
 5. Reset the password with the button of the email. You get in at once.
 6. This must return no rows: `select * from system_logs where source in ('auth.password_pause', 'send-security-notice') and created_at > now() - interval '1 hour'`. Make the interval cover your proof and nothing older. The message of a row says what failed: the count, the Audit Log row, the email or its request, or the end of the pause by the new password.
 

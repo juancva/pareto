@@ -20,13 +20,13 @@ const REFUSED = {
 };
 
 const NOTICE = EMAIL_CATALOG.password_paused.original.subject;
-const pausedFor = (minutes: number) => ({
+const PAUSED = {
   entity_type: "auth",
   entity_id: null,
   before_data: null,
-  after_data: { minutes: minutes },
+  after_data: { minutes: 60 },
   ip_address: null,
-});
+};
 
 describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
   const service = serviceClient();
@@ -211,8 +211,8 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     countAs(8);
     const answers = await Promise.all(Array.from({ length: 20 }, () => answerTo(WRONG)));
     expect(answers).toEqual(answers.map(() => REFUSED));
-    expect(countOf()).toBe("10 tries, 15 minutes");
-    expect(await pausesInTheAuditLog()).toEqual([pausedFor(15)]);
+    expect(countOf()).toBe("10 tries, 60 minutes");
+    expect(await pausesInTheAuditLog()).toEqual([PAUSED]);
     expect(await noticesSent()).toEqual([NOTICE]);
   });
 
@@ -227,7 +227,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     await tryWrong(3);
     expect(await answerTo(RIGHT)).toEqual(REFUSED);
     expect(endOfThePause()).toBe(end);
-    expect(countOf()).toBe("10 tries, 15 minutes");
+    expect(countOf()).toBe("10 tries, 60 minutes");
   });
 
   describe("a right password that waits for another login of the same account", () => {
@@ -243,11 +243,11 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
       countAs(9);
       const answer = await answerAfter(
         `update identity_private.password_tries
-         set wrong_tries = 10, pause_ends_at = now() + interval '15 minutes'
+         set wrong_tries = 10, pause_ends_at = now() + interval '1 hour'
          where auth_user_id = '${userId}'`,
       );
       expect(answer).toEqual(REFUSED);
-      expect(countOf()).toBe("10 tries, 15 minutes");
+      expect(countOf()).toBe("10 tries, 60 minutes");
     });
 
     it("does not erase a wrong try that starts a new count meanwhile", async () => {
@@ -261,7 +261,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     });
   });
 
-  it("pauses for one hour at each further ten", async () => {
+  it("pauses again at each further ten", async () => {
     await startPause();
     endThePause();
     await tryWrong(9);
@@ -274,7 +274,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     countAs(29);
     await tryWrong(1);
     expect(countOf()).toBe("30 tries, 60 minutes");
-    expect(await pausesInTheAuditLog()).toEqual([pausedFor(15), pausedFor(60), pausedFor(60)]);
+    expect(await pausesInTheAuditLog()).toEqual([PAUSED, PAUSED, PAUSED]);
     expect(await noticesSent()).toEqual([NOTICE]);
   });
 
@@ -298,8 +298,8 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
       expect(await answerTo(RIGHT)).toMatchObject({ code: "email_not_confirmed" });
       await startPause();
       expect(await answerTo(RIGHT)).toEqual(REFUSED);
-      expect(countOf()).toBe("10 tries, 15 minutes");
-      expect(await pausesInTheAuditLog()).toEqual([pausedFor(15)]);
+      expect(countOf()).toBe("10 tries, 60 minutes");
+      expect(await pausesInTheAuditLog()).toEqual([PAUSED]);
       expect(lastRequest()).toBeGreaterThan(lastRequestBefore);
       expect(await recipient()).toEqual([]);
       expect(await noticesSent()).toEqual([]);
@@ -350,7 +350,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
         await startPause();
         expect(await answerTo(RIGHT)).toEqual(REFUSED);
       });
-      expect(await pausesInTheAuditLog()).toEqual([pausedFor(15)]);
+      expect(await pausesInTheAuditLog()).toEqual([PAUSED]);
       expect(await failuresInTheSystemLog()).toEqual([
         failure("Nobody was told about a Password Pause", { alert_error: "P0001 forced failure" }),
       ]);
@@ -373,7 +373,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
         expect(await answerTo(RIGHT)).toEqual(REFUSED);
       });
       expect(lastRequest()).toBe(lastRequestBefore);
-      expect(await pausesInTheAuditLog()).toEqual([pausedFor(15)]);
+      expect(await pausesInTheAuditLog()).toEqual([PAUSED]);
       expect(await failuresInTheSystemLog()).toMatchObject([
         { context: { error: "P0001 the Vault secrets project_url and secret_key are missing" } },
       ]);
@@ -391,7 +391,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
           p_action: "password_paused",
         });
         expect(error).toBeNull();
-        expect(data.data).toMatchObject([{ user_id: userId, after_data: { minutes: 15 } }]);
+        expect(data.data).toMatchObject([{ user_id: userId, after_data: { minutes: 60 } }]);
       } finally {
         await deleteTestUser(service, admin.id);
       }
@@ -421,7 +421,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
 
       const recovered = visitorClient();
       expect((await recovered.auth.verifyOtp({ type: "recovery", token_hash })).error).toBeNull();
-      expect(countOf()).toBe("10 tries, 15 minutes");
+      expect(countOf()).toBe("10 tries, 60 minutes");
       expect((await recovered.auth.updateUser({ password: NEW })).error).toBeNull();
       expect(countOf()).toBe("");
       expect(await answerTo(NEW)).toBeNull();
@@ -454,7 +454,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
         await whileItFails(anyChangeOfTheCount(), async () => {
           expect((await setPassword()).error).toBeNull();
         });
-        expect(countOf()).toBe("10 tries, 15 minutes");
+        expect(countOf()).toBe("10 tries, 60 minutes");
         expect(await failuresOfThePause()).toEqual([
           failure("A new password did not end the pause", { alert_requested: true }),
         ]);
@@ -478,7 +478,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
       const proved = visitorClient();
       const { hashed_token: token_hash } = data.properties;
       expect((await proved.auth.verifyOtp({ type: "signup", token_hash })).error).toBeNull();
-      expect(countOf()).toBe("10 tries, 15 minutes");
+      expect(countOf()).toBe("10 tries, 60 minutes");
       expect((await proved.auth.updateUser({ password: NEW })).error).toBeNull();
       expect(await answerTo(NEW)).toBeNull();
     });
@@ -490,7 +490,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
            updated_at = now()
          where id = '${userId}'`,
       );
-      expect(countOf()).toBe("10 tries, 15 minutes");
+      expect(countOf()).toBe("10 tries, 60 minutes");
       expect(await answerTo(RIGHT)).toEqual(REFUSED);
       endThePause();
       expect(await answerTo(RIGHT)).toBeNull();
