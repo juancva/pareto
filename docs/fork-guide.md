@@ -26,7 +26,7 @@ Set the project up with [local-setup.md](operations-sop/local-setup.md), then ch
 
 ## Make it yours
 
-1. Fill the `<FILL_IN>` in `CLAUDE.md` and in `.github/SECURITY.md`.
+1. If you copied the repo by hand, give `package.json` a name of its own: under `pareto` the production build does not look for what is left of the template. Fill the `<FILL_IN>` in `CLAUDE.md` and in `.github/SECURITY.md`.
 2. Apply your brand with the table in [DESIGN.md](../DESIGN.md#rebrand). Until you change the support email, the login page tells a blocked person to write to `support@example.test`.
 3. Replace the landing page: the copy, images and links in `apps/web/app/(marketing)/page.tsx` and `apps/web/components/marketing/`. If the product starts at login, follow [Start at login](#start-at-login) instead.
 4. Rewrite the first paragraph of [GLOSSARY.md](../GLOSSARY.md), and add your terms.
@@ -62,6 +62,10 @@ Once the project is on GitHub, the owner runs `bash scripts/setup-security.sh`. 
 
 Run every hosted command as `pnpm -w run supabase <command>`, never as a bare `supabase`: [the reason](../.claude/rules/supabase-project.md#commands). Run `pnpm dev:start` once before: it creates the hook secret without which the CLI refuses `supabase/config.toml`. On a Mac the first command opens a dialog of the system that asks for access to your Supabase login.
 
+The project needs a GitHub repo, because Vercel imports it. If it has none, run the command that `scripts/create-project.sh` printed at the end: `gh repo create <project> --private --source=. && git push -u origin main && git push -u origin dev`. Log in once to `vercel` and to `npx wrangler`, for the commands of the captcha.
+
+**Choose the address first**, because the captcha, the emails and the auth settings hold it. Use a domain of yours, and put the app, the sender of the emails and the support email on it. Without one you can still deploy at an address of `vercel.app`, but nobody else can receive an email.
+
 In this order, because each step needs values of the one before. Do it twice: a project with real data for Production, and a second Supabase project without real data for Preview. An agent names the project and waits for a yes before each command that writes to it.
 
 ### Supabase
@@ -78,7 +82,13 @@ Keys of a hosted project never go in `apps/web/.env.local`: `pnpm dev:start` wri
 
 **Keep it private until the end.** A new Vercel project protects its previews and leaves the production address public, and the import publishes `main` at once. So before the import open the settings of the team, Deployment Protection, and make Vercel Authentication for All Deployments the [default of new projects](https://vercel.com/docs/deployment-protection#how-team-default-settings-apply-to-new-projects). Only people with access to the Vercel project can open the app until you [open it](#open-it-to-people). After the import check it in the settings of the project, and give the team its old default back if other projects need it.
 
-Import the repo, set the root directory to `apps/web` and the install command to `cd ../.. && pnpm install --frozen-lockfile`, and keep the default build command. From then on Vercel deploys `main` to production on every merge, so the database goes first: [release-checklist.md](operations-sop/release-checklist.md#deploy). Add these variables on the import screen, because the import fails without them. If the address of the app changes later, correct it and redeploy. Each environment has the values of its own Supabase project, so check in the settings that those of Production are not also set for Preview:
+**Before the import**, merge a pull request from `dev` to `main` with the first two of these, and have the third at hand, or the first production build fails and names what is missing:
+
+1. Your name, support email, logo, favicon, share image and email logo: [Make it yours](#make-it-yours).
+2. The block of [Production](#production), with the ref of the production project.
+3. The site key of the captcha: create the widget with [step 1 of Turnstile](operations-sop/first-deploy-checklist.md#turnstile), and leave the other steps for later.
+
+Import the repo, set the root directory to `apps/web` and the install command to `cd ../.. && pnpm install --frozen-lockfile`, and keep the default build command. To use your domain, add it in the settings of the project. From then on Vercel deploys `main` to production on every merge, so the database goes first: [release-checklist.md](operations-sop/release-checklist.md#deploy). Add these variables on the import screen, because the import fails without them. If the address of the app changes later, correct it and redeploy. Each environment has the values of its own Supabase project, so check in the settings that those of Production are not also set for Preview:
 
 | Variable                               | Value                                             |
 | -------------------------------------- | ------------------------------------------------- |
@@ -86,8 +96,9 @@ Import the repo, set the root directory to `apps/web` and the install command to
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable key, `sb_publishable_...`         |
 | `SUPABASE_SERVICE_ROLE_KEY`            | The secret key, `sb_secret_...`                   |
 | `NEXT_PUBLIC_SITE_URL`                 | The address of the app in that environment        |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`       | The site key of the captcha, only in Production   |
 
-The optional ones are in `apps/web/.env.example`, with the key of the captcha, which production requires [before the public can reach it](operations-sop/first-deploy-checklist.md#turnstile). Until the Preview project exists leave its variables empty: the preview build fails, which is better than a preview that writes to production data. Once `[remotes.production]` below has the project ref, a preview build whose Supabase URL contains it stops with an error; a custom Supabase domain is not recognized.
+The optional ones are in `apps/web/.env.example`. Until the Preview project exists leave its variables empty: the preview build fails, which is better than a preview that writes to production data. A preview build whose Supabase URL contains the ref of `[remotes.production]` stops with an error; a custom Supabase domain is not recognized.
 
 **Addresses.** In the Supabase dashboard of each project open Authentication, URL Configuration. Set the Site URL to the `NEXT_PUBLIC_SITE_URL` of that environment and add `<that address>/**` to the redirect URLs, or a sign-in link or button cannot return to the page it started from.
 
@@ -101,7 +112,7 @@ Follow [email-resend.md](operations-sop/email-resend.md). It deploys the Edge Fu
 
 ## Production
 
-Add this to `supabase/config.toml`. It changes nothing in the hosted project by itself. Run `pnpm -w run supabase config diff --remote=<ref>`, which only reads. Then, in the dashboard, make the hosted project match `[remotes.production]`, and leave its send-email hook as it is. Never run `config push` with this file: it replaces that hook with the local one, and no auth email goes out.
+Add this to `supabase/config.toml` [before the import in Vercel](#vercel). It changes nothing in the hosted project by itself. Run `pnpm -w run supabase config diff --remote=<ref>`, which only reads. Then, in the dashboard, make the hosted project match `[remotes.production]`, and leave its send-email hook as it is. Never run `config push` with this file: it replaces that hook with the local one, and no auth email goes out.
 
 ```toml
 [remotes.production]

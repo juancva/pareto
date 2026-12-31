@@ -162,7 +162,7 @@ describe("the Turnstile permission in the Content-Security-Policy", () => {
   });
 });
 
-describe("the database of a preview build", () => {
+describe("the setup that a hosted build needs", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.doUnmock("node:fs");
@@ -171,11 +171,20 @@ describe("the database of a preview build", () => {
 
   const PRODUCTION = '[remotes.production]\nproject_id = "prodref"\n';
 
-  async function build(environment: string, supabaseUrl: string, remotes = PRODUCTION) {
+  async function build(
+    environment: string,
+    supabaseUrl: string,
+    remotes = PRODUCTION,
+    packageName = "pareto",
+  ) {
     vi.stubEnv("VERCEL_ENV", environment);
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", supabaseUrl);
-    const readFileSync = () => `project_id = "app"\n\n${remotes}`;
-    vi.doMock("node:fs", () => ({ readFileSync, default: { readFileSync } }));
+    const readFileSync = (path: string) =>
+      path.endsWith("package.json")
+        ? JSON.stringify({ name: packageName })
+        : `project_id = "app"\n\n${remotes}`;
+    const fs = { readFileSync, existsSync: () => true };
+    vi.doMock("node:fs", () => ({ ...fs, default: fs }));
     vi.resetModules();
     return import("@/next.config");
   }
@@ -229,18 +238,25 @@ describe("the database of a preview build", () => {
     await expect(build("preview", "https://testref.supabase.co")).resolves.toBeDefined();
     await expect(build("production", "https://prodref.supabase.co")).resolves.toBeDefined();
   });
+
+  it("stops production, and nothing else, with all that is left to change", async () => {
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "");
+    const buildNewProject = (environment: string) =>
+      build(environment, "https://testref.supabase.co", "", "new-app");
+    await expect(buildNewProject("production")).rejects.toThrow(
+      /not ready for production[^]*\[remotes\.production\][^]*NEXT_PUBLIC_TURNSTILE_SITE_KEY/,
+    );
+    await expect(buildNewProject("preview")).resolves.toBeDefined();
+    await expect(buildNewProject("")).resolves.toBeDefined();
+  });
+
+  it("writes the Vercel environment in the browser code, which cannot read it otherwise", async () => {
+    const { default: config } = await build("production", "https://prodref.supabase.co");
+    expect(config.env?.VERCEL_ENV).toBe("production");
+  });
 });
 
 describe("next.config build", () => {
-  it("writes the Vercel environment in the browser code, which cannot read it otherwise", async () => {
-    vi.stubEnv("VERCEL_ENV", "production");
-    vi.resetModules();
-    const { default: config } = await import("@/next.config");
-    expect(config.env?.VERCEL_ENV).toBe("production");
-    vi.unstubAllEnvs();
-    vi.resetModules();
-  });
-
   it("tells an open page which build the server runs, with the value written in its own code", async () => {
     const build = nextConfig.env?.NEXT_PUBLIC_BUILD_ID;
     const response = await responseFor({ url: "https://app.example.com/favicon.ico", nextConfig });

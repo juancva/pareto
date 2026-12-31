@@ -34,6 +34,6 @@ export function readProductionRef(supabaseConfig: string): string | null {
   const ref = PROJECT_REF.exec(projectId)?.[2];
   if (ref) return ref.toLowerCase();
   throw new Error(
-    'supabase/config.toml declares production, but this build cannot read the project_id of [remotes.production], so it cannot tell whether the preview uses that database. Write it in that block as project_id = "<ref>".',
+    'supabase/config.toml declares production, but this build cannot read the project_id of [remotes.production], so it cannot tell which database is the production one. Write it in that block as project_id = "<ref>".',
   );
 }
