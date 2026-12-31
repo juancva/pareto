@@ -35,6 +35,10 @@ _Avoid_: Regular user, Member
 A User an App Admin has blocked from the platform. The Profile and its history stay, and access can be restored.
 _Avoid_: Deleted user, banned user
 
+**Password Pause**:
+The time in which a Login refuses every password, the right one too, after too many wrong ones. It ends by itself or with a new password. The other ways to log in and the open sessions keep working.
+_Avoid_: Lockout, blocked user, ban, Deactivated User
+
 ## Organizations
 
 **Organization**:

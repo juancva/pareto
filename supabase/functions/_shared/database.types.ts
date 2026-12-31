@@ -1026,6 +1026,7 @@ export type Database = {
       };
       open_my_organization: { Args: { p_last_visited?: string }; Returns: string };
       org_roles_managed_by: { Args: { p_org_role: string }; Returns: string[] };
+      password_verification_attempt_hook: { Args: { event: Json }; Returns: Json };
       person_search_text: {
         Args: { p_email: string; p_first_name: string; p_last_name: string };
         Returns: string;

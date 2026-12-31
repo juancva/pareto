@@ -132,6 +132,10 @@ inactivity_timeout = "8h"
 enabled = true
 uri = "pg-functions://postgres/public/custom_access_token_hook"
 
+[auth.hook.password_verification_attempt]
+enabled = true
+uri = "pg-functions://postgres/public/password_verification_attempt_hook"
+
 [auth.mfa]
 max_enrolled_factors = 10
 
