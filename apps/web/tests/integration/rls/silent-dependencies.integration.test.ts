@@ -10,6 +10,7 @@ const REQUIRED = [
     what: "active scheduled jobs",
     names: [
       "cleanup-orphan-user-files",
+      "purge-app-invitations",
       "purge-email-events",
       "purge-email-logs",
       "purge-organization-invitations",

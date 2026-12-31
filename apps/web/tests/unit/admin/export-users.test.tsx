@@ -5,14 +5,14 @@ import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 
 const { rpc, reportError } = vi.hoisted(() => ({ rpc: vi.fn(), reportError: vi.fn() }));
 
-vi.mock("@repo/db", () => ({ createClient: () => ({ rpc }) }));
+vi.mock("@repo/db", () => ({ createClient: () => ({ rpc: withOnePendingInvitation(rpc) }) }));
 vi.mock("@/lib/observability", () => ({ reportError }));
 vi.mock("@/lib/admin/server-actions", () => ({}));
 
-import { AdminUsersTable } from "@/components/admin/admin-users-table";
+import { ManagedUsers } from "@/components/admin/managed-users";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { rawUsersPage } from "../../utils/raw-admin-user";
+import { rawUsersPage, withOnePendingInvitation } from "../../utils/raw-admin-user";
 
 vi.stubGlobal(
   "ResizeObserver",
@@ -49,7 +49,7 @@ function open(searchParams = "") {
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
         <TooltipProvider>
-          <AdminUsersTable currentUserId="me" />
+          <ManagedUsers currentUserId="me" />
         </TooltipProvider>
         <Toaster />
       </QueryClientProvider>

@@ -80,7 +80,7 @@ const MISTAKES: {
       "public.app_invitations i ON i.invited_by",
       "public.app_invitations i ON i.id",
     ),
-    during: "who invited to the app is demoted, restored and deactivated",
+    during: "who invited to the app is demoted, restored, deactivated and reactivated",
     stopAfter: 1,
     objection: "get_my_invitation changed for outsider, who heard nothing about UPDATE on profiles",
   },

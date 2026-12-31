@@ -961,6 +961,10 @@ export type Database = {
         Returns: Json;
       };
       get_all_legal_pages: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_app_invitations: {
+        Args: { p_page?: number; p_page_size?: number; p_search?: string };
+        Returns: Json;
+      };
       get_app_settings: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -1145,6 +1149,7 @@ export type Database = {
         Args: { p_email: string; p_first_name: string; p_last_name: string };
         Returns: string;
       };
+      purge_app_invitations: { Args: Record<PropertyKey, never>; Returns: number };
       purge_email_events: { Args: Record<PropertyKey, never>; Returns: number };
       purge_email_logs: { Args: Record<PropertyKey, never>; Returns: number };
       purge_organization_invitations: { Args: Record<PropertyKey, never>; Returns: number };
@@ -1179,6 +1184,7 @@ export type Database = {
       remove_organization_member: { Args: { p_org_id: string; p_user_id: string }; Returns: Json };
       require_active_user: { Args: Record<PropertyKey, never>; Returns: string };
       require_admin: { Args: Record<PropertyKey, never>; Returns: string };
+      resend_app_invitation: { Args: { p_app_role: string; p_email: string }; Returns: Json };
       revoke_organization_invitation: {
         Args: { p_invitation_id: string; p_org_id: string };
         Returns: undefined;
@@ -1302,6 +1308,7 @@ export type Database = {
           person_id: string;
         }[];
       };
+      withdraw_app_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
     };
     Enums: {
       [_ in never]: never;

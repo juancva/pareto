@@ -39,7 +39,7 @@ Who receives an email in each environment: [email-resend.md](../operations-sop/e
 
 Anyone can sign up with the address of another person, so a name in an email would carry a stranger's message. The welcome email prints no text that a user wrote. Both invitations name the inviter by their confirmed address, and the one of an organization keeps its name out of the subject and unable to become a link.
 
-Whoever invites can read the code of the invitation, because `invite_to_organization()` and `invite_to_app()` return it to them. The code alone is not enough: accepting also needs a session with the confirmed address that was invited.
+Whoever invites can read the code of the invitation, because `invite_to_organization()`, `invite_to_app()` and `resend_app_invitation()` return it to them. The code alone is not enough: accepting also needs a session with the confirmed address that was invited.
 
 ### Text that an App Admin edits
 

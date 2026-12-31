@@ -50,6 +50,7 @@ export const READ_CALLS: Record<string, readonly string[]> = {
   get_admin_audit_logs: ["get_admin_audit_logs(p_page_size => 100, p_date_from => now())"],
   get_admin_users: ["get_admin_users(p_page_size => 100, p_search => 'viewer-')"],
   get_all_legal_pages: ["get_all_legal_pages()"],
+  get_app_invitations: ["get_app_invitations(p_page_size => 100, p_search => 'viewer-')"],
   get_app_settings: ["get_app_settings()"],
   get_email_template_history: ["get_email_template_history('viewer_email')"],
   get_email_template_version: ["get_email_template_version('viewer_email', 1)"],
@@ -503,6 +504,25 @@ const APP_INVITATION_CASES: ViewerCase[] = [
     ],
   },
   {
+    name: "an App Admin sends an invitation to the app again, and withdraws one",
+    steps: [
+      {
+        before: `insert into public.app_invitations (email, app_role, invited_by, code_hash, expires_at, created_at)
+          values ('viewer-nobody@example.test', 'standard', ${id("otherAdmin")}, sha256('nobody'),
+                  now() + interval '7 days', now() - interval '1 hour')`,
+        as: "admin",
+        do: "select public.resend_app_invitation('viewer-nobody@example.test', 'admin')",
+        hears: { app_invitations: ADMINS, audit_logs: ADMINS },
+      },
+      {
+        before: inviteOutsiderToTheApp,
+        as: "admin",
+        do: `select public.withdraw_app_invitation(${id("app invitation")})`,
+        hears: { app_invitations: [...ADMINS, "outsider"], audit_logs: ADMINS },
+      },
+    ],
+  },
+  {
     name: "an invitation to the app is declined",
     steps: [
       {
@@ -529,7 +549,7 @@ const APP_INVITATION_CASES: ViewerCase[] = [
     ],
   },
   {
-    name: "who invited to the app is demoted, restored and deactivated",
+    name: "who invited to the app is demoted, restored, deactivated and reactivated",
     steps: [
       {
         before: inviteOutsiderToTheApp,
@@ -545,6 +565,11 @@ const APP_INVITATION_CASES: ViewerCase[] = [
       {
         as: "service",
         do: setProfile("otherAdmin", "is_active = false, deactivated_at = now()"),
+        hears: { profiles: [...ADMINS, "outsider"] },
+      },
+      {
+        as: "service",
+        do: setProfile("otherAdmin", "is_active = true, deactivated_at = null"),
         hears: { profiles: [...ADMINS, "outsider"] },
       },
     ],

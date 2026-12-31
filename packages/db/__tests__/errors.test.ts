@@ -67,6 +67,7 @@ describe("one stable code per failure", () => {
     ["INV07", "already_invited"],
     ["INV08", "too_many_app_invitations"],
     ["INV09", "too_many_app_invitations_to_address"],
+    ["INV10", "invitation_not_pending"],
     ["PGRST116", "not_found"],
     ["PGRST301", "auth_required"],
     ["PGRST000", "unavailable"],

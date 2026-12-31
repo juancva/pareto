@@ -7,7 +7,12 @@ export const adminEditUserSchema = (saved: SavedNames) =>
   editedNamesSchema(saved).extend({ email: emailSchema, appRole: z.enum(APP_ROLES) });
 
 export const inviteToAppSchema = z
-  .object({ email: emailSchema, appRole: z.enum(APP_ROLES), repeatedEmail: z.string() })
+  .object({
+    email: emailSchema,
+    appRole: z.enum(APP_ROLES),
+    repeatedEmail: z.string(),
+    sendAgain: z.boolean(),
+  })
   .refine(
     ({ email, appRole, repeatedEmail }) => appRole !== "admin" || isSameEmail(email, repeatedEmail),
     { message: "Repeat the same address to invite an Admin", path: ["repeatedEmail"] },
