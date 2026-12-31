@@ -141,27 +141,32 @@ enabled = false
 
 After 10 wrong passwords the password of an account stops working for 15 minutes, and for one hour after each further 10. Supabase Auth asks the database on each login, through its Password Verification Attempt hook. Local has it on. A hosted project needs the Team or Enterprise plan of Supabase for that hook, so it stays off until you turn it on. Without it, the captcha and the limits by IP address are the only brakes on someone who guesses passwords.
 
+The first pause sends the owner one email, "Password paused", and each pause leaves a row in the Audit Log. When either fails, the pause stays and `system_logs` says so.
+
 These steps were not yet proved on a hosted project, because none on the Team plan was available.
 
 **Turn it off.** Read this first: while the hook is on, a missing function or a lost permission stops every login with a password. In the dashboard open Authentication, Hooks, "Password Verification Attempt", and disable it. It works at once and needs no deploy.
 
 **Turn it on.**
 
-1. Deploy the migrations, and check in the SQL editor that this answers `true`:
+1. Check that the Vault holds `project_url` and `secret_key`, row 8 of the [first deploy checklist](operations-sop/first-deploy-checklist.md). This must return both names: `select name from vault.secrets where name in ('project_url', 'secret_key')`. Without them the pause works, but its owner gets no email and nobody is alerted when the count fails.
+2. Deploy the migrations and all the Edge Functions, because `send-security-notice` sends that email. Check in the SQL editor that this answers `true`:
 
    ```sql
    select has_function_privilege('supabase_auth_admin', 'public.password_verification_attempt_hook(jsonb)', 'execute');
    ```
 
-2. In the dashboard open Authentication, Hooks, "Password Verification Attempt", choose Postgres and enable `public.password_verification_attempt_hook`.
-3. In `[remotes.production.auth.hook.password_verification_attempt]` set `enabled = true`, or the next comparison shows a false difference.
+3. In the dashboard open Authentication, Hooks, "Password Verification Attempt", choose Postgres and enable `public.password_verification_attempt_hook`.
+4. In `[remotes.production.auth.hook.password_verification_attempt]` set `enabled = true`, or the next comparison shows a false difference.
 
 **Prove it**, with a test account of your own:
 
 1. Log in with one wrong password and then with the right one. The first is refused and the second gets in. If the right one is refused or the page shows another error, turn the hook off.
 2. Log out and try 10 wrong passwords, then the right one. It must be refused with the same text as the wrong ones.
-3. Reset the password from the login page. You get in at once.
-4. This must return no rows: `select * from system_logs where source = 'auth.password_pause'`. A row there means that a password was checked without the pause.
+3. The email "Your password is paused for 15 minutes" arrives at that account. If it does not, read what the function answered: `select status_code, error_msg, content from net._http_response order by id desc limit 3`. A 401 means that `secret_key` in the Vault is not a secret key of this project, and a 404 that the function is not deployed.
+4. In `/admin/audit-logs`, a search for the address of that account shows one "Password paused" row, with 15 minutes.
+5. Reset the password with the button of the email. You get in at once.
+6. This must return no rows: `select * from system_logs where source in ('auth.password_pause', 'send-security-notice')`. The message of a row says what failed: the count, the Audit Log row or the email.
 
 ### What is not in the migrations
 
