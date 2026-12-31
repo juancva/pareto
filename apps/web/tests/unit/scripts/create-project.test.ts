@@ -17,8 +17,11 @@ import {
   envExampleWith,
   type Ports,
   readCheckout,
+  REPO_ROOT,
   TEMPLATE_PORTS,
 } from "../../utils/checkout-addresses";
+import { findUnfinishedSetup } from "@/lib/unfinished-setup";
+import { brand } from "@/lib/brand";
 import { commitAll, fakeCommand, git, pathWith, writeFile } from "../../utils/script-sandbox";
 
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
@@ -203,6 +206,30 @@ describe("a new project", () => {
       /gh repo create new-app --private --source=\. && git push -u origin main && git push -u origin dev && bash scripts\/setup-security\.sh && bash scripts\/open-first-deploy-issue\.sh/,
     );
   });
+});
+
+it("cannot go to production with the brand and the images that this template has today", () => {
+  const project = mkdtempSync(join(sandbox, "unfinished-"));
+  writeFile(join(project, "package.json"), '{"name":"new-app"}');
+  for (const file of [
+    CONFIG,
+    "apps/web/components/app-logo.tsx",
+    "apps/web/app/favicon.ico",
+    "apps/web/app/opengraph-image.png",
+    join("apps/web/public", brand.emailLogoPath),
+  ]) {
+    cpSync(join(REPO_ROOT, file), join(project, file));
+  }
+  expect(findUnfinishedSetup(project, { brand, turnstileSiteKey: null })).toEqual([
+    expect.stringContaining("app name"),
+    expect.stringContaining("support email"),
+    expect.stringContaining("app-logo.tsx"),
+    expect.stringContaining("favicon.ico"),
+    expect.stringContaining("opengraph-image.png"),
+    expect.stringContaining(brand.emailLogoPath),
+    expect.stringContaining("[remotes.production]"),
+    expect.stringContaining("NEXT_PUBLIC_TURNSTILE_SITE_KEY"),
+  ]);
 });
 
 describe("the ports of a new project", () => {

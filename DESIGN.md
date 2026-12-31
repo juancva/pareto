@@ -65,7 +65,7 @@ Emails cannot read CSS variables, so they keep literal values in their own token
 
 ## Rebrand
 
-Everything is changed once, in code. The pages and the emails read the first row from the same file.
+Everything is changed once, in code. The pages and the emails read the first row from the same file. The production build on Vercel fails while the name, the support email, the logo, the favicon, the share image or the email logo is still the one of the template.
 
 | What                                    | Where                                                                                                                                                                                     |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

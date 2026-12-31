@@ -3,17 +3,29 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { NextConfig } from "next";
 import { withPostHogConfig } from "@posthog/nextjs-config";
+import { brand } from "./lib/brand";
 import { readTurnstileSiteKey, TURNSTILE_ORIGIN } from "./lib/auth/turnstile";
 import { LEGAL_SLUGS, legalPath } from "./lib/legal/legal-pages";
 import { readPostHogConfig } from "./lib/observability/posthog-config";
 import { INVITATION_ROUTE } from "./lib/routes";
 import { readProductionRef } from "./lib/supabase/production-ref";
+import { findUnfinishedSetup } from "./lib/unfinished-setup";
 
 if (process.env.VERCEL_ENV === "preview") {
   const production = readProductionRef(readFileSync("../../supabase/config.toml", "utf8"));
   if (production && process.env.NEXT_PUBLIC_SUPABASE_URL?.toLowerCase().includes(production)) {
     throw new Error(
       `This preview uses the production database (${production}). In Vercel, give NEXT_PUBLIC_SUPABASE_URL and the keys of another Supabase project to Preview.`,
+    );
+  }
+}
+
+if (process.env.VERCEL_ENV === "production") {
+  const turnstileSiteKey = readTurnstileSiteKey();
+  const unfinished = findUnfinishedSetup("../..", { brand, turnstileSiteKey });
+  if (unfinished.length > 0) {
+    throw new Error(
+      `This project is not ready for production. Change what still comes from the template:\n- ${unfinished.join("\n- ")}`,
     );
   }
 }
