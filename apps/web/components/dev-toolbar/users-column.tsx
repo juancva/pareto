@@ -5,6 +5,7 @@ import { OptionFilter } from "@/components/data-table/option-filter";
 import { Badge } from "@/components/ui/badge";
 import { SIGNED_OUT, type TestUserChoice } from "@/lib/dev-toolbar/test-user-choice";
 import { TEST_USERS, type TestUser } from "@/lib/dev-toolbar/test-users";
+import { ORG_ROLE_LABEL } from "@/lib/organizations/org-roles";
 import { ColumnRow, NothingFound, ToolbarColumn } from "./toolbar-column";
 
 interface UsersColumnProps {
@@ -13,25 +14,26 @@ interface UsersColumnProps {
   onSelect: (choice: TestUserChoice) => void;
 }
 
-type Role = TestUser["role"];
-
 const CHOICES: readonly TestUserChoice[] = [...TEST_USERS, SIGNED_OUT];
-const ROLE_OPTIONS = [...new Set(TEST_USERS.map(({ role }) => role))].map((role) => ({
+const roleOf = ({ isAppAdmin, memberships, invitation }: TestUser) =>
+  isAppAdmin ? "Admin" : ORG_ROLE_LABEL[(memberships[0] ?? invitation)?.orgRole ?? "member"];
+const ROLE_OPTIONS = [...new Set(TEST_USERS.map(roleOf))].map((role) => ({
   value: role,
   label: role,
 }));
 
-function findChoices(search: string, role: Role | null) {
+function findChoices(search: string, role: string | null) {
   const wanted = search.trim().toLowerCase();
   return CHOICES.filter((choice) => {
     if (choice === SIGNED_OUT) return !role && SIGNED_OUT.toLowerCase().includes(wanted);
     const { firstName, lastName, email } = choice;
-    const isOfRole = !role || choice.role === role;
+    const isOfRole = !role || roleOf(choice) === role;
     return isOfRole && `${firstName} ${lastName} ${email}`.toLowerCase().includes(wanted);
   });
 }
 
-function Person({ firstName, lastName, email, role, note, isPreferred }: TestUser) {
+function Person({ user }: { user: TestUser }) {
+  const { firstName, lastName, email, note, isPreferred } = user;
   return (
     <>
       <span className="grid min-w-0 flex-1 text-left leading-tight">
@@ -44,7 +46,7 @@ function Person({ firstName, lastName, email, role, note, isPreferred }: TestUse
         <span className="text-muted-foreground truncate text-xs">{email}</span>
       </span>
       <span className="text-muted-foreground flex flex-col items-end gap-0.5 text-xs">
-        <Badge variant="outline">{role}</Badge>
+        <Badge variant="outline">{roleOf(user)}</Badge>
         {note && <span>{note}</span>}
       </span>
     </>
@@ -70,7 +72,7 @@ function ChoiceRow({ choice, isCurrent, isSelected, onSelect }: ChoiceRowProps) 
       {choice === SIGNED_OUT ? (
         <span className="flex-1 text-left font-medium">{SIGNED_OUT}</span>
       ) : (
-        <Person {...choice} />
+        <Person user={choice} />
       )}
       <CheckIcon
         aria-label="Current user"
@@ -83,7 +85,7 @@ function ChoiceRow({ choice, isCurrent, isSelected, onSelect }: ChoiceRowProps) 
 
 export function UsersColumn({ current, selected, onSelect }: UsersColumnProps) {
   const [search, setSearch] = useState("");
-  const [role, setRole] = useState<Role | null>(null);
+  const [role, setRole] = useState<string | null>(null);
   const choices = findChoices(search, role);
 
   return (

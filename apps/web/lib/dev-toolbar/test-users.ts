@@ -1,3 +1,5 @@
+import type { OrgRole } from "@repo/types/auth";
+
 export const TEST_ORGANIZATIONS = {
   northwind: { publicId: "org_NorthwindSeed111", name: "Northwind" },
   acme: { publicId: "org_AcmeSeed11111111", name: "Acme" },
@@ -6,7 +8,7 @@ export const TEST_ORGANIZATIONS = {
 
 interface TestMembership {
   organization: keyof typeof TEST_ORGANIZATIONS;
-  orgRole: "owner" | "admin" | "member";
+  orgRole: OrgRole;
 }
 
 export interface TestUser {
@@ -14,7 +16,7 @@ export interface TestUser {
   firstName: string;
   lastName: string;
   email: string;
-  role: "Admin" | "Owner" | "Member";
+  isAppAdmin?: true;
   memberships: readonly TestMembership[];
   invitation?: TestMembership;
   isDeactivated?: boolean;
@@ -30,7 +32,7 @@ export const TEST_USERS: readonly TestUser[] = [
     firstName: "Rachel",
     lastName: "Peterson",
     email: "admin@example.test",
-    role: "Admin",
+    isAppAdmin: true,
     memberships: [{ organization: "northwind", orgRole: "owner" }],
     isPreferred: true,
   },
@@ -39,7 +41,6 @@ export const TEST_USERS: readonly TestUser[] = [
     firstName: "Andrew",
     lastName: "Philips",
     email: "owner@example.test",
-    role: "Owner",
     memberships: [{ organization: "acme", orgRole: "owner" }],
     note: "Acme",
     isPreferred: true,
@@ -49,7 +50,6 @@ export const TEST_USERS: readonly TestUser[] = [
     firstName: "Maya",
     lastName: "Scott",
     email: "member@example.test",
-    role: "Member",
     memberships: [
       { organization: "northwind", orgRole: "member" },
       { organization: "acme", orgRole: "admin" },
@@ -62,7 +62,6 @@ export const TEST_USERS: readonly TestUser[] = [
     firstName: "Marcus",
     lastName: "Hill",
     email: "owner-empty@example.test",
-    role: "Owner",
     memberships: [{ organization: "juniper", orgRole: "owner" }],
     note: "Empty organization",
   },
@@ -71,7 +70,6 @@ export const TEST_USERS: readonly TestUser[] = [
     firstName: "Sofia",
     lastName: "Turner",
     email: "invited@example.test",
-    role: "Member",
     memberships: [],
     invitation: { organization: "northwind", orgRole: "member" },
     note: "Invitation pending",
@@ -81,7 +79,6 @@ export const TEST_USERS: readonly TestUser[] = [
     firstName: "Ethan",
     lastName: "Brooks",
     email: "deactivated@example.test",
-    role: "Member",
     memberships: [{ organization: "northwind", orgRole: "member" }],
     isDeactivated: true,
     note: "Deactivated",

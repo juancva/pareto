@@ -64,7 +64,7 @@ const withoutSession = (path: string) => (choice: TestUserChoice) =>
 const withSession = (path: string) => (choice: TestUserChoice) =>
   hasSession(choice) ? path : null;
 const forAppAdmin = (path: string) => (choice: TestUserChoice) =>
-  hasSession(choice) && choice.role === "Admin" ? path : null;
+  hasSession(choice) && choice.isAppAdmin ? path : null;
 const inOrganization = (pathIn: (root: string) => string) => (choice: TestUserChoice) => {
   const membership = firstMembership(choice);
   if (!membership) return null;

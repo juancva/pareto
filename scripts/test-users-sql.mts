@@ -34,7 +34,7 @@ function wantedUsers({ users, organizations, invitationCode }: TestUserList): st
     email: user.email,
     first_name: user.firstName,
     last_name: user.lastName,
-    app_role: user.role === "Admin" ? "admin" : "standard",
+    app_role: user.isAppAdmin ? "admin" : "standard",
     is_deactivated: user.isDeactivated ?? false,
     memberships: Object.fromEntries(
       memberships.map(({ organization, orgRole }) => [
