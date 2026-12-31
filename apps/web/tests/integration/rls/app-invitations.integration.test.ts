@@ -569,12 +569,12 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       expect(await isUsable()).toBe(false);
     });
 
-    it("say that one works when only the login of its inviter was blocked, and it can be replaced", async () => {
+    it("stop working while the login of their inviter is blocked, and can be replaced", async () => {
       const inviter = await createAdmin("blocked-admin");
       const { guest, code, email } = await guestWith("standard", inviter);
       const blocked = await service.auth.admin.updateUserById(inviter.id, { ban_duration: "1h" });
       expect(blocked.error).toBeNull();
-      expect(await pendingOf(email)).toMatchObject([{ is_usable: true }]);
+      expect(await pendingOf(email)).toMatchObject([{ is_usable: false }]);
       expect((await read(guest, code)).error?.code).toBe(CLOSED);
 
       const other = newAddress();

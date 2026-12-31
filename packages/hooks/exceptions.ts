@@ -76,6 +76,22 @@ export const READ_EXCEPTIONS: ReadExceptions = {
       ...APPROVED,
     },
     {
+      read: "get_app_invitations",
+      table: "auth.users",
+      refetchMs: DEFAULT_REFETCH_MS,
+      reason: "Tells if the inviter can still sign in, so if the invitation can be used.",
+      approvedBy: "Juan",
+      approvedOn: "2026-12-31",
+    },
+    {
+      read: "get_app_invitations",
+      table: "private.logins",
+      refetchMs: DEFAULT_REFETCH_MS,
+      reason: "Finds the login of the inviter. It sends no notice.",
+      approvedBy: "Juan",
+      approvedOn: "2026-12-31",
+    },
+    {
       read: "get_my_invitation",
       table: "auth.users",
       refetchMs: DEFAULT_REFETCH_MS,
