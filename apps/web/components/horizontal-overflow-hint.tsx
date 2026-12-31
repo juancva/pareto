@@ -1,21 +1,11 @@
 import { ChevronsLeft, ChevronsRight } from "lucide-react";
 
-import { cn } from "@repo/utils";
-
-interface HorizontalOverflowHintProps {
-  id?: string;
-  className?: string;
-}
-
-export function HorizontalOverflowHint({ id, className }: HorizontalOverflowHintProps) {
+export function HorizontalOverflowHint({ id }: { id: string }) {
   return (
     <div
       id={id}
       aria-hidden="true"
-      className={cn(
-        "text-muted-foreground m-0 flex items-center justify-center gap-0.5 px-2 py-0.5 text-center text-xs leading-none whitespace-nowrap select-none",
-        className,
-      )}
+      className="text-muted-foreground m-0 flex items-center justify-center gap-0.5 px-2 py-0.5 text-center text-xs leading-none whitespace-nowrap select-none"
     >
       <ChevronsLeft className="size-4 shrink-0" />
       <span>Scroll</span>

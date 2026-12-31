@@ -57,6 +57,7 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
     resetPwd.reset();
     recoveryLink.mutate();
   };
+  const failure = resetPwd.error ?? recoveryLink.error;
 
   return (
     <AlertDialog
@@ -75,7 +76,7 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
         ) : (
           <>
             <ResetPasswordHeader user={user} />
-            <FormAlert message={failureText(resetPwd.error ?? recoveryLink.error)} />
+            <FormAlert message={failure && errorText(failure)} />
             <AlertDialogFooter className="gap-3 sm:gap-3">
               <AlertDialogCancel variant="ghost" disabled={isBusy}>
                 Cancel
@@ -98,10 +99,6 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
       </AlertDialogContent>
     </AlertDialog>
   );
-}
-
-function failureText(error: Error | null): string | null {
-  return error && errorText(error);
 }
 
 function ResetPasswordHeader({ user }: { user: AdminUser }) {

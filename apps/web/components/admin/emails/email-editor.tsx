@@ -180,6 +180,11 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
           </div>
         </div>
       </EditorHeader>
+      {form.message && (
+        <div className="px-4 pt-4 md:px-6">
+          <FormAlert message={form.message} />
+        </div>
+      )}
       <div className="flex min-h-0 flex-1">
         {hasSidebar && <EmailSidebar id={SIDEBAR_ID} emails={emails} openKey={email.key} />}
         <div className="grid min-w-0 flex-1 content-start xl:grid-cols-[minmax(0,1fr)_minmax(37.5625rem,1fr)] xl:content-stretch">
@@ -192,7 +197,6 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
               HIDDEN_ON_A_PHONE,
             )}
           >
-            <FormAlert message={form.message} />
             <EmailFields
               emailKey={email.key}
               form={form}

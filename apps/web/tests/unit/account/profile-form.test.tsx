@@ -401,7 +401,20 @@ describe("ProfileForm save", () => {
       expect(mockRemoveFiles).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
       await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+      expect(mockRpc).toHaveBeenCalledWith(
+        "update_my_profile",
+        expect.objectContaining({ p_clear_avatar_url: true }),
+      );
       expect(mockRemoveFiles).toHaveBeenCalledExactlyOnceWith(["u1/old.webp"]);
+    });
+
+    it("saves nothing when the photo could not be uploaded", async () => {
+      mockUploadAvatar.mockRejectedValue(new Error("storage is down"));
+      await savePhoto();
+      expect(await screen.findByRole("button", { name: "Save changes" })).toBeEnabled();
+      expect(mockUploadAvatar).toHaveBeenCalledOnce();
+      expect(mockRpc).not.toHaveBeenCalledWith("update_my_profile", expect.anything());
+      expect(toast.success).not.toHaveBeenCalled();
     });
 
     it("keeps it and removes the new one when the profile is not saved", async () => {
@@ -420,9 +433,8 @@ describe("ProfileForm save", () => {
         return REFUSED();
       };
       await savePhoto();
-      await waitFor(() =>
-        expect(screen.getAllByRole("alert").some((alert) => alert.textContent)).toBe(true),
-      );
+      expect(await screen.findByRole("button", { name: "Save changes" })).toBeEnabled();
+      expect(mockRpc).toHaveBeenCalledWith("update_my_profile", expect.anything());
       expect(mockRemoveFiles).not.toHaveBeenCalled();
     });
 

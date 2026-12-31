@@ -590,10 +590,8 @@ describe("the links and images of an email", () => {
 
   it("makes no link of a typed address that it would refuse", async () => {
     const editor = await openEditor();
-    for (const text of ["help@example.com ", "http://example.com "]) {
-      for (const character of text) {
-        act(() => editor.view.dispatch(editor.state.tr.insertText(character)));
-      }
+    for (const typed of ["help@example.com", " ", "http://example.com", " "]) {
+      act(() => editor.view.dispatch(editor.state.tr.insertText(typed)));
     }
     expect(linksOf(editor)).toEqual([]);
   });

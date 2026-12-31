@@ -1,6 +1,6 @@
 import { createClient } from "@repo/db";
 import { AppError, toAppError } from "@repo/db/errors";
-import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
+import { getAvatarUrl, STORAGE_BUCKETS } from "@repo/db/storage";
 import { UPLOAD_TIMEOUT_MIN_MS } from "./_internal/constants";
 import { validateImageMagicBytes } from "./_internal/validate-image";
 import { compressImage } from "./_internal/compress-image";
@@ -81,7 +81,7 @@ export async function removeUnsavedAvatar(
 
 function isUrlOf(path: string | null, url: string | null): boolean {
   if (path === null || url === null) return path === url;
-  return url === getPublicStorageUrl(createClient(), STORAGE_BUCKETS.AVATARS, path);
+  return url === getAvatarUrl(createClient(), path);
 }
 
 async function removeAvatars(paths: string[]): Promise<void> {

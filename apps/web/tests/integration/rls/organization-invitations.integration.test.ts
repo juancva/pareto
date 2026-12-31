@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import {
   createOrganization,
@@ -12,21 +11,15 @@ import {
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const DENIED = "42501";
 const CLOSED = "INV01";
 const FOR_ANOTHER = "INV02";
 
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const service = serviceClient();
   const people: TestPerson[] = [];
   const organizationIds: string[] = [];
   let organizationId: string;
@@ -213,7 +206,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     expect((await read(guest, code)).error).toBeNull();
   });
 
-  it("stores the code only as a hash", async () => {
+  it("stores the code only as a hash, for seven days", async () => {
     const code = await codeFrom(owner);
     const { data } = await service
       .from("organization_invitations")
@@ -222,6 +215,9 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     expect(data).toHaveLength(1);
     expect(data![0].code_hash).toBe(`\\x${createHash("sha256").update(code).digest("hex")}`);
     expect(JSON.stringify(data)).not.toContain(code);
+    const lifeInDays =
+      (Date.parse(data![0].expires_at) - Date.parse(data![0].created_at)) / 86_400_000;
+    expect(lifeInDays).toBeCloseTo(7, 3);
     expect((await owner.client.from("organization_invitations").select("id")).error?.code).toBe(
       DENIED,
     );

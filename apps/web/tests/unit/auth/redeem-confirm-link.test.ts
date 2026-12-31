@@ -43,7 +43,7 @@ describe("redeemConfirmLink", () => {
 
   it.each([
     ["recovery", null, "/update-password?recovery=user-1"],
-    ["recovery", "/update-password?a=1", "/update-password?a=1&recovery=user-1"],
+    ["recovery", "/portal", "/update-password?recovery=user-1"],
     ["invite", "/portal", "/portal"],
     ["magiclink", "/portal/account", "/portal/account"],
   ] as const)("takes a %s link for %s to %s", async (type, next, destination) => {

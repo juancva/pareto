@@ -106,6 +106,8 @@ Deno.test("sends to the signed-in user, whoever the body names", async () => {
 
   const verified = requests.find(({ path }) => path === "/auth/v1/user");
   assertEquals(verified?.authorization, `Bearer ${fakeUserJwt(userId)}`);
+  const history = requests.find(({ path }) => path === "/rest/v1/rpc/has_welcome_email");
+  assertEquals(JSON.parse(history?.body ?? "{}"), { p_user_id: userId });
   const record = requests.find(({ path }) => path === "/rest/v1/rpc/log_email");
   const { p_template, p_user_id } = JSON.parse(record?.body ?? "{}");
   assertEquals([p_template, p_user_id], ["welcome", userId]);

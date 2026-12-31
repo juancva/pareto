@@ -414,9 +414,11 @@ describe("EditUserDialog", () => {
     const [check = 0, write = 0] = rpc.mock.invocationCallOrder;
     const [upload = 0] = uploadAvatar.mock.invocationCallOrder;
     expect([check, upload, write]).toEqual([check, upload, write].toSorted((a, b) => a - b));
+    expect(uploadAvatar).toHaveBeenCalledExactlyOnceWith(expect.any(File), user.id);
     expect(callsTo("admin_update_user_profile")).toEqual([
       expect.objectContaining({ p_expected_updated_at: "version-1", p_first_name: undefined }),
       expect.objectContaining({
+        p_user_id: user.id,
         p_expected_updated_at: "version-2",
         p_first_name: "Grace",
         p_avatar_url: "path/to/avatar",

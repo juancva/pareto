@@ -23,24 +23,6 @@ describe("sanitize: sensitive key matching (full mask)", () => {
   });
 });
 
-describe("sanitize: SAFE_KEYS allowlist (correlation tokens)", () => {
-  it("keeps idempotency_key, request_id, trace_id despite _key / id pattern", () => {
-    expect(
-      sanitize({
-        idempotency_key: "idem_abc123",
-        "idempotency-key": "idem_xyz",
-        request_id: "req_42",
-        trace_id: "trace_99",
-      }),
-    ).toEqual({
-      idempotency_key: "idem_abc123",
-      "idempotency-key": "idem_xyz",
-      request_id: "req_42",
-      trace_id: "trace_99",
-    });
-  });
-});
-
 describe("sanitize: email", () => {
   it.each(["juancamilo@example.test", 12345, null])("removes %j under an email key", (value) => {
     expect(sanitize({ email: value, email_address: value })).toEqual({

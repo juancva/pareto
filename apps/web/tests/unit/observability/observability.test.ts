@@ -70,11 +70,11 @@ describe("client-side when observability is enabled", () => {
 
   it("reportError calls client captureException with the error and context", async () => {
     const err = new Error("client error");
-    await reportError(err, { page: "checkout" });
+    await reportError(err, { page: "checkout", userId: "00000000-0000-4000-8000-000000000000" });
     expect(mockPosthogClient.init).toHaveBeenCalledBefore(mockCaptureException);
     expect(mockCaptureException).toHaveBeenCalledWith(
       err,
-      expect.objectContaining({ page: "checkout" }),
+      expect.objectContaining({ page: "checkout", userId: "[redacted]" }),
     );
   });
 

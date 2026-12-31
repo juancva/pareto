@@ -289,6 +289,22 @@ describe("uploadFile", () => {
       expect(mockRpc).not.toHaveBeenCalled();
     });
 
+    it("gives a large file the minutes that a slow connection needs", async () => {
+      vi.useFakeTimers();
+      mockInvoke.mockResolvedValueOnce({
+        data: { data: { token: "tok", path: "uid/a.pdf", fileId: FILE_ID }, error: null },
+        error: null,
+      });
+      mockUploadToSignedUrl.mockReturnValueOnce(
+        new Promise((resolve) => setTimeout(() => resolve({ error: null }), 120_000)),
+      );
+      const large = makeFile("a.pdf", "application/pdf", 20 * 1_048_576);
+      const outcome = uploadFile(large).catch((error: unknown) => error);
+      await vi.runAllTimersAsync();
+      vi.useRealTimers();
+      expect(await outcome).toMatchObject({ fileId: FILE_ID });
+    });
+
     it("starts no second transfer while one that ran out of time goes on", async () => {
       expect(await uploadThrough(new Promise(() => {}))).toMatchObject({ code: "upload_timeout" });
       expect(mockUploadToSignedUrl).toHaveBeenCalledOnce();

@@ -23,18 +23,15 @@ interface MailpitListResponse {
 }
 
 interface WaitForEmailOptions {
-  since?: Date;
+  since: Date;
   subjectIncludes?: string;
   timeoutMs?: number;
-  intervalMs?: number;
 }
 
 export async function waitForEmailTo(
   address: string,
-  opts: WaitForEmailOptions = {},
+  { since, subjectIncludes, timeoutMs = 15_000 }: WaitForEmailOptions,
 ): Promise<MailpitMessage> {
-  const { since = new Date(), subjectIncludes, timeoutMs = 15_000, intervalMs = 500 } = opts;
-
   const deadline = Date.now() + timeoutMs;
 
   while (Date.now() < deadline) {
@@ -46,7 +43,7 @@ export async function waitForEmailTo(
       return full;
     }
 
-    await sleep(intervalMs);
+    await new Promise((resolve) => setTimeout(resolve, 500));
   }
 
   throw new Error(
@@ -97,23 +94,15 @@ export interface GetEmailLinkOptions extends WaitForEmailOptions {
 
 export async function getEmailLink(
   address: string,
-  opts: GetEmailLinkOptions = {},
+  { linkPattern, ...waitOpts }: GetEmailLinkOptions,
 ): Promise<string> {
-  const { linkPattern, ...waitOpts } = opts;
   const message = await waitForEmailTo(address, waitOpts);
   return extractLink(message, linkPattern);
 }
 
-export async function getEmailCode(
-  address: string,
-  opts: WaitForEmailOptions = {},
-): Promise<string> {
+export async function getEmailCode(address: string, opts: WaitForEmailOptions): Promise<string> {
   const message = await waitForEmailTo(address, opts);
   const code = message.Text?.match(/\b\d{6}\b/)?.[0];
   if (!code) throw new Error(`getEmailCode: no six-digit code in message ID=${message.ID}`);
   return code;
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

@@ -54,7 +54,7 @@ Deno.test({
 });
 
 Deno.test({
-  name: "the row is hidden before the object is removed, so a storage failure still deletes",
+  name: "the row is hidden before the object is removed, so a storage failure still deletes and is recorded",
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
@@ -66,10 +66,16 @@ Deno.test({
         "/storage/v1/object/": () => Response.json({ message: "storage is down" }, { status: 500 }),
         "/rest/v1/rpc/log_event": () => Response.json(null),
       },
-      async (requests) => {
+      async (requests, backgroundWork) => {
         const res = await handler(signedInRequest({ fileId: FILE_ID }));
+        await backgroundWork();
 
         assertEquals(res.status, 200);
+        const records = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
+        assertEquals(
+          records.map(({ body }) => body.includes(FILE_ID)),
+          [true],
+        );
         const deletionSteps = requests
           .map(({ path }) => path)
           .filter((path) => path.includes("soft_delete_user_file") || path.includes("/storage/"));

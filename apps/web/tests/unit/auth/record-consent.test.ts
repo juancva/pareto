@@ -123,6 +123,13 @@ describe("recordShownConsent", () => {
     ]);
   });
 
+  it("still answers that one failed when the next one is recorded", async () => {
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "refused" } });
+    expect(await record("3,2")).toBe("unexpected");
+    expect(mockRpc).toHaveBeenCalledTimes(2);
+    expectOneAlert({ slug: "terms", error: "refused" });
+  });
+
   it("raises an alert instead of throwing when the published versions cannot be read", async () => {
     mockReadLegalPage.mockRejectedValue(new Error("database down"));
     expect(await record("3,2")).toBe("unexpected");

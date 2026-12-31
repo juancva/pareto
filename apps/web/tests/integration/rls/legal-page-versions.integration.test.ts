@@ -219,10 +219,10 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
       expect(await consents()).toEqual(before);
     });
 
-    it("counts only for the person and the version that was accepted", async () => {
-      const isAccepted = async (version: number, client = admin) => {
+    it("counts only for the person, the page and the version that was accepted", async () => {
+      const isAccepted = async (version: number, client = admin, slug = "terms") => {
         const { data, error } = await client.rpc("check_user_consent", {
-          p_slug: "terms",
+          p_slug: slug,
           p_version: version,
         });
         expect(error).toBeNull();
@@ -232,6 +232,7 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
       expect(await isAccepted(accepted)).toBe(false);
       expect((await accept(accepted)).error).toBeNull();
       expect(await isAccepted(accepted)).toBe(true);
+      expect(await isAccepted(accepted, admin, "privacy")).toBe(false);
       const other = await createSignedInPerson(service, "legal-versions");
       try {
         expect(await isAccepted(accepted, other.client)).toBe(false);

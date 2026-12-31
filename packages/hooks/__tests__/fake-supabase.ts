@@ -13,11 +13,13 @@ interface Join {
 
 const encode = (value: unknown) => btoa(JSON.stringify(value)).replace(/=+$/, "");
 
+const LOGIN_PREFIX = "login-of-";
+
 export function tokenOf(userId: string, appRole: string | null = "standard", version = 1): string {
   return [
     encode({ alg: "HS256", typ: "JWT" }),
     encode({
-      sub: userId,
+      sub: `${LOGIN_PREFIX}${userId}`,
       app_role: appRole ?? undefined,
       version,
       exp: Math.floor(Date.now() / 1000) + 86_400,
@@ -33,6 +35,8 @@ function claimsOf(token: unknown): { sub?: string; app_role?: string } {
   const body = typeof token === "string" ? token.split(".")[1] : undefined;
   return body ? JSON.parse(atob(body)) : {};
 }
+
+const actorOf = (token: unknown) => claimsOf(token).sub?.replace(LOGIN_PREFIX, "");
 
 type CreateClient = typeof createBrowserClient;
 let clientOfThisTest: ReturnType<CreateClient> | null = null;
@@ -69,7 +73,7 @@ export class FakeSupabase {
   settingValue = "first";
   appServerAnswers: () => Promise<Response> = async () => new Response(null);
   answerJoin: (join: Join) => JoinAnswer = ({ topic, token }) =>
-    topic === "realtime:public" || topic === `realtime:user:${claimsOf(token).sub}:profile`
+    topic === "realtime:public" || topic === `realtime:user:${actorOf(token)}:profile`
       ? "ok"
       : { refusedWith: "Unauthorized: You do not have permissions to read from this topic" };
   afterJoin: (topic: string) => void = () => undefined;
@@ -121,11 +125,12 @@ export class FakeSupabase {
     if (url.startsWith("/")) return this.appServerAnswers();
     const token = new Headers(init?.headers).get("authorization")?.replace("Bearer ", "");
     const { sub } = claimsOf(token);
+    const actor = actorOf(token);
     if (url.includes("/auth/v1/token")) {
       this.newSessionRequests += 1;
       if (this.refuseNewSession) return this.refuseNewSession();
       return Response.json({
-        access_token: tokenOf(sub ?? "user-1", this.newSessionRole ?? this.profile.app_role, 2),
+        access_token: tokenOf(actor ?? "user-1", this.newSessionRole ?? this.profile.app_role, 2),
         refresh_token: "refresh-2",
         token_type: "bearer",
         expires_in: 86_400,
@@ -135,7 +140,7 @@ export class FakeSupabase {
     if (url.includes("/auth/v1/")) return Response.json({ id: sub, aud: "authenticated" });
     const name = url.split("/rpc/")[1] ?? url;
     this.reads.push(name);
-    const reply = this.replyTo(name, sub);
+    const reply = this.replyTo(name, actor);
     const delay = name === "get_my_actor_id" ? this.actorAfterMs : this.replyAfterMs;
     if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
     return reply;

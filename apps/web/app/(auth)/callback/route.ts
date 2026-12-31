@@ -4,14 +4,15 @@ import { logVisitorError } from "@/lib/logging/log-visitor-error";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { resolveDestination } from "@/lib/auth/resolve-destination";
 import { canBeAuthCode } from "@/lib/auth/confirm-link";
-import { reportFailedExchange } from "@/lib/auth/report-failed-exchange";
 import { recordOAuthConsent } from "@/lib/auth/record-oauth-consent";
 import { SHOWN_TERMS_COOKIE } from "@/lib/auth/shown-terms-cookie";
 import { welcomeProviderAccount } from "@/lib/auth/welcome-provider-account";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
-import { errorDetail } from "@repo/db/errors";
+import type { AuthError } from "@supabase/supabase-js";
+import { errorDetail, toAppError } from "@repo/db/errors";
+import { isOutage } from "../../../../../supabase/functions/_shared/is-outage.ts";
 
 async function takeShownTerms(): Promise<string | undefined> {
   const cookieStore = await cookies();
@@ -37,6 +38,14 @@ function logUnreadRole(error: unknown): void {
   void logError("auth/callback.destination", message, { providerCode });
 }
 
+function reportFailedExchange(requestHeaders: Headers, error: AuthError): string {
+  const outage = isOutage(error);
+  const context = { errorCode: error.code ?? "unknown" };
+  void logVisitorError(requestHeaders, "auth/callback", error.message, context, { alert: outage });
+  if (outage) return "unavailable";
+  return toAppError(error).code === "rate_limited" ? "rate-limited" : "oauth-failed";
+}
+
 export async function GET(request: NextRequest) {
   const versionsFromCookie = await takeShownTerms();
   const { searchParams } = new URL(request.url);
@@ -60,8 +69,5 @@ export async function GET(request: NextRequest) {
     redirect(await resolveDestination(supabase, next, logUnreadRole));
   }
 
-  const failure = reportFailedExchange(request.headers, "auth/callback", error, {
-    errorCode: error.code ?? "unknown",
-  });
-  redirect(`/error?reason=${failure === "refused" ? "oauth-failed" : failure}`);
+  redirect(`/error?reason=${reportFailedExchange(request.headers, error)}`);
 }

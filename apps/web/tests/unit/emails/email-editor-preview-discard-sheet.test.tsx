@@ -172,8 +172,10 @@ describe("the changes that an admin discards", () => {
       type("Subject", "Mine");
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await screen.findByRole("button", { name: "Saving..." });
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "Preview" }));
       await act(async () => saving.reject(new Error("down")));
-      expect(await screen.findByRole("alert")).toBeVisible();
+      const alert = await screen.findByRole("alert");
+      expect(alert.closest("[data-state=inactive]")).toBeNull();
       fireEvent.click(discardLink()!);
       fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
       expect(subject()).toHaveTextContent(original);
