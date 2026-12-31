@@ -1,22 +1,25 @@
 import { buildFrom } from "./build-from.ts";
 import type { EmailKey } from "./emails/catalog.ts";
-import { sendViaTransport, type TransportPayload } from "./send-email-transport.ts";
+import { prepareEmail, type WrittenValues } from "./emails/compose.ts";
+import { sendViaTransport } from "./send-email-transport.ts";
+import type { UserCall } from "./user-endpoint.ts";
 
-type EmailText = Pick<TransportPayload, "subject" | "html" | "text">;
+type InvitationKey = Extract<EmailKey, `${string}_invitation`>;
 
-interface InvitationToSend {
-  email: string;
-  code: string;
-  compose: (link: string) => Promise<EmailText>;
-}
+type InvitationToSend<K extends InvitationKey> = WrittenValues<K> &
+  Record<"email" | "code", string>;
 
-export function prepareInvitationSender(template: Extract<EmailKey, `${string}_invitation`>) {
+export async function prepareInvitationSender<K extends InvitationKey>(
+  template: K,
+  call: UserCall,
+) {
   const invitationUrl = new URL("/invitation", Deno.env.get("NEXT_PUBLIC_SITE_URL"));
   const from = buildFrom();
-  return async ({ email, code, compose }: InvitationToSend) => {
+  const fill = await prepareEmail(template, call);
+  return async (invitation: InvitationToSend<K>) => {
     const acceptUrl = new URL(invitationUrl);
-    acceptUrl.searchParams.set("token", code);
-    const { subject, html, text } = await compose(acceptUrl.href);
-    return await sendViaTransport({ to: email, subject, html, text, from, template });
+    acceptUrl.searchParams.set("token", invitation.code);
+    const composed = await fill({ ...invitation, secret: acceptUrl.href });
+    return await sendViaTransport({ to: invitation.email, ...composed, from, template });
   };
 }

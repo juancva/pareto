@@ -1,4 +1,3 @@
-import { prepareEmail } from "../_shared/emails/compose.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { prepareInvitationSender } from "../_shared/send-invitation.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
@@ -48,8 +47,7 @@ async function invite(call: UserCall): Promise<Response> {
   const organizationId = await findOrganization(call, organization_id);
   if (!organizationId) return fail("42501", "Access denied", 403);
 
-  const send = prepareInvitationSender("organization_invitation");
-  const fill = await prepareEmail("organization_invitation", call);
+  const send = await prepareInvitationSender("organization_invitation", call);
   const { data, error } = await supabase.rpc("invite_to_organization", {
     p_org_id: organizationId,
     p_email: email,
@@ -72,12 +70,8 @@ async function invite(call: UserCall): Promise<Response> {
   const sent = await send({
     email: data.email,
     code: data.code,
-    compose: (secret) =>
-      fill({
-        secret,
-        organization_name: data.organization_name,
-        inviter_email: confirmedEmail,
-      }),
+    organization_name: data.organization_name,
+    inviter_email: confirmedEmail,
   });
   if (sent.error) {
     trackError("the invitation email was not sent", { user_id: userId, code: sent.error.code });

@@ -24,10 +24,12 @@ type PrivatePart<K extends EmailKey> = Catalog[K]["action"] extends "link" | "co
   ? "secret"
   : never;
 
-type OnlyTheSenderKnows<K extends EmailKey> = Record<
-  PrivatePart<K> | Extract<Catalog[K]["variables"][number], WrittenByPeople>,
+export type WrittenValues<K extends EmailKey> = Record<
+  Extract<Catalog[K]["variables"][number], WrittenByPeople>,
   string
 >;
+
+type OnlyTheSenderKnows<K extends EmailKey> = WrittenValues<K> & Record<PrivatePart<K>, string>;
 
 interface Service {
   admin: SupabaseClient<Database>;

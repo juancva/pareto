@@ -46,7 +46,7 @@ Whoever invites can read the code of the invitation, because `invite_to_organiza
 Every email except the invitation from the Supabase dashboard is an Email Template: its original is in `supabase/functions/_shared/emails/catalog.ts`, and each save adds a row to `email_template_versions`.
 
 - To send one, call `composeEmail()` (`supabase/functions/_shared/emails/compose.ts`). It reads the version in use and, when that read takes more than 1 second, the text no longer validates or the render fails, it composes the original and reports the error, so an edit never stops a password reset. An original whose own button has an address that cannot be filled goes out without that button, and the error is reported.
-- When the link exists only after another call, as in an invitation, call `prepareEmail()` before it and fill the text after. The text is then read before the link is made.
+- When the link exists only after another call, call `prepareEmail()` before it and fill the text after, as `prepareInvitationSender()` does for both invitations. The text is then read before the link is made.
 - `composeEmail()` asks for the values that only the sender knows, by type. Those that people write are in `SAMPLES_OF_WRITTEN_BY_PEOPLE` of the catalog: they cannot become a link, and the validator refuses them in a subject, under a link and in a button.
 - The private link or code goes in as `secret`, never in the text: a version is stored, previewed and audited.
 - `validateEmailToSave()` measures the subject with the address of the site. When a text equals the original, the Edge Function `email-templates` stores the version without text, so a later change of the original in code goes out without another save.

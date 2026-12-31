@@ -1,4 +1,3 @@
-import { prepareEmail } from "../_shared/emails/compose.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { prepareInvitationSender } from "../_shared/send-invitation.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
@@ -39,8 +38,7 @@ async function invite(call: UserCall): Promise<Response> {
     return fail("no_confirmed_email", "Confirm your email address before you invite.", 400);
   }
 
-  const send = prepareInvitationSender("app_invitation");
-  const fill = await prepareEmail("app_invitation", call);
+  const send = await prepareInvitationSender("app_invitation", call);
   const issue = send_again ? "resend_app_invitation" : "invite_to_app";
   const { data, error } = await supabase.rpc(issue, {
     p_email: email,
@@ -59,16 +57,13 @@ async function invite(call: UserCall): Promise<Response> {
 
   if (!isInvitation(data)) throw new Error(`${issue} answered without an invitation`);
 
-  const sent = await send({
-    email: data.email,
-    code: data.code,
-    compose: (secret) => fill({ secret, inviter_email: confirmedEmail }),
-  });
+  const { id, email: invitedEmail, code } = data;
+  const sent = await send({ email: invitedEmail, code, inviter_email: confirmedEmail });
   if (sent.error) {
     trackError("the invitation email was not sent", { user_id: userId, code: sent.error.code });
     return fail("send_failed", sent.error.message, 502);
   }
-  return ok({ id: data.id });
+  return ok({ id });
 }
 
 export const handler = userEndpoint(SOURCE, invite, {
