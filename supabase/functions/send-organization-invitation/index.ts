@@ -1,4 +1,5 @@
 import { isRecord } from "../_shared/is-record.ts";
+import { throwIfOverCallLimit } from "../_shared/over-call-limit.ts";
 import { prepareInvitationSender } from "../_shared/send-invitation.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
@@ -26,7 +27,10 @@ function isInvitation(data: unknown): data is Invitation {
 
 async function findOrganization({ supabase }: UserCall, publicId: string): Promise<string | null> {
   const { data, error } = await supabase.rpc("find_my_organization", { p_public_id: publicId });
-  if (error) throw new Error(`the organization could not be looked up: ${error.code}`);
+  if (error) {
+    throwIfOverCallLimit(error);
+    throw new Error(`the organization could not be looked up: ${error.code}`);
+  }
   return isRecord(data) && typeof data.id === "string" ? data.id : null;
 }
 
@@ -54,6 +58,7 @@ async function invite(call: UserCall): Promise<Response> {
     p_org_role: org_role,
   });
   if (error) {
+    throwIfOverCallLimit(error);
     const status = STATUS_OF_REFUSAL[error.code];
     if (status) {
       const refusal = fail(error.code, error.message, status);

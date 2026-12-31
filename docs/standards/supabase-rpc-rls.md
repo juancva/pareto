@@ -16,6 +16,13 @@ Server code that uses the service role may also read one row by key to decide ac
 
 **A function that counts tries** is never granted to `anon` or `authenticated`. An Edge Function calls it, or Supabase Auth as a hook, granted only to `supabase_auth_admin` and not to the secret key: `password_verification_attempt_hook`. A caller of the REST API can make its own request fail after the function ran, with a filter or a cast, and that undoes the count. For the same reason it answers with a status and not with an error. Copy `redeem_sign_up_code`.
 
+**Every call to the Data API passes one gate**, `api_gate.limit_calls()`, so a new function is covered without doing anything. Each person has 8 calls at the same time, and 100 writes per minute and 1,000 per hour; over a limit the answer is 429 with the seconds to wait. The numbers are constants at the top of the function. How to check it and how to turn it off: [first-deploy-checklist.md](../operations-sop/first-deploy-checklist.md#limit-of-calls).
+
+- **A bulk action is a single call with a cap of rows**, such as an import or an edit of many records. One call for each row reaches the limit, and stops halfway.
+- **A read is `STABLE`.** A function that is `VOLATILE`, the default, spends the write limit of the person each time a screen loads. `read-map.integration.test.ts` fails when a read is `VOLATILE`.
+- **The gate is the exception to the rule about counting tries**: it is granted to `authenticated` and it answers with an error, because it limits rows that were saved, and a call that fails saved none. Whatever can be guessed or costs money keeps its own counter.
+- **In an Edge Function**, pass the error of each call made with the session of the person, a read too, to `throwIfOverCallLimit()` before anything else. `userEndpoint` then answers 429 with its `Retry-After`; without it, the person gets a 500 and somebody an alert.
+
 ## 2. RLS policy rules
 
 - **A policy names its operation**, never `FOR ALL`, and an operation has one policy unless two groups of people need different rules. Postgres joins them with `OR`, so each one opens the table alone. Look at the existing ones first: `SELECT policyname, cmd, qual, with_check FROM pg_policies WHERE tablename = '<table>'`.
@@ -48,6 +55,10 @@ Known, and left as they are on purpose. Look at them again when the condition ch
 - **Avatars are public.** The `avatars` bucket serves each photo to anyone who has the URL, so pages need no signed URLs. Never store identity documents, medical images or anything sensitive in it.
 - **Image content is checked only in the browser**, by its first bytes. The bucket checks the declared type and the size. Repeat the check on the server if other people download the files.
 - **No limit on how much one person stores.** `storage-create-upload-url` limits the size of each file and slows down repeated requests, not the total. Before strangers can sign up and upload, keep the spend cap of Supabase on and add a total to `create_user_file()`.
+- **The limits of each person do not stop everything.** Two accounts at once can still fill the 10 connections of a small project, and each refused call still reaches Supabase for a few milliseconds: a sustained attack needs a gateway in front.
+- **The gate does not count** calls without a session, what an Edge Function writes with the secret key, Storage or Realtime. Give each new one that is open to strangers its own limit.
+- **Slow writes of one person wait in line**, so one can pass the 8 seconds of a query and fail.
+- **Opening `/portal` counts as a write**, because `open_my_organization()` can create the organization. A person over the limit sees the error there until the wait is over.
 - **A script can still learn whether an email has an account.** Supabase Auth itself answers a new address with a filled `identities` and with `over_email_send_rate_limit` on a quick repeat, and our code check says `code_used_up` only for a real sign-up. If that matters, as in finance or health, put sign-up behind a server endpoint that answers the same for both.
 - **A secret key sits in the Vault**, and in the `pg_net` queue until each request is sent, so that the database can call an Edge Function: for the daily storage cleanup, for the notice of a Password Pause, which a stranger can cause, and for the alert that a part of that pause failed. Only roles that connect straight to the database read either one.
 - **The CSP allows `'unsafe-inline'` scripts.** Next.js needs it to hydrate until the app uses nonces. Until then `sanitizeLegalPageHtml()` is what protects raw HTML: never render user HTML without it.

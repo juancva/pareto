@@ -18,6 +18,7 @@ const ONE_GATE: ReadExceptions = {
 const read = (name: string, changes: Partial<ClientFunction> = {}): ClientFunction => ({
   name,
   writes: false,
+  isVolatile: false,
   readsTables: true,
   tables: ["public.orders"],
   decidesAccess: false,

@@ -2,8 +2,9 @@ import { readWithBodyCap } from "./body-cap.ts";
 import { corsHeaders } from "./cors.ts";
 import { envelopeError, envelopeOk } from "./envelope.ts";
 import { isOutage } from "./is-outage.ts";
+import { OverCallLimit, throwIfOverCallLimit } from "./over-call-limit.ts";
 import { parseObject } from "./parse-object.ts";
-import { checkRateLimit, type RateLimitResult } from "./rate-limit.ts";
+import { checkRateLimit } from "./rate-limit.ts";
 import { createAuthClient, createServiceClient } from "./supabase-client.ts";
 import { makeTrackError, trackOncePerMinute } from "./track-error.ts";
 
@@ -33,14 +34,14 @@ function answersFor(origin: string | null): Pick<UserCall, "ok" | "fail" | "fail
   };
 }
 
-function tooManyRequests(limit: RateLimitResult, origin: string | null): Response {
+function tooManyRequests(secondsToWait: string, origin: string | null): Response {
   const response = envelopeError(
     "rate_limit_exceeded",
     "Too many requests. Please slow down.",
     429,
     { origin },
   );
-  response.headers.set("Retry-After", String(Math.ceil((limit.resetAt - Date.now()) / 1000)));
+  response.headers.set("Retry-After", secondsToWait);
   return response;
 }
 
@@ -71,6 +72,7 @@ async function openCall(
   const { email, email_confirmed_at } = data.user;
   const { data: userId, error: actorError } = await supabase.rpc("get_my_actor_id");
   if (actorError) {
+    throwIfOverCallLimit(actorError);
     shared.trackError("App actor could not be checked", { code: actorError.code });
     return answers.fail("unavailable", "Please try again in a moment.", 503);
   }
@@ -80,7 +82,9 @@ async function openCall(
     maxRequests: maxRequestsPerMinute,
     windowSeconds: 60,
   });
-  if (!limit.allowed) return tooManyRequests(limit, origin);
+  if (!limit.allowed) {
+    return tooManyRequests(String(Math.ceil((limit.resetAt - Date.now()) / 1000)), origin);
+  }
 
   const capped = await readWithBodyCap(req, MAX_BODY_BYTES);
   if (!capped.ok) return answers.fail("payload_too_large", "Request payload too large", 413);
@@ -100,21 +104,25 @@ export function userEndpoint(
   const trackError = makeTrackError(source, admin);
 
   return async (req) => {
+    const origin = req.headers.get("Origin");
     if (req.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders(req.headers.get("Origin")) });
+      return new Response(null, { status: 204, headers: corsHeaders(origin) });
     }
     if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
 
-    const call = await openCall(req, { source, maxRequestsPerMinute }, { admin, trackError });
-    if (call instanceof Response) return call;
+    let userId: string | undefined;
     try {
+      const call = await openCall(req, { source, maxRequestsPerMinute }, { admin, trackError });
+      if (call instanceof Response) return call;
+      userId = call.userId;
       return await handle(call);
     } catch (err) {
+      if (err instanceof OverCallLimit) return tooManyRequests(err.secondsToWait, origin);
       trackError(`Unexpected error in ${source}`, {
-        user_id: call.userId,
+        user_id: userId,
         error: err instanceof Error ? err.message : String(err),
       });
-      return call.failUnexpectedly();
+      return answersFor(origin).failUnexpectedly();
     }
   };
 }

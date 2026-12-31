@@ -81,6 +81,15 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
     });
   });
 
+  it("finds as volatile exactly the functions that write, because a volatile read would spend the write limit of the person", () => {
+    const misclassified = (scan: ClientFunctionScan) =>
+      scan.functions.filter((fn) => fn.isVolatile !== fn.writes).map(({ name }) => name);
+    expect(misclassified(scanClientFunctions())).toEqual([]);
+
+    const withoutStable = `${NEW_TABLE}; ${callable("get_orders", ORDERS, "security definer")}`;
+    expect(misclassified(scanClientFunctions(withoutStable))).toEqual(["get_orders"]);
+  });
+
   it("keeps a volatile read as a read, and calls it a write once it logs", () => {
     const volatile = scanClientFunctions(`${NEW_TABLE};
       ${callable("get_orders", ORDERS, "volatile security definer")}`);

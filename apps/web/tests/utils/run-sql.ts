@@ -17,6 +17,25 @@ export function runSqlLocally(sql: string): string {
   return execFileSync("docker", psqlArguments(), { ...OPTIONS, input: sql }).trim();
 }
 
+export function holdInTransaction(sql: string): Promise<() => Promise<void>> {
+  return new Promise((held, fail) => {
+    const ended = new Promise<void>((done) => {
+      const session = execFile("docker", psqlArguments(), OPTIONS, (error) => {
+        if (error) fail(error);
+        done();
+      });
+      const release = () => {
+        session.stdin?.end("rollback;\n");
+        return ended;
+      };
+      session.stdout?.on("data", (output: string) => {
+        if (output.includes("is holding")) held(release);
+      });
+      session.stdin?.write(`begin;\n${sql};\n\\echo is holding\n`);
+    });
+  });
+}
+
 export function commitOnceSomeoneWaits(sql: string, sqlOnceTheyWait = ""): Promise<void> {
   return new Promise((done, fail) => {
     const session = execFile("docker", psqlArguments(), OPTIONS, (error) =>

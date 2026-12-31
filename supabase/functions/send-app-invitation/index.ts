@@ -1,4 +1,5 @@
 import { isRecord } from "../_shared/is-record.ts";
+import { throwIfOverCallLimit } from "../_shared/over-call-limit.ts";
 import { prepareInvitationSender } from "../_shared/send-invitation.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
@@ -45,6 +46,7 @@ async function invite(call: UserCall): Promise<Response> {
     p_send_again: send_again,
   });
   if (error) {
+    throwIfOverCallLimit(error);
     const status = STATUS_OF_REFUSAL[error.code];
     if (!status) {
       trackError("the invitation was not created", { user_id: userId, code: error.code });

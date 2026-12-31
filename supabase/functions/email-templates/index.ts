@@ -1,6 +1,7 @@
 import { EMAIL_CATALOG, type EmailKey, isEmailKey } from "../_shared/emails/catalog.ts";
 import { previewEmail } from "../_shared/emails/compose.ts";
 import { isSameEmail, nameProblem, validateEmailToSave } from "../_shared/emails/validate.ts";
+import { throwIfOverCallLimit } from "../_shared/over-call-limit.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
 const INVALID = "22023";
@@ -43,7 +44,10 @@ async function save(call: UserCall, key: EmailKey): Promise<Response> {
 async function answer(call: UserCall): Promise<Response> {
   const { body, supabase, fail } = call;
   const { data: isAdmin, error } = await supabase.rpc("is_admin");
-  if (error) throw new Error(`the role could not be checked: ${error.code}`);
+  if (error) {
+    throwIfOverCallLimit(error);
+    throw new Error(`the role could not be checked: ${error.code}`);
+  }
   if (!isAdmin) return fail("42501", "Access denied", 403);
 
   if (!isEmailKey(body.key)) return fail(INVALID, "Unknown email.", 400);
