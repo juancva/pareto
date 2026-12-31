@@ -88,6 +88,7 @@ A form whose text takes effort to write renders `UnsavedChangesGuard` (`apps/web
 - Never redirect between areas with `permanent: true`: browsers keep it for good, and the route may need a page later.
 - Breadcrumbs leave out the area root, because the person did not choose it.
 - On a phone, close the sidebar on navigation with `useSidebar().setOpenMobile(false)`.
+- A menu inside the sidebar is a `SidebarDropdown` (`apps/web/components/sidebar-dropdown.tsx`) that gets `onMenuOpenChange` of `useSidebarPeek`: with a plain `DropdownMenu`, the rail closes under the open menu.
 - A `TabsList` that can overflow is aligned to the start, as in `route-tabs.tsx`. Centered, the first tab is out of reach on a narrow screen.
 - State in the URL uses nuqs with `history: "replace"` and kebab-case names, and `shallow: false` when the server reads it. Never put a token, a session id or personal data there.
 
