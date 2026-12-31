@@ -32,6 +32,7 @@ const PNG = { fileName: "a.png", mimeType: "image/png", fileSize: 10 };
 async function createdRow(upload: Record<string, unknown>) {
   let row: Record<string, unknown> = {};
   let authorization: string | null = null;
+  let mayOverwrite = false;
   await withStubbedFetch(
     {
       "/auth/v1/user": signedInUser,
@@ -45,9 +46,13 @@ async function createdRow(upload: Record<string, unknown>) {
       const created = requests.find(({ path }) => path === "/rest/v1/rpc/create_user_file");
       row = JSON.parse(created?.body ?? "{}");
       authorization = created?.authorization ?? null;
+      const signed = requests.find(({ path }) =>
+        path.startsWith("/storage/v1/object/upload/sign/"),
+      );
+      mayOverwrite = signed?.headers.get("x-upsert") === "true";
     },
   );
-  return { row, authorization };
+  return { row, authorization, mayOverwrite };
 }
 
 Deno.test({
@@ -80,6 +85,37 @@ Deno.test({
           const res = await handler(signedInRequest({ ...PNG, fileSize }));
           assertEquals(res.status, 400);
           assertEquals((await res.json()).error.code, "invalid_size");
+        }
+      },
+    );
+  },
+});
+
+Deno.test({
+  name: "the signed link cannot replace a file that is already there",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    const { mayOverwrite } = await createdRow(PNG);
+    assertEquals(mayOverwrite, false);
+  },
+});
+
+Deno.test({
+  name: "a type that is not allowed never reaches the database",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    await withStubbedFetch(
+      {
+        "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
+      },
+      async () => {
+        for (const mimeType of ["text/html", "toString", undefined]) {
+          const res = await handler(signedInRequest({ ...PNG, mimeType }));
+          assertEquals(res.status, 400);
+          assertEquals((await res.json()).error.code, "invalid_mime");
         }
       },
     );
