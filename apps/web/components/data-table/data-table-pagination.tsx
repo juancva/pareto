@@ -25,7 +25,8 @@ function summaryText(
   shownByCursor: ShownByCursor | undefined,
 ): string | null {
   const start = pageIndex * pageSize + 1;
-  if (shownByCursor && shownByCursor.rowCount > 0) {
+  if (shownByCursor?.rowCount === 0) return null;
+  if (shownByCursor) {
     const end = start + shownByCursor.rowCount - 1;
     const range = `Showing ${formatNumber(start)} to ${formatNumber(end)}`;
     if (totalCount === undefined || totalCount < end) return range;

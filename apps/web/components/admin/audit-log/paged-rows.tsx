@@ -34,7 +34,7 @@ export function AuditLogPagedRows({ filterState }: { filterState: AuditLogFilter
             <DataTablePagination
               pagination={{ pageIndex: pages.pageIndex, pageSize }}
               pageCount={pages.pageIndex + (data.hasMore && !isPlaceholderData ? 2 : 1)}
-              totalCount={isPlaceholderData ? undefined : (data.totalCount ?? undefined)}
+              totalCount={data.totalCount ?? undefined}
               shownByCursor={{
                 rowCount: isPlaceholderData ? 0 : data.data.length,
                 isTotalEstimated: !hasActiveFilters,

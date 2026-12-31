@@ -176,6 +176,9 @@ describe("AdminAuditLogTable paging", () => {
     await screen.findByRole("row", { name: /page\.two/ });
     expect(rows()).toHaveAttribute("inert");
     await vi.waitFor(() => expect(rows()).not.toHaveAttribute("inert"));
+    fireEvent.click(previous());
+    fireEvent.click(next());
+    expect(rows()).toHaveAttribute("inert");
   });
 
   it("goes from the last page to the first, and offers only the pages it can reach", async () => {

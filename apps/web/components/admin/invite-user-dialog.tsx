@@ -90,14 +90,16 @@ export function InviteUserDialog({ sentBefore, onClose, ...account }: InviteUser
   const found = known && isSameEmail(known.email, email) ? known.has : null;
 
   const sendAgain = async (seen: AppInvitation) => {
-    const { firstName, lastName } = form.getValues();
-    if (!firstName.trim() && !lastName.trim()) {
+    const typed = form.getValues();
+    if (!typed.firstName.trim() && !typed.lastName.trim()) {
       form.setValue("firstName", seen.firstName ?? "");
       form.setValue("lastName", seen.lastName ?? "");
     }
     form.setValue("replaces", seen.id);
     await submit();
     form.setValue("replaces", undefined);
+    form.setValue("firstName", typed.firstName);
+    form.setValue("lastName", typed.lastName);
   };
 
   return (

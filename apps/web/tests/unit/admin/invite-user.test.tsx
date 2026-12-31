@@ -320,6 +320,7 @@ describe("Invite a user who already has a pending invitation", () => {
         last_name: "Ruiz",
       }),
     );
+    await waitFor(() => expect(screen.getByLabelText("First name")).toHaveValue(""));
   });
 
   it("asks to repeat the address before it sends one again as Admin", async () => {

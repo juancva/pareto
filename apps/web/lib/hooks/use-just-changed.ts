@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
 
 export function useJustChanged(value: unknown, milliseconds: number): boolean {
-  const [settled, setSettled] = useState(value);
+  const [latest, setLatest] = useState(value);
+  const [isRecent, setIsRecent] = useState(false);
+  if (latest !== value) {
+    setLatest(value);
+    setIsRecent(true);
+  }
 
   useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), milliseconds);
+    if (!isRecent) return;
+    const timer = setTimeout(() => setIsRecent(false), milliseconds);
     return () => clearTimeout(timer);
-  }, [value, milliseconds]);
+  }, [value, isRecent, milliseconds]);
 
-  return settled !== value;
+  return isRecent;
 }
