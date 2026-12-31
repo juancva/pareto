@@ -82,6 +82,36 @@ Deno.test({
 });
 
 Deno.test({
+  name: "an upload that cannot be signed is refused, and the row that it leaves is recorded",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    await withStubbedFetch(
+      {
+        "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
+        "/rest/v1/rpc/create_user_file": () => Response.json({ file_id: FILE_ID }),
+        "/storage/v1/object/upload/sign/": () =>
+          Response.json({ message: "storage is down" }, { status: 500 }),
+        "/rest/v1/rpc/log_event": () => Response.json(null),
+      },
+      async (requests, backgroundWork) => {
+        const res = await handler(signedInRequest(PNG));
+        await backgroundWork();
+
+        assertEquals(res.status, 500);
+        assertEquals((await res.json()).error.code, "signed_url_failed");
+        const records = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
+        assertEquals(
+          records.map(({ body }) => body.includes(FILE_ID)),
+          [true],
+        );
+      },
+    );
+  },
+});
+
+Deno.test({
   name: "a size that is not a whole number of bytes, or is over the limit, never reaches the database",
   sanitizeOps: false,
   sanitizeResources: false,
