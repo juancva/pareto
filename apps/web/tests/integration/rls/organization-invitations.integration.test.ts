@@ -269,7 +269,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     await codeFrom(owner, "owner");
     const expired = await service
       .from("organization_invitations")
-      .update({ expires_at: new Date().toISOString() })
+      .update({ expires_at: new Date(0).toISOString() })
       .eq("organization_id", organizationId);
     expect(expired.error).toBeNull();
     await answer(guest, await codeFrom(admin, "member"));
