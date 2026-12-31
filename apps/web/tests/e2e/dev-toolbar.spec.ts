@@ -29,6 +29,11 @@ const rowOf = (text: string) => `${PANEL} button[title="${text}"]`;
 const RACHEL = rowOf("admin@example.test");
 const ANDREW = rowOf("owner@example.test");
 const MAYA = rowOf("member@example.test");
+const MARCUS = rowOf("owner-empty@example.test");
+const SOFIA = rowOf("invited@example.test");
+const ETHAN = rowOf("deactivated@example.test");
+const SEARCH = `${PANEL} input`;
+const ROLE_FILTER = `${PANEL} [role=combobox]`;
 const SIGNED_OUT = `${PANEL} li:last-child button`;
 
 const HOLD_THE_REDEMPTION = `{
@@ -72,6 +77,11 @@ async function openSignedOut() {
 
 const TEXT_OF_THE_RELOADED_PAGE =
   "window.willReloadAfterSignIn ? '' : (document.querySelector('main')?.innerText ?? '')";
+
+const inPanel = (selector: string) =>
+  evalJs(`[...document.querySelectorAll('${PANEL} ${selector}')].map((e) => e.innerText).join()`);
+
+const namesInPanel = () => inPanel("li button > span:first-child > span:first-child > span");
 
 const expectPageOf = (email: string) =>
   expect
@@ -255,15 +265,72 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
   );
 
   it(
+    "finds a user by name or email together with the role, the preferred ones first",
+    async () => {
+      await waitForSelector(TOOLBAR);
+      await click(TOOLBAR);
+      expect(await namesInPanel()).toBe(
+        "Rachel Peterson,Andrew Philips,Maya Scott,Marcus Hill,Sofia Turner,Ethan Brooks",
+      );
+      expect(
+        await evalJs(`document.querySelectorAll('${PANEL} [aria-label=Preferred]').length`),
+      ).toBe("3");
+
+      await fill(SEARCH, " sofia TURNER ");
+      expect(await namesInPanel()).toBe("Sofia Turner");
+      await fill(SEARCH, "owner");
+      expect(await namesInPanel()).toBe("Andrew Philips,Marcus Hill");
+      await fill(SEARCH, "hill");
+      await click(ROLE_FILTER);
+      await clickOption("Owner");
+      expect(await namesInPanel()).toBe("Marcus Hill");
+      await click(ROLE_FILTER);
+      await clickOption("Member");
+      expect(await inPanel("li")).toBe("No user with that name.");
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "refuses the deactivated user with the words of the app, and keeps the session",
+    async () => {
+      await choose(MARCUS);
+      await expectPageOf("owner-empty@example.test");
+
+      await choose(ETHAN);
+      await waitForText("Your account has been deactivated.");
+      expect(await evalJs(`document.querySelector('${MARCUS}').ariaCurrent`)).toBe("true");
+
+      await open(`${APP_URL}${PAGE}`);
+      await expectPageOf("owner-empty@example.test");
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "shows the pending invitation to the user who has one",
+    async () => {
+      await choose(ANDREW);
+      await expectPageOf("owner@example.test");
+
+      await choose(SOFIA);
+      await waitForText("Join Northwind");
+      await waitForText("You are logged in as invited@example.test.");
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
     "works with the keyboard alone, and signs out",
     async () => {
       await waitForSelector(TOOLBAR);
       await evalJs(`document.querySelector("${TOOLBAR}").focus()`);
       await press("Enter");
       await waitForSelector(PANEL);
+      for (const key of "hill") await press(key);
       await press("Tab");
       await press("Enter");
-      await expectPageOf("owner@example.test");
+      await expectPageOf("owner-empty@example.test");
 
       await choose(SIGNED_OUT);
       await waitForUrlContains("/login");
