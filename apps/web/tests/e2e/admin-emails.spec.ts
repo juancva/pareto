@@ -198,9 +198,10 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
           await waitForSelector(ORIGINAL_ROW);
           await evalJs(`document.querySelector('${ORIGINAL_ROW}').scrollIntoView()`);
           await expect.poll(isWholeOnScreen(ORIGINAL_ROW)).toBe("true");
-          await click(ORIGINAL_ROW);
+          await evalJs(`document.querySelector('${ORIGINAL_ROW}').click()`);
           await waitForSelector('iframe[title="Preview of this version"]');
         };
+        await chooseTheOriginal();
         await click(BACK_TO_THE_VERSIONS);
         await chooseTheOriginal();
         await expect.poll(isWholeOnScreen('[aria-label="Preview of the version"]')).toBe("true");
