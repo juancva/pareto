@@ -77,6 +77,13 @@ function readUsersOutOfTheirCase(ref: string) {
   return { missing: emailsOf(true), changed: emailsOf(false) };
 }
 
+function refuseChangedUsers(changed: string[]): void {
+  if (changed.length === 0) return;
+  throw new Error(
+    `Someone used these accounts and they are no longer in their case. This command does not change an account that exists: ${changed.join(", ")}`,
+  );
+}
+
 async function waitForYes(): Promise<void> {
   if (!process.stdin.isTTY) {
     throw new Error("Nothing was written: only a person in a terminal can say yes to this.");
@@ -92,7 +99,8 @@ async function createTestUsers(args: string[]): Promise<void> {
   refuseProduction(ref);
   await refusePublicAddress(address);
 
-  const { missing } = readUsersOutOfTheirCase(ref);
+  const { missing, changed } = readUsersOutOfTheirCase(ref);
+  refuseChangedUsers(changed);
   if (missing.length > 0) {
     console.log(`Supabase project: ${ref}, which is not the production one`);
     console.log(`Preview: ${address}, which asks for access`);
@@ -106,11 +114,7 @@ async function createTestUsers(args: string[]): Promise<void> {
 
   const left = readUsersOutOfTheirCase(ref);
   if (left.missing.length > 0) throw new Error(`Still missing: ${left.missing.join(", ")}`);
-  if (left.changed.length > 0) {
-    throw new Error(
-      `Someone used these accounts and they are no longer in their case. This command does not change an account that exists: ${left.changed.join(", ")}`,
-    );
-  }
+  refuseChangedUsers(left.changed);
   console.log(`Every test user is in its case in ${ref}.`);
 }
 

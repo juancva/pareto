@@ -24,6 +24,11 @@ const LIST_OF_THE_TOOLBAR: TestUserList = {
 
 const asJsonb = (value: unknown) => `'${JSON.stringify(value).replaceAll("'", "''")}'::jsonb`;
 
+function hasOneMember(organization: keyof TestOrganizations, users: readonly TestUser[]): boolean {
+  const memberships = users.flatMap((user) => user.memberships);
+  return memberships.filter((membership) => membership.organization === organization).length === 1;
+}
+
 function wantedUsers({ users, organizations, invitationCode }: TestUserList): string {
   const rows = users.map(({ invitation, memberships, ...user }) => ({
     email: user.email,
@@ -37,13 +42,16 @@ function wantedUsers({ users, organizations, invitationCode }: TestUserList): st
         orgRole,
       ]),
     ),
+    alone_in: memberships
+      .filter(({ organization }) => hasOneMember(organization, users))
+      .map(({ organization }) => organizations[organization].publicId),
     invited_to: invitation && organizations[invitation.organization].publicId,
     invited_as: invitation?.orgRole,
     code: invitation && invitationCode,
   }));
   return `jsonb_to_recordset(${asJsonb(rows)}) AS wanted(
     email text, first_name text, last_name text, app_role text, is_deactivated boolean,
-    memberships jsonb, invited_to text, invited_as text, code text
+    memberships jsonb, alone_in text[], invited_to text, invited_as text, code text
   )`;
 }
 
@@ -63,9 +71,16 @@ WHERE (
     JOIN public.organizations o ON o.id = m.organization_id AND o.deleted_at IS NULL
     WHERE m.user_id = p.id AND m.deleted_at IS NULL
   )
+  AND NOT EXISTS (
+    SELECT 1 FROM public.organization_members m
+    JOIN public.organizations o ON o.id = m.organization_id
+    WHERE o.public_id = ANY (wanted.alone_in) AND m.user_id <> p.id AND m.deleted_at IS NULL
+  )
   AND (wanted.code IS NULL OR EXISTS (
     SELECT 1 FROM public.organization_invitations i
+    JOIN public.organizations o ON o.id = i.organization_id
     WHERE i.code_hash = sha256(convert_to(wanted.code, 'UTF8')) AND public.can_be_used(i)
+      AND i.email = wanted.email AND i.org_role = wanted.invited_as AND o.public_id = wanted.invited_to
   ))
 ) IS NOT TRUE`;
 
@@ -120,6 +135,9 @@ BEGIN
     WHERE o.public_id = v_user.invited_to
     ORDER BY m.created_at, m.id
     LIMIT 1;
+    IF v_user.invited_to IS NOT NULL AND NOT FOUND THEN
+      RAISE EXCEPTION 'Nobody can invite %: % has no active owner', v_user.email, v_user.invited_to;
+    END IF;
 
     IF v_user.is_deactivated THEN
       v_deactivated := v_deactivated || v_id;

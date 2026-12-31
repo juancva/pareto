@@ -50,6 +50,14 @@ const everyRow = () =>
       join organizations o on o.id = m.organization_id
       where o.public_id in (${organizationIds}) order by m.id`);
 
+function outOfTheirCaseAfter(change: string): string[] {
+  const printed = runSqlLocally(
+    `begin; ${change}; ${findUsersOutOfTheirCase(COPY_OF_THE_LIST)}; rollback;`,
+  );
+  return printed.split("\n").filter((line) => line.endsWith("|f"));
+}
+const idOf = (email: string) => `(select id from profiles where email = '${addressOf(email)}')`;
+
 async function signInAs(email: string) {
   const link = await serviceClient().auth.admin.generateLink({ type: "recovery", email });
   if (link.error) throw link.error;
@@ -101,7 +109,47 @@ describe.skipIf(!RUN)("the test users of a preview (integration)", () => {
     );
   });
 
+  it.each([
+    ["another address", `email = '${addressOf("another@example.test")}'`],
+    ["another role", "org_role = 'admin'"],
+    [
+      "another organization",
+      `invited_by = ${idOf("owner@example.test")}, organization_id = (
+        select id from organizations where public_id = '${COPY_OF_THE_LIST.organizations.acme.publicId}'
+      )`,
+    ],
+  ])("names the invited user when her invitation is for %s", (_what, change) => {
+    const sent = `update organization_invitations set ${change} where email = '${SOFIA}'`;
+    expect(outOfTheirCaseAfter(sent)).toEqual([`${SOFIA}|f`]);
+  });
+
+  it("names the owner of the empty organization when somebody else is in it", () => {
+    const joined = `insert into organization_members (organization_id, user_id, org_role)
+      select id, ${idOf("member@example.test")}, 'member' from organizations
+      where public_id = '${COPY_OF_THE_LIST.organizations.juniper.publicId}'`;
+    expect(outOfTheirCaseAfter(joined)).toContain(`${addressOf("owner-empty@example.test")}|f`);
+  });
+
+  it("creates nobody when there is no owner to send the invitation", () => {
+    const email = addressOf("alone@example.test");
+    const users = COPY_OF_THE_LIST.users
+      .filter(({ invitation }) => invitation)
+      .map((user) => ({ ...user, email }));
+    const northwind = { ...TEST_ORGANIZATIONS.northwind, publicId: newPublicId() };
+    const organizations = { ...COPY_OF_THE_LIST.organizations, northwind };
+    expect(() =>
+      runSqlLocally(createMissingUsers({ ...COPY_OF_THE_LIST, users, organizations })),
+    ).toThrow(`Nobody can invite ${email}`);
+    expect(runSqlLocally(`select count(*) from auth.users where email = '${email}'`)).toBe("0");
+  });
+
   it("gives each user a password of its own that is not the one of the seed", () => {
+    const password = /extensions\.crypt\((.+), extensions\.gen_salt/.exec(
+      createMissingUsers(),
+    )?.[1];
+    expect(runSqlLocally(`select count(distinct ${password}) from generate_series(1, 3)`)).toBe(
+      "3",
+    );
     expect(
       runSqlLocally(`
         select count(distinct encrypted_password),

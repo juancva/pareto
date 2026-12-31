@@ -26,7 +26,7 @@ The Dev Toolbar, the button at the bottom right, opens any screen as one of them
 | invited@example.test     | Sofia Turner    | standard |               |                 | A pending invitation to Northwind, in her screens |
 | deactivated@example.test | Ethan Brooks    | standard | member        | Northwind       | Deactivated: the app refuses the login            |
 
-Sofia leaves her case when she answers the invitation, or opens the dashboard, which creates an organization of her own. `pnpm supabase:reset` brings it back.
+Sofia leaves her case when she answers the invitation, or opens the dashboard, which creates an organization of her own. `pnpm supabase:reset` brings it back. Her invitation lasts ten years, on purpose, unlike the seven days of a real one.
 
 There are also 10,000 people, `bulk-00001@example.test` to `bulk-10000@example.test`, with the same password, for lists and pagination. A database created before a change to the seed keeps its old accounts until `pnpm supabase:reset`, which deletes all local data.
 

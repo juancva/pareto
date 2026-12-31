@@ -134,7 +134,9 @@ Optional. The Dev Toolbar of a local copy also works in the Preview of `dev`: wh
 
 To turn it off, delete `TEST_USER_SIGN_IN` in Vercel and deploy `dev` again. Any value but `true` leaves it off, and a production build stops when the variable exists.
 
-The command never changes an account that exists. When someone used one and it left its case, as Sofia Turner does when she answers her invitation or opens her dashboard, the command names it and ends with an error.
+That closes only the button. The access that someone already took stays: open sessions, changed passwords, accounts that someone made App Admin, and earlier deployments. Before the project holds real data, use a new Supabase project for it, or delete the test users and review every App Admin. In both cases, delete the earlier previews in Vercel.
+
+The command never changes an account that exists. When someone used one and it left its case, as Sofia Turner does when she answers her invitation or opens her dashboard, the command names it, creates nobody and ends with an error. Her invitation lasts ten years, on purpose, unlike the seven days of a real one.
 
 ## Production
 

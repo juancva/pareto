@@ -113,11 +113,12 @@ it("asks nothing and writes nothing when every user is in its case", async () =>
   expect(output).toContain("Every test user is in its case");
 });
 
-it("names the account that someone used, and does not touch it", async () => {
-  setState("state", [user("invited@example.test", false)]);
+it("names the account that someone used, and creates nobody", async () => {
+  setState("state", [user("admin@example.test", true), user("invited@example.test", false)]);
   const { status, output, calls } = await run();
   expect(status).toBe(1);
-  expect(calls).not.toContain("write");
+  expect(calls).toEqual(["read"]);
+  expect(output).not.toContain("Type yes");
   expect(output).toMatch(/does not change an account that exists: invited@example\.test/);
 });
 
