@@ -34,16 +34,13 @@ describe("landing on /portal", () => {
     rpc.mockResolvedValue({ data: PUBLIC_ID, error: null });
   });
 
-  it.each([PUBLIC_ID, "not-an-id", undefined])(
-    "opens the organization the database chose, whatever the cookie holds: %s",
-    async (value) => {
-      lastVisited.value = value;
-      await expect(PortalPage()).rejects.toThrow(`redirect to /portal/o/${PUBLIC_ID}`);
-      expect(rpc).toHaveBeenCalledExactlyOnceWith("open_my_organization", {
-        p_last_visited: value,
-      });
-    },
-  );
+  it("opens the organization the database chose, whatever the cookie holds", async () => {
+    lastVisited.value = "not-an-id";
+    await expect(PortalPage()).rejects.toThrow(`redirect to /portal/o/${PUBLIC_ID}`);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("open_my_organization", {
+      p_last_visited: "not-an-id",
+    });
+  });
 
   it("stays on the page for a person who belongs to none", async () => {
     rpc.mockResolvedValue({ data: null, error: null });

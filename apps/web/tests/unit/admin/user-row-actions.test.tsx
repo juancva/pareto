@@ -14,28 +14,23 @@ const user = (fields: Partial<AdminUser>) =>
   }) as AdminUser;
 
 it.each([
-  ["their own row", user({ id: "me", appRole: "admin" }), true],
-  ["another admin", user({ appRole: "admin" }), true],
-  ["a standard user", user({}), false],
-])("offers an admin a password reset according to the row: %s", async (_case, row, isBlocked) => {
+  [
+    "their own row",
+    user({ id: "me", appRole: "admin" }),
+    "Change your password from your account page",
+    "You cannot deactivate yourself",
+  ],
+  ["another admin", user({ appRole: "admin" }), "Cannot reset another admin's password", ""],
+  ["a standard user", user({}), "", ""],
+])("offers an admin what they can do to %s", async (_case, row, noReset, noDeactivation) => {
   render(<UserRowActions user={row} currentUserId="me" onAction={vi.fn()} />);
   fireEvent.keyDown(screen.getByRole("button"), { key: "Enter" });
-  const item = await screen.findByRole("menuitem", { name: /^Reset password/ });
-  expect(item.hasAttribute("data-disabled")).toBe(isBlocked);
-  expect(item).toHaveTextContent(
-    isBlocked ? /Reset password(Change|Cannot) .+/ : /^Reset password$/,
-  );
-});
-
-it.each([
-  ["their own row", user({ id: "me", appRole: "admin" }), true],
-  ["another admin", user({ appRole: "admin" }), false],
-])("offers an admin a deactivation according to the row: %s", async (_case, row, isBlocked) => {
-  render(<UserRowActions user={row} currentUserId="me" onAction={vi.fn()} />);
-  fireEvent.keyDown(screen.getByRole("button"), { key: "Enter" });
-  const item = await screen.findByRole("menuitem", { name: /^Deactivate/ });
-  expect(item.hasAttribute("data-disabled")).toBe(isBlocked);
-  expect(item).toHaveTextContent(
-    isBlocked ? "DeactivateYou cannot deactivate yourself" : /^Deactivate$/,
-  );
+  for (const [label, reason] of [
+    ["Reset password", noReset],
+    ["Deactivate", noDeactivation],
+  ]) {
+    const item = await screen.findByRole("menuitem", { name: new RegExp(`^${label}`) });
+    expect(item).toHaveTextContent(new RegExp(`^${label}${reason}$`));
+    expect(item.hasAttribute("data-disabled")).toBe(reason !== "");
+  }
 });

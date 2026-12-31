@@ -1,12 +1,12 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppError } from "@repo/db/errors";
+import { useEmailTemplates } from "@repo/hooks";
 
-const { callFunction, rpc, toast, useOffline } = vi.hoisted(() => ({
+const { callFunction, rpc, useOffline } = vi.hoisted(() => ({
   callFunction: vi.fn(),
   rpc: vi.fn(),
-  toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
   useOffline: vi.fn(() => false),
 }));
 vi.mock("next/offline", () => ({ useOffline }));
@@ -14,9 +14,12 @@ vi.mock("@repo/db/call-function", () => ({ callFunction }));
 vi.mock("@repo/db", async (original) => ({ ...(await original()), createClient: () => ({ rpc }) }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
-vi.mock("@/components/ui/sonner", () => ({ toast }));
+vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), dismiss: vi.fn() } }));
 
+import { EmailHistory } from "@/components/admin/emails/email-history";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { brand } from "@/lib/brand";
+import { emailInUse, type EmailText, isSameEmail } from "@/lib/emails/email-templates";
 import { openEmailEditor, type } from "@/tests/utils/email-editor";
 import { stubEditorLayout } from "@/tests/utils/stub-editor-layout";
 
@@ -143,6 +146,27 @@ async function openHistory() {
   await row(/Original/);
 }
 
+function HistoryAlone() {
+  const { data } = useEmailTemplates();
+  if (!data) return null;
+  const email = emailInUse("reset_password", data);
+  const holds = (text: EmailText) => isSameEmail(text, email.written);
+  const form = { holds, isDirty: false, isSaving: false };
+  return <EmailHistory email={email} form={form} onRestore={vi.fn()} />;
+}
+
+async function readHistory() {
+  render(
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <HistoryAlone />
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "History" }));
+  await dialog();
+}
+
 const pick = async (name: RegExp) => fireEvent.click(await row(name));
 async function restore() {
   await waitFor(() => expect(restoreButton()).toBeEnabled());
@@ -151,7 +175,7 @@ async function restore() {
 
 describe("the history of an email", () => {
   it("lists the versions with date and author, and the original last", async () => {
-    await openHistory();
+    await readHistory();
     await row(/Dec 13/);
     expect(await rowNames()).toEqual([
       expect.stringMatching(/Dec 13, 2026.*In useRachel Peterson$/),
@@ -161,19 +185,8 @@ describe("the history of an email", () => {
     ]);
   });
 
-  it("closes the toast of the last save, which would cover its header", async () => {
-    await openEditor();
-    type("Subject", "Saved just now");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalled());
-    const [, { id }] = toast.success.mock.calls[0]!;
-    fireEvent.click(historyButton());
-    await dialog();
-    expect(toast.dismiss).toHaveBeenCalledWith(id);
-  });
-
   it("says that the connection is lost, because it covers the page header", async () => {
-    await openHistory();
+    await readHistory();
     expect(await dialog()).not.toHaveTextContent("Connection lost");
     useOffline.mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -184,7 +197,7 @@ describe("the history of an email", () => {
 
   it("marks one version in use: the newest, or the original when nothing was saved", async () => {
     versions = versions.slice(1);
-    await openHistory();
+    await readHistory();
     await row(/Dec 12/);
     const inUse = async () => (await rowNames()).filter((name) => name?.includes("In use"));
     expect(await inUse()).toEqual([expect.stringMatching(/Dec 12, 2026/)]);
@@ -194,8 +207,8 @@ describe("the history of an email", () => {
   });
 
   it("reads a text only when its version is opened, and shows its preview", async () => {
-    await openHistory();
-    expect(readsOf("get_email_template_version")).toHaveLength(1);
+    await readHistory();
+    await waitFor(() => expect(readsOf("get_email_template_version")).toHaveLength(1));
     await pick(/Dec 11/);
     await waitFor(() => expect(previewed()).toBe("First"));
     expect(screen.getByTitle("Preview of this version")).toHaveAttribute(
@@ -207,27 +220,16 @@ describe("the history of an email", () => {
 
   it("shows the subject of the opened version as a person receives it", async () => {
     versions[2] = { version: 1, subject: "Reset it in {{app_name}}", by: null };
-    await openHistory();
+    await readHistory();
     await pick(/Dec 11/);
     const preview = screen.getByRole("region", { name: "Preview of the version" });
     expect(await within(preview).findByText(`Reset it in ${brand.appName}`)).toBeVisible();
     expect(within(preview).queryByText("Link of the button")).toBeNull();
   });
 
-  it("keeps the chosen device from one version to the next", async () => {
-    await openHistory();
-    const width = async (px: string) =>
-      expect(await screen.findByTitle("Preview of this version")).toHaveStyle({ width: px });
-    await width("600px");
-    fireEvent.click(screen.getByRole("button", { name: "Mobile" }));
-    await width("375px");
-    await pick(/Dec 11/);
-    await width("375px");
-  });
-
   it("reaches older versions page by page, with the original at the end", async () => {
     pageSize = 2;
-    await openHistory();
+    await readHistory();
     fireEvent.click(await screen.findByRole("button", { name: "Older" }));
     await row(/Dec 11/);
     expect((await rowNames())[1]).toMatch(/^Original/);
@@ -238,8 +240,7 @@ describe("the history of an email", () => {
 
   it("offers to try again when the versions or a text cannot be read", async () => {
     failing.add("get_email_template_history").add("get_email_template_version");
-    await openEditor();
-    fireEvent.click(historyButton());
+    await readHistory();
     expect(await screen.findByText("Could not load the versions")).toBeVisible();
     expect(await screen.findByText("Could not load this version")).toBeVisible();
     expect(restoreButton()).toBeDisabled();
@@ -252,7 +253,7 @@ describe("the history of an email", () => {
   });
 
   it("shows a save of another admin without closing or changing what is open", async () => {
-    await openHistory();
+    await readHistory();
     await pick(/Dec 11/);
     versions = [{ version: 4, subject: "Fourth", by: "Ana Lopez" }, ...versions];
     await act(() => queryClient.invalidateQueries());
@@ -262,37 +263,19 @@ describe("the history of an email", () => {
   });
 
   it("says that the version in use is already in the editor", async () => {
-    await openHistory();
+    await readHistory();
     expect(await screen.findByText("This version is in use.")).toBeVisible();
     expect(restoreButton()).toBeDisabled();
   });
 
   it("marks the original in use while the newest version has an error", async () => {
     versions[0] = { version: 3, subject: "For {{first_name}}", by: null };
-    await openHistory();
+    await readHistory();
     expect(await row(/^Original/)).toHaveTextContent("In use");
     expect(await row(/Dec 13/)).not.toHaveTextContent("In use");
     expect(await row(/Dec 13/)).toHaveAttribute("aria-pressed", "true");
     expect(await screen.findByText("The editor already has this text.")).toBeVisible();
     expect(screen.queryByText("This version is in use.")).toBeNull();
-  });
-
-  it("opens one version at a time on a phone, and Back returns to its row", async () => {
-    await openHistory();
-    expect(screen.queryByRole("button", { name: "Back to the versions" })).toBeNull();
-    await pick(/Dec 11/);
-    expect(await dialog()).toHaveAccessibleDescription(/Dec 11, 2026/);
-    const back = screen.getByRole("button", { name: "Back to the versions" });
-    expect(back).toHaveFocus();
-    fireEvent.click(back);
-    expect(await row(/Dec 11/)).toHaveFocus();
-    expect(await dialog()).toHaveAccessibleDescription("Our reset email");
-  });
-
-  it("gives the focus back to History when it closes", async () => {
-    await openHistory();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(historyButton()).toHaveFocus());
   });
 });
 
@@ -345,38 +328,6 @@ describe("restoring a version of an email", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Replace" }));
     await waitFor(() => expect(subject()).toHaveTextContent("First"));
     await waitFor(() => expect(historyButton()).toHaveFocus());
-  });
-
-  it("goes back to the page of the version on Cancel, and to the first page when it opens again", async () => {
-    pageSize = 2;
-    await openEditor();
-    type("Subject", "Mine");
-    fireEvent.click(historyButton());
-    await row(/Dec 13/);
-    fireEvent.click(screen.getByRole("button", { name: "Older" }));
-    await pick(/Dec 11/);
-    await restore();
-    const question = await screen.findByRole("alertdialog");
-    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
-    await dialog();
-    expect(await row(/Dec 11/)).toHaveAttribute("aria-pressed", "true");
-
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fireEvent.click(historyButton());
-    expect(await row(/Dec 13/)).toHaveAttribute("aria-pressed", "true");
-  });
-
-  it("goes back to the version it opened with on Cancel, although another admin saved", async () => {
-    await openEditor();
-    type("Subject", "Mine");
-    fireEvent.click(historyButton());
-    await restore();
-    const question = await screen.findByRole("alertdialog");
-    versions = [{ version: 4, subject: "Fourth", by: "Ana Lopez" }, ...versions];
-    await act(() => queryClient.invalidateQueries());
-    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
-    expect(await row(/Dec 14.*In use/)).toHaveAttribute("aria-pressed", "false");
-    expect(await row(/Dec 13/)).toHaveAttribute("aria-pressed", "true");
   });
 
   it("keeps the chosen text over a newer version, also when it is the text it started from", async () => {

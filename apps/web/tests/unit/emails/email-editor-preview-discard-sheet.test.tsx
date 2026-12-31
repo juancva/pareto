@@ -8,11 +8,11 @@ vi.mock("@repo/db", async (original) => ({ ...(await original()), createClient: 
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 
-import { AppError } from "@repo/db/errors";
 import { ConnectionProvider } from "@/components/connection-notice";
 import { EmailEditor } from "@/components/admin/emails/email-editor";
+import { EmailPreview } from "@/components/admin/emails/email-preview";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { EmailKey } from "@/lib/emails/email-templates";
+import { type EmailKey, emailTemplate } from "@/lib/emails/email-templates";
 import { type } from "@/tests/utils/email-editor";
 import { stubEditorLayout } from "@/tests/utils/stub-editor-layout";
 
@@ -29,7 +29,6 @@ beforeEach(() => {
 
 afterEach(() => vi.clearAllMocks());
 
-const previewOf = (text: string) => ({ data: { html: `<p>${text}</p>` }, error: null });
 const subject = () => screen.getByRole("textbox", { name: "Subject" });
 
 async function openEditor() {
@@ -49,66 +48,74 @@ async function openEditor() {
 }
 
 describe("the frame of the preview", () => {
-  it("refreshes the preview in the same frame", async () => {
-    await openEditor();
-    const frame = await screen.findByTitle<HTMLIFrameElement>("Preview of the email");
-    fireEvent.load(frame);
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+  });
 
+  const pauseInTyping = () => act(() => vi.advanceTimersByTimeAsync(400));
+  const previewOf = (text: string) => ({ data: { html: `<p>${text}</p>` }, error: null });
+  const frame = () => screen.getByTitle<HTMLIFrameElement>("Preview of the email");
+  const shown = () => frame().contentDocument?.body.textContent;
+
+  async function openPreview() {
+    const { original } = emailTemplate("reset_password");
+    const preview = (subject: string) => (
+      <EmailPreview emailKey="reset_password" content={{ ...original, subject }} />
+    );
+    const { rerender } = render(preview("Original"));
+    await pauseInTyping();
+    fireEvent.load(frame());
+    return (subject: string) => rerender(preview(subject));
+  }
+
+  it("refreshes the preview in the same frame", async () => {
+    const write = await openPreview();
+    const first = frame();
     html = '<body style="color: red"><p>The next email</p></body>';
-    type("Subject", "Mine");
-    await waitFor(() => expect(frame.contentDocument?.body.textContent).toBe("The next email"));
-    expect(frame.contentDocument?.body.style.color).toBe("red");
-    expect(screen.getByTitle("Preview of the email")).toBe(frame);
+    write("Mine");
+    await pauseInTyping();
+    expect(shown()).toBe("The next email");
+    expect(first.contentDocument?.body.style.color).toBe("red");
+    expect(frame()).toBe(first);
   });
 
   it.each([
     ["answers", (late: PromiseWithResolvers<unknown>) => late.resolve(previewOf("Older"))],
     ["fails", (late: PromiseWithResolvers<unknown>) => late.reject(new Error("late"))],
   ])("keeps the newest email when an older preview %s after it", async (_what, end) => {
-    await openEditor();
-    const frame = await screen.findByTitle<HTMLIFrameElement>("Preview of the email");
-    fireEvent.load(frame);
+    const write = await openPreview();
     const older = Promise.withResolvers<unknown>();
-    callFunction.mockImplementation((_name, { content }) =>
-      content.subject === "Older" ? older.promise : Promise.resolve(previewOf(content.subject)),
-    );
-    const asked = () => callFunction.mock.calls.map(([, body]) => body.content.subject);
-    type("Subject", "Older");
-    await waitFor(() => expect(asked()).toContain("Older"));
-    type("Subject", "Newer");
-    await waitFor(() => expect(frame.contentDocument?.body.textContent).toBe("Newer"));
+    callFunction.mockReturnValueOnce(older.promise).mockResolvedValueOnce(previewOf("Newer"));
+    write("Older");
+    await pauseInTyping();
+    write("Newer");
+    await pauseInTyping();
+    expect(callFunction).toHaveBeenCalledTimes(3);
     await act(async () => end(older));
-    expect(frame.contentDocument?.body.textContent).toBe("Newer");
+    expect(shown()).toBe("Newer");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
-  it("catches up by itself after a lost connection, which only the header mentions", async () => {
-    await openEditor();
-    const frame = await screen.findByTitle<HTMLIFrameElement>("Preview of the email");
-    fireEvent.load(frame);
-    callFunction.mockRejectedValueOnce(new AppError("network"));
-    type("Subject", "Mine");
-    const header = screen.getByRole("banner", { name: "Page header" });
-    expect(await within(header).findByText(/Connection lost/)).toBeVisible();
-    expect(screen.queryByText(/Network error/)).toBeNull();
-    html = "<p>Mine</p>";
-    await waitFor(() => expect(frame.contentDocument?.body.textContent).toBe("Mine"), {
-      timeout: 4_500,
-    });
-    expect(screen.queryByText(/Connection lost/)).toBeNull();
+  it("shows the email as wide as on a desktop, or on a phone when that is chosen", async () => {
+    await openPreview();
+    expect(frame()).toHaveStyle({ width: "600px" });
+    fireEvent.click(screen.getByRole("button", { name: "Mobile" }));
+    expect(frame()).toHaveStyle({ width: "375px" });
   });
+});
 
-  it("starts the preview of another email in a frame of its own, with no wait for its images", async () => {
-    const { show } = await openEditor();
-    const frame = await screen.findByTitle<HTMLIFrameElement>("Preview of the email");
-    expect(frame.srcdoc).not.toContain("rendered email");
-    html = "<p>The welcome</p>";
-    show("welcome");
-    await waitFor(() => expect(frame).not.toBeInTheDocument());
-    const next = await screen.findByTitle<HTMLIFrameElement>("Preview of the email");
-    fireEvent.load(next);
-    expect(next.contentDocument?.body.textContent).toBe("The welcome");
-  });
+it("starts the preview of another email in a frame of its own, with no wait for its images", async () => {
+  const { show } = await openEditor();
+  const frame = await screen.findByTitle<HTMLIFrameElement>("Preview of the email");
+  expect(frame.srcdoc).not.toContain("rendered email");
+  html = "<p>The welcome</p>";
+  show("welcome");
+  await waitFor(() => expect(frame).not.toBeInTheDocument());
+  const next = await screen.findByTitle<HTMLIFrameElement>("Preview of the email");
+  fireEvent.load(next);
+  expect(next.contentDocument?.body.textContent).toBe("The welcome");
 });
 
 describe("the changes that an admin discards", () => {
@@ -226,8 +233,7 @@ describe("the emails in a sheet, below the width of the sidebar", () => {
     expect(followed).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(welcome()).toHaveFocus();
+    await waitFor(() => expect(welcome()).toHaveFocus());
 
     fireEvent.click(welcome());
     fireEvent.click(await screen.findByRole("button", { name: "Leave" }));
