@@ -8,36 +8,6 @@ COMMENT ON TABLE identity_private.password_tries IS 'The wrong passwords of a Lo
 ALTER TABLE identity_private.password_tries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity_private.password_tries FORCE ROW LEVEL SECURITY;
 
-CREATE FUNCTION identity_private.call_send_security_notice(p_body jsonb)
-RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-DECLARE
-  v_project_url text;
-  v_key         text;
-BEGIN
-  SELECT decrypted_secret INTO v_project_url
-    FROM vault.decrypted_secrets WHERE name = 'project_url';
-  SELECT decrypted_secret INTO v_key
-    FROM vault.decrypted_secrets WHERE name = 'secret_key';
-
-  IF v_project_url IS NULL OR v_key IS NULL THEN
-    RAISE EXCEPTION 'the Vault secrets project_url and secret_key are missing';
-  END IF;
-
-  PERFORM net.http_post(
-    url := v_project_url || '/functions/v1/send-security-notice',
-    headers := pg_catalog.jsonb_build_object(
-      'Content-Type', 'application/json',
-      'apikey', v_key
-    ),
-    body := p_body,
-    timeout_milliseconds := 60000
-  );
-END;
-$$;
-COMMENT ON FUNCTION identity_private.call_send_security_notice(jsonb) IS 'Calls the send-security-notice function once the transaction is saved. The body has the auth_user_id of a Login, never its address, and one of two requests: notice, the name of a Security Notice for the owner of that Login, or alert, the name of a failure that an operator must hear about and that sends no email. It raises an error when it cannot ask, so its caller catches and reports it apart from the change that it tells about.';
-
 CREATE FUNCTION public.get_security_notice_recipient(p_auth_user_id uuid)
 RETURNS TABLE(user_id uuid, email text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
@@ -75,7 +45,8 @@ BEGIN
           AND source = 'auth.password_pause'
           AND context ? 'alert_requested'
       ) THEN
-        PERFORM identity_private.call_send_security_notice(
+        PERFORM identity_private.call_edge_function(
+          'send-security-notice',
           jsonb_build_object('alert', 'password_pause_failed', 'auth_user_id', p_auth_user_id)
         );
         v_context := v_context || '{"alert_requested": true}';
@@ -92,7 +63,7 @@ BEGIN
   END;
 END;
 $$;
-COMMENT ON FUNCTION identity_private.report_password_pause_failure(text, uuid, text) IS 'The only reporter of the Password Pause: the count, its Audit Log row, its notice and its end by a new password. It writes a System Log row for each failure and asks for an alert at most once a minute. The row that asked says so, and only the holder of the lock looks for it, so failures that arrive together ask once. The lock and the look are two statements, or the look would not see the row of the holder before. The alert and the row have a block each, so a System Log that fails does not cancel the alert.';
+COMMENT ON FUNCTION identity_private.report_password_pause_failure(text, uuid, text) IS 'The only reporter of the Password Pause: the count, its Audit Log row, its notice and its end by a new password. It writes a System Log row for each failure and asks for an alert at most once a minute, except while the System Log cannot be written, because the mark of the last alert is lost with the row. The row that asked says so, and only the holder of the lock looks for it, so failures that arrive together ask once. The lock and the look are two statements, or the look would not see the row of the holder before. The alert and the row have a block each, so a System Log that fails does not cancel the alert.';
 
 CREATE FUNCTION public.password_verification_attempt_hook(event jsonb)
 RETURNS jsonb
@@ -140,7 +111,8 @@ BEGIN
 
     IF v_wrong_tries = c_tries_per_pause THEN
       BEGIN
-        PERFORM identity_private.call_send_security_notice(
+        PERFORM identity_private.call_edge_function(
+          'send-security-notice',
           jsonb_build_object('notice', 'password_paused', 'auth_user_id', v_auth_user_id)
         );
       EXCEPTION WHEN OTHERS THEN

@@ -6,7 +6,7 @@ import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { updateMyProfile } from "@/tests/utils/versioned-edits";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { setProfile } from "@/tests/utils/test-person";
-import { letTheDatabaseCallEdgeFunctions } from "@/tests/utils/vault";
+import { letTheDatabaseCallEdgeFunctions, whileTheVaultIsEmpty } from "@/tests/utils/vault";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -135,11 +135,27 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       );
     }
 
-    async function runScheduledStepUntilGone(objects: [bucket: string, path: string][]) {
-      const command = runSqlLocally(
-        "select command from cron.job where jobname = 'cleanup-orphan-user-files' and active",
+    const runScheduledStep = () =>
+      runSqlLocally(
+        runSqlLocally(
+          "select command from cron.job where jobname = 'cleanup-orphan-user-files' and active",
+        ),
       );
-      runSqlLocally(command);
+
+    async function abandonAnUpload() {
+      const { data } = await call("storage-create-upload-url", UPLOAD);
+      pathsToRemove.push(data.path);
+      await putObject(data, CONTENT);
+      const { error } = await service
+        .from("user_files")
+        .update({ created_at: new Date(Date.now() - 25 * 3_600_000).toISOString() })
+        .eq("id", data.fileId);
+      expect(error).toBeNull();
+      return data as { fileId: string; path: string };
+    }
+
+    async function runScheduledStepUntilGone(objects: [bucket: string, path: string][]) {
+      runScheduledStep();
       const remaining = async () => {
         const stored = await Promise.all(objects.map((object) => isStored(...object)));
         return objects.filter((_, index) => stored[index]);
@@ -163,17 +179,13 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
 
     it("removes from storage what no live row uses, and only for the server", async () => {
       const request = () => call("storage-create-upload-url", UPLOAD);
-      const [abandoned, deleted, kept] = [await request(), await request(), await request()];
-      const pathOf = ({ data }: { data?: { path: string } }) => data?.path ?? "";
-      const paths = [pathOf(abandoned), pathOf(deleted), pathOf(kept)] as const;
-      pathsToRemove.push(...paths);
-
-      await putObject(abandoned.data, CONTENT);
-      const { error: ageError } = await service
-        .from("user_files")
-        .update({ created_at: new Date(Date.now() - 25 * 3_600_000).toISOString() })
-        .eq("id", abandoned.data.fileId);
-      expect(ageError).toBeNull();
+      const [abandoned, deleted, kept] = [
+        await abandonAnUpload(),
+        await request(),
+        await request(),
+      ];
+      const paths: string[] = [abandoned.path, deleted.data.path, kept.data.path];
+      pathsToRemove.push(deleted.data.path, kept.data.path);
 
       expect(await call("storage-delete-file", { fileId: deleted.data.fileId })).toMatchObject({
         status: 200,
@@ -195,11 +207,34 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       ]);
 
       await runScheduledStepUntilGone([
-        ["files", paths[0]],
-        ["files", paths[1]],
+        ["files", abandoned.path],
+        ["files", deleted.data.path],
       ]);
-      expect(await isStored("files", paths[2])).toBe(true);
+      expect(await isStored("files", kept.data.path)).toBe(true);
     }, 60_000);
+
+    it("marks an abandoned upload as deleted when the Vault is empty, and records why its file stays", async () => {
+      const { fileId, path } = await abandonAnUpload();
+      makeADayOld(ownerId);
+      const since = runSqlLocally("select coalesce(max(id), 0) from public.system_logs");
+      await whileTheVaultIsEmpty(async () => void runScheduledStep());
+
+      const { data: file } = await service.from("user_files").select().eq("id", fileId).single();
+      expect(file?.deleted_at).not.toBeNull();
+      expect(await isStored("files", path)).toBe(true);
+      const { data: failures } = await service
+        .from("system_logs")
+        .select("level, message, context")
+        .eq("source", "cleanup_orphan_user_files")
+        .gt("id", since);
+      expect(failures).toEqual([
+        {
+          level: "error",
+          message: "Leftover uploads stay in storage",
+          context: { error: "P0001 the Vault secrets project_url and secret_key are missing" },
+        },
+      ]);
+    });
 
     it("removes the photos that a profile no longer uses, and keeps the saved one", async () => {
       const upload = async () => {
