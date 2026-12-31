@@ -6,12 +6,12 @@ Tables, columns, functions, migrations and indexes. Policies, response shapes an
 
 - Tables are plural `snake_case`. Columns are `snake_case`. Booleans start with `is_` or `has_`. Timestamps end in `_at`, dates without time in `_on`. Stored option values are lowercase `snake_case`.
 - Functions are `verb_noun` and their parameters start with `p_`.
-- The primary key is always `id`. `{entity}_id` is only for foreign keys.
+- The primary key is always `id`. `{entity}_id` is only for foreign keys. A one-to-one table may use its foreign key as primary key, because a second row for the same parent must not exist.
 - One table for each concept that changes on its own. Model business objects, not screens.
 
 **Public identifiers.** Users and Organizations have a `public_id`, `user_` or `org_` and 16 random characters, that `new_public_id()` writes as the column default. Everything a person or a caller outside sees or sends uses it. Resolve it to the UUID at the boundary, with the permissions of the caller; the code inside, foreign keys, Realtime topics and storage paths use the UUID. A public ID carries no permission: check access on every request.
 
-**Who a row belongs to.** Reference `profiles.id`, not `auth.users`: the Profile is the permanent identity and a login can be replaced. For a record that must survive the deletion of a user, choose its owner and its deletion behavior explicitly.
+**Who a row belongs to.** Reference `profiles.id`, not `auth.users`: the Profile is the permanent identity and a login can be replaced. The exception is what belongs to one Login and must leave with it, such as `password_tries`, which counts the wrong passwords of that Login. For a record that must survive the deletion of a user, choose its owner and its deletion behavior explicitly.
 
 ## Columns
 
@@ -62,7 +62,7 @@ A new table derives its active state from `deactivated_at IS NULL` and stores no
 
 - `CASCADE` runs only on a hard delete. A soft delete that must reach the children needs its own trigger.
 - On an append-only table, `SET NULL` reaches the trigger as an update. `enforce_append_only()` allows it only for `user_id` and `published_by`, and only when that user no longer exists. If a new append-only table references a user from another column, such as `created_by`, add the column there, or deleting the user fails.
-- `audit_logs.user_id` has no foreign key and never changes, so the row still says who acted after that user is deleted.
+- `audit_logs.user_id` has no foreign key and never changes, so the row still names the same person after that user is deleted: who acted, or in a `password_paused` row the account, because who tried is unknown.
 - Delete junction tables first, then children, parents and `profiles`. The login in `auth.users` is a separate delete, because nothing cascades between it and `profiles`.
 
 Delete and insert at most 2,000 rows in each batch.
@@ -175,4 +175,4 @@ Write through the `log_*` RPCs, not with a direct `INSERT`. The exception is an 
 
 The append-only trigger allows a delete only on the tables that expire, and only when the transaction sets `app.purge_context`, which only the purge functions do. Grant only `SELECT` and `INSERT` on an append-only table, to `service_role` too: the trigger does not see a `TRUNCATE`.
 
-`audit_logs` holds the ids of who acted, deleted users included, IP addresses, and both full email addresses after an admin changes one, because a masked address cannot show if someone took over the account. So an erasure request must also cover it and `user_consents`. How long to keep it is a decision of each fork with its lawyer. That is not built: a fork under GDPR adds it before it has real users.
+`audit_logs` holds the ids of people, deleted users included, IP addresses, and both full email addresses after an admin changes one, because a masked address cannot show if someone took over the account. So an erasure request must also cover it and `user_consents`. How long to keep it is a decision of each fork with its lawyer. That is not built: a fork under GDPR adds it before it has real users.

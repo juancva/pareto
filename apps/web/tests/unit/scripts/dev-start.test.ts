@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   copyFileSync,
   cpSync,
@@ -207,6 +207,43 @@ exec "${realGit}" "$@"`,
     expect(devStart(worktree)).toContain(`next dev on ${shifted.app} `);
     expect(configOf(worktree)).toBe(once);
     expect(readFileSync(join(worktree, FUNCTIONS_ENV), "utf8")).toContain(chosen);
+  });
+
+  it("lets its own database call Edge Functions, and gives the key only through the input", () => {
+    const [args, input] = [join(sandbox, "docker-args"), join(sandbox, "docker-input")];
+    stub(
+      "docker",
+      `echo "$*" >> "${args}"
+case "$1" in ps) echo supabase_db_pareto ;; exec) cat > "${input}" ;; esac`,
+    );
+    stub(
+      "pnpm",
+      `[ "$1" = --filter ] || printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=sb_secret_local\\n"`,
+    );
+    expect(devStart(main)).not.toContain("sb_secret_local");
+    expect(readFileSync(input, "utf8")).toContain(
+      "'http://api.supabase.internal:8000', 'project_url'",
+    );
+    expect(readFileSync(input, "utf8")).toContain("'sb_secret_local', 'secret_key'");
+    expect(readFileSync(args, "utf8")).toContain("exec -i supabase_db_pareto ");
+    expect(readFileSync(args, "utf8")).not.toContain("sb_secret_local");
+  });
+
+  it("starts the app when the Vault refuses, and says what is lost", () => {
+    stub(
+      "docker",
+      `case "$1" in ps) echo supabase_db_pareto ;; exec) echo refused >&2; exit 1 ;; esac`,
+    );
+    stub(
+      "pnpm",
+      `if [ "$1" = --filter ]; then echo "next dev on $PORT "
+else printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=sb_secret_local\\n"; fi`,
+    );
+    const { status, stdout, stderr } = spawnSync("bash", ["scripts/dev-start.sh"], options(main));
+    expect(status).toBe(0);
+    expect(stdout).toContain(`next dev on ${FORK.app} `);
+    expect(stderr).toContain("no one gets the notice of a Password Pause");
+    expect(stdout + stderr).not.toContain("sb_secret_local");
   });
 
   it("stops when Supabase does not give its keys", () => {

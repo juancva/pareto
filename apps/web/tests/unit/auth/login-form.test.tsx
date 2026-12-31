@@ -24,9 +24,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
 
-import { ERROR_TEXT } from "@repo/db/errors";
 import { LoginForm } from "@/components/auth/login-form";
 import { reportError } from "@/lib/observability";
+import { ERROR_TEXT } from "@repo/db/errors";
 
 function openLogin(search = "") {
   address.search = search;
@@ -120,9 +120,18 @@ describe("a refused login", () => {
     );
   });
 
-  it("does not report a wrong password", async () => {
+  it("says that the email is not confirmed, because Supabase Auth says it only after the right password", async () => {
+    const unconfirmed = new AuthApiError("Email not confirmed", 400, "email_not_confirmed");
+    expect(await logInRefusedWith(unconfirmed)).toHaveTextContent(ERROR_TEXT.email_not_confirmed);
+  });
+
+  it("does not report a wrong password, and has the reset at hand", async () => {
     const wrong = new AuthApiError("Invalid login credentials", 400, "invalid_credentials");
     expect(await logInRefusedWith(wrong)).toHaveTextContent(ERROR_TEXT.invalid_credentials);
+    expect(screen.getByRole("link", { name: "Forgot your password?" })).toHaveAttribute(
+      "href",
+      "/forgot-password",
+    );
     expect(reportError).not.toHaveBeenCalled();
   });
 });
