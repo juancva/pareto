@@ -74,6 +74,30 @@ async function exportedText() {
   return textOf(files[0]!.blob);
 }
 
+function cellsOf(text: string, separator: string): string[] {
+  const cells: string[] = [];
+  let cell = "";
+  let isQuoted = false;
+  let isNew = true;
+  for (let at = text.startsWith("\uFEFF") ? 1 : 0; at < text.length; at++) {
+    const character = text[at]!;
+    if (isQuoted && character === '"' && text[at + 1] === '"') {
+      cell += text[at++];
+    } else if (character === '"' && (isQuoted || isNew)) {
+      isQuoted = !isQuoted;
+      isNew = false;
+    } else if (!isQuoted && [separator, "\r", "\n"].includes(character)) {
+      cells.push(cell);
+      cell = "";
+      isNew = true;
+    } else {
+      cell += character;
+      isNew = false;
+    }
+  }
+  return [...cells, cell];
+}
+
 const fileWith = async (user: Partial<typeof ANA>) => {
   reply.mockResolvedValue({ data: [{ ...ANA, ...user }], error: null });
   open();
@@ -151,13 +175,30 @@ describe("Export CSV", () => {
     expect(await fileWith({ first_name })).toContain(`\r\n${cell},"Nolan"`);
   });
 
-  it.each(["=1+1", "+1", "-1", "@SUM(A1)", "\t=1", "\r=1", '=HYPERLINK("x")'])(
+  it.each(["=1+1", "+1", "-1", "@SUM(A1)", '=HYPERLINK("x")'])(
     "keeps the cell %j as text",
     async (last_name) => {
       const cell = `"'${last_name.replaceAll('"', '""')}"`;
       expect(await fileWith({ last_name })).toContain(`"Ana",${cell},"ana@example.test"`);
     },
   );
+
+  it.each([
+    "\t=1",
+    "\r=1",
+    "x;=1+1;y",
+    "x;+1",
+    'x;"=1+1;y',
+    'x;""@SUM(A1);y',
+    "x\t-1",
+    "x\n=1+1",
+    "x\r\n=1+1",
+  ])("opens no formula from %j, whatever the list separator of the system", async (last_name) => {
+    const text = await fileWith({ last_name });
+    for (const separator of [",", ";", "\t"]) {
+      expect(cellsOf(text, separator).filter((cell) => /^[=+\-@\t\r]/.test(cell))).toEqual([]);
+    }
+  });
 
   it("asks for the search and filters of the list, and names the file by its day only", async () => {
     open("?role=admin&status=deactivated&page=3");
@@ -238,5 +279,8 @@ describe("Export CSV", () => {
     expect(await screen.findByText(/^Network error/)).toBeInTheDocument();
     expect(exportButton()).toBeEnabled();
     expect(files).toEqual([]);
+
+    reply.mockResolvedValue({ data: [ANA], error: null });
+    expect(await exportedText()).toContain('"ana@example.test"');
   });
 });

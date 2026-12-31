@@ -14,11 +14,11 @@ const COLUMNS: readonly [name: string, valueOf: (user: ExportedUser) => string][
   ["Joined", (user) => inUtc(user.created_at)],
 ];
 
-const STARTS_LIKE_A_FORMULA = /^[=+\-@\t\r]/;
+const WHERE_A_CELL_COULD_OPEN_A_FORMULA = /(?<=^|[;\t\r\n])(?="*[=+\-@\t\r])/g;
 const MARK_THAT_TELLS_EXCEL_IT_IS_UTF8 = "\uFEFF";
 
 function toCell(value: string): string {
-  const text = STARTS_LIKE_A_FORMULA.test(value) ? `'${value}` : value;
+  const text = value.replace(WHERE_A_CELL_COULD_OPEN_A_FORMULA, "'");
   return `"${text.replaceAll('"', '""')}"`;
 }
 
