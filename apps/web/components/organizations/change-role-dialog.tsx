@@ -5,9 +5,8 @@ import type { MyOrganization, OrganizationMember } from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
 
 import { ConflictDialog } from "@/components/conflict-dialog";
-import { FormAlert } from "@/components/form-alert";
 import { RolePicker } from "@/components/organizations/role-picker";
-import { TaskBody, TaskDialog, TaskFooter } from "@/components/task-dialog";
+import { TaskBody, TaskDialog, TaskError, TaskFooter } from "@/components/task-dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { useSaveFailure } from "@/lib/hooks/use-save-failure";
@@ -56,8 +55,8 @@ export function ChangeRoleDialog({ organization, member, onClose }: ChangeRoleDi
             }
             disabled={isPending}
           />
-          <FormAlert message={message} />
         </TaskBody>
+        <TaskError message={message} />
         <TaskFooter>
           <Button variant="outline" disabled={isPending} onClick={onClose}>
             Cancel

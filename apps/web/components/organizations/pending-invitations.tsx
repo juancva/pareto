@@ -11,9 +11,9 @@ import {
 } from "@repo/hooks";
 
 import { DataTable } from "@/components/data-table/data-table";
-import type { TableEmptyStates } from "@/components/data-table/results-table";
 import { invitationColumns } from "@/components/invitation-columns";
 import { LoadedContent } from "@/components/loaded-content";
+import { InvitePersonButton } from "@/components/organizations/invite-person-button";
 import { OrgRoleBadge } from "@/components/organizations/org-role-badge";
 import { RowMenu } from "@/components/row-menu";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -25,13 +25,13 @@ import { useSendInvitation, useWithdrawInvitation } from "@/lib/hooks/use-manage
 import { rolesManagedBy } from "@/lib/organizations/org-roles";
 
 const FIRST_PAGE: PaginationState = { pageIndex: 0, pageSize: PAGE_SIZE_OPTIONS[0] };
-const EMPTY_STATE: TableEmptyStates["empty"] = {
-  icon: MailOpenIcon,
-  title: "No pending invitations",
-  description: "Invitations you send stay here until they are accepted.",
-};
 
-export function PendingInvitations({ organization }: { organization: MyOrganization }) {
+interface PendingInvitationsProps {
+  organization: MyOrganization;
+  onInvite: () => void;
+}
+
+export function PendingInvitations({ organization, onInvite }: PendingInvitationsProps) {
   const query = useOrganizationInvitations(organization.id);
   const [pagination, setPagination] = useState(FIRST_PAGE);
   const [withdrawing, setWithdrawing] = useState<PendingInvitation | null>(null);
@@ -45,7 +45,14 @@ export function PendingInvitations({ organization }: { organization: MyOrganizat
         {...localPage(query.data ?? [], pagination)}
         rowId={({ email }) => email}
         isLoading={!query.data}
-        emptyStates={{ empty: EMPTY_STATE }}
+        emptyStates={{
+          empty: {
+            icon: MailOpenIcon,
+            title: "No pending invitations",
+            description: "Invitations you send stay here until they are accepted.",
+            action: <InvitePersonButton size="sm" onClick={onInvite} />,
+          },
+        }}
         onPaginationChange={setPagination}
       />
       {withdrawing && (

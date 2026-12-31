@@ -83,6 +83,7 @@ describe("RichTextEditor", () => {
     const heardByTheApp = vi.fn();
     window.addEventListener("keydown", heardByTheApp);
     fireEvent.keyDown(textbox, { key: "b", ctrlKey: true });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Lists" }), { key: "b", metaKey: true });
     expect(heardByTheApp).not.toHaveBeenCalled();
     fireEvent.keyDown(textbox, { key: "Escape" });
     expect(heardByTheApp).toHaveBeenCalledOnce();

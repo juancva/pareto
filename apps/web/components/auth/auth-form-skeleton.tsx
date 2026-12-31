@@ -1,10 +1,16 @@
+import { cn } from "@repo/utils";
+import { SHOWN_LATE } from "@/components/late-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const FIELD_COUNT = { default: 3, signup: 5 };
 
 export function AuthFormSkeleton({ variant = "default" }: { variant?: keyof typeof FIELD_COUNT }) {
   return (
-    <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading form">
+    <div
+      className={cn("flex flex-col gap-6", SHOWN_LATE)}
+      aria-busy="true"
+      aria-label="Loading form"
+    >
       <div className="flex flex-col gap-2">
         <Skeleton className="h-7 w-48" />
         <Skeleton className="mt-1 h-4 w-64" />

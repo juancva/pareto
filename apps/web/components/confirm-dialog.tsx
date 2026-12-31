@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { FormAlert } from "@/components/form-alert";
+import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 
 interface ConfirmDialogProps {
   title: string;
@@ -34,6 +35,8 @@ export function ConfirmDialog({
   onClose,
   children,
 }: ConfirmDialogProps) {
+  const { rememberOpener, returnToOpener } = useFocusReturn();
+
   return (
     <AlertDialog
       open
@@ -41,7 +44,7 @@ export function ConfirmDialog({
         if (!next && !isPending) onClose();
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent onOpenAutoFocus={rememberOpener} onCloseAutoFocus={returnToOpener}>
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">{title}</AlertDialogTitle>
           <AlertDialogDescription className="wrap-anywhere">{children}</AlertDialogDescription>

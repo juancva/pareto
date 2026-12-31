@@ -1,3 +1,4 @@
+import { SHOWN_LATE } from "@/components/late-skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -15,7 +16,9 @@ export function PageShell({ title, description, children }: PageShellProps) {
         {description ? (
           <p className="text-muted-foreground mt-1">{description}</p>
         ) : (
-          <Skeleton className="mt-1 h-6 w-full max-w-sm" />
+          <div className={SHOWN_LATE}>
+            <Skeleton className="mt-1 h-6 w-full max-w-sm" />
+          </div>
         )}
       </div>
       <Separator />

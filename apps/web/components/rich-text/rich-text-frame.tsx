@@ -63,7 +63,8 @@ function stopBrowserFromOpeningFile(event: DragEvent) {
 }
 
 function keepEditorShortcutFromTheApp(event: KeyboardEvent) {
-  if (event.defaultPrevented) event.stopPropagation();
+  const isBold = event.key.toLowerCase() === "b" && (event.metaKey || event.ctrlKey);
+  if (isBold || event.defaultPrevented) event.stopPropagation();
 }
 
 interface RichTextFrameProps {

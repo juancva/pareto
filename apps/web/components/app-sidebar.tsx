@@ -112,7 +112,9 @@ function NavSection({ label, children }: { label?: string; children: ReactNode }
     <SidebarGroup>
       {label && (
         <>
-          <SidebarGroupLabel>{label}</SidebarGroupLabel>
+          <SidebarGroupLabel className="group-data-[collapsible=icon]:pointer-events-none">
+            {label}
+          </SidebarGroupLabel>
           <SidebarSeparator className="absolute inset-x-0 -top-1 hidden group-data-[collapsible=icon]:block" />
         </>
       )}

@@ -23,20 +23,18 @@ function actorName(entry: AuditLogEntry): string {
 function OpeningCell({ entry, onOpen }: { entry: AuditLogEntry; onOpen: OnOpen }) {
   const time = <LocalDateTime iso={entry.createdAt} />;
   return (
-    <>
-      <RowButton onClick={(event) => onOpen(entry, event.currentTarget)}>
-        <span className={cn("text-sm font-medium whitespace-normal", ONLY_IN_LIST)}>
-          {auditActionLabel(entry.action)}
-        </span>
-        <span className={cn("text-muted-foreground text-sm whitespace-nowrap", ONLY_IN_TABLE)}>
-          {time}
-        </span>
-      </RowButton>
+    <RowButton onClick={(event) => onOpen(entry, event.currentTarget)}>
+      <span className={cn("text-sm font-medium whitespace-normal", ONLY_IN_LIST)}>
+        {auditActionLabel(entry.action)}
+      </span>
+      <span className={cn("text-muted-foreground text-sm whitespace-nowrap", ONLY_IN_TABLE)}>
+        {time}
+      </span>
       <ListDetails>
         <span className="wrap-anywhere">{actorName(entry)}</span>
         <span>{time}</span>
       </ListDetails>
-    </>
+    </RowButton>
   );
 }
 

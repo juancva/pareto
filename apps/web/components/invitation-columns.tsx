@@ -55,6 +55,9 @@ export function invitationColumns<Invitation extends ListedInvitation>({
           <ListDetails>
             {roleBadge(original)}
             <Expiry invitation={original} label="Expires" closedText={closedText(original)} />
+            <span>
+              Invited <LocalDateTime iso={original.invitedAt} />
+            </span>
           </ListDetails>
         </PersonName>
       ),

@@ -52,6 +52,7 @@ function useEmailFilters() {
   const wanted = withoutAccents(search.trim());
 
   return {
+    areActive: category !== null || wanted !== "",
     category,
     changeCategory: (next: typeof category) => void setFilters({ category: next, page: null }),
     pagination: { pageIndex: page - 1, pageSize },
@@ -116,7 +117,7 @@ export function EmailList() {
           {...localPage(found, filters.pagination)}
           isLoading={!query.data}
           emptyStates={EMPTY_STATES}
-          hasActiveFilters
+          hasActiveFilters={filters.areActive}
           onClearFilters={filters.clear}
           onPaginationChange={filters.changePagination}
         />

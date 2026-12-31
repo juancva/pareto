@@ -3,9 +3,8 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { FieldValues } from "react-hook-form";
 
-import { AuthFormError } from "@/components/auth/auth-form-error";
 import { SubmitForm } from "@/components/submit-form";
-import { TASK_LAYOUT, TaskBody, TaskDialog, TaskFooter } from "@/components/task-dialog";
+import { TASK_LAYOUT, TaskBody, TaskDialog, TaskError, TaskFooter } from "@/components/task-dialog";
 import { Button } from "@/components/ui/button";
 
 interface FormDialogProps<T extends FieldValues>
@@ -55,10 +54,8 @@ export function FormDialog<T extends FieldValues>({
         </TaskFooter>
       ) : (
         <SubmitForm form={form} submit={submit} className={TASK_LAYOUT}>
-          <TaskBody>
-            {children}
-            <AuthFormError form={form} />
-          </TaskBody>
+          <TaskBody>{children}</TaskBody>
+          <TaskError message={form.formState.errors.root?.message as string | undefined} />
           <TaskFooter>
             <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
               Cancel

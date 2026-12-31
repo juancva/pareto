@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useEmailHistory } from "@repo/hooks";
 import { cn } from "@repo/utils";
+import { SHOWN_LATE } from "@/components/late-skeleton";
 import { LoadedContent } from "@/components/loaded-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,7 +65,11 @@ export function VersionList({ email, choice: { pages, version, isOpen, pick } }:
         className="absolute inset-0 flex flex-col gap-0.5 overflow-y-auto p-2"
       >
         <LoadedContent name="the versions" query={query}>
-          {!data && <Skeleton className="h-12 shrink-0" />}
+          {!data && (
+            <div className={SHOWN_LATE}>
+              <Skeleton className="h-12" />
+            </div>
+          )}
           {data?.data.map((saved) => (
             <VersionRow
               key={saved.version}
