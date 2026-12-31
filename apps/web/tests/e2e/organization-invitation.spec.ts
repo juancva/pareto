@@ -114,9 +114,10 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
         await evalJs("window.isStillTheInvitation === true"),
         "the no-referrer policy of the invitation follows the person into sign-up",
       ).toBe("false");
-      expect(await evalJs("document.referrer === ''"), await evalJs("document.referrer")).toBe(
-        "true",
-      );
+      expect(
+        await evalJs("document.referrer === ''"),
+        "the sign-up page learns the address of the invitation",
+      ).toBe("true");
       await fill("input[name=email]", guest);
       await fill("input[name=password]", PASSWORD);
       await fill("input[name=confirmPassword]", PASSWORD);
