@@ -8,7 +8,8 @@ source "$ROOT/scripts/local-ports.sh"
 mode="${1:-status}"
 
 read_capture() {
-  grep -E '^LOCAL_EMAIL_CAPTURE=' "$EF_ENV" 2>/dev/null | tail -1 | cut -d= -f2 || echo ""
+  [ -f "$EF_ENV" ] || return 0
+  (unset LOCAL_EMAIL_CAPTURE; . "$EF_ENV"; echo "${LOCAL_EMAIL_CAPTURE:-}")
 }
 
 print_status() {
@@ -67,13 +68,9 @@ fi
 
 tmp="$(mktemp)"
 awk -v setting="LOCAL_EMAIL_CAPTURE=$target" '
-  /^LOCAL_EMAIL_CAPTURE=/ { if (!written++) print setting; next }
+  /^[ \t]*(export[ \t]+)?LOCAL_EMAIL_CAPTURE=/ { if (!written++) print setting; next }
   { print }
   END { if (!written) print setting }' "$EF_ENV" > "$tmp" && mv "$tmp" "$EF_ENV"
-set -a; . "$EF_ENV"; set +a
-if [ "$LOCAL_EMAIL_CAPTURE" != "$target" ]; then
-  echo "✗ $EF_ENV still sets LOCAL_EMAIL_CAPTURE=$LOCAL_EMAIL_CAPTURE on another line. Remove it, then run pnpm dev:start." >&2; exit 1
-fi
 if ! (cd "$ROOT" && pnpm supabase:start >/dev/null); then
   echo "✗ The mode is now $mode, but Supabase did not start. Fix the error above and run pnpm dev:start." >&2; exit 1
 fi

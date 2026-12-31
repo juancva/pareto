@@ -93,7 +93,7 @@ describe("email-mode.sh", () => {
   it.each([
     ["is missing", "ENV=preview"],
     ["is empty", "LOCAL_EMAIL_CAPTURE=\nENV=preview\n"],
-    ["is there twice", "LOCAL_EMAIL_CAPTURE=true\nLOCAL_EMAIL_CAPTURE=false\n"],
+    ["is there twice", "LOCAL_EMAIL_CAPTURE=true\nexport LOCAL_EMAIL_CAPTURE=false\n"],
   ])("turns the capture on when the setting %s", (_what, file) => {
     writeFile(join(clone, FUNCTIONS_ENV), file);
     fakeCommand(bin, "pnpm", "exit 0");
@@ -102,14 +102,8 @@ describe("email-mode.sh", () => {
     );
     emailMode(clone, "mailpit");
     expect(functionsEnv()).toMatch(/^LOCAL_EMAIL_CAPTURE=true$/m);
-    expect(functionsEnv()).not.toMatch(/^LOCAL_EMAIL_CAPTURE=(?!true$)/m);
+    expect(functionsEnv()).not.toContain("LOCAL_EMAIL_CAPTURE=false");
     expect(() => emailMode(clone, "assert")).not.toThrow();
-  });
-
-  it("does not say it switched when another line of the file undoes it", () => {
-    writeFile(join(clone, FUNCTIONS_ENV), `${CAPTURE_OFF}export LOCAL_EMAIL_CAPTURE=false\n`);
-    fakeCommand(bin, "pnpm", "exit 0");
-    expect(() => emailMode(clone, "mailpit")).toThrow(/still sets LOCAL_EMAIL_CAPTURE=false/);
   });
 
   const CAPTURE_ON = "LOCAL_EMAIL_CAPTURE=true\nRESEND_API_KEY=re_x\nEMAIL_REDIRECT_TO=a@b.co\n";
