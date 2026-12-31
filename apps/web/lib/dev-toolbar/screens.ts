@@ -22,20 +22,31 @@ import {
   PORTAL_ROUTES,
 } from "@/lib/routes";
 import { SIGNED_OUT, type TestUserChoice } from "./test-user-choice";
-import { PENDING_INVITATION_CODE, TEST_ORGANIZATIONS, type TestUser } from "./test-users";
+import {
+  PENDING_INVITATION_CODE,
+  TEST_ORGANIZATIONS,
+  TEST_USERS,
+  type TestUser,
+} from "./test-users";
 
 export interface ScreenInside {
   kind: "Tab" | "Dialog" | "State";
   label: string;
   path: string;
+  isForEveryone?: true;
 }
 
-export interface Screen {
-  route: string;
-  area: "Admin" | "Portal" | "Public";
+export interface Place {
   label: string;
   path: string;
-  inside: ScreenInside[];
+  isHere: boolean;
+  isLocked: boolean;
+}
+
+export interface Screen extends Place {
+  route: string;
+  area: "Admin" | "Portal" | "Public";
+  inside: (Place & Pick<ScreenInside, "kind">)[];
 }
 
 interface ScreenRow extends Pick<Screen, "route" | "area" | "label"> {
@@ -91,6 +102,8 @@ const legalSubtabs = queryTabs(LEGAL_SUBTAB_PARAM, LEGAL_LABELS, DEFAULT_LEGAL_S
 const appPeopleTabs = queryTabs(PEOPLE_TAB_PARAM, APP_PEOPLE_TAB_LABELS, DEFAULT_APP_PEOPLE_TAB);
 const usersWith = createSerializer(adminUsersSearchParams);
 const EDITED_EMAIL = "confirm_email" satisfies EmailKey;
+
+const LOGIN = "/login";
 
 const SCREENS: readonly ScreenRow[] = [
   {
@@ -172,15 +185,16 @@ const SCREENS: readonly ScreenRow[] = [
   },
   { route: "/", area: "Public", label: "Landing", pathFor: forEveryone("/") },
   {
-    route: "/login",
+    route: LOGIN,
     area: "Public",
     label: "Login",
-    pathFor: withoutSession("/login"),
+    pathFor: withoutSession(LOGIN),
     inside: () => [
       {
         kind: "State",
         label: "Account deactivated",
-        path: authPageHref("/login", null, "deactivated"),
+        path: authPageHref(LOGIN, null, "deactivated"),
+        isForEveryone: true,
       },
     ],
   },
@@ -219,24 +233,6 @@ function onlyWhatMatches(screen: Screen, search: string): Screen[] {
   return inside.length > 0 ? [{ ...screen, inside }] : [];
 }
 
-function insideFor(choice: TestUserChoice, row: ScreenRow, root: string): ScreenInside[] {
-  const membership = membershipAt(choice, root);
-  const isManager = membership !== undefined && managesOrganization(membership.orgRole);
-  return row.insideIsForManagers && !isManager ? [] : (row.inside?.(root) ?? []);
-}
-
-export function screensFor(choice: TestUserChoice, search = ""): Screen[] {
-  return SCREENS.flatMap((row) => {
-    const { route, area, label } = row;
-    const path = row.pathFor(choice);
-    if (path === null) return [];
-    return onlyWhatMatches(
-      { route, area, label, path, inside: insideFor(choice, row, path) },
-      search,
-    );
-  });
-}
-
 function rootInside(route: string, pathname: string): string | undefined {
   const [, page, optionalRest = ""] = /^(.*?)(\/\[\[\.{3}[^/]+\]\])?$/.exec(route) ?? [];
   const pattern = page?.replace(/\[\.{3}[^/]+\]/g, ".+").replace(/\[[^/]+\]/g, "[^/]+");
@@ -264,30 +260,86 @@ function insideAt({ pathname, searchParams }: URL, inside: ScreenInside[]) {
     .sort((one, other) => other.wanted.searchParams.size - one.wanted.searchParams.size)[0]?.item;
 }
 
-export interface OpenScreen {
-  route: string;
-  label: string;
-  inside?: ScreenInside;
-}
-
-export function screenAt(address: string): OpenScreen | undefined {
+function placeAt(address: string) {
   const url = parse(address);
   const found = rowAt(url.pathname);
   if (!found) return undefined;
-  const { route, label, inside } = found.row;
-  const open = insideAt(url, inside?.(found.root) ?? []);
-  return { route, label: open?.label ?? label, inside: open };
+  return { ...found, item: insideAt(url, found.row.inside?.(found.root) ?? []) };
+}
+
+export function screenAt(address: string) {
+  const place = placeAt(address);
+  if (!place) return undefined;
+  const { row, item } = place;
+  return { route: row.route, area: row.area, label: item?.label ?? row.label, inside: item };
 }
 
 export function mayOpen(choice: TestUserChoice, address: string): boolean | undefined {
-  const url = parse(address);
-  const found = rowAt(url.pathname);
-  if (!found) return undefined;
-  const { row, root } = found;
-  if (!openOrganization(url.pathname)) return row.pathFor(choice) !== null;
-  const isInside = insideAt(url, row.inside?.(root) ?? []) !== undefined;
-  return (
-    membershipAt(choice, url.pathname) !== undefined &&
-    (!isInside || insideFor(choice, row, root).length > 0)
+  const place = placeAt(address);
+  if (!place) return undefined;
+  const { row, root, item } = place;
+  if (item?.isForEveryone) return true;
+  if (!openOrganization(root)) return row.pathFor(choice) !== null;
+  const membership = membershipAt(choice, root);
+  if (!membership) return false;
+  return !item || !row.insideIsForManagers || managesOrganization(membership.orgRole);
+}
+
+const WHO_CAN_ENTER: readonly TestUserChoice[] = [
+  ...TEST_USERS.filter(({ isDeactivated }) => !isDeactivated),
+  SIGNED_OUT,
+];
+
+export const whoMayOpen = (address: string) =>
+  WHO_CAN_ENTER.find((choice) => mayOpen(choice, address));
+
+export function expectedOf(choice: TestUserChoice, address: string): string {
+  if (choice === SIGNED_OUT) return "Nobody is logged in. The app should ask to log in.";
+  if (choice.isDeactivated) {
+    return `The account of ${choice.firstName} is deactivated. The app should refuse the login.`;
+  }
+  const place = placeAt(address);
+  if (place?.row.route === LOGIN) {
+    return `With ${choice.firstName} logged in, the app should skip this page.`;
+  }
+  const opensWithoutTheTab = place?.item && mayOpen(choice, place.root);
+  return `${choice.firstName} has no access. The app should ${opensWithoutTheTab ? "hide this tab" : "refuse"}.`;
+}
+
+function rootsFor(choice: TestUserChoice, row: ScreenRow, address: string): string[] {
+  const own = row.pathFor(choice);
+  const here = placeAt(address);
+  if (here?.row === row && openOrganization(here.root)) {
+    return own && !mayOpen(choice, here.root) ? [here.root, own] : [here.root];
+  }
+  const root = own ?? WHO_CAN_ENTER.map(row.pathFor).find((path) => path !== null);
+  return root ? [root] : [];
+}
+
+interface ScreensQuery {
+  search?: string;
+  address?: string;
+}
+
+export function screensFor(
+  choice: TestUserChoice,
+  { search = "", address = "" }: ScreensQuery = {},
+): Screen[] {
+  const here = placeAt(address);
+  const placeOf = (label: string, path: string, isHere: boolean): Place => {
+    const destination = isHere ? address : path;
+    return { label, path: destination, isHere, isLocked: mayOpen(choice, destination) === false };
+  };
+  return SCREENS.flatMap((row) =>
+    rootsFor(choice, row, address).flatMap((root) => {
+      const { route, area, label } = row;
+      const isInRow = here?.row === row && (!openOrganization(root) || here.root === root);
+      const inside = (row.inside?.(root) ?? []).map((item) => ({
+        ...placeOf(item.label, item.path, isInRow && here.item?.path === item.path),
+        kind: item.kind,
+      }));
+      const page = placeOf(label, root, isInRow && !here.item);
+      return onlyWhatMatches({ ...page, route, area, inside }, search);
+    }),
   );
 }

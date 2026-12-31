@@ -3,7 +3,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { mayOpen, screenAt, screensFor } from "@/lib/dev-toolbar/screens";
+import { expectedOf, mayOpen, screenAt, screensFor, whoMayOpen } from "@/lib/dev-toolbar/screens";
 import { SIGNED_OUT } from "@/lib/dev-toolbar/test-user-choice";
 import { PENDING_INVITATION_CODE, TEST_USERS } from "@/lib/dev-toolbar/test-users";
 
@@ -33,9 +33,7 @@ const pages = new Map(
     .filter((file) => /(^|\/)page\.[jt]sx?$/.test(file))
     .map((file) => [routeOf(file), `apps/web/app/${file}`]),
 );
-const listed = new Set(
-  [SIGNED_OUT, ...TEST_USERS].flatMap((choice) => screensFor(choice).map(({ route }) => route)),
-);
+const listed = new Set(screensFor(SIGNED_OUT).map(({ route }) => route));
 
 it("lists every page of the app", () => {
   const missing = [...pages].filter(([route]) => !listed.has(route) && !(route in PAGES_LEFT_OUT));
@@ -73,13 +71,20 @@ const NORTHWIND = "/portal/o/org_NorthwindSeed111";
 const ACME = "/portal/o/org_AcmeSeed11111111";
 
 const namesFor = (choice: Parameters<typeof screensFor>[0], search?: string) =>
-  screensFor(choice, search).map(({ area, label }) => `${area}: ${label}`);
+  screensFor(choice, { search })
+    .filter(({ isLocked }) => !isLocked)
+    .map(({ area, label }) => `${area}: ${label}`);
+const lockedFor = (choice: Parameters<typeof screensFor>[0]) =>
+  screensFor(choice)
+    .filter(({ isLocked }) => isLocked)
+    .map(({ area, label, path }) => `${area}: ${label} ${path}`);
 const pathOf = (choice: Parameters<typeof screensFor>[0], label: string) =>
-  screensFor(choice).find((screen) => screen.label === label)?.path;
+  screensFor(choice).find((screen) => screen.label === label && !screen.isLocked)?.path;
 const insideOf = (choice: Parameters<typeof screensFor>[0], label: string, search?: string) =>
-  screensFor(choice, search)
+  screensFor(choice, { search })
     .find((screen) => screen.label === label)
-    ?.inside.map((item) => `${item.kind}: ${item.label} ${item.path}`);
+    ?.inside.filter(({ isLocked }) => !isLocked)
+    .map((item) => `${item.kind}: ${item.label} ${item.path}`);
 
 describe("the screens that a user may open", () => {
   it("opens the pages of a member in the first organization of that member", () => {
@@ -130,6 +135,25 @@ describe("the screens that a user may open", () => {
     expect(namesFor(ETHAN)).toEqual(namesFor(SIGNED_OUT));
   });
 
+  it("lists with a lock the pages that a user may not open, at an address that exists", () => {
+    expect(lockedFor(MAYA)).toEqual([
+      "Admin: Dashboard /admin/dashboard",
+      "Admin: Users /admin/users",
+      "Admin: Audit logs /admin/audit-logs",
+      "Admin: Emails /admin/emails",
+      "Admin: Email editor /admin/emails/confirm_email",
+      "Admin: Settings /admin/settings",
+      "Admin: Account /admin/account",
+      "Public: Login /login",
+      `Public: Invitation /invitation?token=${PENDING_INVITATION_CODE}`,
+    ]);
+    expect(lockedFor(SOFIA)).toContain(`Portal: Dashboard ${NORTHWIND}`);
+    expect(lockedFor(RACHEL)).toEqual([
+      "Public: Login /login",
+      `Public: Invitation /invitation?token=${PENDING_INVITATION_CODE}`,
+    ]);
+  });
+
   it("puts tabs and states inside their page, with their own address", () => {
     expect(insideOf(RACHEL, "Settings")).toEqual([
       "Tab: General /admin/settings/general",
@@ -155,8 +179,8 @@ describe("the screens that a user may open", () => {
   it.each([SIGNED_OUT, ...TEST_USERS])("gives addresses that belong to their page", (choice) => {
     for (const { route, path, inside } of screensFor(choice)) {
       expect(screenAt(path)?.route, path).toBe(route);
-      for (const item of inside) {
-        expect(screenAt(item.path), item.path).toMatchObject({ route, inside: item });
+      for (const { kind, label, path: address } of inside) {
+        expect(screenAt(address), address).toMatchObject({ route, inside: { kind, label } });
       }
     }
   });
@@ -176,8 +200,44 @@ describe("search", () => {
     expect(namesFor(RACHEL, "nothing like this")).toEqual([]);
   });
 
-  it("never finds a screen that the user may not open", () => {
-    expect(namesFor(MAYA, "audit")).toEqual([]);
+  it("finds a screen that the user may not open, with its lock", () => {
+    expect(screensFor(MAYA, { search: "audit" })).toMatchObject([
+      { label: "Audit logs", isLocked: true },
+    ]);
+  });
+});
+
+describe("the page where the person is", () => {
+  const hereFor = (choice: Parameters<typeof screensFor>[0], address: string) =>
+    screensFor(choice, { address }).flatMap(({ inside, ...screen }) =>
+      [screen, ...inside]
+        .filter(({ isHere }) => isHere)
+        .map(({ label, path, isLocked }) => ({ label, path, isLocked })),
+    );
+
+  it.each([
+    [MAYA, "/admin/users?page=2", { label: "Users", isLocked: true }],
+    [RACHEL, "/admin/users?page=2", { label: "Users", isLocked: false }],
+    [MAYA, "/admin/settings/legal", { label: "Legal", isLocked: true }],
+    [MAYA, `${ACME}/organization`, { label: "Organization", isLocked: false }],
+    [
+      MAYA,
+      `${NORTHWIND}/organization?people=pending`,
+      { label: "Pending invitations", isLocked: true },
+    ],
+    [MAYA, "/admin/emails/welcome", { label: "Email editor", isLocked: true }],
+  ])("for %o at %s keeps the address", (choice, address, item) => {
+    expect(hereFor(choice, address)).toEqual([{ ...item, path: address }]);
+  });
+
+  it("keeps the page of the user beside the same page of an organization that refuses", () => {
+    const dashboards = screensFor(ANDREW, { address: NORTHWIND }).filter(
+      ({ area, label }) => area === "Portal" && label === "Dashboard",
+    );
+    expect(dashboards).toMatchObject([
+      { path: NORTHWIND, isHere: true, isLocked: true },
+      { path: ACME, isHere: false, isLocked: false },
+    ]);
   });
 });
 
@@ -197,6 +257,11 @@ describe("the screen at an address", () => {
     ["/invitation?token=another", "Invitation"],
   ])("%s is %s", (address, label) => {
     expect(screenAt(address)?.label).toBe(label);
+  });
+
+  it("knows its area, because two areas have a Dashboard", () => {
+    expect(screenAt("/admin/dashboard")).toMatchObject({ area: "Admin", label: "Dashboard" });
+    expect(screenAt(ACME)).toMatchObject({ area: "Portal", label: "Dashboard" });
   });
 
   it.each(["/nothing-here", "/admin/nothing-here", "/portal", "/logout", "/admin/emails/a/b"])(
@@ -221,10 +286,46 @@ describe("whether a user may open an address", () => {
     [SOFIA, `/invitation?token=${PENDING_INVITATION_CODE}`, true],
     [RACHEL, `/invitation?token=${PENDING_INVITATION_CODE}`, false],
     [RACHEL, "/login", false],
+    [RACHEL, "/login?reason=deactivated", true],
     [ETHAN, "/portal/account/security", false],
     [SIGNED_OUT, "/portal/account/security", false],
     [SIGNED_OUT, "/legal/terms", true],
   ])("%o at %s: %s", (choice, address, expected) => {
     expect(mayOpen(choice, address)).toBe(expected);
+  });
+});
+
+describe("a page that refuses", () => {
+  it.each([
+    ["/admin/users", RACHEL],
+    [`${ACME}/organization?people=pending`, ANDREW],
+    [`/invitation?token=${PENDING_INVITATION_CODE}`, SOFIA],
+    ["/login", SIGNED_OUT],
+    ["/portal/o/org_NobodyHere111111", undefined],
+  ])("%s has a user who may open it", (address, expected) => {
+    expect(whoMayOpen(address)).toBe(expected);
+  });
+
+  it.each([
+    [MAYA, "/admin/users", "Maya has no access. The app should refuse."],
+    [MAYA, "/login", "With Maya logged in, the app should skip this page."],
+    [
+      MAYA,
+      `${NORTHWIND}/organization?people=pending`,
+      "Maya has no access. The app should hide this tab.",
+    ],
+    [
+      ANDREW,
+      `${NORTHWIND}/organization?people=pending`,
+      "Andrew has no access. The app should refuse.",
+    ],
+    [
+      ETHAN,
+      "/legal/terms",
+      "The account of Ethan is deactivated. The app should refuse the login.",
+    ],
+    [SIGNED_OUT, "/admin/users", "Nobody is logged in. The app should ask to log in."],
+  ])("for %o at %s says what the app should do", (choice, address, expected) => {
+    expect(expectedOf(choice, address)).toBe(expected);
   });
 });

@@ -4,13 +4,16 @@ import { cn } from "@repo/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-interface ToolbarColumnProps {
+interface StepHeaderProps {
   title: string;
-  filter: ReactNode;
+  back?: ReactNode;
+  filter?: ReactNode;
+}
+
+interface ToolbarStepProps extends StepHeaderProps {
   searchLabel: string;
   search: string;
   onSearch: (search: string) => void;
-  isFocusedOnOpen?: boolean;
   children: ReactNode;
 }
 
@@ -30,26 +33,33 @@ function moveWithArrows(event: KeyboardEvent<HTMLElement>) {
   next.focus();
 }
 
-export function ToolbarColumn({
+export function StepHeader({ title, back, filter }: StepHeaderProps) {
+  return (
+    <div className="flex min-h-8 items-center gap-2 px-4">
+      {back}
+      <p className="min-w-0 flex-1 truncate font-medium">{title}</p>
+      {filter}
+    </div>
+  );
+}
+
+export function ToolbarStep({
   title,
+  back,
   filter,
   searchLabel,
   search,
   onSearch,
-  isFocusedOnOpen = false,
   children,
-}: ToolbarColumnProps) {
+}: ToolbarStepProps) {
   return (
     <section aria-label={title} className="flex min-w-0 flex-col gap-3 pt-4">
-      <div className="flex h-8 items-center justify-between gap-3 px-4">
-        <p className="truncate font-medium">{title}</p>
-        {filter}
-      </div>
+      <StepHeader title={title} back={back} filter={filter} />
       <div className="flex min-w-0 flex-col gap-3" onKeyDown={moveWithArrows}>
         <div className="relative mx-4">
           <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
           <Input
-            autoFocus={isFocusedOnOpen}
+            autoFocus
             aria-label={searchLabel}
             placeholder={searchLabel}
             className="h-8 pl-10"
@@ -57,13 +67,15 @@ export function ToolbarColumn({
             onChange={(event) => onSearch(event.target.value)}
           />
         </div>
-        <ul className="flex h-52 flex-col gap-1 overflow-y-auto px-4 pb-4 sm:h-101">{children}</ul>
+        <ul className="flex h-101 max-h-[50dvh] flex-col gap-1 overflow-y-auto px-4 pb-4">
+          {children}
+        </ul>
       </div>
     </section>
   );
 }
 
-export function ColumnRow({ className, ...props }: ComponentProps<typeof Button>) {
+export function StepRow({ className, ...props }: ComponentProps<typeof Button>) {
   return (
     <Button
       data-toolbar-row

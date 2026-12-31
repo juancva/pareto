@@ -14,7 +14,7 @@ import { useChangeUser } from "@/lib/dev-toolbar/use-change-user";
 import { useSessionEmail } from "@/lib/dev-toolbar/use-session-email";
 import { DeviceFrame } from "./device-frame";
 import { ToolbarFooter } from "./toolbar-footer";
-import { UserAndScreen } from "./user-and-screen";
+import { UserThenScreen } from "./user-then-screen";
 
 const ROOM_BELOW_THE_LAST_CONTROL_OF_THE_PAGE =
   "#main-content.overflow-y-auto { padding-bottom: 4.5rem; scroll-padding-bottom: 4.5rem }";
@@ -37,6 +37,7 @@ export function DevToolbar() {
   if (isInsideTheDeviceFrame || email === undefined) return null;
 
   const current = email === null ? SIGNED_OUT : TEST_USERS.find((user) => user.email === email);
+  const screen = screenAt(address);
   const openScreen = (choice: TestUserChoice, destination: string) => {
     if (choice === current) window.location.assign(destination);
     else openAs({ choice, address: destination });
@@ -68,7 +69,7 @@ export function DevToolbar() {
               {email === null ? SIGNED_OUT : <NameOfCurrentUser email={email} />}
             </span>
             <span className="text-muted-foreground hidden truncate font-normal sm:inline-block">
-              {screenAt(address)?.label ?? pathname}
+              {screen ? `${screen.area} › ${screen.label}` : pathname}
             </span>
             <ChevronsUpDownIcon className="text-muted-foreground" />
           </Button>
@@ -80,9 +81,9 @@ export function DevToolbar() {
           align="end"
           collisionPadding={16}
           onCloseAutoFocus={(event) => showsDevices && event.preventDefault()}
-          className="max-h-(--radix-popover-content-available-height) w-[47.5rem] max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto p-0"
+          className="max-h-(--radix-popover-content-available-height) w-[28rem] max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto p-0"
         >
-          <UserAndScreen
+          <UserThenScreen
             current={current}
             address={address}
             isChanging={isChanging}
