@@ -13,7 +13,6 @@ function Table({
   ...props
 }: React.ComponentProps<"table"> & {
   horizontalOverflowHint?: boolean;
-  /** Wrapper around the scrollport when `horizontalOverflowHint` is on. Default: bordered rounded frame. Pass `""` when the table already sits inside a Card (no second border). */
   overflowScrollFrameClassName?: string;
 }) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
@@ -61,7 +60,6 @@ function Table({
 
 type TableProps = React.ComponentProps<typeof Table>;
 
-/** Same as {@link Table} with `horizontalOverflowHint` on. Use for admin grids and any table that may exceed the viewport width; plain `Table` stays default (no hint). */
 function TableWithOverflowHint(props: Omit<TableProps, "horizontalOverflowHint">) {
   return <Table horizontalOverflowHint {...props} />;
 }

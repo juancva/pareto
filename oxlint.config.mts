@@ -53,8 +53,12 @@ const localDateText = {
   message:
     "Server and browser can print different days. Use formatDate* from @repo/utils with the zone from useViewerTimeZone().",
 };
-const onlyThroughTheEntriesOfEmails = (group: string[], message: string) => ({
-  "no-restricted-imports": ["error", { patterns: [{ group, message }] }] as const,
+const onlyThroughTheEntriesOfEmails = (
+  group: string[],
+  message: string,
+  paths: { name: string; message: string }[] = [],
+) => ({
+  "no-restricted-imports": ["error", { paths, patterns: [{ group, message }] }] as const,
 });
 
 export default defineConfig({
@@ -191,9 +195,16 @@ export default defineConfig({
     },
     {
       files: ["apps/**", "packages/**"],
+      excludeFiles: ["apps/web/components/ui/sonner.tsx"],
       rules: onlyThroughTheEntriesOfEmails(
         ["**/_shared/emails/**", "!**/_shared/emails/{catalog,validate}{,.ts}"],
         "Import only catalog.ts and validate.ts: the rest of the emails needs Deno.",
+        [
+          {
+            name: "sonner",
+            message: "Import from @/components/ui/sonner: it drops a repeated toast.",
+          },
+        ],
       ),
     },
     { files: vendoredUi, rules: { "local/no-comments": ["error", { onlyDisables: true }] } },

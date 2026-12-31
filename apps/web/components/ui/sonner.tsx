@@ -1,8 +1,6 @@
 "use client";
 
 import { useTheme } from "next-themes";
-// SSoT: all consumers must import { toast } from "@/components/ui/sonner"
-// (this re-export includes dedup guards). Never import toast from "sonner" directly.
 import { toast, Toaster as Sonner, type ToasterProps } from "sonner";
 import {
   CircleCheckIcon,
@@ -11,10 +9,6 @@ import {
   OctagonXIcon,
   Loader2Icon,
 } from "lucide-react";
-
-/* ------------------------------------------------------------------ */
-/*  Toast dedup: suppress identical toasts fired within 300ms          */
-/* ------------------------------------------------------------------ */
 
 const DEDUP_WINDOW_MS = 300;
 let lastToastKey = "";
@@ -66,8 +60,6 @@ toast.info = ((
   if (shouldDedup(message)) return;
   return originalInfo(message, data);
 }) as typeof toast.info;
-
-/* ------------------------------------------------------------------ */
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme();
