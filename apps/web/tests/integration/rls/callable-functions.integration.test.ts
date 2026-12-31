@@ -107,10 +107,6 @@ const FUNCTIONS: Record<string, Row> = {
     allowed: ORG_OWNER,
     args: ({ orgId }) => ({ p_org_id: orgId, p_user_id: UNKNOWN_ID }),
   },
-  resend_app_invitation: {
-    allowed: ADMIN,
-    args: () => ({ p_email: "x", p_app_role: "standard" }),
-  },
   soft_delete_user_file: { allowed: ACTIVE, args: () => ({ p_file_id: UNKNOWN_ID }) },
   touch_user_activity: { allowed: SIGNED_IN },
   update_member_role: {

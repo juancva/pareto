@@ -42,7 +42,7 @@ function intervalInForce(name: string, lifetime: RegExp): number {
 const lifeOfAnInvitationFrom = (issuer: string) => () =>
   intervalInForce(issuer, /now\(\) \+ interval '([^']+)'/);
 const lifeOfAnOrganizationInvitation = lifeOfAnInvitationFrom("invite_to_organization");
-const lifeOfAnAppInvitation = lifeOfAnInvitationFrom("issue_app_invitation");
+const lifeOfAnAppInvitation = lifeOfAnInvitationFrom("invite_to_app");
 
 const LIFE_IN_INVITE_DIALOG: Record<string, () => number> = {
   "apps/web/components/organizations/invite-dialog.tsx": lifeOfAnOrganizationInvitation,

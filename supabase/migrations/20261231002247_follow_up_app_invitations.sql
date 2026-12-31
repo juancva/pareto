@@ -43,33 +43,6 @@ $$;
 COMMENT ON FUNCTION public.get_app_invitations(integer, integer, text) IS 'The pending invitations to the app, also the expired ones. is_usable leaves out whether the login of the inviter was blocked, because that table sends no notice and the list is live; can_app_invitation_be_used() checks it when the person opens or accepts.';
 GRANT EXECUTE ON FUNCTION public.get_app_invitations(integer, integer, text) TO authenticated;
 
-CREATE FUNCTION public.resend_app_invitation(p_email text, p_app_role text)
-RETURNS json
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-DECLARE
-  v_caller_id  uuid := public.lock_app_invitations_as_admin();
-  v_email      text := lower(trim(p_email));
-  v_is_pending boolean;
-BEGIN
-  PERFORM 1 FROM public.app_invitations
-  WHERE email = v_email AND accepted_at IS NULL AND revoked_at IS NULL
-  FOR UPDATE;
-  v_is_pending := FOUND;
-
-  IF public.has_account(v_email) THEN
-    RAISE EXCEPTION 'This address already has an account' USING ERRCODE = 'INV06';
-  END IF;
-  IF NOT v_is_pending THEN
-    RAISE EXCEPTION 'This invitation is no longer pending' USING ERRCODE = 'INV10';
-  END IF;
-
-  RETURN public.issue_app_invitation(v_caller_id, v_email, p_app_role);
-END;
-$$;
-COMMENT ON FUNCTION public.resend_app_invitation(text, text) IS 'Replaces the pending invitation of an address, whether it still works or not, with the role chosen now, and returns the code of the new link, once. It waits for an answer or a withdrawal in progress before it looks, so it never follows an invitation that was already closed.';
-GRANT EXECUTE ON FUNCTION public.resend_app_invitation(text, text) TO authenticated;
-
 CREATE FUNCTION public.withdraw_app_invitation(p_invitation_id uuid)
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''

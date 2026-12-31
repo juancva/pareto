@@ -39,10 +39,10 @@ async function invite(call: UserCall): Promise<Response> {
   }
 
   const send = await prepareInvitationSender("app_invitation", call);
-  const issue = send_again ? "resend_app_invitation" : "invite_to_app";
-  const { data, error } = await supabase.rpc(issue, {
+  const { data, error } = await supabase.rpc("invite_to_app", {
     p_email: email,
     p_app_role: app_role,
+    p_send_again: send_again,
   });
   if (error) {
     const status = STATUS_OF_REFUSAL[error.code];
@@ -55,7 +55,7 @@ async function invite(call: UserCall): Promise<Response> {
     return refusal;
   }
 
-  if (!isInvitation(data)) throw new Error(`${issue} answered without an invitation`);
+  if (!isInvitation(data)) throw new Error("invite_to_app answered without an invitation");
 
   const { id, email: invitedEmail, code } = data;
   const sent = await send({ email: invitedEmail, code, inviter_email: confirmedEmail });

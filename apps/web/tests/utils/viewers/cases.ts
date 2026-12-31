@@ -511,7 +511,7 @@ const APP_INVITATION_CASES: ViewerCase[] = [
           values ('viewer-nobody@example.test', 'standard', ${id("otherAdmin")}, sha256('nobody'),
                   now() + interval '7 days', now() - interval '1 hour')`,
         as: "admin",
-        do: "select public.resend_app_invitation('viewer-nobody@example.test', 'admin')",
+        do: "select public.invite_to_app('viewer-nobody@example.test', 'admin', true)",
         hears: { app_invitations: ADMINS, audit_logs: ADMINS },
       },
       {

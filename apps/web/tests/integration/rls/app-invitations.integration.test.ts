@@ -69,7 +69,11 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
   }
 
   const sendAgain = (caller: TestPerson, email: string, appRole: string = "standard") =>
-    caller.client.rpc("resend_app_invitation", { p_email: email, p_app_role: appRole });
+    caller.client.rpc("invite_to_app", {
+      p_email: email,
+      p_app_role: appRole,
+      p_send_again: true,
+    });
   const withdraw = (caller: TestPerson, id: string) =>
     caller.client.rpc("withdraw_app_invitation", { p_invitation_id: id });
   const list = (caller: TestPerson, args: object = {}) =>

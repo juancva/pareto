@@ -158,25 +158,44 @@ END;
 $$;
 COMMENT ON FUNCTION public.assert_app_invitation_limits(text) IS 'Refuses with INV08 when the whole app reached its limit and with INV09 when the address did. The detail is the number of seconds until the next send passes every limit. Call it after lock_app_invitations_as_admin().';
 
-CREATE FUNCTION public.issue_app_invitation(p_inviter_id uuid, p_email text, p_app_role text)
+CREATE FUNCTION public.invite_to_app(p_email text, p_app_role text, p_send_again boolean DEFAULT false)
 RETURNS json
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
+  v_caller_id  uuid := public.lock_app_invitations_as_admin();
+  v_email      text := lower(trim(p_email));
   v_code       text := encode(extensions.gen_random_bytes(32), 'hex');
+  v_pending    public.app_invitations;
   v_invitation public.app_invitations;
 BEGIN
-  PERFORM public.assert_app_invitation_limits(p_email);
+  SELECT * INTO v_pending
+  FROM public.app_invitations
+  WHERE email = v_email AND accepted_at IS NULL AND revoked_at IS NULL
+  FOR UPDATE;
 
-  UPDATE public.app_invitations SET revoked_at = now()
-  WHERE email = p_email AND accepted_at IS NULL AND revoked_at IS NULL;
+  IF public.has_account(v_email) THEN
+    RAISE EXCEPTION 'This address already has an account' USING ERRCODE = 'INV06';
+  END IF;
+
+  IF p_send_again THEN
+    IF v_pending.id IS NULL THEN
+      RAISE EXCEPTION 'This invitation is no longer pending' USING ERRCODE = 'INV10';
+    END IF;
+  ELSIF public.can_app_invitation_be_used(v_pending) THEN
+    RAISE EXCEPTION 'This address already has an invitation' USING ERRCODE = 'INV07';
+  END IF;
+
+  PERFORM public.assert_app_invitation_limits(v_email);
+
+  UPDATE public.app_invitations SET revoked_at = now() WHERE id = v_pending.id;
 
   INSERT INTO public.app_invitations (email, app_role, invited_by, code_hash, expires_at, created_at)
-  VALUES (p_email, p_app_role, p_inviter_id, sha256(convert_to(v_code, 'UTF8')), now() + interval '7 days', clock_timestamp())
+  VALUES (v_email, p_app_role, v_caller_id, sha256(convert_to(v_code, 'UTF8')), now() + interval '7 days', clock_timestamp())
   RETURNING * INTO v_invitation;
 
   INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
-  VALUES (p_inviter_id, 'app_invitation.created', 'app_invitation', v_invitation.id::text, jsonb_build_object('app_role', p_app_role));
+  VALUES (v_caller_id, 'app_invitation.created', 'app_invitation', v_invitation.id::text, jsonb_build_object('app_role', p_app_role));
 
   RETURN json_build_object(
     'id', v_invitation.id,
@@ -188,29 +207,8 @@ EXCEPTION WHEN check_violation OR not_null_violation THEN
   RAISE EXCEPTION 'Invalid email or role' USING ERRCODE = '22023';
 END;
 $$;
-COMMENT ON FUNCTION public.issue_app_invitation(uuid, text, text) IS 'SECURITY: checks no permission, and is granted to nobody. The caller first locks with lock_app_invitations_as_admin() and decides whether a pending invitation of the address may be replaced: this closes it. The limits, the row, the code of the link and the audit row, without the address, are written here only.';
-
-CREATE FUNCTION public.invite_to_app(p_email text, p_app_role text)
-RETURNS json
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-DECLARE
-  v_caller_id uuid := public.lock_app_invitations_as_admin();
-  v_email     text := lower(trim(p_email));
-BEGIN
-  IF public.has_account(v_email) THEN
-    RAISE EXCEPTION 'This address already has an account' USING ERRCODE = 'INV06';
-  END IF;
-
-  IF EXISTS (SELECT 1 FROM public.app_invitations i WHERE i.email = v_email AND public.can_app_invitation_be_used(i)) THEN
-    RAISE EXCEPTION 'This address already has an invitation' USING ERRCODE = 'INV07';
-  END IF;
-
-  RETURN public.issue_app_invitation(v_caller_id, v_email, p_app_role);
-END;
-$$;
-COMMENT ON FUNCTION public.invite_to_app(text, text) IS 'Creates the invitation of an address without an account and returns the code of its link, once. It never replaces an invitation that still works. The caller may see the code without harm, because accepting needs a session whose confirmed address is the invited one.';
-GRANT EXECUTE ON FUNCTION public.invite_to_app(text, text) TO authenticated;
+COMMENT ON FUNCTION public.invite_to_app(text, text, boolean) IS 'Creates the invitation of an address without an account and returns the code of its link, once. It never replaces an invitation that still works, unless p_send_again asks for it; that one needs a pending invitation, whether it still works or not. It waits for an answer or a withdrawal in progress before it looks, so it never follows an invitation that was already closed. The caller may see the code without harm, because accepting needs a session whose confirmed address is the invited one.';
+GRANT EXECUTE ON FUNCTION public.invite_to_app(text, text, boolean) TO authenticated;
 
 CREATE FUNCTION public.answer_my_app_invitation(p_code text, p_accept boolean)
 RETURNS void

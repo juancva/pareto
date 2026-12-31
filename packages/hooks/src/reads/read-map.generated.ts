@@ -63,7 +63,6 @@ export const WRITES = [
   "open_my_organization",
   "reactivate_user",
   "remove_organization_member",
-  "resend_app_invitation",
   "revoke_organization_invitation",
   "soft_delete_user_file",
   "touch_user_activity",

@@ -1009,7 +1009,10 @@ export type Database = {
       has_visible_text: { Args: { p_html: string }; Returns: boolean };
       has_welcome_email: { Args: { p_user_id: string }; Returns: boolean };
       immutable_unaccent: { Args: { "": string }; Returns: string };
-      invite_to_app: { Args: { p_app_role: string; p_email: string }; Returns: Json };
+      invite_to_app: {
+        Args: { p_app_role: string; p_email: string; p_send_again?: boolean };
+        Returns: Json;
+      };
       invite_to_organization: {
         Args: { p_email: string; p_org_id: string; p_org_role: string };
         Returns: Json;
@@ -1038,10 +1041,6 @@ export type Database = {
         Returns: boolean;
       };
       is_org_admin: { Args: { p_org_id: string }; Returns: boolean };
-      issue_app_invitation: {
-        Args: { p_app_role: string; p_email: string; p_inviter_id: string };
-        Returns: Json;
-      };
       lock_app_invitations_as_admin: { Args: Record<PropertyKey, never>; Returns: string };
       lock_organization_as_manager: { Args: { p_org_id: string }; Returns: string };
       lock_organization_as_member: { Args: { p_org_id: string }; Returns: string };
@@ -1174,7 +1173,6 @@ export type Database = {
       remove_organization_member: { Args: { p_org_id: string; p_user_id: string }; Returns: Json };
       require_active_user: { Args: Record<PropertyKey, never>; Returns: string };
       require_admin: { Args: Record<PropertyKey, never>; Returns: string };
-      resend_app_invitation: { Args: { p_app_role: string; p_email: string }; Returns: Json };
       revoke_organization_invitation: {
         Args: { p_invitation_id: string; p_org_id: string };
         Returns: undefined;
