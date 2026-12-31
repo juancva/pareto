@@ -280,7 +280,7 @@ echo ""
 echo -n "  Function env ........... "
 FUNCTIONS_ENV="supabase/functions/.env"
 if [ ! -f "$FUNCTIONS_ENV" ]; then
-  GENERATED_SECRET="v1,whsec_$(openssl rand -base64 32 | tr -d '=+/' | cut -c1-40)"
+  GENERATED_SECRET="v1,whsec_$(openssl rand -base64 30)"
 
   sed "s|v1,whsec_REPLACE_ME|${GENERATED_SECRET}|g" supabase/functions/.env.example > "$FUNCTIONS_ENV"
   echo -e "${GREEN}OK - created (secret generated)${NC}"
