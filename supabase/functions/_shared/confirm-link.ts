@@ -19,13 +19,18 @@ export function buildConfirmLink(
     throw new Error(`buildConfirmLink: empty siteUrl for type "${type}"`);
   }
 
-  const url = new URL("/confirm", siteUrl);
-  url.searchParams.set("token_hash", tokenHash);
-  url.searchParams.set("type", type);
-
   const next = type === "magiclink" ? pageAskedFor(redirectTo) : null;
-  if (next !== null) url.searchParams.set("next", next);
+  return confirmPage(siteUrl, { token_hash: tokenHash, type, next });
+}
 
+export function confirmPage(
+  siteUrl: string,
+  params: { token_hash?: string; type?: ConfirmLinkType; next: string | null },
+): string {
+  const url = new URL("/confirm", siteUrl);
+  for (const [name, value] of Object.entries(params)) {
+    if (value) url.searchParams.set(name, value);
+  }
   return url.toString();
 }
 
