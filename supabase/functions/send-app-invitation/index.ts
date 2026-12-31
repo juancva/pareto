@@ -1,4 +1,5 @@
 import { isRecord } from "../_shared/is-record.ts";
+import { isUuid } from "../_shared/is-uuid.ts";
 import { prepareInvitationSender } from "../_shared/send-invitation.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
@@ -26,13 +27,17 @@ function isInvitation(data: unknown): data is Invitation {
 
 async function invite(call: UserCall): Promise<Response> {
   const { userId, confirmedEmail, body, supabase, trackError, ok, fail, failUnexpectedly } = call;
-  const { email, app_role, send_again = false } = body;
+  const { email, app_role, replaces } = body;
   if (
     typeof email !== "string" ||
     typeof app_role !== "string" ||
-    typeof send_again !== "boolean"
+    (replaces !== undefined && !isUuid(replaces))
   ) {
-    return fail("22023", "email and app_role are required, and send_again is a boolean.", 400);
+    return fail(
+      "22023",
+      "email and app_role are required, and replaces is the id of an invitation.",
+      400,
+    );
   }
   if (!confirmedEmail) {
     return fail("no_confirmed_email", "Confirm your email address before you invite.", 400);
@@ -42,7 +47,7 @@ async function invite(call: UserCall): Promise<Response> {
   const { data, error } = await supabase.rpc("invite_to_app", {
     p_email: email,
     p_app_role: app_role,
-    p_send_again: send_again,
+    p_replaces: replaces,
   });
   if (error) {
     const status = STATUS_OF_REFUSAL[error.code];

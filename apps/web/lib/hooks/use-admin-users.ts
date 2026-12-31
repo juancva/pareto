@@ -106,11 +106,11 @@ export const useUpdateUserRole = () =>
 
 export const useInviteToApp = () =>
   useUserChange("invite", {
-    mutationFn: ({ email, appRole, sendAgain }: InviteToAppValues) =>
+    mutationFn: ({ email, appRole, replaces }: InviteToAppValues) =>
       callFunction("send-app-invitation", {
         email,
         app_role: appRole,
-        ...(sendAgain && { send_again: true }),
+        replaces,
       }),
   });
 
