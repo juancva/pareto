@@ -3,7 +3,7 @@ import { corsHeaders } from "./cors.ts";
 import { envelopeError, envelopeOk } from "./envelope.ts";
 import { isOutage } from "./is-outage.ts";
 import { parseObject } from "./parse-object.ts";
-import { checkRateLimit, rateLimitHeaders, type RateLimitResult } from "./rate-limit.ts";
+import { checkRateLimit, type RateLimitResult } from "./rate-limit.ts";
 import { createAuthClient, createServiceClient } from "./supabase-client.ts";
 import { makeTrackError, trackOncePerMinute } from "./track-error.ts";
 
@@ -40,9 +40,6 @@ function tooManyRequests(limit: RateLimitResult, origin: string | null): Respons
     429,
     { origin },
   );
-  for (const [name, value] of Object.entries(rateLimitHeaders(limit))) {
-    response.headers.set(name, value);
-  }
   response.headers.set("Retry-After", String(Math.ceil((limit.resetAt - Date.now()) / 1000)));
   return response;
 }

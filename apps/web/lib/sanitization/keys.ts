@@ -1,5 +1,3 @@
-export const SAFE_KEYS = ["idempotency_key", "idempotency-key", "request_id", "trace_id"] as const;
-
 export const EMAIL_KEYS = ["email"] as const;
 
 export const SENSITIVE_KEYS = [
@@ -39,11 +37,7 @@ export const SENSITIVE_KEYS = [
   "card_number",
 ] as const;
 
-const keyIsSafe = (lowerKey: string): boolean =>
-  SAFE_KEYS.some((safe) => safe.toLowerCase() === lowerKey);
-
 export function keyMatches(key: string, patterns: readonly string[]): boolean {
   const lower = key.toLowerCase();
-  if (keyIsSafe(lower)) return false;
   return patterns.some((p) => lower.includes(p));
 }

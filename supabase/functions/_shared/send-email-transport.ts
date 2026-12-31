@@ -1,19 +1,8 @@
-import { sendEmail as sendViaResend, type SendEmailResult } from "./email.ts";
+import { sendEmail as sendViaResend, type SendEmailParams, type SendEmailResult } from "./email.ts";
 import { logger } from "./logger.ts";
 import { recordSentEmail } from "./record-sent-email.ts";
 
-export type TransportPayload = {
-  to: string;
-  subject: string;
-  html: string;
-  text: string;
-  from: string;
-  template: string;
-  userId?: string;
-  idempotencyKey?: string;
-};
-
-export type TransportResult = SendEmailResult;
+export type TransportPayload = SendEmailParams & { template: string; userId?: string };
 
 function resolveMailpitHost(): string {
   return Deno.env.get("MAILPIT_HOST") ?? "host.docker.internal";
@@ -23,7 +12,7 @@ const SET_MAILPIT_PORT =
   "Check `smtp_port` under `[local_smtp]` in supabase/config.toml, then run " +
   "`pnpm supabase:stop && pnpm dev:start`: it copies that port to MAILPIT_PORT.";
 
-function captureFailed(message: string): TransportResult {
+function captureFailed(message: string): SendEmailResult {
   return { data: null, error: { code: "EMAIL_TRANSPORT_LOCAL", message } };
 }
 
@@ -95,7 +84,7 @@ async function rawSmtpSend(host: string, port: number, payload: TransportPayload
   }
 }
 
-async function sendViaMailpit(payload: TransportPayload): Promise<TransportResult> {
+async function sendViaMailpit(payload: TransportPayload): Promise<SendEmailResult> {
   const host = resolveMailpitHost();
   const port = Number(Deno.env.get("MAILPIT_PORT"));
   if (!port) {
@@ -139,7 +128,7 @@ async function sendViaMailpit(payload: TransportPayload): Promise<TransportResul
   }
 }
 
-type Delivery = { to: string; result: TransportResult };
+type Delivery = { to: string; result: SendEmailResult };
 
 function allowedRecipient(intended: string): string | null {
   if (Deno.env.get("ENV") === "production") return intended;
@@ -174,7 +163,7 @@ async function deliver(payload: TransportPayload): Promise<Delivery> {
   return { to, result: await sendViaResend({ to, subject, html, text, from, idempotencyKey }) };
 }
 
-export async function sendViaTransport(payload: TransportPayload): Promise<TransportResult> {
+export async function sendViaTransport(payload: TransportPayload): Promise<SendEmailResult> {
   const { to, result } = await deliver(payload);
   if (result.data) {
     const { subject, template, userId } = payload;

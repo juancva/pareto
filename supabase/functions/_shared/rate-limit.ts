@@ -41,10 +41,6 @@ export interface RateLimitResult {
 }
 
 export function checkRateLimit(key: string, config: RateLimitConfig): RateLimitResult {
-  if (config.windowSeconds <= 0 || config.maxRequests <= 0) {
-    return { allowed: true, remaining: 0, resetAt: Date.now() };
-  }
-
   maybeCleanup();
 
   const now = Date.now();
@@ -66,11 +62,4 @@ export function checkRateLimit(key: string, config: RateLimitConfig): RateLimitR
   store.delete(key);
   store.set(key, entry);
   return { allowed: true, remaining: config.maxRequests - entry.count, resetAt: entry.resetAt };
-}
-
-export function rateLimitHeaders(result: RateLimitResult): Record<string, string> {
-  return {
-    "X-RateLimit-Remaining": String(result.remaining),
-    "X-RateLimit-Reset": String(Math.ceil(result.resetAt / 1000)),
-  };
 }
