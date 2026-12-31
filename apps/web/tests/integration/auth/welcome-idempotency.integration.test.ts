@@ -29,29 +29,36 @@ describe.skipIf(!RUN)("one email, one log (integration)", () => {
     await deleteTestUser(admin, userId);
   });
 
-  it("has_welcome_email is false before any welcome log", async () => {
-    const { data, error } = await admin.rpc("has_welcome_email", { p_user_id: userId });
-    expect(error).toBeNull();
-    expect(data).toBe(false);
-  });
-
-  it("logs the first welcome email without moving the version that an open form holds", async () => {
+  it("remembers the welcome, also after its log expires, without moving the version that an open form holds", async () => {
+    const isWelcomed = async () => {
+      const { data, error } = await admin.rpc("has_welcome_email", { p_user_id: userId });
+      expect(error).toBeNull();
+      return data;
+    };
     const version = async () =>
       (await admin.from("profiles").select("updated_at").eq("id", userId).single()).data;
+    expect(await isWelcomed()).toBe(false);
     const versionBefore = await version();
-    const { error: logError } = await admin.rpc("log_email", {
+    const { error } = await admin.rpc("log_email", {
       p_to_email: email,
       p_subject: "Welcome",
       p_template: "welcome",
       p_user_id: userId,
     });
-    expect(logError).toBeNull();
+    expect(error).toBeNull();
     expect(versionBefore).not.toBeNull();
     expect(await version()).toEqual(versionBefore);
+    expect(await isWelcomed()).toBe(true);
 
-    const { data: has, error } = await admin.rpc("has_welcome_email", { p_user_id: userId });
-    expect(error).toBeNull();
-    expect(has).toBe(true);
+    const purged = runSqlLocally(`
+      \\set QUIET on
+      begin;
+      set local app.purge_context = 'true';
+      delete from public.email_logs where user_id = '${userId}' returning template;
+      commit;
+    `);
+    expect(purged).toBe("welcome");
+    expect(await isWelcomed()).toBe(true);
   });
 
   it("logs once an email that the provider answers twice with the same id", async () => {
@@ -67,19 +74,5 @@ describe.skipIf(!RUN)("one email, one log (integration)", () => {
       .like("provider_id", `${RUN_ID}-%`)
       .order("provider_id");
     expect(data).toEqual([{ provider_id: `${RUN_ID}-a` }, { provider_id: `${RUN_ID}-b` }]);
-  });
-
-  it("still remembers the welcome after the log of the email expires", async () => {
-    const purged = runSqlLocally(`
-      \\set QUIET on
-      begin;
-      set local app.purge_context = 'true';
-      delete from public.email_logs where user_id = '${userId}' returning template;
-      commit;
-    `);
-    expect(purged).toBe("welcome");
-    const { data, error } = await admin.rpc("has_welcome_email", { p_user_id: userId });
-    expect(error).toBeNull();
-    expect(data).toBe(true);
   });
 });

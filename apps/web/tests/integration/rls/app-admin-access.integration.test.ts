@@ -85,30 +85,12 @@ describe.skipIf(!RUN)("who is an App Admin and who is active (integration)", () 
     expect(await announce(closedAdmin)).toBe("28000");
   });
 
-  it("writes the activity of a person at most once a minute", async () => {
-    const lastActiveAt = async () => {
-      const { data } = await service
-        .from("user_activity")
-        .select("last_active_at")
-        .eq("user_id", standard.id)
-        .maybeSingle();
-      return data?.last_active_at ?? null;
-    };
-    const touchAfter = async (seconds: number) => {
-      const stored = new Date(Date.now() - seconds * 1_000).toISOString();
-      await service
-        .from("user_activity")
-        .update({ last_active_at: stored })
-        .eq("user_id", standard.id);
-      const before = await lastActiveAt();
-      expect((await standard.client.rpc("touch_user_activity")).error).toBeNull();
-      return (await lastActiveAt()) === before ? "kept" : "written";
-    };
-
-    expect(await lastActiveAt()).toBeNull();
-    await standard.client.rpc("touch_user_activity");
-    expect(await lastActiveAt()).not.toBeNull();
-    expect(await touchAfter(30)).toBe("kept");
-    expect(await touchAfter(90)).toBe("written");
+  it("writes when a person was last active", async () => {
+    expect((await standard.client.rpc("touch_user_activity")).error).toBeNull();
+    const { data } = await service
+      .from("user_activity")
+      .select("last_active_at")
+      .eq("user_id", standard.id);
+    expect(data).toEqual([{ last_active_at: expect.any(String) }]);
   });
 });

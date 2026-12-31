@@ -39,13 +39,15 @@ async function joinProfile(acting: SupabaseClient, actorId: string) {
   }
 }
 
+let signingKey: string | undefined;
+
 function localToken(token: string, patch: ClaimPatch): string {
-  const key = runSqlLocally("SELECT current_setting('app.settings.jwt_secret', true)");
-  if (!key) throw new Error("The local Supabase test signing key is missing");
+  signingKey ??= runSqlLocally("SELECT current_setting('app.settings.jwt_secret', true)");
+  if (!signingKey) throw new Error("The local Supabase test signing key is missing");
   const claims = JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString("utf8"));
   const encoded = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const message = `${encoded({ alg: "HS256", typ: "JWT" })}.${encoded({ ...claims, ...patch })}`;
-  return `${message}.${createHmac("sha256", key).update(message).digest("base64url")}`;
+  return `${message}.${createHmac("sha256", signingKey).update(message).digest("base64url")}`;
 }
 
 it.skipIf(!run)(

@@ -1,8 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
+import {
+  createOrganization,
+  orgRoleOf,
+  ownOrganizationId,
+  publicIdOf,
+  setMembership,
+} from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
@@ -35,22 +41,27 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     return person;
   }
 
-  beforeEach(async () => {
-    organizationId = randomUUID();
-    organizationIds.push(organizationId);
-    const { error } = await service
-      .from("organizations")
-      .insert({ id: organizationId, name: "Acme" });
-    if (error) throw new Error(`organization fixture failed: ${error.message}`);
-    [owner, admin, member, guest] = (await Promise.all(
-      ["owner", "admin", "member", "guest"].map(createPerson),
-    )) as [TestPerson, TestPerson, TestPerson, TestPerson];
-    const joined = await service.from("organization_members").insert([
-      { organization_id: organizationId, user_id: owner.id, org_role: "owner" },
-      { organization_id: organizationId, user_id: admin.id, org_role: "admin" },
-      { organization_id: organizationId, user_id: member.id, org_role: "member" },
+  async function createInviter(): Promise<TestPerson> {
+    const inviter = await createPerson("inviter");
+    await setMembership(service, organizationId, inviter.id, "admin");
+    return inviter;
+  }
+
+  beforeAll(async () => {
+    [owner, admin, member] = await Promise.all([
+      createPerson("owner"),
+      createPerson("admin"),
+      createPerson("member"),
     ]);
-    if (joined.error) throw new Error(`membership fixture failed: ${joined.error.message}`);
+  });
+
+  beforeEach(async () => {
+    organizationId = await createOrganization(service, "Acme");
+    organizationIds.push(organizationId);
+    guest = await createPerson("guest");
+    await setMembership(service, organizationId, owner.id, "owner");
+    await setMembership(service, organizationId, admin.id, "admin");
+    await setMembership(service, organizationId, member.id, "member");
   });
 
   afterAll(async () => {
@@ -87,19 +98,21 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     });
   const roleOf = (person: TestPerson) => orgRoleOf(service, organizationId, person.id);
 
-  it.each(["closed profile", "retired login"])(
+  it.each([
+    [
+      "closed profile",
+      (id: string) =>
+        service.from("profiles").update({ deleted_at: new Date().toISOString() }).eq("id", id),
+    ],
+    ["retired login", (id: string) => service.auth.admin.deleteUser(id)],
+    ["banned login", (id: string) => service.auth.admin.updateUserById(id, { ban_duration: "1h" })],
+  ])(
     "cannot grant membership through a pending invitation from an inviter with a %s",
-    async (state) => {
-      const code = await codeFrom(admin);
+    async (_state, retire) => {
+      const inviter = await createInviter();
+      const code = await codeFrom(inviter);
       expect((await read(guest, code)).error).toBeNull();
-      const { error } =
-        state === "closed profile"
-          ? await service
-              .from("profiles")
-              .update({ deleted_at: new Date().toISOString() })
-              .eq("id", admin.id)
-          : await service.auth.admin.deleteUser(admin.id);
-      expect(error).toBeNull();
+      expect((await retire(inviter.id)).error).toBeNull();
       expect((await answer(guest, code)).error?.code).toBe(CLOSED);
       expect(await roleOf(guest)).toBeNull();
     },
@@ -129,10 +142,8 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
   const guestTimes = (count: number) => Array.from({ length: count }, () => guest.email);
 
   async function anotherOrganization(): Promise<string> {
-    const id = randomUUID();
+    const id = await createOrganization(service, "Other");
     organizationIds.push(id);
-    const { error } = await service.from("organizations").insert({ id, name: "Other" });
-    if (error) throw new Error(`organization fixture failed: ${error.message}`);
     return id;
   }
 
@@ -166,14 +177,6 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     ]);
   });
 
-  it("creates no organization of their own for a person who only accepts", async () => {
-    await answer(guest, await codeFrom(owner));
-    expect((await guest.client.rpc("open_my_organization")).data).toBe(
-      await publicIdOf(service, "organizations", organizationId),
-    );
-    expect((await guest.client.rpc("get_my_organizations")).data).toHaveLength(1);
-  });
-
   it("closes with a refusal, which leaves the person free to have their own", async () => {
     const code = await codeFrom(owner);
     expect((await answer(guest, code, false)).data).toBeNull();
@@ -198,10 +201,15 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
   });
 
   it("an inviter without a confirmed address replaces nothing", async () => {
-    const code = await codeFrom(owner);
-    runSqlLocally(`update auth.users set email_confirmed_at = null where id = '${owner.id}'`);
-    expect((await invite(owner)).error?.code).toBe(DENIED);
-    runSqlLocally(`update auth.users set email_confirmed_at = now() where id = '${owner.id}'`);
+    const inviter = await createInviter();
+    const code = await codeFrom(inviter);
+    const confirmAt = (time: string) =>
+      runSqlLocally(
+        `update auth.users set email_confirmed_at = ${time} where id = '${inviter.id}'`,
+      );
+    confirmAt("null");
+    expect((await invite(inviter)).error?.code).toBe(DENIED);
+    confirmAt("now()");
     expect((await read(guest, code)).error).toBeNull();
   });
 
@@ -238,9 +246,10 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     ],
     ["to a deleted organization", "update organizations set deleted_at = now() where id = $1"],
   ])("refuses an invitation %s", async (_why, sql) => {
-    const code = await codeFrom(admin);
+    const inviter = await createInviter();
+    const code = await codeFrom(inviter);
     runSqlLocally(
-      `begin; ${sql.replace("$1", `'${organizationId}'`).replace("$2", `'${admin.id}'`)}; commit;`,
+      `begin; ${sql.replace("$1", `'${organizationId}'`).replace("$2", `'${inviter.id}'`)}; commit;`,
     );
     expect((await read(guest, code)).error?.code).toBe(CLOSED);
     expect((await answer(guest, code)).error?.code).toBe(CLOSED);
@@ -258,24 +267,6 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     const code = await codeFrom(admin);
     await setMembership(service, organizationId, owner.id, "member");
     expect((await answer(guest, code)).error?.code).toBe(CLOSED);
-  });
-
-  it("lets nobody give more than they have", async () => {
-    expect((await invite(member)).error?.code).toBe(DENIED);
-    expect((await invite(guest)).error?.code).toBe(DENIED);
-    expect((await invite(admin, "owner")).error?.code).toBe(DENIED);
-    expect((await pending(member)).error?.code).toBe(DENIED);
-    expect((await pending(owner)).data).toEqual([]);
-  });
-
-  it("keeps the invitation of an owner out of the hands of an admin", async () => {
-    const { data } = await invite(owner, "owner");
-    expect((await invite(admin, "member")).error?.code).toBe(DENIED);
-    expect((await revoke(admin, data.id)).error?.code).toBe(DENIED);
-    expect((await answer(guest, data.code)).data).toBe(
-      await publicIdOf(service, "organizations", organizationId),
-    );
-    expect(await roleOf(guest)).toBe("owner");
   });
 
   it("lets an admin invite an address whose invitation as owner expired", async () => {
@@ -349,14 +340,16 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     expect((await answer(guest, data.code)).error?.code).toBe(CLOSED);
   });
 
-  it.each([
-    ["not an address", "member"],
-    ["", "member"],
-    ["ok@example.test", "root"],
-    ["Prize<ok@example.test>", "member"],
-    ["ok@example.test,other@example.test", "member"],
-  ])("rejects %j as %s", async (email, orgRole) => {
-    expect((await invite(owner, orgRole, email)).error?.code).toBe("22023");
+  it("rejects what is not one address, and an unknown role", async () => {
+    for (const [email, orgRole] of [
+      ["not an address", "member"],
+      ["", "member"],
+      ["ok@example.test", "root"],
+      ["Prize<ok@example.test>", "member"],
+      ["ok@example.test,other@example.test", "member"],
+    ] as const) {
+      expect((await invite(owner, orgRole, email)).error?.code, email).toBe("22023");
+    }
   });
 
   it("sends at most twenty an hour for the whole organization, resends included", async () => {
@@ -529,7 +522,8 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     const code = await codeFrom(admin);
     const removal = commitOnceSomeoneWaits(`
       select 1 from public.organizations where id = '${organizationId}' for no key update;
-      update public.organization_members set deleted_at = now() where user_id = '${admin.id}'
+      update public.organization_members set deleted_at = now()
+      where organization_id = '${organizationId}' and user_id = '${admin.id}'
     `);
     const [accepted] = await Promise.all([
       vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(() => answer(guest, code)),

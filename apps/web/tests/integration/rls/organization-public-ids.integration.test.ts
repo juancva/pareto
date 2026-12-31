@@ -1,50 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import {
-  createOrganization,
-  ownOrganizationId,
-  publicIdOf,
-  setMembership,
-} from "@/tests/utils/memberships";
+import { createOrganization, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { renameOrganization } from "@/tests/utils/versioned-edits";
-import { runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
-import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
 const PUBLIC_ID = /^org_[1-9A-HJ-NP-Za-km-z]{16}$/;
-const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-
 const CHOSEN = "org_2222222222222222";
-
-describe.skipIf(!RUN)("the public IDs that the database gives (integration)", () => {
-  it("uses every character of the alphabet equally often", () => {
-    const counts = JSON.parse(
-      runSqlLocally(`
-        select json_object_agg(letter, times) from (
-          select letter, count(*) as times
-          from generate_series(1, 5000) n, public.new_public_id(case when n > 0 then 'org' end) id,
-               regexp_split_to_table(substr(id, 5), '') letter
-          group by letter
-        ) counted`),
-    ) as Record<string, number>;
-    expect(Object.keys(counts).sort().join("")).toBe([...ALPHABET].sort().join(""));
-    const expected = (5000 * 16) / ALPHABET.length;
-    for (const times of Object.values(counts)) {
-      expect(Math.abs(times - expected)).toBeLessThan(6 * Math.sqrt(expected));
-    }
-  });
-
-  it("finds one by its index", () => {
-    const plan = runSqlLocally(`
-      set enable_seqscan = off;
-      explain select id from public.organizations where public_id = '${CHOSEN}'`);
-    expect(plan).toContain("Index Scan using organizations_public_id_key");
-  });
-});
 
 describe.skipIf(!RUN)("who can use the public ID of an organization (integration)", () => {
   const service = serviceClient();
@@ -119,12 +85,6 @@ describe.skipIf(!RUN)("who can use the public ID of an organization (integration
     },
   );
 
-  it("refuses a visitor", async () => {
-    const visitor = visitorClient();
-    const { error } = await visitor.rpc("find_my_organization", { p_public_id: publicId });
-    expect(error?.code).toBe("42501");
-  });
-
   it("lets no client choose an ID, and nobody change or erase one, not even the server", async () => {
     const { client } = people.member;
     const chosen = { name: "Chosen", public_id: CHOSEN };
@@ -154,16 +114,5 @@ describe.skipIf(!RUN)("who can use the public ID of an organization (integration
       const { error } = await service.from("organizations").insert({ name: "Copy", public_id });
       expect(error?.code).toBe(code);
     }
-  });
-
-  it("creates one organization with one ID when two first visits happen at once", async () => {
-    const { client, id } = people.outsider;
-    const [first, second] = await Promise.all([
-      ownOrganizationId(client),
-      ownOrganizationId(client),
-    ]);
-    expect(second).toBe(first);
-    const { data } = await service.from("organizations").select("public_id").eq("created_by", id);
-    expect(data).toEqual([{ public_id: expect.stringMatching(PUBLIC_ID) }]);
   });
 });

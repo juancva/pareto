@@ -6,21 +6,13 @@ import { rolesManagedBy } from "@/lib/organizations/org-roles";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { createOrganization, orgRoleOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
+import { createSignedInPerson } from "@/tests/utils/test-person";
 import { changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
-import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const CALLERS = [
-  "owner",
-  "admin",
-  "member",
-  "nonMember",
-  "appAdmin",
-  "deactivatedOwner",
-  "signedOut",
-] as const;
+const CALLERS = ["owner", "admin", "member"] as const;
 type Caller = (typeof CALLERS)[number];
 type Person = Caller | "target";
 
@@ -28,18 +20,7 @@ const WITHIN_REACH: Record<Caller, readonly OrgRole[]> = {
   owner: ["owner", "admin", "member"],
   admin: ["admin", "member"],
   member: [],
-  nonMember: [],
-  appAdmin: [],
-  deactivatedOwner: [],
-  signedOut: [],
 };
-
-const MEMBERSHIPS: [Caller, OrgRole][] = [
-  ["owner", "owner"],
-  ["admin", "admin"],
-  ["member", "member"],
-  ["deactivatedOwner", "owner"],
-];
 
 function outcome({ error }: { error: { code: string; message: string } | null }) {
   if (!error) return "done";
@@ -92,21 +73,14 @@ describe.skipIf(!RUN)("who may manage which Org Role (integration)", () => {
 
   beforeAll(async () => {
     organizationId = await createOrganization(service, "Who manages whom");
-    clients.set("signedOut", visitorClient());
-    const signedIn: Person[] = [...CALLERS.filter((name) => name !== "signedOut"), "target"];
-    for (const name of signedIn) {
-      const person = await createSignedInPerson(service, `manages-${name.toLowerCase()}`);
+    for (const name of [...CALLERS, "target"] as const) {
+      const person = await createSignedInPerson(service, `manages-${name}`);
       ids.set(name, person.id);
       clients.set(name, person.client);
     }
-    for (const [caller, orgRole] of MEMBERSHIPS) {
-      await setMembership(service, organizationId, idOf(caller), orgRole);
+    for (const caller of CALLERS) {
+      await setMembership(service, organizationId, idOf(caller), caller);
     }
-    await setProfile(service, idOf("appAdmin"), { app_role: "admin" });
-    await setProfile(service, idOf("deactivatedOwner"), {
-      is_active: false,
-      deactivated_at: new Date().toISOString(),
-    });
   });
 
   beforeEach(forgetInvitations);

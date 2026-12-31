@@ -90,6 +90,8 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     });
     const stored = await owner.storage.from("files").download(row.data.storage_path);
     expect(await stored.data?.text()).toBe(CONTENT);
+    expect((await stranger.from("user_files").select("id").eq("id", fileId)).data).toEqual([]);
+    expect((await stranger.storage.from("files").download(path)).data).toBeNull();
 
     expect(await call("storage-delete-file", { fileId }, stranger)).toMatchObject({ status: 404 });
     expect((await service.storage.from("files").exists(path)).data).toBe(true);

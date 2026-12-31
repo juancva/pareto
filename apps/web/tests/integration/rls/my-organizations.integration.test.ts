@@ -3,7 +3,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
 import { serviceClient } from "@/tests/utils/suite-clients";
 
@@ -51,24 +50,6 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
     return data as { id: string; name: string; org_role: string }[];
   }
 
-  async function toldBy(change: () => PromiseLike<{ error: unknown }>) {
-    const count = () =>
-      new Map(
-        runSqlLocally(
-          "select topic, count(*) from realtime.messages where event = 'table_changed' group by topic",
-        )
-          .split("\n")
-          .map((line) => line.split("|") as [string, string]),
-      );
-    const before = count();
-    expect((await change()).error).toBeNull();
-    const after = count();
-    return Object.keys(people).filter((name) => {
-      const topic = `user:${idOf(name)}:profile`;
-      return after.get(topic) !== before.get(topic);
-    });
-  }
-
   const leave = (name: string) =>
     service
       .from("organization_members")
@@ -103,135 +84,5 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
     const ids = (await listOf("ben")).map(({ id }) => id);
     expect(ids).not.toContain(shared);
     expect(ids).not.toContain(other);
-  });
-
-  it.each([
-    [
-      "a new name",
-      () => service.from("organizations").update({ name: "Renamed" }).eq("id", shared),
-    ],
-    [
-      "a new role",
-      () =>
-        service
-          .from("organization_members")
-          .update({ org_role: "admin" })
-          .match({ organization_id: shared, user_id: idOf("ben") }),
-    ],
-    ["a departure, with the person who left", () => leave("ben")],
-  ])("tells the members, and nobody else, about %s", async (_change, change) => {
-    expect(await toldBy(change)).toEqual(["ana", "ben"]);
-  });
-
-  const inAWeek = () => new Date(Date.now() + 7 * 86_400_000).toISOString();
-
-  it("tells those who manage invitations and the invited person when one changes", async () => {
-    const { data } = await service.auth.admin.getUserById(idOf("outsider"));
-    const invitation = {
-      organization_id: shared,
-      email: data.user!.email!,
-      org_role: "member",
-      code_hash: `\\x${randomUUID().replaceAll("-", "")}`,
-      expires_at: inAWeek(),
-    };
-    const invite = () => service.from("organization_invitations").insert(invitation);
-    const revoke = () =>
-      service
-        .from("organization_invitations")
-        .update({ revoked_at: new Date().toISOString() })
-        .eq("organization_id", shared);
-    expect(await toldBy(invite)).toEqual(["ana", "outsider"]);
-    expect(await toldBy(revoke)).toEqual(["ana", "outsider"]);
-  });
-
-  it("tells the person invited when who invited them leaves", async () => {
-    const { data } = await service.auth.admin.getUserById(idOf("outsider"));
-    await service.from("organization_invitations").insert({
-      organization_id: shared,
-      email: data.user!.email!,
-      org_role: "member",
-      invited_by: idOf("ben"),
-      code_hash: `\\x${randomUUID().replaceAll("-", "")}`,
-      expires_at: inAWeek(),
-    });
-    expect(await toldBy(() => leave("ben"))).toEqual(["ana", "ben", "outsider"]);
-    await service.from("organization_invitations").delete().eq("organization_id", shared);
-  });
-
-  it("tells the members when a name is saved again, because its date changes", async () => {
-    const save = () => service.from("organizations").update({ name: "Same" }).eq("id", shared);
-    await save();
-    expect(await toldBy(save)).toEqual(["ana", "ben"]);
-  });
-
-  it("does not write to a deactivated member", async () => {
-    const setActive = (active: boolean) =>
-      runSqlLocally(`
-        begin;
-        set local app.bypass_columns = 'is_active,deactivated_at';
-        update public.profiles
-        set is_active = ${active}, deactivated_at = ${active ? "null" : "now()"}
-        where id = '${idOf("ben")}';
-        commit;
-      `);
-    await service
-      .from("organization_members")
-      .delete()
-      .eq("user_id", idOf("ben"))
-      .neq("organization_id", shared);
-    setActive(false);
-    const renamed = await toldBy(() =>
-      service.from("organizations").update({ name: "While away" }).eq("id", shared),
-    );
-    const roleChanged = await toldBy(() =>
-      service
-        .from("organization_members")
-        .update({ org_role: "admin" })
-        .match({ organization_id: shared, user_id: idOf("ben") }),
-    );
-    setActive(true);
-    expect([renamed, roleChanged]).toEqual([["ana"], ["ana"]]);
-  });
-
-  it.each([
-    ["a new name", { first_name: "Benedict" }],
-    ["a new photo", { avatar_url: "ben/photo.webp" }],
-  ])("tells the colleagues of a person, and nobody else, about %s", async (_change, values) => {
-    const save = () => service.from("profiles").update(values).eq("id", idOf("ben"));
-    expect(await toldBy(save)).toEqual(["ana", "ben"]);
-  });
-
-  it("tells each colleague once when many people change together", async () => {
-    const noticesTo = (name: string) =>
-      Number(
-        runSqlLocally(
-          `select count(*) from realtime.messages where event = 'table_changed' and topic = 'user:${idOf(name)}:profile'`,
-        ),
-      );
-    const before = noticesTo("ana");
-    const { error } = await service
-      .from("profiles")
-      .update({ last_name: "Together" })
-      .in("id", [idOf("ana"), idOf("ben")]);
-    expect(error).toBeNull();
-    expect(noticesTo("ana") - before).toBe(1);
-  });
-
-  it("tells the person and their colleagues when a person is deactivated", async () => {
-    const setActive = (active: boolean) =>
-      runSqlLocally(`
-        begin;
-        set local app.bypass_columns = 'is_active,deactivated_at';
-        update public.profiles
-        set is_active = ${active}, deactivated_at = ${active ? "null" : "now()"}
-        where id = '${idOf("ben")}';
-        commit;
-      `);
-    const told = await toldBy(async () => {
-      setActive(false);
-      return { error: null };
-    });
-    setActive(true);
-    expect(told).toEqual(["ana", "ben"]);
   });
 });

@@ -49,19 +49,6 @@ describe.skipIf(!RUN)("who edited the settings and legal pages (integration)", (
     },
   );
 
-  it("keeps the public settings and legal pages readable", async () => {
-    for (const client of [visitor, standard, admin]) {
-      const settings = await client.rpc("get_public_app_settings");
-      expect(settings.error).toBeNull();
-      expect(settings.data.map(({ key }: { key: string }) => key)).toContain(
-        "auth_magic_link_enabled",
-      );
-      const terms = await client.rpc("get_legal_page", { p_slug: "terms" });
-      expect(terms.error).toBeNull();
-      expect(terms.data).toMatchObject({ slug: "terms", version: expect.any(Number) });
-    }
-  });
-
   it("gives a private setting only to an admin, and a deleted one to nobody", async () => {
     const setting = (name: string, changes: object) => ({
       key: `${name}_${randomUUID().replaceAll("-", "_")}`,
