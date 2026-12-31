@@ -43,7 +43,7 @@ function QueryProvider({ children }: { children: React.ReactNode }) {
       {!isLeaving && <LiveUpdates />}
       {children}
       {ReactQueryDevtools && (
-        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto w-fit">
+        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto w-fit max-sm:right-auto max-sm:left-20">
           <ReactQueryDevtools initialIsOpen={false} buttonPosition="relative" />
         </div>
       )}

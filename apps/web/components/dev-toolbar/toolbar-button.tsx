@@ -20,7 +20,11 @@ interface ToolbarButtonProps extends ComponentProps<typeof Button> {
 export function ToolbarButton({ email, address, isChanging, ...props }: ToolbarButtonProps) {
   const screen = screenAt(address);
   return (
-    <Button variant="outline" className="h-10 min-w-0 shrink rounded-full shadow-lg" {...props}>
+    <Button
+      variant="outline"
+      className="h-10 min-w-0 shrink gap-2 rounded-full pr-3 pl-4 shadow-lg"
+      {...props}
+    >
       <span className="sr-only">Change user or screen:</span>
       <span className="truncate">
         {email === null ? SIGNED_OUT : <NameOfCurrentUser email={email} />}
