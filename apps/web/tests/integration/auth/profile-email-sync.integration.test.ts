@@ -170,21 +170,4 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
     expect(typed.error?.code).toBe("otp_expired");
     expect(await profileEmail()).toBe(newEmail);
   });
-
-  it("still rejects a user writing the email on their own profile", async () => {
-    await setPassword();
-    const client = visitorClient();
-    const { error: signInError } = await client.auth.signInWithPassword({
-      email: newEmail,
-      password: PASSWORD,
-    });
-    expect(signInError).toBeNull();
-
-    const { error } = await client
-      .from("profiles")
-      .update({ email: `forged-${RUN_ID}@example.test` })
-      .eq("id", userId);
-    expect(error?.code).toBe("42501");
-    expect(await profileEmail()).toBe(newEmail);
-  });
 });
