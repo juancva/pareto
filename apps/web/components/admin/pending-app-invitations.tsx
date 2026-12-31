@@ -11,17 +11,17 @@ import {
   appInvitationsSearchParams,
   toAppInvitationsParams,
 } from "@/app/(app)/admin/users/search-params";
-import { WithdrawAppInvitationDialog } from "@/components/admin/withdraw-app-invitation-dialog";
 import { DataTable } from "@/components/data-table/data-table";
 import { SearchInput } from "@/components/data-table/search-input";
+import { InvitedCell } from "@/components/invited-cell";
 import { LoadedContent } from "@/components/loaded-content";
 import { RowMenu } from "@/components/row-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { LocalDateTime } from "@/components/viewer-time";
+import { WithdrawInvitationDialog } from "@/components/withdraw-invitation-dialog";
 import { APP_ROLE_LABEL, getRoleBadgeVariant } from "@/lib/admin/utils";
-import { useIsUsable } from "@/lib/hooks/use-is-usable";
+import { useWithdrawAppInvitation } from "@/lib/hooks/use-admin-users";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 
 type OnInvitation = (invitation: AppInvitation) => void;
@@ -35,6 +35,7 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
   const [filters, setFilters] = useQueryStates(appInvitationsSearchParams, { history: "replace" });
   const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
   const [withdrawing, setWithdrawing] = useState<AppInvitation | null>(null);
+  const withdrawal = useWithdrawAppInvitation();
   const query = useAppInvitations(toAppInvitationsParams(filters, search));
   const { data, isLoading, isPlaceholderData } = query;
   const columns = useMemo(() => columnsFor(onSendAgain, setWithdrawing), [onSendAgain]);
@@ -87,33 +88,13 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
       </div>
 
       {withdrawing && (
-        <WithdrawAppInvitationDialog
+        <WithdrawInvitationDialog
           invitation={withdrawing}
+          withdrawal={withdrawal}
           onClose={() => setWithdrawing(null)}
         />
       )}
     </>
-  );
-}
-
-function InvitedCell({ invitation }: { invitation: AppInvitation }) {
-  const isUsable = useIsUsable(invitation);
-  return (
-    <div className="flex min-w-0 flex-col whitespace-normal">
-      <span className="text-sm font-medium wrap-anywhere">{invitation.email}</span>
-      <span className="text-muted-foreground text-xs">
-        {isUsable ? (
-          <>
-            Expires <LocalDateTime iso={invitation.expiresAt} />
-          </>
-        ) : (
-          "No longer works. Send it again."
-        )}
-      </span>
-      <div className="pt-1 sm:hidden">
-        <AppRoleBadge appRole={invitation.appRole} />
-      </div>
-    </div>
   );
 }
 
@@ -130,7 +111,13 @@ function columnsFor(
       id: "email",
       header: "Email",
       enableSorting: false,
-      cell: ({ row: { original } }) => <InvitedCell invitation={original} />,
+      cell: ({ row: { original } }) => (
+        <InvitedCell
+          invitation={original}
+          closedText="No longer works. Send it again."
+          roleBadge={<AppRoleBadge appRole={original.appRole} />}
+        />
+      ),
     },
     {
       id: "role",

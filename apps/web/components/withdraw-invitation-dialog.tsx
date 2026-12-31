@@ -1,21 +1,25 @@
 "use client";
 
-import type { AppInvitation } from "@repo/hooks";
+import type { UseMutationResult } from "@tanstack/react-query";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { toast } from "@/components/ui/sonner";
-import { useWithdrawAppInvitation } from "@/lib/hooks/use-admin-users";
 
-interface WithdrawAppInvitationDialogProps {
-  invitation: AppInvitation;
+interface WithdrawInvitationDialogProps {
+  invitation: { id: string; email: string };
+  withdrawal: UseMutationResult<unknown, Error, string>;
   onClose: () => void;
 }
 
-export function WithdrawAppInvitationDialog({
+export function WithdrawInvitationDialog({
   invitation,
+  withdrawal,
   onClose,
-}: WithdrawAppInvitationDialogProps) {
-  const withdrawal = useWithdrawAppInvitation();
+}: WithdrawInvitationDialogProps) {
+  const close = () => {
+    withdrawal.reset();
+    onClose();
+  };
 
   return (
     <ConfirmDialog
@@ -26,11 +30,11 @@ export function WithdrawAppInvitationDialog({
         withdrawal.mutate(invitation.id, {
           onSuccess: () => {
             toast.success("Invitation withdrawn");
-            onClose();
+            close();
           },
         })
       }
-      onClose={onClose}
+      onClose={close}
     >
       The link sent to <span className="text-foreground font-medium">{invitation.email}</span> stops
       working.

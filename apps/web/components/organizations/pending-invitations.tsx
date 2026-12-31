@@ -8,9 +8,9 @@ import {
   type PendingInvitation,
 } from "@repo/hooks";
 
+import { InvitedCell } from "@/components/invited-cell";
 import { LoadedContent } from "@/components/loaded-content";
 import { OrgRoleBadge } from "@/components/organizations/org-role-badge";
-import { WithdrawDialog } from "@/components/organizations/withdraw-dialog";
 import { RowMenu } from "@/components/row-menu";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/sonner";
@@ -22,14 +22,15 @@ import {
   TableRow,
   TableWithOverflowHint,
 } from "@/components/ui/table";
-import { LocalDateTime } from "@/components/viewer-time";
-import { useSendInvitation } from "@/lib/hooks/use-manage-organization";
+import { WithdrawInvitationDialog } from "@/components/withdraw-invitation-dialog";
+import { useSendInvitation, useWithdrawInvitation } from "@/lib/hooks/use-manage-organization";
 import { rolesManagedBy } from "@/lib/organizations/org-roles";
 
 export function PendingInvitations({ organization }: { organization: MyOrganization }) {
   const query = useOrganizationInvitations(organization.id);
   const invitations = query.data ?? [];
   const [withdrawing, setWithdrawing] = useState<PendingInvitation | null>(null);
+  const withdrawal = useWithdrawInvitation(organization.id);
 
   return (
     <LoadedContent name="the invitations" query={query}>
@@ -60,9 +61,9 @@ export function PendingInvitations({ organization }: { organization: MyOrganizat
         </TableWithOverflowHint>
       )}
       {withdrawing && (
-        <WithdrawDialog
-          organization={organization}
+        <WithdrawInvitationDialog
           invitation={withdrawing}
+          withdrawal={withdrawal}
           onClose={() => setWithdrawing(null)}
         />
       )}
@@ -77,7 +78,7 @@ interface InvitationRowProps {
 }
 
 function InvitationRow({ organization, invitation, onWithdraw }: InvitationRowProps) {
-  const { email, orgRole, expiresAt, isUsable } = invitation;
+  const { email, orgRole } = invitation;
   const canManage = rolesManagedBy(organization.orgRole).includes(orgRole);
   const resend = useSendInvitation(organization, () =>
     toast.success(`Invitation sent to ${email}`),
@@ -94,21 +95,11 @@ function InvitationRow({ organization, invitation, onWithdraw }: InvitationRowPr
   return (
     <TableRow>
       <TableCell>
-        <div className="flex min-w-0 flex-col whitespace-normal">
-          <span className="text-sm font-medium wrap-anywhere">{email}</span>
-          <span className="text-muted-foreground text-xs">
-            {isUsable ? (
-              <>
-                Expires <LocalDateTime iso={expiresAt} />
-              </>
-            ) : (
-              `No longer works. ${canManage ? "Send it again." : "Only an owner can send it again."}`
-            )}
-          </span>
-          <div className="pt-1 sm:hidden">
-            <OrgRoleBadge orgRole={orgRole} />
-          </div>
-        </div>
+        <InvitedCell
+          invitation={invitation}
+          closedText={`No longer works. ${canManage ? "Send it again." : "Only an owner can send it again."}`}
+          roleBadge={<OrgRoleBadge orgRole={orgRole} />}
+        />
       </TableCell>
       <TableCell className="hidden sm:table-cell">
         <OrgRoleBadge orgRole={orgRole} />
