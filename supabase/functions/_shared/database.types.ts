@@ -1017,7 +1017,7 @@ export type Database = {
       has_welcome_email: { Args: { p_user_id: string }; Returns: boolean };
       immutable_unaccent: { Args: { "": string }; Returns: string };
       invite_to_app: {
-        Args: { p_app_role: string; p_email: string; p_send_again?: boolean };
+        Args: { p_app_role: string; p_email: string; p_replaces?: string };
         Returns: Json;
       };
       invite_to_organization: {

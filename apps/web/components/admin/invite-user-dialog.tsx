@@ -62,7 +62,7 @@ export function InviteUserDialog({ sentBefore, onClose, ...account }: InviteUser
       email: sentBefore?.email ?? "",
       appRole: sentBefore?.appRole ?? "standard",
       repeatedEmail: "",
-      sendAgain: sentBefore !== undefined,
+      replaces: sentBefore?.id,
     },
     fieldOf: ABOUT_THE_ADDRESS,
     onSubmit: async (values) => {
@@ -84,10 +84,10 @@ export function InviteUserDialog({ sentBefore, onClose, ...account }: InviteUser
   const [email, appRole] = form.watch(["email", "appRole"]);
   const found = known && isSameEmail(known.email, email) ? known.has : null;
 
-  const sendAgain = async () => {
-    form.setValue("sendAgain", true);
+  const sendAgain = async (seen: AppInvitation) => {
+    form.setValue("replaces", seen.id);
     await submit();
-    form.setValue("sendAgain", false);
+    form.setValue("replaces", undefined);
   };
 
   return (
@@ -110,7 +110,7 @@ export function InviteUserDialog({ sentBefore, onClose, ...account }: InviteUser
           key={email}
           email={email}
           isSending={isSubmitting}
-          onSendAgain={() => void sendAgain()}
+          onSendAgain={(seen) => void sendAgain(seen)}
         />
       )}
       <AppRoleField disabled={isSubmitting} />

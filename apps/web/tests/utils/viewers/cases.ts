@@ -507,11 +507,11 @@ const APP_INVITATION_CASES: ViewerCase[] = [
     name: "an App Admin sends an invitation to the app again, and withdraws one",
     steps: [
       {
-        before: `insert into public.app_invitations (email, app_role, invited_by, code_hash, expires_at, created_at)
-          values ('viewer-nobody@example.test', 'standard', ${id("otherAdmin")}, sha256('nobody'),
+        before: `insert into public.app_invitations (id, email, app_role, invited_by, code_hash, expires_at, created_at)
+          values (${id("invitation sent again")}, 'viewer-nobody@example.test', 'standard', ${id("otherAdmin")}, sha256('nobody'),
                   now() + interval '7 days', now() - interval '1 hour')`,
         as: "admin",
-        do: "select public.invite_to_app('viewer-nobody@example.test', 'admin', true)",
+        do: `select public.invite_to_app('viewer-nobody@example.test', 'admin', ${id("invitation sent again")})`,
         hears: { app_invitations: ADMINS, audit_logs: ADMINS },
       },
       {

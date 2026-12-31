@@ -11,7 +11,7 @@ export const inviteToAppSchema = z
     email: emailSchema,
     appRole: z.enum(APP_ROLES),
     repeatedEmail: z.string(),
-    sendAgain: z.boolean(),
+    replaces: z.string().optional(),
   })
   .refine(
     ({ email, appRole, repeatedEmail }) => appRole !== "admin" || isSameEmail(email, repeatedEmail),

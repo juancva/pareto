@@ -19,6 +19,7 @@ const APP_LIMIT = "INV08";
 const ADDRESS_LIMIT = "INV09";
 const NOT_PENDING = "INV10";
 const OF_A_TEST = "email ~ '[0-9a-f-]{36}@example[.]test$'";
+type Sent = { id: string; email: string };
 const DEACTIVATED = { is_active: false, deactivated_at: new Date().toISOString() };
 
 describe.skipIf(!RUN)("invitations to the app (integration)", () => {
@@ -69,12 +70,8 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
     return data as { id: string; code: string };
   }
 
-  const sendAgain = (caller: TestPerson, email: string, appRole: string = "standard") =>
-    caller.client.rpc("invite_to_app", {
-      p_email: email,
-      p_app_role: appRole,
-      p_send_again: true,
-    });
+  const sendAgain = (caller: TestPerson, { id, email }: Sent, appRole: string = "standard") =>
+    caller.client.rpc("invite_to_app", { p_email: email, p_app_role: appRole, p_replaces: id });
   const withdraw = (caller: TestPerson, id: string) =>
     caller.client.rpc("withdraw_app_invitation", { p_invitation_id: id });
   const list = (caller: TestPerson, args: object = {}) =>
@@ -588,7 +585,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       forgetTheMinute();
       for (const caller of [outsider, former, visitor]) {
         expect((await list(caller)).error?.code).toBe(DENIED);
-        expect((await sendAgain(caller, email)).error?.code).toBe(DENIED);
+        expect((await sendAgain(caller, { id, email })).error?.code).toBe(DENIED);
         expect((await withdraw(caller, id)).error?.code).toBe(DENIED);
       }
       expect(await pendingOf(email)).toMatchObject([{ id }]);
@@ -602,7 +599,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       forgetTheMinute();
       const { data: second, error } = await sendAgain(
         otherAdmin,
-        ` ${email.toUpperCase()} `,
+        { id: first.id, email: ` ${email.toUpperCase()} ` },
         "admin",
       );
       expect(error).toBeNull();
@@ -626,19 +623,39 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       const { id } = await invited(email);
       runSqlLocally(`update public.app_invitations set expires_at = now() where id = '${id}'`);
       forgetTheMinute();
-      expect((await sendAgain(admin, email)).error).toBeNull();
+      expect((await sendAgain(admin, { id, email })).error).toBeNull();
       expect(await pendingOf(email)).toMatchObject([{ is_usable: true }]);
+    });
+
+    it("is refused when another App Admin replaced it meanwhile, which keeps their role", async () => {
+      const email = newAddress();
+      const seen = { ...(await invited(email)), email };
+      forgetTheMinute();
+      const { data: newer } = await sendAgain(otherAdmin, seen, "admin");
+      forgetTheMinute();
+      expect((await sendAgain(admin, seen)).error?.code).toBe(NOT_PENDING);
+      expect(await pendingOf(email)).toMatchObject([{ id: newer.id, app_role: "admin" }]);
+      expect((await sendAgain(admin, { ...newer, email })).error).toBeNull();
+    });
+
+    it("follows a newer one of the same caller, as after an email that did not go out", async () => {
+      const email = newAddress();
+      const seen = { ...(await invited(email, "standard", otherAdmin)), email };
+      forgetTheMinute();
+      await sendAgain(admin, seen);
+      forgetTheMinute();
+      expect((await sendAgain(admin, seen)).error).toBeNull();
     });
 
     it("has the same limits, and a refusal keeps the earlier link", async () => {
       const email = newAddress();
       const { id } = await invited(email);
-      const tooSoon = await sendAgain(admin, email);
+      const tooSoon = await sendAgain(admin, { id, email });
       expect(tooSoon.error?.code).toBe(ADDRESS_LIMIT);
       expect(Number(tooSoon.error?.details)).toBeGreaterThan(0);
       forgetTheMinute();
       pretendSent(strangersUpTo(499), "1 hour");
-      expect((await sendAgain(admin, email)).error?.code).toBe(APP_LIMIT);
+      expect((await sendAgain(admin, { id, email })).error?.code).toBe(APP_LIMIT);
       expect(await pendingOf(email)).toMatchObject([{ id }]);
     });
 
@@ -646,19 +663,22 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       const email = newAddress();
       const { id } = await invited(email);
       forgetTheMinute();
-      expect((await sendAgain(admin, email, "owner")).error?.code).toBe("22023");
+      expect((await sendAgain(admin, { id, email }, "owner")).error?.code).toBe("22023");
       expect(await pendingOf(email)).toMatchObject([{ id, app_role: "standard", is_usable: true }]);
     });
 
     it("is refused for an address that got an account, and for one with nothing pending", async () => {
-      const { email } = await guestWith("standard");
+      const { id, email } = await guestWith("standard");
       forgetTheMinute();
-      expect((await sendAgain(admin, email)).error?.code).toBe(HAS_ACCOUNT);
-      expect((await sendAgain(admin, newAddress())).error?.code).toBe(NOT_PENDING);
+      expect((await sendAgain(admin, { id, email })).error?.code).toBe(HAS_ACCOUNT);
+      expect((await sendAgain(admin, { id, email: newAddress() })).error?.code).toBe(NOT_PENDING);
       const withdrawn = newAddress();
-      await withdraw(admin, (await invited(withdrawn)).id);
+      const closed = await invited(withdrawn);
+      await withdraw(admin, closed.id);
       forgetTheMinute();
-      expect((await sendAgain(admin, withdrawn)).error?.code).toBe(NOT_PENDING);
+      expect((await sendAgain(admin, { ...closed, email: withdrawn })).error?.code).toBe(
+        NOT_PENDING,
+      );
     });
   });
 
@@ -764,7 +784,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
 
     it.each([
       ["withdrawing", NOT_PENDING, ({ id }: { id: string }) => withdraw(admin, id)],
-      ["sending again", HAS_ACCOUNT, ({ email }: { email: string }) => sendAgain(admin, email)],
+      ["sending again", HAS_ACCOUNT, (sent: Sent) => sendAgain(admin, sent)],
     ])(
       "refuses %s after waiting for an acceptance, and leaves no row",
       async (_what, code, act) => {
@@ -787,7 +807,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       const { id } = await invited(email);
       forgetTheMinute();
       const [refused] = await Promise.all([
-        afterItsLocks(() => sendAgain(admin, email)),
+        afterItsLocks(() => sendAgain(admin, { id, email })),
         commitOnceSomeoneWaits(
           `update public.app_invitations set revoked_at = now() where id = '${id}'`,
         ),
@@ -798,17 +818,17 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
 
     it.each([
       ["send", (caller: TestPerson) => invite(caller, newAddress())],
-      ["send again", (caller: TestPerson, pending: string) => sendAgain(caller, pending)],
+      ["send again", (caller: TestPerson, pending: Sent) => sendAgain(caller, pending)],
     ])(
       "does not %s for an App Admin who was demoted while they waited their turn",
       async (_what, act) => {
         const demoted = await createAdmin("demoted-admin");
-        const pending = newAddress();
-        await invited(pending);
+        const email = newAddress();
+        const { id } = await invited(email);
         forgetTheMinute();
         const before = await allRows();
         const [refused] = await Promise.all([
-          afterItsLocks(() => act(demoted, pending)),
+          afterItsLocks(() => act(demoted, { id, email })),
           commitOnceSomeoneWaits(
             `select pg_advisory_xact_lock(hashtextextended('app_invitations', 0));
              set local app.bypass_columns = 'app_role';
@@ -822,10 +842,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
 
     it.each([
       ["withdraw", (caller: TestPerson, { id }: { id: string }) => withdraw(caller, id)],
-      [
-        "send again",
-        (caller: TestPerson, { email }: { email: string }) => sendAgain(caller, email),
-      ],
+      ["send again", (caller: TestPerson, sent: Sent) => sendAgain(caller, sent)],
     ])(
       "does not %s for an App Admin demoted while the invitation was locked",
       async (_what, act) => {
