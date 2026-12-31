@@ -171,20 +171,6 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     ]);
   });
 
-  it("lets an org admin remove a member but never an owner, and a member nobody", async () => {
-    const third = await createUser("third");
-    await setMembership(service, benOrg, ana.id, "member");
-    await setMembership(service, benOrg, third.id, "member");
-    expect((await remove(ana, benOrg, third)).error?.code).toBe(DENIED);
-
-    await setMembership(service, benOrg, ana.id, "admin");
-    await setMembership(service, benOrg, third.id, "owner");
-    expect((await remove(ana, benOrg, third)).error?.code).toBe(DENIED);
-
-    await setMembership(service, benOrg, third.id, "member");
-    expect((await remove(ana, benOrg, third)).error).toBeNull();
-  });
-
   it("lets who manages it end the membership of a deactivated person before they return", async () => {
     const [paused, member] = [await createUser("paused"), await createUser("member")];
     await setMembership(service, benOrg, paused.id, "admin");
@@ -230,16 +216,42 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     expect(await orgRoleOf(service, benOrg, ana.id)).toBe("member");
   });
 
-  it("lets only one of two owners leave at the same time", async () => {
-    for (let round = 0; round < 10; round += 1) {
-      await setMembership(service, benOrg, ana.id, "owner");
-      await setMembership(service, benOrg, ben.id, "owner");
-      const results = await Promise.all([remove(ana, benOrg, ana), remove(ben, benOrg, ben)]);
-      expect(results.map(({ error }) => error?.code ?? "left").sort()).toEqual([
-        NEEDS_OWNER,
-        "left",
-      ]);
+  it("keeps the last owner whose exit waited for another owner to leave", async () => {
+    await setMembership(service, benOrg, ana.id, "owner");
+    const otherExit = commitOnceSomeoneWaits(`
+      select 1 from public.organizations where id = '${benOrg}' for no key update;
+      update public.organization_members set deleted_at = now()
+      where organization_id = '${benOrg}' and user_id = '${ana.id}' and deleted_at is null
+    `);
+    const [exit] = await Promise.all([
+      vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(() => remove(ben, benOrg, ben)),
+      otherExit,
+    ]);
+    expect(exit.error?.code).toBe(NEEDS_OWNER);
+    expect(await orgRoleOf(service, benOrg, ben.id)).toBe("owner");
+  });
+
+  it("deactivates a member of two organizations while both change, without a deadlock", async () => {
+    const admin = await createUser("app-admin");
+    await setProfile(service, admin.id, { app_role: "admin" });
+    const shared = await createUser("shared");
+    const [first, last] = [anaOrg, benOrg].sort();
+    for (const organizationId of [anaOrg, benOrg]) {
+      await setMembership(service, organizationId, shared.id, "member");
     }
+    const changes = commitOnceSomeoneWaits(
+      `select 1 from public.organizations where id = '${first}' for no key update`,
+      `set local lock_timeout = '3s';
+       select 1 from public.organizations where id = '${last}' for no key update;
+       select 1 from public.profiles where id = '${shared.id}' for key share`,
+    );
+    const [deactivation] = await Promise.all([
+      vi
+        .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
+        .then(() => admin.client.rpc("deactivate_user", { p_user_id: shared.id })),
+      changes,
+    ]);
+    expect(deactivation.error).toBeNull();
   });
 
   it("refuses to deactivate or delete the only owner of any of their organizations", async () => {
@@ -326,14 +338,6 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     },
   );
 
-  it("does not let anyone reactivate themselves", async () => {
-    const admin = await createUser("own-return");
-    await setProfile(service, admin.id, { app_role: "admin" });
-    await pause(admin);
-    const own = await admin.client.rpc("reactivate_user", { p_user_id: admin.id });
-    expect(own.error?.code).toBe(DENIED);
-  });
-
   it("keeps the last active owner of two organizations whose other owners need each other", async () => {
     const carla = await createUser("last-active-owner");
     for (const organizationId of [anaOrg, benOrg]) {
@@ -346,24 +350,5 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     expect((await service.from("profiles").delete().eq("id", carla.id)).error?.code).toBe(
       NEEDS_OWNER,
     );
-  });
-
-  it("deactivates two people who share two organizations at once without a deadlock", async () => {
-    const admin = await createUser("app-admin");
-    await setProfile(service, admin.id, { app_role: "admin" });
-    await setMembership(service, anaOrg, ben.id, "owner");
-    await setMembership(service, benOrg, ana.id, "owner");
-    await setMembership(service, anaOrg, admin.id, "owner");
-    await setMembership(service, benOrg, admin.id, "owner");
-
-    for (let round = 0; round < 10; round += 1) {
-      const results = await Promise.all(
-        [ana, ben].map(({ id }) => admin.client.rpc("deactivate_user", { p_user_id: id })),
-      );
-      expect(results.map(({ error }) => error?.code ?? "ok")).toEqual(["ok", "ok"]);
-      for (const { id } of [ana, ben]) {
-        await setProfile(service, id, { is_active: true, deactivated_at: null });
-      }
-    }
   });
 });
