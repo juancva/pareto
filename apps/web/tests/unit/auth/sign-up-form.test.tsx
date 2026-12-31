@@ -168,6 +168,7 @@ describe("SignUpForm", () => {
 
     it.each([
       ["the session is gone", async () => ({ data: null, error: { code: "auth_required" } }), 1],
+      ["the account is off", async () => ({ data: null, error: { code: "deactivated" } }), 1],
       [
         "the server already alerted",
         async () => ({ data: null, error: { code: "unexpected" } }),
