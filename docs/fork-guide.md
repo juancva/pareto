@@ -141,7 +141,7 @@ enabled = false
 
 After 10 wrong passwords the password of an account stops working for 15 minutes, and for one hour after each further 10. Supabase Auth asks the database on each login, through its Password Verification Attempt hook. Local has it on. A hosted project needs the Team or Enterprise plan of Supabase for that hook, so it stays off until you turn it on. Without it, the captcha and the limits by IP address are the only brakes on someone who guesses passwords.
 
-The first pause sends the owner one email, "Password paused", and each pause leaves a row in the Audit Log. When either fails, the pause stays and `system_logs` says so.
+The first pause sends the owner one email, "Password paused", and each pause leaves a row in the Audit Log. When either fails, the pause stays. `system_logs` says so and an alert goes out, at most one a minute, with one exception: a request that never reaches the function, because of a 404 or a timeout, shows only in `net._http_response`, which keeps each answer for 6 hours. So repeat the proof below after you rotate the secret key.
 
 These steps were not yet proved on a hosted project, because none on the Team plan was available.
 
@@ -149,7 +149,7 @@ These steps were not yet proved on a hosted project, because none on the Team pl
 
 **Turn it on.**
 
-1. Check that the Vault holds `project_url` and `secret_key`, row 8 of the [first deploy checklist](operations-sop/first-deploy-checklist.md). This must return both names: `select name from vault.secrets where name in ('project_url', 'secret_key')`. Without them the pause works, but its owner gets no email and nobody is alerted when the count fails.
+1. Check that the Vault holds `project_url` and `secret_key`, row 8 of the [first deploy checklist](operations-sop/first-deploy-checklist.md). This must return both names: `select name from vault.secrets where name in ('project_url', 'secret_key')`. Without them the pause works, but its owner gets no email and nobody is alerted when a part of the pause fails.
 2. Deploy the migrations and all the Edge Functions, because `send-security-notice` sends that email. Check in the SQL editor that this answers `true`:
 
    ```sql
@@ -166,7 +166,7 @@ These steps were not yet proved on a hosted project, because none on the Team pl
 3. The email "Your password is paused for 15 minutes" arrives at that account. If it does not, read what the function answered: `select status_code, error_msg, content from net._http_response order by id desc limit 3`. A 401 means that `secret_key` in the Vault is not a secret key of this project, and a 404 that the function is not deployed.
 4. In `/admin/audit-logs`, a search for the address of that account shows one "Password paused" row, with 15 minutes.
 5. Reset the password with the button of the email. You get in at once.
-6. This must return no rows: `select * from system_logs where source in ('auth.password_pause', 'send-security-notice')`. The message of a row says what failed: the count, the Audit Log row or the email.
+6. This must return no rows: `select * from system_logs where source in ('auth.password_pause', 'send-security-notice') and created_at > now() - interval '1 hour'`. Make the interval cover your proof and nothing older. The message of a row says what failed: the count, the Audit Log row, the email or its request, or the end of the pause by the new password.
 
 ### What is not in the migrations
 
