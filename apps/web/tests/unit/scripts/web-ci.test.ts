@@ -66,6 +66,11 @@ describe("Web CI", () => {
     ).toEqual(REQUIRED.map((id) => jobs[id]?.name));
   });
 
+  it("audits the Edge Functions with the Deno version that tests them", () => {
+    const { env } = parse(read(".github/workflows/web-ci.yml"));
+    expect(read(".github/workflows/security.yml")).toContain(`deno-version: "${env.DENO}"`);
+  });
+
   it("does not protect main when it is asked for another branch", () => {
     expect(protectMain("dev").status).toBe(2);
   });

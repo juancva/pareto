@@ -33,8 +33,8 @@ case "$*" in
   "api $api") cat "$SANDBOX/info" ;;
   "api $api/vulnerability-alerts --silent") exit 1 ;;
   "api $api/code-scanning/default-setup --jq .state") echo "$CODEQL" ;;
-  "api $api/rules/branches/main --paginate --slurp") echo '[[]]' ;;
-  "api $api/rulesets"*) echo 0 ;;
+  "api $api/rules/branches/main --paginate --slurp") cat "$SANDBOX/rules" ;;
+  "api repos/tester/new-app/rulesets?includes_parents=false"*) ;;
   "variable list"*) cat "$SANDBOX/scans" ;;
   "variable get"*) cat "$SANDBOX/scans" ;;
   "variable set"*) echo "$*" >> "$SANDBOX/writes"; echo "\${!#}" > "$SANDBOX/scans" ;;
@@ -57,6 +57,7 @@ let sandbox: string;
 beforeAll(() => {
   sandbox = mkdtempSync(join(tmpdir(), "setup-security-"));
   cpSync(join(REPO_ROOT, SCRIPT), join(sandbox, SCRIPT));
+  cpSync(join(REPO_ROOT, "scripts/protect-main.sh"), join(sandbox, "scripts/protect-main.sh"));
   fakeCommand(join(sandbox, "bin"), "gh", FAKE_GH);
   git(sandbox, "init", "-q", "--template=");
 });
@@ -70,12 +71,20 @@ interface Setup {
   scans?: string;
   repo?: object;
   codeql?: string;
+  rules?: object[];
   yesTo?: string;
   terminal?: boolean;
 }
 
 function setup(given: Setup) {
-  const { scans = "", repo = FREE_PRIVATE, codeql = "", yesTo = NOTHING, terminal = true } = given;
+  const {
+    scans = "",
+    repo = FREE_PRIVATE,
+    codeql = "",
+    rules = [],
+    yesTo = NOTHING,
+    terminal = true,
+  } = given;
   const info = {
     full_name: "tester/new-app",
     default_branch: "main",
@@ -85,6 +94,7 @@ function setup(given: Setup) {
   };
   writeFileSync(join(sandbox, "info"), JSON.stringify(info));
   writeFileSync(join(sandbox, "scans"), scans);
+  writeFileSync(join(sandbox, "rules"), JSON.stringify([rules]));
   const script = ["bash", join(sandbox, SCRIPT)];
   const [command = "", ...args] = terminal
     ? ["python3", "-c", ANSWER_IN_A_TERMINAL, yesTo, ...script]
@@ -163,4 +173,48 @@ it("stops when it does not know a scanner that is already set", () => {
   const { status, output, writes } = setup({ scans: "trivy", yesTo: "Set Web CI" });
   expect({ status, writes }).toEqual({ status: 1, writes: [] });
   expect(output).toContain("Review existing SECURITY_SCANS");
+});
+
+it("offers its own scanner when the owner declines the one of GitHub", () => {
+  const repo = {
+    visibility: "private",
+    security_and_analysis: {
+      code_security: { status: "enabled" },
+      secret_scanning: { status: "enabled" },
+    },
+  };
+  const yesTo = "Use Semgrep|Use Gitleaks|Set Web CI";
+  expect(setup({ repo, codeql: "not-configured", yesTo }).scans).toBe("semgrep gitleaks");
+});
+
+const REQUIRED = [
+  "Lint, Typecheck, Test, Build",
+  "Integration tests (local Supabase)",
+  "E2E tests (agent-browser)",
+];
+const PULL_REQUEST = { type: "pull_request" };
+const checks = (...contexts: string[]) => ({
+  type: "required_status_checks",
+  parameters: { required_status_checks: contexts.map((context) => ({ context })) },
+});
+const PROTECT = "Require a squash PR";
+
+it.each([
+  ["only a pull request", [PULL_REQUEST], REQUIRED],
+  ["another check", [PULL_REQUEST, checks("Vercel")], REQUIRED],
+  ["one of the three", [PULL_REQUEST, checks(...REQUIRED.slice(0, 1))], REQUIRED.slice(1)],
+  ["the checks without a pull request", [checks(...REQUIRED)], ["a pull request"]],
+])("names what is missing when main requires %s, and protects it", (_what, rules, missing) => {
+  const { output, writes } = setup({ rules, yesTo: PROTECT });
+  for (const name of missing) expect(output).toContain(`main does not require: ${name}`);
+  expect(writes.join()).toContain("rulesets");
+});
+
+it("leaves main alone when it already requires everything", () => {
+  const { output, writes } = setup({
+    rules: [PULL_REQUEST, checks(...REQUIRED)],
+    yesTo: PROTECT,
+  });
+  expect(output).toContain("main already requires");
+  expect(writes).toEqual([]);
 });
