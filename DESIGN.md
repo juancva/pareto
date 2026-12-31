@@ -65,7 +65,7 @@ Emails cannot read CSS variables, so they keep literal values in their own token
 
 ## Rebrand
 
-Everything is changed once, in code. The pages and the emails read the first row from the same file.
+Everything is changed once, in code. The pages and the emails read the first row from the same file. The production build on Vercel fails while the name, the support email, the logo, the favicon, the share image or the email logo is still the one of the template.
 
 | What                                    | Where                                                                                                                                                                                     |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -74,7 +74,7 @@ Everything is changed once, in code. The pages and the emails read the first row
 | Roundness                               | `--radius` in `globals.css`                                                                                                                                                               |
 | Font                                    | The `next/font/google` import in `apps/web/app/layout.tsx`. Keep the variable name `--font-sans`                                                                                          |
 | Logo in the app                         | The SVG in `apps/web/components/app-logo.tsx`                                                                                                                                             |
-| Favicon and share images                | `favicon.ico` and `opengraph-image.png` in `apps/web/app/`                                                                                                                                |
+| Favicon and share images                | `favicon.ico` and `opengraph-image.png` in `apps/web/app/`. A PNG inside the `.ico` needs an alpha channel (RGBA), or the build fails                                                     |
 | Email logo                              | `apps/web/public/email-logo.png`, named in `brand.ts`. A PNG with its own background, because mail clients do not render SVG and a dark mark on a transparent PNG disappears in dark mode |
 | Email font                              | `apps/web/public/email-font.woff2` and `EMAIL_FONT` in `supabase/functions/_shared/email-styles.ts`                                                                                       |
 | Email colors                            | `supabase/functions/_shared/email-styles.ts`                                                                                                                                              |
