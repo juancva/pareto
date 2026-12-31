@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { User } from "@supabase/supabase-js";
 import {
   open,
@@ -9,6 +9,7 @@ import {
   check,
   close,
 } from "./helpers/agent-browser";
+import { waitForEmailTo } from "./helpers/mailpit";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
 import { countRecordedSignups } from "./helpers/recorded-signups";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
@@ -28,10 +29,6 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
 
   const adminClient = serviceClient();
 
-  beforeEach(() => {
-    createdUserId = null;
-  });
-
   afterEach(async () => {
     await close().catch(() => undefined);
     if (createdUserId) {
@@ -45,6 +42,7 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
     async () => {
       const email = `direct-e2e-${RUN_ID}@example.test`;
       const password = "Password123!";
+      const startedAt = new Date();
 
       await open(`${APP_URL}/sign-up`);
       await waitForSelector("input[name=password]", 20_000);
@@ -64,18 +62,7 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
       expect(createdUser, "signed-up user should exist in auth.users").toBeTruthy();
       if (createdUser) createdUserId = createdUser.id;
 
-      let welcomeSent = false;
-      for (let i = 0; i < 10; i++) {
-        const { data } = await adminClient.rpc("has_welcome_email", {
-          p_user_id: createdUserId,
-        });
-        if (data === true) {
-          welcomeSent = true;
-          break;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 500));
-      }
-      expect(welcomeSent, "welcome email should be logged after direct-entry signup").toBe(true);
+      await waitForEmailTo(email, { since: startedAt, subjectIncludes: "Welcome to" });
 
       await expect
         .poll(() => consentsOf(adminClient, createdUser!.id), { timeout: 15_000, interval: 500 })

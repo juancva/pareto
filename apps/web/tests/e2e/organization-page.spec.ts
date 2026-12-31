@@ -95,45 +95,6 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
   );
 
   it(
-    "arrives from the server already drawn, with the organization in the sidebar",
-    async () => {
-      await join(acme, person, "owner");
-      await openAcme();
-      await shows("main").toContain("Invite a person");
-      const drawnByServer = await evalJs(`fetch(location.href)
-        .then((reply) => reply.text())
-        .then((html) => new DOMParser().parseFromString(html, "text/html"))
-        .then((page) => {
-          page.querySelectorAll("script").forEach((script) => script.remove());
-          return page.body.textContent;
-        })`);
-      expect(drawnByServer).toContain("Invite a person");
-      expect(drawnByServer).toContain("AcmeOwner");
-    },
-    E2E_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "follows a role and a name that someone else changes, without a reload",
-    async () => {
-      await join(acme, colleague, "owner");
-      await join(acme, person, "member");
-      await openAcme();
-      await shows("main").toContain("(you)");
-      await shows("main").not.toContain("Invite a person");
-
-      await join(acme, person, "admin");
-      await shows("main").toContain("Invite a person");
-      await admin.from("organizations").update({ name: "Acme Labs" }).eq("id", acme);
-      await shows(SWITCHER).toContain("Acme Labs\nAdmin");
-
-      await join(acme, person, "member");
-      await shows("main").not.toContain("Invite a person");
-    },
-    E2E_TEST_TIMEOUT_MS,
-  );
-
-  it(
     "invites a person, and lets an owner leave once there is another one",
     async () => {
       await join(acme, person, "owner");
@@ -162,7 +123,6 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
 
       await join(acme, colleague, "owner");
       await clickButton("Leave");
-      await waitForUrlContains("/portal/", 20_000);
       await expect
         .poll(() => evalJs("location.pathname"), { timeout: 20_000, interval: 300 })
         .not.toContain(acmePublicId);

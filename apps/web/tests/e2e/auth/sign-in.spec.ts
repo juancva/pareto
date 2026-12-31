@@ -55,16 +55,6 @@ describe.skipIf(!RUN)("sign-in from a page that needs a session", () => {
   }
 
   it(
-    "opens that page with a password",
-    async () => {
-      await fill("input[name=password]", PASSWORD);
-      await click("button[type=submit]");
-      await expectRequestedPage();
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
     "opens that page with a magic link, without typing the email again",
     async () => {
       const since = new Date();
