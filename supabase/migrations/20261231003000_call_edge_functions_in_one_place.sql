@@ -1,5 +1,5 @@
 CREATE FUNCTION identity_private.call_edge_function(p_name text, p_body jsonb DEFAULT '{}')
-RETURNS void
+RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
@@ -15,7 +15,7 @@ BEGIN
     RAISE EXCEPTION 'the Vault secrets project_url and secret_key are missing';
   END IF;
 
-  PERFORM net.http_post(
+  RETURN net.http_post(
     url := v_project_url || '/functions/v1/' || p_name,
     headers := pg_catalog.jsonb_build_object(
       'Content-Type', 'application/json',
@@ -26,7 +26,7 @@ BEGIN
   );
 END;
 $$;
-COMMENT ON FUNCTION identity_private.call_edge_function(text, jsonb) IS 'Calls an Edge Function with the secret key, once the transaction is saved. It raises an error when it cannot ask, so its caller catches and reports it apart from the change that it follows. No role of the API may run it, or a person could call any function as the server.';
+COMMENT ON FUNCTION identity_private.call_edge_function(text, jsonb) IS 'Calls an Edge Function with the secret key, once the transaction is saved, and returns the id that its answer will have in net._http_response. It raises an error when it cannot ask, so its caller catches and reports it apart from the change that it follows. No role of the API may run it, or a person could call any function as the server.';
 
 -- replaces cleanup_orphan_user_files from 20260101000800_files.sql
 CREATE OR REPLACE FUNCTION public.cleanup_orphan_user_files()

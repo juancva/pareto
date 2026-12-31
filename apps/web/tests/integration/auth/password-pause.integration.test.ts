@@ -249,13 +249,6 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     });
   });
 
-  it("lets the right password in when the pause ends", async () => {
-    await tryWrong(10);
-    endThePause();
-    expect(await answerTo(RIGHT)).toBeNull();
-    expect(countOf()).toBe("");
-  });
-
   it("pauses for one hour at each further ten", async () => {
     await tryWrong(10);
     endThePause();
@@ -277,6 +270,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
       await tryWrong(10);
       endThePause();
       expect(await answerTo(RIGHT)).toBeNull();
+      expect(countOf()).toBe("");
       await tryWrong(9);
       expect(await noticesSent()).toEqual([NOTICE]);
       await tryWrong(1);
@@ -294,6 +288,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
       expect(countOf()).toBe("10 tries, 15 minutes");
       expect(await pausesInTheAuditLog()).toEqual([pausedFor(15)]);
       expect(lastRequest()).toBeGreaterThan(lastRequestBefore);
+      expect(await recipient()).toEqual([]);
       expect(await noticesSent()).toEqual([]);
     });
 
@@ -517,8 +512,8 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     });
 
     it("alerts once a minute, without the address, when many logins fail at once", async () => {
-      runSqlLocally("alter table identity_private.password_tries rename to broken_password_tries");
-      try {
+      await tryWrong(1);
+      await whileItFails(anyChangeOfTheCount(), async () => {
         await Promise.all(Array.from({ length: 12 }, () => answerTo(WRONG)));
         expect(await answerTo(RIGHT)).toBeNull();
         expect(lastRequest()).toBe(lastRequestBefore + 1);
@@ -528,11 +523,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
         await Promise.all(Array.from({ length: 5 }, () => answerTo(WRONG)));
         expect(lastRequest()).toBe(lastRequestBefore + 2);
         await expectAlerts(2);
-      } finally {
-        runSqlLocally(
-          "alter table identity_private.broken_password_tries rename to password_tries",
-        );
-      }
+      });
       expect(await failuresOfThePause()).toHaveLength(18);
     });
 

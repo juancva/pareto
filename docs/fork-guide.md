@@ -141,7 +141,7 @@ enabled = false
 
 After 10 wrong passwords the password of an account stops working for 15 minutes, and for one hour after each further 10. Supabase Auth asks the database on each login, through its Password Verification Attempt hook. Local has it on. A hosted project needs the Team or Enterprise plan of Supabase for that hook, so it stays off until you turn it on. Without it, the captcha and the limits by IP address are the only brakes on someone who guesses passwords.
 
-The first pause sends the owner one email, "Password paused", and each pause leaves a row in the Audit Log. When either fails, the pause stays. `system_logs` says so and an alert goes out, at most one a minute, with one exception: a request that never reaches the function, because of a 404 or a timeout, shows only in `net._http_response`, which keeps each answer for 6 hours. So repeat the proof below after you rotate the secret key.
+The first pause sends the owner one email, "Password paused", and each pause leaves a row in the Audit Log. When either fails, the pause stays. `system_logs` says so and an alert goes out, with one exception: a request that never reaches the function, because of a 404 or a timeout, shows only in `net._http_response`, which keeps each answer for 6 hours. So repeat the proof below after you rotate the secret key.
 
 These steps were not yet proved on a hosted project, because none on the Team plan was available.
 

@@ -220,7 +220,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       await whileTheVaultIsEmpty(async () => void runScheduledStep());
 
       const { data: file } = await service.from("user_files").select().eq("id", fileId).single();
-      expect(file?.deleted_at).not.toBeNull();
+      expect(file).toMatchObject({ deleted_at: expect.any(String) });
       expect(await isStored("files", path)).toBe(true);
       const { data: failures } = await service
         .from("system_logs")

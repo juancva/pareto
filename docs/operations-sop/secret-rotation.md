@@ -37,11 +37,7 @@ A secret that reached git is compromised even after you clean the history.
 
    ```sql
    select name, updated_at from vault.secrets where name = 'secret_key';
-   select net.http_post(
-     url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url') || '/functions/v1/storage-remove-leftovers',
-     headers := jsonb_build_object('apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'secret_key')),
-     timeout_milliseconds := 60000
-   );
+   select identity_private.call_edge_function('storage-remove-leftovers');
    select status_code, error_msg from net._http_response where id = <id>;
    ```
 
