@@ -87,7 +87,7 @@ Import the repo, set the root directory to `apps/web` and the install command to
 | `SUPABASE_SERVICE_ROLE_KEY`            | The secret key, `sb_secret_...`                   |
 | `NEXT_PUBLIC_SITE_URL`                 | The address of the app in that environment        |
 
-The optional ones are in `apps/web/.env.example`. Until the Preview project exists leave its variables empty: the preview build fails, which is better than a preview that writes to production data. Once `[remotes.production]` below has the project ref, a preview build whose Supabase URL contains it stops with an error; a custom Supabase domain is not recognized.
+The optional ones are in `apps/web/.env.example`, with the key of the captcha, which production requires [before the public can reach it](operations-sop/first-deploy-checklist.md#turnstile). Until the Preview project exists leave its variables empty: the preview build fails, which is better than a preview that writes to production data. Once `[remotes.production]` below has the project ref, a preview build whose Supabase URL contains it stops with an error; a custom Supabase domain is not recognized.
 
 **Addresses.** In the Supabase dashboard of each project open Authentication, URL Configuration. Set the Site URL to the `NEXT_PUBLIC_SITE_URL` of that environment and add `<that address>/**` to the redirect URLs, or a sign-in link or button cannot return to the page it started from.
 

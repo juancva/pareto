@@ -40,7 +40,8 @@ In a private window, with a test account, never a real customer's:
 3. Log in as an admin. You land on `/admin/dashboard`, and `/admin/users` lists users.
 4. Reset the password from `/forgot-password`.
 5. Complete the main journey of the product.
-6. Look at `system_logs` for new errors.
+6. Prove again that the captcha is on, because a change in the dashboard can turn it off: the command and its answers are in step 4 of [Turnstile](first-deploy-checklist.md#turnstile). If it is off, repeat step 3 there; rolling back the web app does not fix it.
+7. Look at `system_logs` for new errors.
 
 Delete the test account when you finish: first its row in `profiles`, then its login in the Supabase dashboard, because the login alone leaves the person in the data. If a step fails, roll back the web app in Vercel; the migrations stay applied, so fix the database with a new one.
 
