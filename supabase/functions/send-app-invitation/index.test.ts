@@ -114,6 +114,19 @@ Deno.test("invites as the caller and sends the link only to the invited address"
   }
 });
 
+Deno.test("passes the name on, and refuses one that is not text before it asks", async () => {
+  const names = { first_name: "Ana", last_name: "Ruiz" };
+  const { requests } = await call({ ...VALID, ...names });
+  assertEquals(JSON.parse(invitesIn(requests)[0]?.body ?? "{}"), {
+    p_email: INVITED,
+    p_app_role: "admin",
+    p_first_name: "Ana",
+    p_last_name: "Ruiz",
+  });
+  const refused = await call({ ...VALID, first_name: 7 });
+  assertEquals([refused.status, invitesIn(refused.requests)], [400, []]);
+});
+
 Deno.test("a text saved before the invitation had an inviter still goes out", async () => {
   const saved = {
     subject: "Come to {{app_name}}",

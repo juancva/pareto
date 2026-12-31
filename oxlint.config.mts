@@ -61,6 +61,33 @@ const onlyThroughTheEntriesOfEmails = (
   "no-restricted-imports": ["error", { paths, patterns: [{ group, message }] }] as const,
 });
 
+const emailsNeedDeno = {
+  group: ["**/_shared/emails/**", "!**/_shared/emails/{catalog,validate}{,.ts}"],
+  message: "Import only catalog.ts and validate.ts: the rest of the emails needs Deno.",
+};
+const onlyThroughOurToast = {
+  name: "sonner",
+  message: "Import from @/components/ui/sonner: it drops a repeated toast.",
+};
+const sharedScreens = [
+  { name: "@/components/ui/table", message: "Use DataTable: it is a list on a phone." },
+  { name: "@/components/ui/pagination", message: "Use DataTable: it owns the pages." },
+  { name: "@/components/ui/empty", message: "Use EmptyState: every empty screen looks the same." },
+  {
+    name: "@/components/ui/dialog",
+    message:
+      "Use FormDialog or TaskDialog: they fill a phone. To ask yes or no, use ConfirmDialog.",
+  },
+];
+const ownersOfSharedScreens = [
+  "apps/web/components/data-table/**",
+  "apps/web/components/empty-state.tsx",
+  "apps/web/components/task-dialog.tsx",
+  "apps/web/components/admin/emails/email-history.tsx",
+  ...vendoredUi,
+  "{apps,packages}/*/tests/**",
+];
+
 export default defineConfig({
   plugins: ["import", "jsx-a11y", "nextjs", "react", "typescript"],
   jsPlugins: [
@@ -195,17 +222,18 @@ export default defineConfig({
     },
     {
       files: ["apps/**", "packages/**"],
+      excludeFiles: ["apps/web/components/ui/sonner.tsx", ...ownersOfSharedScreens],
+      rules: onlyThroughTheEntriesOfEmails(emailsNeedDeno.group, emailsNeedDeno.message, [
+        onlyThroughOurToast,
+        ...sharedScreens,
+      ]),
+    },
+    {
+      files: ownersOfSharedScreens,
       excludeFiles: ["apps/web/components/ui/sonner.tsx"],
-      rules: onlyThroughTheEntriesOfEmails(
-        ["**/_shared/emails/**", "!**/_shared/emails/{catalog,validate}{,.ts}"],
-        "Import only catalog.ts and validate.ts: the rest of the emails needs Deno.",
-        [
-          {
-            name: "sonner",
-            message: "Import from @/components/ui/sonner: it drops a repeated toast.",
-          },
-        ],
-      ),
+      rules: onlyThroughTheEntriesOfEmails(emailsNeedDeno.group, emailsNeedDeno.message, [
+        onlyThroughOurToast,
+      ]),
     },
     { files: vendoredUi, rules: { "local/no-comments": ["error", { onlyDisables: true }] } },
     { files: appScripts, excludeFiles: tests, rules: { "local/live-reads": "error" } },

@@ -63,7 +63,9 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
-function openList(searchParams = "") {
+const EVERY_EMAIL = "?page-size=20";
+
+function openList(searchParams = EVERY_EMAIL) {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <NuqsTestingAdapter searchParams={searchParams}>
@@ -105,6 +107,19 @@ describe("the list of emails", () => {
       "href",
       "/admin/emails/reset_password",
     );
+  });
+
+  it("shows ten emails for each page, and a search starts at the first", async () => {
+    openList("");
+    await screen.findByRole("link", { name: CATALOG_NAMES[0] });
+    expect(listedNames()).toEqual(CATALOG_NAMES.slice(0, 10));
+    fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
+    await waitFor(() => expect(listedNames()).toEqual(CATALOG_NAMES.slice(10)));
+    vi.useFakeTimers();
+    searchFor("welcome");
+    expect(listedNames()).toEqual(["Welcome"]);
+    searchFor("");
+    expect(listedNames()).toEqual(CATALOG_NAMES.slice(0, 10));
   });
 
   it("shows a subject as it is sent, with the name of the app", async () => {
@@ -156,13 +171,13 @@ describe("the list of emails", () => {
   });
 
   it("says that nothing matches, and clears the search and the category", async () => {
-    openList("?category=Security+notices");
+    openList(`${EVERY_EMAIL}&category=Security+notices`);
     await screen.findByRole("link", { name: "Password changed" });
     vi.useFakeTimers();
     searchFor("welcome");
     vi.useRealTimers();
     expect(listedNames()).toEqual([]);
-    expect(screen.getAllByText("No emails match your search or category.")).not.toHaveLength(0);
+    expect(screen.getAllByText("No matching emails")).not.toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(listedNames()).toEqual(CATALOG_NAMES));
     expect(screen.getByRole("textbox", { name: "Search emails" })).toHaveValue("");

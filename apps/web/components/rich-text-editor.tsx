@@ -1,4 +1,6 @@
 import dynamic from "next/dynamic";
+import { cn } from "@repo/utils";
+import { SHOWN_LATE } from "@/components/late-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export type { VariablePlace } from "@/components/rich-text/variables";
@@ -25,12 +27,16 @@ export const EmailTextEditor = dynamic(loadEmailText, {
 
 export const VariableLineEditor = dynamic(loadVariableLine, {
   ssr: false,
-  loading: () => <Skeleton className="h-5 w-40" />,
+  loading: () => (
+    <div className={SHOWN_LATE}>
+      <Skeleton className="h-5 w-40" />
+    </div>
+  ),
 });
 
 function RichTextEditorSkeleton() {
   return (
-    <div className="flex flex-col rounded-md border">
+    <div className={cn("flex flex-col rounded-md border", SHOWN_LATE)}>
       <div className="flex h-12 items-center gap-2 border-b px-2">
         <Skeleton className="h-7 w-20" />
         <Skeleton className="h-7 w-7" />

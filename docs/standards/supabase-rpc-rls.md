@@ -18,7 +18,6 @@ In a `userEndpoint()`, when the person should see why the database said no, answ
 
 - **A policy names its operation**, never `FOR ALL`, and an operation has one policy unless two groups of people need different rules. Postgres joins them with `OR`, so each one opens the table alone. Look at the existing ones first: `SELECT policyname, cmd, qual, with_check FROM pg_policies WHERE tablename = '<table>'`.
 - In a policy, wrap each helper call in a `SELECT`, such as `(SELECT public.get_my_actor_id())`, so it runs once for each statement and not for each row.
-- A rule on `UPDATE` must also be on `INSERT`, or a user escalates privileges.
 
 ### Organizations
 
@@ -57,8 +56,6 @@ A protected page calls `requireActiveUser()` or `requireRole()`, which read the 
 The service role skips row security and has no signed-in user: check the person before the call, and pass their id to a function that asks for the actor.
 
 ## Session and proxy.ts
-
-`apps/web/proxy.ts` is not the security boundary: every protected page and action checks the user again.
 
 - Never call `getUser()` or the database in `proxy.ts`: it runs on every request.
 - The session cookie cannot be `HttpOnly`: the browser client reads the session from it.
@@ -103,7 +100,3 @@ Do not add a topic for an organization: a former member could keep hearing it fo
 
 - One notice goes to each person who sees the row: before you announce a table that changes often, count people times changes against the realtime quota of the plan.
 - Emptying a table without deleting its rows one by one sends no notice.
-
-## Exceptions to live reads
-
-Only the owner approves an entry in `exceptions.ts` or `authorization-callers.ts` of `packages/hooks/`. With permission prompts off no hook asks: get the yes in the chat first.

@@ -125,6 +125,18 @@ export async function click(selector: string, opts?: RunOptions): Promise<void> 
   await run(["click", selector], opts);
 }
 
+export async function hover(selector: string, opts?: RunOptions): Promise<void> {
+  await run(["hover", selector], opts);
+}
+
+export async function moveMouse(x: number, y: number, opts?: RunOptions): Promise<void> {
+  await run(["mouse", "move", String(x), String(y)], opts);
+}
+
+export async function press(key: string, opts?: RunOptions): Promise<void> {
+  await run(["press", key], opts);
+}
+
 export async function clickButton(name: string, opts?: RunOptions): Promise<void> {
   await run(["find", "role", "button", "click", "--name", name, "--exact"], opts);
 }

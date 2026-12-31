@@ -6,12 +6,11 @@ import { PageShell } from "@/components/page-shell";
 import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { getQueryClient } from "@/lib/get-query-client";
+import { AUDIT_LOGS_PAGE } from "@/lib/pages";
 import { adminAuditLogsQueryOptions } from "@repo/hooks";
 import { adminAuditLogsSearchParams, toAdminAuditLogsParams } from "./search-params";
 
-const DESCRIPTION = "Review recorded account, organization and administration changes.";
-
-export const metadata: Metadata = { title: "Audit logs", description: DESCRIPTION };
+export const metadata: Metadata = AUDIT_LOGS_PAGE;
 
 const loadSearchParams = createLoader(adminAuditLogsSearchParams);
 
@@ -29,7 +28,7 @@ export default async function AdminAuditLogPage({
   await queryClient.prefetchQuery(adminAuditLogsQueryOptions(supabase, params));
 
   return (
-    <PageShell title="Audit logs" description={DESCRIPTION}>
+    <PageShell {...AUDIT_LOGS_PAGE}>
       <HydrationBoundary state={dehydrate(queryClient)}>
         <AdminAuditLogTable />
       </HydrationBoundary>

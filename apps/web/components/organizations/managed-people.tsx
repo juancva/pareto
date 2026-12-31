@@ -13,9 +13,10 @@ const PEOPLE_TABS = ["members", "pending"] as const;
 interface ManagedPeopleProps {
   organization: MyOrganization;
   viewerId: string;
+  onInvite: () => void;
 }
 
-export function ManagedPeople({ organization, viewerId }: ManagedPeopleProps) {
+export function ManagedPeople({ organization, viewerId, onInvite }: ManagedPeopleProps) {
   const [tab, setTab] = useQueryState(
     "people",
     parseAsStringLiteral(PEOPLE_TABS).withDefault("members"),
@@ -47,7 +48,7 @@ export function ManagedPeople({ organization, viewerId }: ManagedPeopleProps) {
         <MembersTable organization={organization} viewerId={viewerId} />
       </TabsContent>
       <TabsContent value="pending" forceMount hidden={tab !== "pending"}>
-        <PendingInvitations organization={organization} />
+        <PendingInvitations organization={organization} onInvite={onInvite} />
       </TabsContent>
     </Tabs>
   );

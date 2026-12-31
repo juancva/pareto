@@ -1,3 +1,4 @@
+import { UsersIcon } from "lucide-react";
 import { useState } from "react";
 import { expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -31,7 +32,10 @@ const tableOf = (people: Person[]) => (
     data={people}
     isLoading={false}
     isShowingPreviousRows={false}
-    emptyMessage={{ filtered: "", empty: "" }}
+    emptyStates={{
+      filtered: { title: "", description: "" },
+      empty: { icon: UsersIcon, title: "", description: "" },
+    }}
     hasActiveFilters={false}
     onClearFilters={ignore}
     pageCount={1}

@@ -47,7 +47,7 @@ export function ManagedUsers({ currentUserId }: { currentUserId: string }) {
     <Tabs
       value={tab}
       onValueChange={(value) => void setTab(PEOPLE_TABS.find((name) => name === value) ?? null)}
-      className="min-w-0 gap-6"
+      className="min-w-0 gap-4"
     >
       <TabsList aria-label="People">
         <TabsTrigger value="users">Users</TabsTrigger>
@@ -62,7 +62,7 @@ export function ManagedUsers({ currentUserId }: { currentUserId: string }) {
         value="users"
         forceMount
         hidden={tab !== "users"}
-        className="flex min-w-0 flex-col gap-6"
+        className="flex min-w-0 flex-col gap-4"
       >
         <AdminUsersTable
           currentUserId={currentUserId}
@@ -75,7 +75,7 @@ export function ManagedUsers({ currentUserId }: { currentUserId: string }) {
         value="pending"
         forceMount
         hidden={tab !== "pending"}
-        className="flex min-w-0 flex-col gap-6"
+        className="flex min-w-0 flex-col gap-4"
       >
         <PendingAppInvitations onInvite={invite} onSendAgain={sendAgain} />
       </TabsContent>

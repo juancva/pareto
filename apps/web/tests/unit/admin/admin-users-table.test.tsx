@@ -109,7 +109,7 @@ beforeEach(() => {
 describe("AdminUsersTable", () => {
   it("shows a skeleton and then the rows in the order of the server", async () => {
     open("?sort-by=first_name&sort-dir=asc");
-    expect(screen.getAllByRole("columnheader")).toHaveLength(7);
+    expect(screen.getAllByText("Loading")[0]).toBeInTheDocument();
     await screen.findByText("Zoe Nolan");
     const [, first, second] = screen.getAllByRole("row");
     expect(first).toHaveTextContent("Zoe Nolan");
@@ -117,7 +117,7 @@ describe("AdminUsersTable", () => {
     expect(header("User")).toHaveAttribute("aria-sort", "ascending");
     expect(header("Role")).toHaveAttribute("aria-sort", "none");
     expect(header("Last login")).not.toHaveAttribute("aria-sort");
-    expect(header("Last login")).toHaveClass("hidden", "lg:table-cell");
+    expect(header("Last login")).toHaveClass("hidden", "@4xl:table-cell");
   });
 
   it("says beside the name, for a phone, that a user is deactivated", async () => {
@@ -225,7 +225,7 @@ describe("AdminUsersTable", () => {
     const reply = Promise.withResolvers<unknown>();
     rpc.mockReturnValue(reply.promise);
     fireEvent.click(screen.getByRole("button", { name: "Back to page 4" }));
-    await screen.findByText("Loading results…");
+    await screen.findByText("Loading results");
     await act(async () => reply.resolve(rawUsersPage([user("Eve")], 42)));
     expect(await screen.findByText("Showing 31 to 40 of 42 results")).toBeInTheDocument();
     expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_page: 4 });
@@ -240,7 +240,7 @@ describe("AdminUsersTable", () => {
   it("offers a way out of filters that match nobody, inside the empty table", async () => {
     answer([], 0);
     open("?role=admin");
-    const cell = await screen.findByRole("cell", { name: /No users match/ });
+    const cell = await screen.findByRole("cell", { name: /No matching users/ });
     answer(["Zoe"], 1);
     fireEvent.click(within(cell).getByRole("button", { name: "Clear filters" }));
     expect(await screen.findByText("Zoe Nolan")).toBeInTheDocument();
@@ -248,15 +248,17 @@ describe("AdminUsersTable", () => {
   });
 
   it.each([
-    ["", "No users yet."],
-    ["?role=admin", "No users match your search or filters."],
+    ["", "No users yet"],
+    ["?role=admin", "No matching users"],
   ])("with the filters '%s' an empty table says %s", async (searchParams, text) => {
     answer([], 0);
     open(searchParams);
     expect(await screen.findByRole("cell")).toHaveAttribute("colspan", "7");
     expect(screen.getByRole("cell")).toHaveTextContent(text);
-    expect(screen.getByText(text, { selector: "[role=status]" })).toBeInTheDocument();
-    expect(screen.getByText("No results")).toBeInTheDocument();
+    expect(
+      screen.getByText(new RegExp(`^${text}`), { selector: "[role=status]" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No results")).toBeNull();
   });
 
   it("keeps the rows and the text of an open dialog when a refresh fails, and offers to retry", async () => {
@@ -287,6 +289,30 @@ describe("AdminUsersTable", () => {
     expect(await screen.findByText("Zoe Nolan")).toBeInTheDocument();
   });
 
+  it("swaps the previous rows for a skeleton only when the new ones take long", async () => {
+    open();
+    await screen.findByText("Zoe Nolan");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      rpc.mockReturnValue(new Promise(() => undefined));
+      fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
+      await screen.findByText("Loading results");
+      expect(screen.getByText("Zoe Nolan")).toBeInTheDocument();
+      expect(document.querySelector("[data-slot=skeleton]")).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(400));
+      expect(screen.queryByText("Zoe Nolan")).toBeNull();
+      expect(document.querySelector("tbody [data-slot=skeleton]")).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("opens the edition from the row, without its menu", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Zoe Nolan" }));
+    expect(await screen.findByLabelText("Name of Zoe")).toBeInTheDocument();
+  });
+
   it("locks the previous rows and says so until the rows of the new search arrive", async () => {
     open();
     await screen.findByText("Zoe Nolan");
@@ -296,13 +322,13 @@ describe("AdminUsersTable", () => {
     const reply = Promise.withResolvers<unknown>();
     rpc.mockReturnValue(reply.promise);
     fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
-    expect(await screen.findByText("Loading results…")).toHaveAttribute("role", "status");
+    expect(await screen.findByText("Loading results")).toHaveAttribute("role", "status");
     expect(rowsOf("Zoe")).toHaveAttribute("inert");
 
     await act(async () => reply.resolve(rawUsersPage([user("Eve")], 42)));
     expect(await screen.findByText("Eve Nolan")).toBeInTheDocument();
-    expect(rowsOf("Eve")).not.toHaveAttribute("inert");
-    expect(screen.queryByText("Loading results…")).toBeNull();
+    await waitFor(() => expect(rowsOf("Eve")).not.toHaveAttribute("inert"));
+    expect(screen.queryByText("Loading results")).toBeNull();
   });
 
   it("keeps an open menu on its person when someone else appears above", async () => {

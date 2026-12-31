@@ -1,7 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-import { CursorPagination } from "@/components/data-table/cursor-pagination";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 
 const shownOnNarrowScreens = () =>
@@ -20,20 +19,16 @@ const offsetPage = (page: number, pageCount: number) => (
 );
 
 it.each([
-  ["no total below the rows on screen", { currentCount: 10, totalCount: 3 }, "Showing 10 results"],
-  ["no rows", { currentCount: 0, totalCount: 0 }, "No results"],
-])("sums up %s", (_name, counts, summary) => {
+  ["a total below the rows on screen", 10, 3, "Showing 11 to 20"],
+  ["an estimated total", 4, 30, "Showing 11 to 14 of about 30 results"],
+])("sums up a log with %s", (_name, rowCount, totalCount, summary) => {
   render(
-    <CursorPagination
-      isFirstPage={false}
-      hasNext
-      isTotalEstimated={false}
-      pageSize={10}
-      onPageSizeChange={vi.fn()}
-      onGoToFirst={vi.fn()}
-      onPrevious={vi.fn()}
-      onNext={vi.fn()}
-      {...counts}
+    <DataTablePagination
+      pagination={{ pageIndex: 1, pageSize: 10 }}
+      pageCount={3}
+      totalCount={totalCount}
+      shownByCursor={{ rowCount, isTotalEstimated: true }}
+      onPaginationChange={vi.fn()}
     />,
   );
   expect(screen.getByText(summary)).toBeInTheDocument();

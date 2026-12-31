@@ -1,8 +1,5 @@
 # Backend layers
 
-**RPC > Edge Function > Route Handler > Server Action**: the first that fits.
-
-- A webhook always goes in an Edge Function, so rolling back the web app does not stop it.
 - A Route Handler is for AI streaming, an SDK that needs Node, such as Sharp, or a public endpoint.
 - A Server Action only when you are 95% sure that no other client will call it in the next 2 years.
 - A scheduled job runs in `pg_cron`, and calls an Edge Function when SQL cannot do the work.
@@ -17,7 +14,6 @@ Server code logs a change with `logAudit()` after it. If the server fails in bet
 
 ## Webhooks
 
-- Verify the signature and reject replays before you process anything.
 - For money or access, store the event under a unique key of provider and event before you answer 200, and answer an error if storing fails. Mark it processed after the work, which must be safe to run twice.
 
 ## Edge Functions

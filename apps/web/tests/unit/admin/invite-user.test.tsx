@@ -127,6 +127,24 @@ describe("Invite a user", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("sends the name when the admin writes one, and refuses a single letter", async () => {
+    openDialog();
+    write("First name", "A");
+    invite();
+    expect(await screen.findByText("First name must be at least 2 characters")).toBeVisible();
+    write("First name", " Ana ");
+    write("Last name", "Ruiz");
+    send();
+    await waitFor(() =>
+      expect(callFunction).toHaveBeenCalledExactlyOnceWith("send-app-invitation", {
+        email: GUEST,
+        first_name: "Ana",
+        last_name: "Ruiz",
+        app_role: "standard",
+      }),
+    );
+  });
+
   it("invites an Admin only after a warning and the same address twice", async () => {
     openDialog();
     write("Email", GUEST);
@@ -291,6 +309,23 @@ describe("Invite a user who already has a pending invitation", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("keeps the name of the earlier invitation when the admin wrote none", async () => {
+    refusedWith("INV07");
+    openDialog();
+    arePending(invitationOf(GUEST, { first_name: "Ana", last_name: "Ruiz" }));
+    invite();
+    await screen.findByRole("button", { name: "Send again" });
+    sendAgain();
+    await waitFor(() =>
+      expect(callFunction).toHaveBeenLastCalledWith("send-app-invitation", {
+        ...SENT_AGAIN,
+        first_name: "Ana",
+        last_name: "Ruiz",
+      }),
+    );
+    await waitFor(() => expect(screen.getByLabelText("First name")).toHaveValue(""));
+  });
+
   it("asks to repeat the address before it sends one again as Admin", async () => {
     refusedWith("INV07");
     openDialog();
@@ -415,8 +450,25 @@ describe("Pending invitations", () => {
     await screen.findByText(GUEST);
     arePending();
     await readAgain();
-    expect(await screen.findByText("No pending invitations.", { selector: "td *" })).toBeVisible();
+    expect(await screen.findByText("No pending invitations", { selector: "td *" })).toBeVisible();
     expect(screen.getByRole("tab", { name: "Pending invitations" })).toBeInTheDocument();
+    const [, inTheEmptyTable] = screen.getAllByRole("button", { name: "Invite a user" });
+    fireEvent.click(inTheEmptyTable!);
+    expect(await screen.findByRole("dialog", { name: "Invite a user" })).toBeVisible();
+  });
+
+  it("says when each one was sent and when it expires, each in its own column", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2026-12-31T12:00:00Z") });
+    arePending(
+      invitationOf(GUEST, {
+        created_at: "2026-12-31T09:00:00Z",
+        expires_at: "2027-01-07T09:00:00Z",
+      }),
+    );
+    open(PENDING_TAB);
+    await screen.findByText(GUEST);
+    expect(within(row(GUEST)).getByRole("cell", { name: "3 hours ago" })).toBeVisible();
+    expect(within(row(GUEST)).getByRole("cell", { name: /^Jan 7, 2027/ })).toBeVisible();
   });
 
   it("stops saying that one works when its time passes", async () => {
@@ -454,6 +506,16 @@ describe("Pending invitations", () => {
         app_role: "admin",
       }),
     );
+  });
+
+  it("opens the invitation from its row, with the name it carries", async () => {
+    arePending(invitationOf(GUEST, { first_name: "Ana", last_name: "Ruiz" }));
+    open(PENDING_TAB);
+    fireEvent.click(await screen.findByRole("button", { name: "Ana Ruiz" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Send invitation again" }));
+    expect(dialog.getByLabelText("First name")).toHaveValue("Ana");
+    expect(dialog.getByLabelText("Last name")).toHaveValue("Ruiz");
+    expect(dialog.getByLabelText("Email")).toHaveValue(GUEST);
   });
 
   it("never replaces the invitation that another admin sent while the dialog was open", async () => {

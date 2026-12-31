@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useMemo, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import {
   EditorContent,
   useEditor,
@@ -62,6 +62,11 @@ function stopBrowserFromOpeningFile(event: DragEvent) {
   if (event.dataTransfer.files.length > 0) event.preventDefault();
 }
 
+function keepEditorShortcutFromTheApp(event: KeyboardEvent) {
+  const isBold = event.key.toLowerCase() === "b" && (event.metaKey || event.ctrlKey);
+  if (isBold || event.defaultPrevented) event.stopPropagation();
+}
+
 interface RichTextFrameProps {
   editor: Editor | null;
   links?: LinkField;
@@ -74,6 +79,7 @@ export function RichTextFrame({ editor, links, children }: RichTextFrameProps) {
   return (
     <div
       data-slot="rich-text-editor"
+      onKeyDown={keepEditorShortcutFromTheApp}
       onDrop={stopBrowserFromOpeningFile}
       className="border-input focus-within:border-ring focus-within:ring-ring/50 flex h-auto w-full flex-col rounded-md border shadow-xs focus-within:ring-[3px]"
     >

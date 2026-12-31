@@ -19,7 +19,7 @@ const APP_LIMIT = "INV08";
 const ADDRESS_LIMIT = "INV09";
 const NOT_PENDING = "INV10";
 const RUN_ID = randomUUID().slice(0, 8);
-const OF_THIS_RUN = `email like '%-${RUN_ID}@example.test'`;
+const THIS_RUN = `email like '%-${RUN_ID}@example.test'`;
 type Sent = { id: string; email: string };
 const DEACTIVATED = { is_active: false, deactivated_at: new Date().toISOString() };
 
@@ -45,8 +45,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
   const newAddress = (label = "guest") => `${label}-${randomUUID()}-${RUN_ID}@example.test`;
 
   const allRows = async () => (await service.from("app_invitations").select("*")).data;
-  const forgetSends = () =>
-    runSqlLocally(`delete from public.app_invitations where ${OF_THIS_RUN}`);
+  const forgetSends = () => runSqlLocally(`delete from public.app_invitations where ${THIS_RUN}`);
 
   beforeAll(async () => {
     [admin, otherAdmin, outsider] = await Promise.all([
@@ -88,7 +87,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
     caller.client.rpc("get_app_invitations", args);
   const forgetTheMinute = () =>
     runSqlLocally(
-      `update public.app_invitations set created_at = created_at - interval '2 minutes' where ${OF_THIS_RUN}`,
+      `update public.app_invitations set created_at = created_at - interval '2 minutes' where ${THIS_RUN}`,
     );
 
   async function pendingOf(email: string) {
@@ -139,7 +138,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
   const strangersUpTo = (total: number) => {
     const sentByOthers = Number(
       runSqlLocally(
-        `select count(*) from public.app_invitations where created_at > now() - interval '1 day' and not ${OF_THIS_RUN}`,
+        `select count(*) from public.app_invitations where created_at > now() - interval '1 day' and not ${THIS_RUN}`,
       ),
     );
     return strangers(total - sentByOthers);
@@ -262,7 +261,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       await invited(orphan, "standard", inviter);
       await setProfile(service, inviter.id, { app_role: "standard" });
       runSqlLocally(
-        `update public.app_invitations set created_at = created_at - interval '2 minutes' where ${OF_THIS_RUN};
+        `update public.app_invitations set created_at = created_at - interval '2 minutes' where ${THIS_RUN};
          update public.app_invitations set expires_at = now() where id = '${first.id}'`,
       );
       expect((await invite(admin, expired)).error).toBeNull();
@@ -518,15 +517,17 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       const answered = newAddress(`${ours}-ab`);
       const { code } = await invited(answered);
       await answer(await createPerson("guest", answered), code);
-      const gone = await invited(newAddress(`${ours}-aa`));
-      await withdraw(admin, gone.id);
+      await withdraw(admin, (await invited(newAddress(`${ours}-aa`))).id);
 
       const { data } = await list(admin, { p_page_size: 2, p_search: ours });
       expect(data).toEqual({
         data: [first, second].map((email) => ({
           id: expect.any(String),
           email,
+          first_name: null,
+          last_name: null,
           app_role: "admin",
+          created_at: expect.any(String),
           expires_at: expect.any(String),
           is_usable: true,
         })),
@@ -535,8 +536,8 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
         page_size: 2,
         total_pages: 2,
       });
-      const last = await list(admin, { p_page: 9, p_page_size: 2, p_search: ours });
-      expect(last.data.data).toMatchObject([{ email: third }]);
+      const lastPage = { p_page: 9, p_page_size: 2, p_search: ours };
+      expect((await list(admin, lastPage)).data.data).toMatchObject([{ email: third }]);
       const found = await list(admin, { p_search: second!.toUpperCase() });
       expect(found.data).toMatchObject({ total: 1, data: [{ email: second }] });
     });

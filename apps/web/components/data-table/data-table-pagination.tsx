@@ -19,13 +19,22 @@ import { PAGE_SIZE_OPTIONS } from "@/lib/data-table/page-size";
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
 import { cn, formatNumber } from "@repo/utils";
 
-function offsetPaginationSummaryText(
-  totalCount: number,
+function summaryText(
   { pageIndex, pageSize }: PaginationState,
-): string {
-  if (totalCount === 0) return "No results";
-  if (totalCount === 1) return "Showing 1 result";
+  totalCount: number | undefined,
+  shownByCursor: ShownByCursor | undefined,
+): string | null {
   const start = pageIndex * pageSize + 1;
+  if (shownByCursor?.rowCount === 0) return null;
+  if (shownByCursor) {
+    const end = start + shownByCursor.rowCount - 1;
+    const range = `Showing ${formatNumber(start)} to ${formatNumber(end)}`;
+    if (totalCount === undefined || totalCount < end) return range;
+    const about = shownByCursor.isTotalEstimated ? "about " : "";
+    return `${range} of ${about}${formatNumber(totalCount)} results`;
+  }
+  if (!totalCount) return null;
+  if (totalCount === 1) return "Showing 1 result";
   const end = Math.min((pageIndex + 1) * pageSize, totalCount);
   return `Showing ${formatNumber(start)} to ${formatNumber(end)} of ${formatNumber(totalCount)} results`;
 }
@@ -88,10 +97,16 @@ function NumberedPages({ pageIndex, pageCount, onGoToPage }: NumberedPagesProps)
   );
 }
 
+export interface ShownByCursor {
+  rowCount: number;
+  isTotalEstimated: boolean;
+}
+
 interface DataTablePaginationProps {
   pagination: PaginationState;
   pageCount: number;
   totalCount: number | undefined;
+  shownByCursor?: ShownByCursor;
   onPaginationChange: (pagination: PaginationState) => void;
 }
 
@@ -99,6 +114,7 @@ export function DataTablePagination({
   pagination,
   pageCount,
   totalCount,
+  shownByCursor,
   onPaginationChange,
 }: DataTablePaginationProps) {
   const { pageIndex, pageSize } = pagination;
@@ -106,9 +122,7 @@ export function DataTablePagination({
 
   return (
     <TablePaginationShell
-      summary={
-        totalCount !== undefined ? offsetPaginationSummaryText(totalCount, pagination) : null
-      }
+      summary={summaryText(pagination, totalCount, shownByCursor)}
       controls={
         <>
           {canChangePageSize && (

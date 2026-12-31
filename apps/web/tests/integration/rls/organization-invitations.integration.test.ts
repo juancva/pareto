@@ -459,6 +459,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     const usable = async () =>
       (await pending(owner)).data.map(({ is_usable }: { is_usable: boolean }) => is_usable);
     expect(await usable()).toEqual([true]);
+    expect((await pending(owner)).data[0].created_at).toEqual(expect.any(String));
     await setMembership(service, organizationId, admin.id, "member");
     expect(await usable()).toEqual([false]);
     await codeFrom(owner);

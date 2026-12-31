@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { ReactNode } from "react";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { columns } from "@/app/(app)/admin/audit-logs/columns";
+import { columnsFor } from "@/app/(app)/admin/audit-logs/columns";
 import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
 
 const MIGRATIONS_DIR = join(__dirname, "../../../../../supabase/migrations");
@@ -31,7 +31,9 @@ const auditRowsWrittenBySql = [...newestFunctionBodies()].flatMap(([name, body])
 );
 
 function renderAction(action: string) {
-  const cell = columns.find(({ id }) => id === "action")?.cell as (context: unknown) => ReactNode;
+  const cell = columnsFor(() => undefined).find(({ id }) => id === "action")?.cell as (
+    context: unknown,
+  ) => ReactNode;
   render(cell({ row: { original: { action } } }));
 }
 

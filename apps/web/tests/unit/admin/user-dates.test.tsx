@@ -1,3 +1,4 @@
+import { UsersIcon } from "lucide-react";
 import { afterEach, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 
@@ -33,7 +34,10 @@ function showUser(dates: Partial<AdminUser>) {
         data={[{ ...NEVER_SEEN, ...dates }]}
         isLoading={false}
         isShowingPreviousRows={false}
-        emptyMessage={{ filtered: "", empty: "" }}
+        emptyStates={{
+          filtered: { title: "", description: "" },
+          empty: { icon: UsersIcon, title: "", description: "" },
+        }}
         hasActiveFilters={false}
         onClearFilters={ignore}
         pageCount={1}

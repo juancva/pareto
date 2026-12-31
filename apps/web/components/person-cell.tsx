@@ -1,28 +1,40 @@
-import { personName } from "@repo/utils";
+import type { ReactNode } from "react";
+import { personName, type Person } from "@repo/utils";
+import { RowButton } from "@/components/row-button";
 import { UserAvatar, type PersonWithAvatar } from "@/components/user-avatar";
 
-interface PersonCellProps {
-  person: PersonWithAvatar;
+interface PersonNameProps {
+  person: Person;
   isViewer?: boolean;
-  badgeBelowSm?: React.ReactNode;
+  onOpen?: () => void;
+  children?: ReactNode;
 }
 
-export function PersonCell({ person, isViewer = false, badgeBelowSm }: PersonCellProps) {
+export function PersonName({ person, isViewer, onOpen, children }: PersonNameProps) {
   const { email } = person;
   const name = personName(person);
   return (
-    <div className="flex min-w-0 items-center gap-3 max-sm:whitespace-normal">
+    <div className="flex min-w-0 flex-col items-start whitespace-normal">
+      <span className="text-sm font-medium wrap-anywhere">
+        {onOpen ? <RowButton onClick={onOpen}>{name}</RowButton> : name}
+        {isViewer && <span className="text-muted-foreground font-normal"> (you)</span>}
+      </span>
+      {name !== email && (
+        <span className="text-muted-foreground text-xs wrap-anywhere">{email}</span>
+      )}
+      {children}
+    </div>
+  );
+}
+
+export function PersonCell({
+  person,
+  ...name
+}: Omit<PersonNameProps, "person"> & { person: PersonWithAvatar }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
       <UserAvatar person={person} size="sm" />
-      <div className="flex min-w-0 flex-col">
-        <span className="text-sm font-medium wrap-anywhere">
-          {name}
-          {isViewer && <span className="text-muted-foreground font-normal"> (you)</span>}
-        </span>
-        {name !== email && (
-          <span className="text-muted-foreground text-xs wrap-anywhere">{email}</span>
-        )}
-        {badgeBelowSm && <div className="pt-1 sm:hidden">{badgeBelowSm}</div>}
-      </div>
+      <PersonName person={person} {...name} />
     </div>
   );
 }
