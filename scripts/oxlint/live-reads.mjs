@@ -33,7 +33,7 @@ export const liveReads = {
         "{{name}} is not a read. Call it inside the mutationFn of a mutation, a Server Action or a Route Handler.",
       uncheckedWrite:
         "{{name}} answers its error and does not throw it, so a refusal would look like success. " +
-        "Pass the call to succeed, from @repo/db/call-function.",
+        "Pass the call to succeed, from @repo/db/call-function, or read its error if this runs on the server.",
       serverPage:
         "Nothing refreshes what {{name}} returns here when the data changes. Use it only to choose what else to load, " +
         "and show the data with its hook, in a client component.",

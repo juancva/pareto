@@ -41,6 +41,14 @@ function endOfChain(call) {
   return end;
 }
 
+function isDiscarded(call) {
+  let { parent } = endOfChain(call);
+  while (parent.type === "AwaitExpression" || parent.type === "UnaryExpression") {
+    parent = parent.parent;
+  }
+  return parent.type === "ExpressionStatement";
+}
+
 const isClientType = (pattern) =>
   DATABASE_CLIENT.test(pattern?.typeAnnotation?.typeAnnotation.typeName?.name ?? "");
 
@@ -69,7 +77,8 @@ export function databaseCalls({ report, file, tracer, isClientFile }) {
       isListed || isMutation || ROUTE_HANDLER.test(file) || isInsideServerAction(call);
     if (!isPlaced) return "write";
     const isInBrowser = isMutation || isClientFile;
-    return isInBrowser && !goesThroughSucceed(call) ? "uncheckedWrite" : undefined;
+    const isUnchecked = isInBrowser ? !goesThroughSucceed(call) : isDiscarded(call);
+    return isUnchecked ? "uncheckedWrite" : undefined;
   }
 
   function checkRpc(member) {
