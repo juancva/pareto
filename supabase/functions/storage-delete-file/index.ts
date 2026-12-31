@@ -1,6 +1,7 @@
 import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { isUuid } from "../_shared/is-uuid.ts";
+import { throwIfOverCallLimit } from "../_shared/over-call-limit.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
 const SOURCE = "storage-delete-file";
@@ -25,7 +26,10 @@ async function deleteFile(call: UserCall): Promise<Response> {
   if (!isUuid(fileId)) return call.fail("not_found", "File not found.", 404);
 
   const { data, error } = await call.supabase.rpc("soft_delete_user_file", { p_file_id: fileId });
-  if (error) return explainRefusal(call, fileId, error);
+  if (error) {
+    throwIfOverCallLimit(error);
+    return explainRefusal(call, fileId, error);
+  }
 
   const { deleted, bucket, storage_path } = isRecord(data) ? data : {};
   if (deleted !== true || !isFilled(bucket) || !isFilled(storage_path)) {

@@ -17,16 +17,17 @@ Postgres accepts a session only when the `iss` of its token equals the address s
 
 Erasing does not remove all personal data. The database keeps:
 
-| What stays                                                                                                    | For how long                        |
-| ------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `audit_logs`: UUID, public ID, an IP address in some rows, and both addresses when an admin changed the email | Always                              |
-| `user_consents`: IP address and browser, no longer linked to the person                                       | Always                              |
-| `identity_private.logins`: the retired login, whose subject is usually the UUID                               | Always                              |
-| Organizations they created, whose first name can contain theirs                                               | Until you delete them               |
-| `email_logs`: the address and the subject of each email                                                       | 180 days                            |
-| `system_logs`: may name the UUID                                                                              | 90 days                             |
-| `organization_invitations`: the address that was invited                                                      | 90 days after the invitation closes |
-| `app_invitations`: the address that was invited                                                               | 90 days after it closes or expires  |
+| What stays                                                                                                          | For how long                        |
+| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `audit_logs`: UUID, public ID, an IP address in some rows, and both addresses when an admin changed the email       | Always                              |
+| `user_consents`: IP address and browser, no longer linked to the person                                             | Always                              |
+| `identity_private.logins`: the retired login, whose subject is usually the UUID                                     | Always                              |
+| Organizations they created, whose first name can contain theirs                                                     | Until you delete them               |
+| `email_logs`: the address and the subject of each email                                                             | 180 days                            |
+| `api_gate.write_counts`: the id of the login, usually the UUID, and when its last minute and hour of writes started | Until you delete it                 |
+| `system_logs`: may name the UUID                                                                                    | 90 days                             |
+| `organization_invitations`: the address that was invited                                                            | 90 days after the invitation closes |
+| `app_invitations`: the address that was invited                                                                     | 90 days after it closes or expires  |
 
 The three logs and the consents refuse a manual change or delete. A law or contract that asks for more needs a migration that you design first. Backups, Resend and PostHog keep their own copies.
 

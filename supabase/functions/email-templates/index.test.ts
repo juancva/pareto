@@ -17,6 +17,7 @@ import {
   type CapturedRequest,
   fakeUserJwt,
   type FetchRoutes,
+  refusedByTheCallLimit,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
 import { withAppName } from "../_shared/with-app-name.ts";
@@ -70,7 +71,9 @@ async function call(body: unknown, routes: FetchRoutes = {}) {
   );
   const { data, error } = await response.json();
   const saves = requests.filter(({ path }) => path === SAVE).map(({ body }) => JSON.parse(body));
-  return { userId, status: response.status, data, error, saves };
+  const alerts = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
+  const { status, headers } = response;
+  return { userId, status, headers, data, error, saves, alerts };
 }
 
 const preview = (content: unknown, key = "reset_password") =>
@@ -391,6 +394,17 @@ Deno.test("when the role cannot be read, nobody passes", async () => {
   const { status, saves } = await save(ORIGINAL, {}, down);
   assertEquals([status, saves], [500, []]);
 });
+
+Deno.test(
+  "an admin over the limit of the Data API hears when to come back, and nobody is alerted",
+  async () => {
+    const overLimit = { "/rest/v1/rpc/is_admin": () => refusedByTheCallLimit(17) };
+    const { status, headers, error, saves, alerts } = await save(ORIGINAL, {}, overLimit);
+    assertEquals([status, error.code], [429, "rate_limit_exceeded"]);
+    assertEquals(headers.get("retry-after"), "17");
+    assertEquals([saves, alerts], [[], []]);
+  },
+);
 
 const refusals: Record<string, [code: string, status: number, answered: string]> = {
   "a newer version": ["40001", 409, "40001"],

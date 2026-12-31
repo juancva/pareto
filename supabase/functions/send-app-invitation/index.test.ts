@@ -15,6 +15,7 @@ import {
   type CapturedRequest,
   fakeUserJwt,
   type FetchRoutes,
+  refusedByTheCallLimit,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
 import { ONLY_IN_THE_EDIT } from "../_shared/unusable-text.ts";
@@ -164,6 +165,16 @@ for (const code of ["INV08", "INV09"]) {
     assertEquals(refused.headers.get("access-control-expose-headers"), "Retry-After");
   });
 }
+
+Deno.test(
+  "an admin over the limit of the Data API hears when to come back, and nobody is alerted",
+  async () => {
+    const refused = await call(VALID, { [INVITE]: () => refusedByTheCallLimit(17) });
+    assertEquals([refused.status, refused.body.error.code], [429, "rate_limit_exceeded"]);
+    assertEquals(refused.headers.get("retry-after"), "17");
+    assertEquals([refused.emails, refused.logged], [[], ""]);
+  },
+);
 
 Deno.test(
   "sends again only the invitation it is told, with the role chosen now and the new link",

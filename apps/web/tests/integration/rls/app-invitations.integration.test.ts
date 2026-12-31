@@ -54,7 +54,15 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
     ]);
   });
 
-  beforeEach(forgetSends);
+  const forgetWrites = () =>
+    runSqlLocally(
+      `delete from api_gate.write_counts where subject in ('${admin.id}', '${otherAdmin.id}')`,
+    );
+
+  beforeEach(() => {
+    forgetSends();
+    forgetWrites();
+  });
 
   afterAll(async () => {
     forgetSends();

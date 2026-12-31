@@ -9,6 +9,7 @@ import {
 export interface ClientFunction {
   name: string;
   writes: boolean;
+  isVolatile: boolean;
   readsTables: boolean;
   tables: string[];
   decidesAccess: boolean;
