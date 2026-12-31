@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { parse } from "yaml";
 import {
   configOfSlot,
   configWith,
@@ -20,6 +21,7 @@ const FUNCTIONS_ENV = "supabase/functions/.env";
 const CAPTURE_OFF = "LOCAL_EMAIL_CAPTURE=false\n";
 
 const CLI = "9.8.7";
+const SEED = "true ./seed.sql";
 
 let sandbox: string;
 let bin: string;
@@ -188,4 +190,43 @@ describe("a command of package.json that uses the local database", () => {
     expect(() => pnpm(worktree, "supabase", args)).toThrow();
     expect(read(calls)).toBe(reached(args));
   });
+});
+
+describe("the seed, whose accounts have a public password", () => {
+  const seedAskedBy = (command: string) => {
+    fakeCommand(
+      bin,
+      "npx",
+      `echo "$SUPABASE_DB_SEED_ENABLED $SUPABASE_DB_SEED_SQL_PATHS" > "${calls}"`,
+    );
+    run(clone, "sh", ["-c", command], {
+      SUPABASE_DB_SEED_ENABLED: "",
+      SUPABASE_DB_SEED_SQL_PATHS: "",
+    });
+    return read(calls).trim();
+  };
+  const { scripts } = JSON.parse(readCheckout("package.json"));
+  const steps = Object.values<{ steps: { run?: string }[] }>(
+    parse(readCheckout(".github/workflows/web-ci.yml")).jobs,
+  ).flatMap((job) => job.steps);
+  const startsInCi = steps.flatMap(
+    ({ run: script }) => script?.match(/^.*supabase\S* start\b.*$/gm) ?? [],
+  );
+
+  it("is not in the committed config, which Supabase Branching applies to every preview branch", () => {
+    expect(committed).toContain("\n[db.seed]\nenabled = false\nsql_paths = []\n");
+    expect(committed).not.toContain("seed.sql");
+  });
+
+  it("runs when the local database is created, on a machine and in CI", () => {
+    expect(startsInCi).not.toEqual([]);
+    const local = [scripts["supabase:start"], scripts["supabase:reset"], ...startsInCi];
+    for (const command of local) expect([command, seedAskedBy(command)]).toEqual([command, SEED]);
+    expect(existsSync(join(REPO_ROOT, "supabase", "seed.sql"))).toBe(true);
+  });
+
+  it.each(["db reset --remote=abcdefghijklmnopqrst", "--remote db reset"])(
+    "is not asked for a hosted project: supabase %s",
+    (args) => expect(seedAskedBy(`${scripts.supabase} ${args}`)).toBe(""),
+  );
 });

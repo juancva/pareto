@@ -13,7 +13,7 @@ pnpm dev:start
 
 ## Test users
 
-The seed creates them. The password of all three is `Password123!`.
+The seed creates them when the local database is created: the first `pnpm dev:start` or `pnpm supabase:start`, and every `pnpm supabase:reset`. The password of all three is `Password123!`. `supabase/config.toml` keeps the seed off, because Supabase Branching applies that file to every preview branch and these passwords are public: `scripts/supabase.sh` turns it on, only for the local database, so a bare `supabase start` creates no users.
 
 | Email               | Name            | App role | Org role      | Organization    |
 | ------------------- | --------------- | -------- | ------------- | --------------- |

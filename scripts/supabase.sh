@@ -22,6 +22,7 @@ uses_local_database() {
 
 if uses_local_database "$@" && ! names_its_target "$@"; then
   bash "$ROOT/scripts/local-ports.sh" --own-database > /dev/null
+  export SUPABASE_DB_SEED_ENABLED=true SUPABASE_DB_SEED_SQL_PATHS=./seed.sql
 fi
 
 FUNCTIONS_ENV="$ROOT/supabase/functions/.env"
