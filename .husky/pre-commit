@@ -1,4 +1,5 @@
 pnpm exec lint-staged
+node scripts/check-prose.mjs
 if [ "$(git config --local --get security.gitleaks || true)" = true ]; then
   bash scripts/security-scans.sh gitleaks
 fi

@@ -114,6 +114,9 @@ jobs:
       - name: Migrations that redefine a function name their source
         run: node scripts/check-migration-markers.mjs
 
+      - name: Comments in SQL and words in the docs
+        run: node scripts/check-prose.mjs
+
       - name: Import cycles and package boundaries
         run: pnpm depcruise:check
 
