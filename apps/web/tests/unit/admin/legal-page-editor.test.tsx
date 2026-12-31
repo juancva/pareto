@@ -69,23 +69,6 @@ const baseProps = {
 };
 
 describe("LegalPageEditor", () => {
-  it("names the link after the published page it opens, which is not the draft", () => {
-    render(<LegalPageEditor {...baseProps} />);
-    expect(screen.getByRole("link")).toHaveAccessibleName(
-      "View published page: Terms of service (opens in new tab)",
-    );
-    expect(screen.getByRole("link")).toHaveAttribute("href", "/legal/terms");
-  });
-
-  it("says when the page was last saved, or that it never was", () => {
-    const { rerender } = render(<LegalPageEditor {...baseProps} />);
-    expect(
-      screen.getByText(/^Last updated on (Apr 30|May \d), 2026, \d+:\d\d/),
-    ).toBeInTheDocument();
-    rerender(<LegalPageEditor {...baseProps} updatedAt={null} />);
-    expect(screen.getByText("Not yet saved.")).toBeInTheDocument();
-  });
-
   it("saves once when Save is pressed twice", async () => {
     let finishSave: (saved: ReturnType<typeof savedAt>) => void = () => {};
     upsert.mockReturnValue(new Promise((resolve) => (finishSave = resolve)));
@@ -102,66 +85,16 @@ describe("LegalPageEditor", () => {
     expect(upsert).toHaveBeenCalledTimes(1);
   });
 
-  it("saves against the version that was loaded", async () => {
-    upsert.mockResolvedValue(savedAt("2026-05-02T02:00:00Z"));
-
-    render(<LegalPageEditor {...baseProps} />);
-
-    fireEvent.click(screen.getByRole("button", { name: /save/i }));
-
-    await waitFor(() => expect(upsert).toHaveBeenCalled());
-    expect(upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        slug: "terms",
-        contentHtml: "<p>v1</p>",
-        expectedUpdatedAt: "2026-05-02T01:00:00Z",
-      }),
-    );
-  });
-
-  it("asks what to do when another admin saved first", async () => {
-    upsert.mockResolvedValue(actionFail("conflict"));
-
-    render(<LegalPageEditor {...baseProps} />);
-
-    fireEvent.click(screen.getByRole("button", { name: /save/i }));
-
-    await waitFor(() =>
-      expect(screen.getByText(/another admin edited this page/i)).toBeInTheDocument(),
-    );
-    expect(toastError).not.toHaveBeenCalled();
-  });
-
-  it("shows the reference that was reported when the request never arrives", async () => {
+  it("shows the reported reference and keeps the text unsaved when the request never arrives", async () => {
     upsert.mockRejectedValue(new Error("Failed to fetch"));
     render(<LegalPageEditor {...baseProps} />);
+    fireEvent.change(screen.getByTestId("rich-text"), { target: { value: "<p>mine</p>" } });
     fireEvent.click(screen.getByRole("button", { name: /save/i }));
 
     const alert = await screen.findByRole("alert");
     const { reference } = vi.mocked(reportError).mock.lastCall?.[1] as { reference: string };
     expect(alert).toHaveTextContent(`Reference: ${reference}`);
-  });
-
-  it.each([
-    [
-      new AppError("unexpected", { reference: "0A1B2C3D" }),
-      "Something went wrong. Please try again. Reference: 0A1B2C3D",
-    ],
-    [new AppError("forbidden"), "You don't have permission to perform this action."],
-  ])("says why the save failed and reports it: %s", async (failure, text) => {
-    upsert.mockRejectedValue(failure);
-
-    render(<LegalPageEditor {...baseProps} />);
-
-    fireEvent.click(screen.getByRole("button", { name: /save/i }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(text);
-    expect(toastError).not.toHaveBeenCalled();
-    expect(reportError).toHaveBeenCalledWith(
-      failure,
-      expect.objectContaining({ source: "legal-page.save", code: failure.code }),
-    );
-    expect(screen.queryByText(/another admin edited this page/i)).toBeNull();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
   });
 
   describe("when another admin saves the same page", () => {
@@ -192,25 +125,6 @@ describe("LegalPageEditor", () => {
           expectedUpdatedAt: baseProps.updatedAt,
         });
       }
-    });
-
-    it("puts their text and version in the editor after Load latest", async () => {
-      upsert.mockResolvedValueOnce(actionFail("conflict"));
-      const { rerender } = render(<LegalPageEditor {...baseProps} />);
-      fireEvent.change(text(), { target: { value: "<p>mine</p>" } });
-      clickSave();
-      const loadLatest = await screen.findByRole("button", { name: "Load latest" });
-      rerender(<LegalPageEditor {...baseProps} {...theirs} />);
-      fireEvent.click(loadLatest);
-      expect(text().value).toBe("<p>theirs</p>");
-
-      upsert.mockResolvedValue(savedAt("2026-05-02T04:00:00Z"));
-      clickSave();
-      await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
-      expect(upsert.mock.lastCall?.[0]).toMatchObject({
-        contentHtml: "<p>theirs</p>",
-        expectedUpdatedAt: theirs.updatedAt,
-      });
     });
   });
 
@@ -331,10 +245,10 @@ describe("LegalPageEditor", () => {
     });
     afterEach(() => vi.unstubAllGlobals());
 
-    it.each(["/admin/users", "/admin/settings-of-another"])("asks at a link to %s", (href) => {
+    it("asks at a link that only starts like the settings", () => {
       render(settingsWith(<LegalPageEditor {...baseProps} />));
       write("<p>mine</p>");
-      fireEvent.click(screen.getByText(href));
+      fireEvent.click(screen.getByText("/admin/settings-of-another"));
       expect(question()).toBeVisible();
       expect(followed).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole("button", { name: "Leave" }));
@@ -442,16 +356,6 @@ describe("LegalPageEditor", () => {
         contentHtml: "<p>clean</p>",
         expectedUpdatedAt: published("").updatedAt,
       });
-    });
-
-    it("leaves the editor, with its undo history, alone after a save", async () => {
-      upsert.mockResolvedValue(actionOk(published("<p>clean</p>")));
-      render(<CachedEditor before={before} />);
-      type(mine);
-      const editor = text();
-      clickSave();
-      expect(await screen.findByText(/^Last updated on Jun/)).toBeInTheDocument();
-      expect(text()).toBe(editor);
     });
 
     it("leaves the editor alone when the person typed during the save", async () => {

@@ -47,15 +47,18 @@ function showUser(dates: Partial<AdminUser>) {
 
 afterEach(() => vi.useRealTimers());
 
-it.each(["lastActiveAt", "lastSignInAt", "createdAt"])(
-  "gives the exact date of %s to the keyboard and to a screen reader",
-  async (field) => {
-    showUser({ [field]: before(10.5 * MINUTE) });
-    const date = screen.getByRole("button", { name: "10 minutes ago" });
+it("gives each exact date to the keyboard and to a screen reader", () => {
+  showUser({
+    lastActiveAt: before(10.5 * MINUTE),
+    lastSignInAt: before(20.5 * MINUTE),
+    createdAt: before(30.5 * MINUTE),
+  });
+  for (const minutes of [10, 20, 30]) {
+    const date = screen.getByRole("button", { name: `${minutes} minutes ago` });
     act(() => date.focus());
     expect(date).toHaveAccessibleDescription(/\w{3} \d{1,2}, \d{4}, \d{1,2}:\d{2}/);
-  },
-);
+  }
+});
 
 it("does not call a recent login active", () => {
   showUser({ lastSignInAt: before(MINUTE) });

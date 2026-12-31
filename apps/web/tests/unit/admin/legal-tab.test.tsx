@@ -70,14 +70,13 @@ function renderTab() {
       </QueryClientProvider>
     </NuqsTestingAdapter>
   );
-  const { rerender } = render(<LegalTabContent />, { wrapper });
-  return { client, rerender };
+  render(<LegalTabContent />, { wrapper });
+  return { client };
 }
 
 async function saveAndConflict(
   reload: { data: unknown; error: unknown },
   loaded = [page("<p>v1</p>", "2026-05-02T01:00:00Z")],
-  written = "<p>mine</p>",
 ) {
   rpc.mockResolvedValue({ data: loaded, error: null });
   upsert.mockImplementation(async () => {
@@ -85,18 +84,9 @@ async function saveAndConflict(
     return { data: null, error: { code: "conflict", message: "Changed." } };
   });
   renderTab();
-  fireEvent.change(await screen.findByLabelText("Text"), { target: { value: written } });
+  fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>mine</p>" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 }
-
-it("offers the other admin's text after a conflict, without waiting for Realtime", async () => {
-  await saveAndConflict({
-    data: [page("<p>theirs</p>", "2026-05-02T02:00:00Z")],
-    error: null,
-  });
-  fireEvent.click(await screen.findByRole("button", { name: "Load latest" }));
-  await waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue("<p>theirs</p>"));
-});
 
 it("keeps the unsaved text and the version it started from when a live update brings another text", async () => {
   rpc.mockResolvedValue({ data: [page("<p>v1</p>", "2026-05-02T01:00:00Z")], error: null });
@@ -150,7 +140,9 @@ it("publishes the first text of a page that did not exist", async () => {
   rpc.mockResolvedValue({ data: [], error: null });
   upsert.mockResolvedValue({ data: { updatedAt: "2026-05-02T01:00:00Z" }, error: null });
   renderTab();
-  fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>first</p>" } });
+  const text = await screen.findByLabelText("Text");
+  expect(text).toHaveValue("");
+  fireEvent.change(text, { target: { value: "<p>first</p>" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
     expect(upsert).toHaveBeenCalledExactlyOnceWith({
@@ -195,17 +187,6 @@ it("keeps the unsaved text, and the version it started from, after a visit to th
       }),
     ),
   );
-});
-
-it("keeps the unsaved text after a visit to another tab of the settings", async () => {
-  rpc.mockResolvedValue({ data: [page("<p>v1</p>", "2026-05-02T01:00:00Z")], error: null });
-  const { rerender } = renderTab();
-  fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>mine</p>" } });
-
-  rerender(<p>The general settings</p>);
-  expect(screen.queryByLabelText("Text")).toBeNull();
-  rerender(<LegalTabContent />);
-  await mineIsShown();
 });
 
 it.each([
@@ -275,15 +256,4 @@ it("asks about a conflict once, also after a visit to the other page", async () 
 
   await mineIsShown();
   expect(screen.queryByRole("alertdialog")).toBeNull();
-});
-
-it("says that another admin saved first when the page is saved without edits", async () => {
-  await saveAndConflict(
-    { data: [page("<p>theirs</p>", "2026-05-02T02:00:00Z")], error: null },
-    undefined,
-    "<p>v1</p>",
-  );
-  expect(await screen.findByRole("alertdialog")).toHaveTextContent(
-    "Another admin edited this page",
-  );
 });

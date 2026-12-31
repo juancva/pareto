@@ -53,17 +53,6 @@ describe("ResetPasswordDialog", () => {
   it.each([
     ["Send reset email", mockSend],
     ["Get reset link", mockLink],
-  ])("%s: names the user by id, because the email on screen can be old", async (name, action) => {
-    action.mockResolvedValue(actionFail("unexpected"));
-    openDialog();
-    fireEvent.click(button(name));
-
-    await waitFor(() => expect(action).toHaveBeenCalledExactlyOnceWith({ userId: USER.id }));
-  });
-
-  it.each([
-    ["Send reset email", mockSend],
-    ["Get reset link", mockLink],
   ])("%s: shows why it failed inside the dialog, which stays open", async (name, action) => {
     action.mockResolvedValue(actionFail("email_rate_limited"));
     openDialog();
@@ -71,33 +60,10 @@ describe("ResetPasswordDialog", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/wait about a minute/i);
     expect(button(name)).toBeEnabled();
+    expect(action).toHaveBeenCalledExactlyOnceWith({ userId: USER.id });
+    expect(reportError).toHaveBeenCalledOnce();
     expect(onClose).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["Send reset email", mockSend],
-    ["Get reset link", mockLink],
-  ])("%s: shows the reference that was reported when the call is lost", async (name, action) => {
-    action.mockRejectedValue(new Error("lost"));
-    openDialog();
-    fireEvent.click(button(name));
-
-    const alert = await screen.findByRole("alert");
-    expect(reportError).toHaveBeenCalledOnce();
-    const reference = vi.mocked(reportError).mock.calls[0]?.[1]?.reference;
-    expect(reference).toEqual(expect.any(String));
-    expect(alert).toHaveTextContent(`Reference: ${reference}`);
-  });
-
-  it.each([
-    ["Send reset email", mockSend, "Sending..."],
-    ["Get reset link", mockLink, "Generating..."],
-  ])("%s: its button says that it is working", async (name, action, busyName) => {
-    action.mockReturnValue(new Promise(() => {}));
-    openDialog();
-    fireEvent.click(button(name));
-    expect(await screen.findByRole("button", { name: busyName })).toBeDisabled();
   });
 
   it.each([

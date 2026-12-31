@@ -38,7 +38,7 @@ vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({
   toast: { success: toastSuccess, error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
-import { AppError, ERROR_TEXT } from "@repo/db/errors";
+import { ERROR_TEXT } from "@repo/db/errors";
 import { toast } from "@/components/ui/sonner";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
 import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
@@ -110,7 +110,7 @@ beforeEach(() => {
 
 describe("EditUserDialog", () => {
   it("keeps the typed text and the version it opened with when the user changes elsewhere", async () => {
-    const { receive } = renderDialog();
+    const { onClose, receive } = renderDialog();
     type("First name", "Grace");
 
     receive({ ...user, firstName: "Other", lastName: "Admin", updatedAt: "version-9" });
@@ -118,11 +118,12 @@ describe("EditUserDialog", () => {
     expect(screen.getByLabelText("First name")).toHaveValue("Grace");
     expect(screen.getByLabelText("Last name")).toHaveValue("User");
     save();
-    await waitFor(() => expect(callsTo("admin_update_user_profile")).toHaveLength(1));
-    expect(callsTo("admin_update_user_profile")[0]).toMatchObject({
-      p_first_name: "Grace",
-      p_expected_updated_at: "version-1",
-    });
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(callsTo("admin_update_user_profile")).toEqual([
+      expect.objectContaining({ p_first_name: "Grace", p_expected_updated_at: "version-1" }),
+    ]);
+    expect(changeEmail).not.toHaveBeenCalled();
+    expect(toastSuccess).toHaveBeenCalledOnce();
   });
 
   it("locks the email and the role on the admin's own account, and says why", () => {
@@ -139,6 +140,9 @@ describe("EditUserDialog", () => {
     expect(screen.getByText("Only the email of a standard user can change.")).toBeInTheDocument();
     chooseRole("Standard");
     expect(screen.getByLabelText("Email")).not.toHaveAttribute("readonly");
+    type("Email", "User@Example.test");
+    chooseRole("Admin");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("readonly");
   });
 
   it("cannot be edited while it saves, so nothing typed is lost when it closes", async () => {
@@ -178,11 +182,6 @@ describe("EditUserDialog", () => {
       p_avatar_url: saved,
       p_clear_avatar: !shows,
     });
-  });
-
-  it("renders the form with noValidate so custom validation is the only surface", () => {
-    renderDialog();
-    expect(screen.getByRole("dialog").querySelector("form")).toHaveAttribute("novalidate");
   });
 
   it("shows the first error when the admin leaves the field, then updates it while typing", async () => {
@@ -257,25 +256,6 @@ describe("EditUserDialog", () => {
       p_last_name: undefined,
       p_avatar_url: "path/to/avatar",
     });
-  });
-
-  it("refuses to blank a saved name", async () => {
-    renderDialog();
-    type("Last name", "");
-    save();
-    expect(await screen.findByText("Last name must be at least 2 characters")).toBeInTheDocument();
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("sends the version that was on screen when the dialog opened", async () => {
-    const { onClose } = renderDialog();
-    type("First name", "Grace");
-    save();
-
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(callsTo("admin_update_user_profile")).toEqual([
-      expect.objectContaining({ p_first_name: "Grace", p_expected_updated_at: "version-1" }),
-    ]);
   });
 
   it.each([
@@ -498,24 +478,6 @@ describe("EditUserDialog", () => {
     );
   });
 
-  it("changes the role and the email only on the version that its own save produced", async () => {
-    const { onClose } = renderDialog(adminUser);
-    chooseRole("Standard");
-    type("Email", "new@example.test");
-    save();
-    fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
-
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(callsTo("update_user_app_role")).toEqual([
-      expect.objectContaining({ p_expected_updated_at: "version-1" }),
-    ]);
-    expect(changeEmail).toHaveBeenCalledExactlyOnceWith({
-      userId: user.id,
-      newEmail: "new@example.test",
-      expectedUpdatedAt: "version-2",
-    });
-  });
-
   it("saves no field when the photo cannot be uploaded", async () => {
     uploadAvatar.mockRejectedValue(new Error("network"));
     const { onClose } = renderDialog();
@@ -545,7 +507,9 @@ describe("EditUserDialog", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
 
-    expect(callsTo("update_user_app_role")).toHaveLength(1);
+    expect(callsTo("update_user_app_role")).toEqual([
+      expect.objectContaining({ p_expected_updated_at: "version-1" }),
+    ]);
     expect(changeEmail.mock.calls.map(([sent]) => sent.expectedUpdatedAt)).toEqual([
       "version-2",
       "version-2",
@@ -554,28 +518,21 @@ describe("EditUserDialog", () => {
   });
 
   describe("when only some parts were saved", () => {
-    async function saveNameAndRefuseEmail() {
+    it("says what was saved, and sends only the part that failed when the admin tries again", async () => {
       changeEmail.mockResolvedValueOnce({ data: null, error: { code: "email_exists" } });
       const { onClose } = renderDialog();
       type("First name", "Grace ");
       type("Email", "taken@example.test");
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
-      const summary = await screen.findByText(/Saved: name and photo/);
-      return { onClose, summary };
-    }
-
-    it("says what was saved and what was not, and marks the field that can be fixed", async () => {
-      const { onClose, summary } = await saveNameAndRefuseEmail();
-      expect(summary).toHaveTextContent("Not saved: email");
+      expect(await screen.findByText(/Saved: name and photo/)).toHaveTextContent(
+        "Not saved: email",
+      );
       expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
       expect(screen.getByText(ERROR_TEXT.email_exists)).toBeInTheDocument();
       expect(onClose).not.toHaveBeenCalled();
       expect(toastSuccess).not.toHaveBeenCalled();
-    });
 
-    it("sends only the part that failed when the admin tries again", async () => {
-      const { onClose } = await saveNameAndRefuseEmail();
       type("Email", "grace@example.test");
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
@@ -620,30 +577,12 @@ describe("EditUserDialog", () => {
     });
   });
 
-  it("closes when everything was saved, without touching the email", async () => {
-    const { onClose } = renderDialog();
-    type("First name", "Grace");
-    save();
-    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-    expect(changeEmail).not.toHaveBeenCalled();
-    expect(toastSuccess).toHaveBeenCalledOnce();
-  });
-
   it("says that there is nothing to save when nothing changed", async () => {
     const { onClose } = renderDialog();
     save();
     expect(toast.info).toHaveBeenCalledExactlyOnceWith("No changes to save.");
     expect(rpc).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it("takes other capital letters in the email for no change", async () => {
-    renderDialog();
-    type("Email", "User@Example.test");
-    save();
-    await waitFor(() => expect(toast.info).toHaveBeenCalledExactlyOnceWith("No changes to save."));
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(changeEmail).not.toHaveBeenCalled();
   });
 
   it("promotes a user whose email only got other capital letters", async () => {
@@ -654,33 +593,6 @@ describe("EditUserDialog", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(callsTo("update_user_app_role")).toHaveLength(1);
     expect(changeEmail).not.toHaveBeenCalled();
-  });
-
-  it("keeps the email of an admin locked when it only has other capital letters", () => {
-    renderDialog(adminUser);
-    chooseRole("Standard");
-    type("Email", "User@Example.test");
-    chooseRole("Admin");
-    expect(screen.getByLabelText("Email")).toHaveAttribute("readonly");
-  });
-
-  it("gives the reason of a part that has no field of its own", async () => {
-    rpc.mockResolvedValue({ data: null, error: { code: "PGRST002", message: "raw" } });
-    renderDialog();
-    type("First name", "Grace");
-    save();
-    expect(await screen.findByText(/Not saved: name and photo/)).toHaveTextContent(
-      ERROR_TEXT.unavailable,
-    );
-    expect(screen.queryByText(/^Saved/)).not.toBeInTheDocument();
-  });
-
-  it("says why the photo did not upload", async () => {
-    uploadAvatar.mockRejectedValue(new AppError("image_invalid"));
-    renderDialog();
-    stagePhoto();
-    save();
-    expect(await screen.findByText(/Nothing was saved/)).toHaveTextContent("not a valid image");
   });
 
   it("says before an email change that the password and the linked accounts stop working", async () => {

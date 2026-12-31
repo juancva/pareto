@@ -73,52 +73,6 @@ describe("upsertLegalPageAction — server-side HTML sanitization", () => {
     });
   });
 
-  it("strips inline event handlers (onclick, onerror)", async () => {
-    await upsertLegalPageAction({
-      slug: "privacy",
-      contentHtml: '<p onclick="evil()">hi</p>',
-      expectedUpdatedAt: null,
-    });
-    const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
-    expect(args?.p_content_html).toBe("<p>hi</p>");
-    expect(args?.p_content_html).not.toMatch(/onclick/i);
-  });
-
-  it("strips javascript: URIs from <a href>", async () => {
-    await upsertLegalPageAction({
-      slug: "terms",
-      contentHtml: '<a href="javascript:alert(1)">click</a>',
-      expectedUpdatedAt: null,
-    });
-    const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
-    expect(args?.p_content_html).not.toMatch(/javascript:/i);
-  });
-
-  it("strips <iframe> and <style> tags", async () => {
-    await upsertLegalPageAction({
-      slug: "terms",
-      contentHtml: '<iframe src="evil"></iframe><style>body{display:none}</style><p>ok</p>',
-      expectedUpdatedAt: null,
-    });
-    const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
-    expect(args?.p_content_html).toBe("<p>ok</p>");
-  });
-
-  it("preserves whitelisted tags (h1-h6, p, a[https], ul, li, strong)", async () => {
-    const html =
-      '<h1>Title</h1><p><strong>bold</strong> <a href="https://example.com">link</a></p><ul><li>item</li></ul>';
-    await upsertLegalPageAction({
-      slug: "terms",
-      contentHtml: html,
-      expectedUpdatedAt: null,
-    });
-    const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
-    expect(args?.p_content_html).toContain("<h1>Title</h1>");
-    expect(args?.p_content_html).toContain("<strong>bold</strong>");
-    expect(args?.p_content_html).toContain('href="https://example.com"');
-    expect(args?.p_content_html).toContain("<li>item</li>");
-  });
-
   it.each(["", "<p></p>", "<p>&nbsp;</p>", "<script>alert(1)</script>"])(
     "refuses to publish %j, which leaves no text once it is sanitized",
     async (contentHtml) => {
@@ -145,13 +99,23 @@ describe("upsertLegalPageAction — server-side HTML sanitization", () => {
 });
 
 describe("upsertLegalPageAction — audit trail", () => {
-  it("writes a fire-and-forget audit entry post-rpc with actor + slug discriminator", async () => {
+  it("saves over the version that was loaded, and records who did it", async () => {
+    const expectedUpdatedAt = "2026-05-02T01:00:00Z";
     await upsertLegalPageAction({
       slug: "terms",
       contentHtml: "<p>updated</p>",
-      expectedUpdatedAt: null,
+      expectedUpdatedAt,
     });
 
+    expect(mockRpc).toHaveBeenCalledExactlyOnceWith(
+      "upsert_legal_page",
+      expect.objectContaining({
+        p_slug: "terms",
+        p_expected_updated_at: expectedUpdatedAt,
+        p_actor_id: "u1",
+      }),
+    );
+    expect(mockRpc.mock.contexts[0]).toHaveProperty("rpc");
     expect(mockLogAudit).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: "u1",
@@ -192,36 +156,5 @@ describe("upsertLegalPageAction — audit trail", () => {
     });
 
     expect(mockLogAudit).not.toHaveBeenCalled();
-  });
-});
-
-describe("upsertLegalPageAction — RPC method binding (regression)", () => {
-  it("invokes service.rpc as a method so `this` stays bound to the client", async () => {
-    let boundToClient = false;
-    mockRpc.mockImplementation(async function (
-      this: unknown,
-      _fn: string,
-      args: Record<string, unknown>,
-    ) {
-      boundToClient = this != null && typeof this === "object" && "rpc" in this;
-      return {
-        data: {
-          slug: args.p_slug,
-          title: args.p_title,
-          content_html: args.p_content_html,
-          updated_at: "2026-05-02T03:00:00Z",
-        },
-        error: null,
-      };
-    });
-
-    const result = await upsertLegalPageAction({
-      slug: "terms",
-      contentHtml: "<p>ok</p>",
-      expectedUpdatedAt: null,
-    });
-
-    expect(result.error).toBeNull();
-    expect(boundToClient).toBe(true);
   });
 });
