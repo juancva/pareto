@@ -63,9 +63,19 @@ async function choose(row: string) {
   await click(row);
 }
 
+async function openSignedOut() {
+  await setViewport(1280, 800);
+  await open(`${APP_URL}${PAGE}`);
+  await waitForUrlContains("/login?return-url=");
+  await evalJs("window.willReloadAfterSignIn = true");
+}
+
+const TEXT_OF_THE_RELOADED_PAGE =
+  "window.willReloadAfterSignIn ? '' : (document.querySelector('main')?.innerText ?? '')";
+
 const expectPageOf = (email: string) =>
   expect
-    .poll(() => evalJs("document.querySelector('main')?.innerText ?? ''"), { timeout: 20_000 })
+    .poll(() => evalJs(TEXT_OF_THE_RELOADED_PAGE), { timeout: 20_000 })
     .toContain(`Current address: ${email}`);
 
 const onDevServer = RUN && (await isDevServer());
@@ -119,8 +129,7 @@ async function choosePreset(select: string, option: string) {
 
 describe.skipIf(!onDevServer)("devices of the dev toolbar on a local copy", () => {
   beforeEach(async () => {
-    await setViewport(1280, 800);
-    await open(`${APP_URL}${PAGE}`);
+    await openSignedOut();
     await choose(MAYA);
     await expectPageOf("member@example.test");
     await openPanel();
@@ -196,11 +205,7 @@ describe.skipIf(!onDevServer)("devices of the dev toolbar on a local copy", () =
 });
 
 describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
-  beforeEach(async () => {
-    await setViewport(1280, 800);
-    await open(`${APP_URL}${PAGE}`);
-    await waitForUrlContains("/login?return-url=");
-  });
+  beforeEach(openSignedOut);
   afterEach(() => close());
 
   it(
