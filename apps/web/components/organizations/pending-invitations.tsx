@@ -94,7 +94,7 @@ function InvitationRow({ organization, invitation, onWithdraw }: InvitationRowPr
   return (
     <TableRow>
       <TableCell>
-        <div className="flex min-w-0 flex-col whitespace-normal sm:whitespace-nowrap">
+        <div className="flex min-w-0 flex-col whitespace-normal">
           <span className="text-sm font-medium wrap-anywhere">{email}</span>
           <span className="text-muted-foreground text-xs">
             {isUsable ? (
