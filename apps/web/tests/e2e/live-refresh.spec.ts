@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import {
+  click,
+  evalJs,
+  open,
+  waitForHydration,
+  waitForSelector,
+  waitForText,
+} from "./auth/helpers/agent-browser";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { suiteAddress } from "../utils/suite-address";
+
+const RUN = requireSuiteEnv("E2E");
+const APP_URL = suiteAddress("APP_URL");
+const SIGN_UP_LINK = "a[href^='/sign-up']";
+const LOGIN_LINK = "a[href^='/login']";
+const ROUTE_AND_SEGMENTS = 2;
+
+const REFRESH_WHILE_EVERY_PREFETCH_FAILS = `(() => {
+  const send = window.fetch;
+  window.failedPrefetches = 0;
+  window.fetch = async (input, init) => {
+    const headers = new Headers(init?.headers);
+    if (!headers.has("next-router-prefetch") && !headers.has("next-router-segment-prefetch")) {
+      return send(input, init);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    window.failedPrefetches += 1;
+    return new Response("", { status: 503 });
+  };
+  window.next.router.refresh();
+})()`;
+
+const STOP_THE_REFRESH_OF_THE_APP = `(() => {
+  const send = window.fetch;
+  window.fetch = (input, init) =>
+    init?.method === "HEAD" ? Promise.reject(new TypeError("offline")) : send(input, init);
+})()`;
+
+const theDevServerPrefetchesNothing = async () =>
+  (await evalJs("String(document.querySelector('nextjs-portal') !== null)")) === "true";
+
+const waitForThePrefetchOf = (path: string) =>
+  expect
+    .poll(async () => {
+      const requests = `performance.getEntriesByType("resource").map(({ name }) => new URL(name))`;
+      const isThePrefetch = `(url) => url.pathname === "${path}" && url.searchParams.has("_rsc")`;
+      return Number(await evalJs(`${requests}.filter(${isThePrefetch}).length`));
+    })
+    .toBeGreaterThanOrEqual(ROUTE_AND_SEGMENTS);
+
+describe.skipIf(!RUN)("A refresh of the page (E2E)", () => {
+  it("keeps the page when the links on it fail to prefetch", async (test) => {
+    await open(`${APP_URL}/login?return-url=%2Finvitation`);
+    await evalJs(STOP_THE_REFRESH_OF_THE_APP);
+    await waitForHydration(SIGN_UP_LINK);
+    test.skip(await theDevServerPrefetchesNothing(), "needs next start");
+    await waitForThePrefetchOf("/sign-up");
+    await click(SIGN_UP_LINK);
+    await waitForSelector("input[name=confirmPassword]");
+    await waitForThePrefetchOf("/login");
+
+    await evalJs(REFRESH_WHILE_EVERY_PREFETCH_FAILS);
+
+    await expect
+      .poll(async () => Number(await evalJs("window.failedPrefetches")))
+      .toBeGreaterThan(0);
+    await waitForText("Create a new account", 3_000);
+    await click(LOGIN_LINK);
+    await waitForText("Enter your email below", 5_000);
+  });
+});

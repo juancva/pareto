@@ -14,6 +14,7 @@ Turborepo and pnpm workspaces: the app in `apps/web`, shared code in `packages/`
 Dependencies point inward: the app uses the packages, never the reverse.
 
 - Never add `next`, `next-themes`, `react-dom`, `nuqs`, a Radix package or PostHog to the code of a package: they tie it to one app. Move that code to `apps/web` or receive the dependency as an argument. The one exception is `packages/hooks/src/live/live-updates.ts`, which takes `useRouter` from `next/navigation` to refresh the server parts of a page.
+- `patches/next@<version>.patch` stops a blank page: Next replaces what the server already sent with a link prefetch that is still pending, and shows nothing when that prefetch fails. An upgrade of `next` stops the install until the patch moves to the new version. Drop it only when `live-refresh.spec.ts` passes without it on `next start`.
 - The app reads its environment variables and passes the values. The exceptions read only public ones: `packages/db/src/client.ts` and `packages/hooks/src/live/server-page.ts`.
 - Use `window`, `document` or browser storage only behind `typeof window !== "undefined"`, because a package also runs on the server. No check catches this.
 - A package shows only the files in its `exports`; the rest of `src/` is private, so it can change without a search for callers. Add a small entry for a separate use, as `@repo/db/errors`, instead of growing one `index.ts` that exports everything. Copy the shape of `packages/storage`.

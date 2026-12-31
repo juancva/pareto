@@ -1,0 +1,28 @@
+diff --git a/dist/client/components/render-tree.js b/dist/client/components/render-tree.js
+index 7c7fb6b5c8fb22b5894d70c68b4b5f7098dc59d9..506b9176636347db0ba83153c937ba46542e0347 100644
+--- a/dist/client/components/render-tree.js
++++ b/dist/client/components/render-tree.js
+@@ -714,6 +714,9 @@ preparedAt) {
+                 }
+             case _cache.EntryStatus.Pending:
+                 {
++                    // The server already sent this segment. Do not wait for a prefetch
++                    // that can fail: the app root renders its null as a blank page.
++                    if (seedRsc !== null) break;
+                     // We haven't received data for this segment yet, but there's already
+                     // an in-progress request. Since it's extremely likely to arrive
+                     // before the dynamic data response, we might as well use it.
+diff --git a/dist/esm/client/components/render-tree.js b/dist/esm/client/components/render-tree.js
+index a29612cbfadfd0183fbd42d5f113684136418942..87fbe485a4297f4a14cb2397e7612b68e4ab1b35 100644
+--- a/dist/esm/client/components/render-tree.js
++++ b/dist/esm/client/components/render-tree.js
+@@ -693,6 +693,9 @@ preparedAt) {
+                 }
+             case EntryStatus.Pending:
+                 {
++                    // The server already sent this segment. Do not wait for a prefetch
++                    // that can fail: the app root renders its null as a blank page.
++                    if (seedRsc !== null) break;
+                     // We haven't received data for this segment yet, but there's already
+                     // an in-progress request. Since it's extremely likely to arrive
+                     // before the dynamic data response, we might as well use it.
