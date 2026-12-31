@@ -1,7 +1,6 @@
 "use client";
 
-import { cn } from "@repo/utils";
-import { getInitials } from "@repo/utils";
+import { cn, getInitials, type Person } from "@repo/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const SIZE_CLASSES = {
@@ -14,28 +13,27 @@ const TEXT_SIZE_CLASSES = {
   lg: "text-base",
 } as const;
 
-interface UserAvatarProps {
-  src: string | null;
-  firstName: string | null;
-  lastName: string | null;
-  email: string;
-  size: "sm" | "lg";
-  className?: string;
+export interface PersonWithAvatar extends Person {
+  avatarUrl: string | null;
 }
 
-export function UserAvatar({ src, firstName, lastName, email, size, className }: UserAvatarProps) {
+interface UserAvatarProps {
+  person: PersonWithAvatar;
+  size: "sm" | "lg";
+}
+
+export function UserAvatar({ person, size }: UserAvatarProps) {
   const sizeClass = SIZE_CLASSES[size];
   const textClass = TEXT_SIZE_CLASSES[size];
-  const initials = getInitials(firstName, lastName, email);
+  const initials = getInitials(person);
 
-  if (!src) {
+  if (!person.avatarUrl) {
     return (
       <div
         className={cn(
           "bg-muted text-foreground flex shrink-0 items-center justify-center rounded-full font-medium select-none",
           sizeClass,
           textClass,
-          className,
         )}
         aria-hidden="true"
       >
@@ -45,8 +43,8 @@ export function UserAvatar({ src, firstName, lastName, email, size, className }:
   }
 
   return (
-    <Avatar aria-hidden="true" className={cn("shrink-0", sizeClass, className)}>
-      <AvatarImage src={src} alt="" />
+    <Avatar aria-hidden="true" className={cn("shrink-0", sizeClass)}>
+      <AvatarImage src={person.avatarUrl} alt="" />
       <AvatarFallback className={textClass}>{initials}</AvatarFallback>
     </Avatar>
   );

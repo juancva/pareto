@@ -11,8 +11,12 @@ import { sendViaTransport } from "../_shared/send-email-transport.ts";
 import { createServiceClient } from "../_shared/supabase-client.ts";
 import { makeTrackError, trackUnverifiedWebhook } from "../_shared/track-error.ts";
 
-import { verifyStandardWebhook } from "./verify-webhook.ts";
-import { buildActionUrl, isLinkAction, type LinkAction } from "./build-action-url.ts";
+import { verifyWebhook } from "../_shared/verify-webhook.ts";
+import {
+  buildConfirmLink,
+  type ConfirmLinkType,
+  isConfirmLinkType,
+} from "../_shared/confirm-link.ts";
 import { buildFrom } from "../_shared/build-from.ts";
 import { createSignUpCode, TooManyCodesError } from "./create-sign-up-code.ts";
 import { pruneExpired, recordSent, shouldSuppress } from "./dedup.ts";
@@ -58,7 +62,7 @@ const CODE_ACTIONS = ["signup", "reauthentication"] as const;
 
 type CodeAction = (typeof CODE_ACTIONS)[number];
 type Notice = typeof EMAIL_CHANGED_NOTICE | typeof PASSWORD_CHANGED_NOTICE;
-type EmailAction = LinkAction | CodeAction | Notice;
+type EmailAction = ConfirmLinkType | CodeAction | Notice;
 
 function isNotice(action: string): action is Notice {
   return action === EMAIL_CHANGED_NOTICE || action === PASSWORD_CHANGED_NOTICE;
@@ -104,7 +108,7 @@ function validatePayload(
   if (!isRecord(emailData) || typeof action !== "string") {
     return { ok: false, status: 400, reason: "missing_action_type" };
   }
-  if (!isLinkAction(action) && !isCodeAction(action) && !isNotice(action)) {
+  if (!isConfirmLinkType(action) && !isCodeAction(action) && !isNotice(action)) {
     return { ok: false, status: 422, reason: "no_template_for_action", action };
   }
   const missing = missingField(user, emailData);
@@ -132,7 +136,7 @@ function validatePayload(
 const TEMPLATE_OF_LINK = {
   recovery: "reset_password",
   magiclink: "sign_in_link",
-} as const satisfies Partial<Record<LinkAction, EmailKey>>;
+} as const satisfies Partial<Record<ConfirmLinkType, EmailKey>>;
 
 function planEmailChangedNotice(
   { user, email_data }: SendEmailHookPayload,
@@ -191,7 +195,7 @@ function planLinkEmail(
   }: Record<"recipient" | "tokenHash", string> & {
     redirectTo?: string;
   },
-  actionType: LinkAction,
+  actionType: ConfirmLinkType,
   compose: (secret: string) => ReturnType<EmailPlan["compose"]>,
 ): EmailPlan {
   return {
@@ -199,7 +203,7 @@ function planLinkEmail(
     dedupKey: `${tokenHash}:${actionType}`,
     compose: () => {
       const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
-      return compose(buildActionUrl(actionType, tokenHash, siteUrl, redirectTo));
+      return compose(buildConfirmLink(actionType, tokenHash, siteUrl, redirectTo));
     },
   };
 }
@@ -295,9 +299,10 @@ export async function handler(req: Request): Promise<Response> {
   }
   const rawBody = capped.raw;
 
-  const secret = Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "";
+  const versionedSecret = Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "";
+  const secret = versionedSecret.replace(/^v1,(?=whsec_)/, "");
   const deliveryId = req.headers.get("webhook-id");
-  const verification = await verifyStandardWebhook(
+  const verification = await verifyWebhook(
     rawBody,
     {
       id: deliveryId,

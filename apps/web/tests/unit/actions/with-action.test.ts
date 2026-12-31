@@ -10,10 +10,10 @@ vi.mock("@/lib/logging", () => ({
 
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail, type ActionError } from "@/lib/actions/types";
-import type { AuthContext } from "@/lib/auth/action-guards";
+import type { ActiveUserContext } from "@/lib/auth/action-guards";
 
-const CONTEXT = { supabase: {} as never };
-const guard = vi.fn<(attemptedAction: string) => Promise<AuthContext | ActionError>>();
+const CONTEXT = { supabase: {} as never, profile: {} as never };
+const guard = vi.fn<(attemptedAction: string) => Promise<ActiveUserContext | ActionError>>();
 
 beforeEach(() => {
   vi.clearAllMocks();

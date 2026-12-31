@@ -22,11 +22,7 @@ vi.mock("@/lib/logging", () => ({
   logAudit: mockLogAudit,
 }));
 
-import {
-  requireAuthAction,
-  requireActiveUserAction,
-  requireAdminAction,
-} from "@/lib/auth/action-guards";
+import { requireActiveUserAction, requireAdminAction } from "@/lib/auth/action-guards";
 import { RAW_PROFILE } from "../../utils/raw-profile";
 
 const FAKE_USER = { id: "00000000-0000-0000-0000-000000000001" } as const;
@@ -46,20 +42,14 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("requireAuthAction", () => {
-  it("returns auth_required when no user", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null } });
-    const result = await requireAuthAction();
-    expect("error" in result && result.error?.code).toBe("auth_required");
-  });
-
+describe("requireActiveUserAction", () => {
   it.each([
     ["cannot be reached", new AuthRetryableFetchError("fetch failed", 0), "unavailable"],
     ["answers 503", new AuthRetryableFetchError("down", 503), "unavailable"],
     ["answers 500", new AuthApiError("down", 500, "unexpected_failure"), "unexpected"],
   ])("does not ask to sign in again when Auth %s, and logs it", async (_what, error, code) => {
     mockGetUser.mockResolvedValue({ data: { user: null }, error });
-    const result = await requireAuthAction();
+    const result = await requireActiveUserAction();
     expect("error" in result && result.error?.code).toBe(code);
     expect(mockLogError).toHaveBeenCalledOnce();
   });
@@ -67,19 +57,11 @@ describe("requireAuthAction", () => {
   it("asks to sign in again when Auth refuses the session", async () => {
     const error = new AuthApiError("expired", 403, "bad_jwt");
     mockGetUser.mockResolvedValue({ data: { user: null }, error });
-    const result = await requireAuthAction();
+    const result = await requireActiveUserAction();
     expect("error" in result && result.error?.code).toBe("auth_required");
     expect(mockLogError).not.toHaveBeenCalled();
   });
 
-  it("returns the client for the verified provider session", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
-    const result = await requireAuthAction();
-    expect("supabase" in result).toBe(true);
-  });
-});
-
-describe("requireActiveUserAction", () => {
   it("returns auth_required when not signed in", async () => {
     mockGetUser.mockResolvedValue({ data: { user: null } });
     const result = await requireActiveUserAction();
@@ -111,7 +93,7 @@ describe("requireActiveUserAction", () => {
     mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
     mockRpc.mockResolvedValue({ data: ACTIVE_ADMIN, error: null });
     const result = await requireActiveUserAction();
-    expect("profile" in result).toBe(true);
+    expect("profile" in result && "supabase" in result).toBe(true);
     if ("profile" in result) {
       expect(result.profile.app_role).toBe("admin");
     }

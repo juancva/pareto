@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AuthStep } from "@/components/auth/auth-step";
 import { ConfirmLinkForm } from "@/components/auth/confirm-link-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import type { ConfirmLinkType } from "@/lib/auth/confirm-link";
+import type { ConfirmLink } from "@/lib/auth/confirm-link";
 import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
 import { getShownVersions } from "@/lib/legal/published-documents";
 import { createClient } from "@/lib/supabase/server";
@@ -14,7 +14,7 @@ interface LinkCopy {
   button: string;
 }
 
-const COPY_BY_TYPE: Record<ConfirmLinkType, LinkCopy> = {
+const COPY_BY_TYPE: Record<ConfirmLink["type"], LinkCopy> = {
   recovery: {
     description: "Continue to choose a new password for your account.",
     button: "Continue",

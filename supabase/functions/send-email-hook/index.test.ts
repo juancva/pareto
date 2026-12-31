@@ -128,6 +128,22 @@ Deno.test("a link email without token_hash returns 400", async () => {
   assertEquals(res.status, 400);
 });
 
+const KEY = SECRET.slice("v1,whsec_".length);
+for (const [secret, what, status] of [
+  [`v1,whsec_${KEY}`, "with its version", 400],
+  [`whsec_${KEY}`, "without its version", 400],
+  [`v1,${KEY}`, "without whsec_", 401],
+] as const) {
+  Deno.test(`a secret ${what} answers ${status} to a signed body that is not JSON`, async () => {
+    Deno.env.set("SEND_EMAIL_HOOK_SECRET", secret);
+    try {
+      assertEquals((await answerTo(await signedRequest("not json"))).status, status);
+    } finally {
+      Deno.env.set("SEND_EMAIL_HOOK_SECRET", SECRET);
+    }
+  });
+}
+
 Deno.test("valid signature but missing user email returns 400", async () => {
   const body = JSON.stringify({
     user: {},

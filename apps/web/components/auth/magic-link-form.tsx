@@ -17,6 +17,7 @@ import { EmailField } from "@/components/auth/email-field";
 import { FormAlert } from "@/components/form-alert";
 import { SubmitForm } from "@/components/submit-form";
 import { Button } from "@/components/ui/button";
+import { confirmPage } from "../../../../supabase/functions/_shared/confirm-link.ts";
 
 interface MagicLinkFormProps {
   initialEmail?: string;
@@ -25,13 +26,11 @@ interface MagicLinkFormProps {
 }
 
 function sendMagicLink(email: string, returnUrl: string | null, captchaToken?: string) {
-  const confirmPage = new URL("/confirm", env.NEXT_PUBLIC_SITE_URL);
-  if (returnUrl) confirmPage.searchParams.set("next", returnUrl);
   return requestAccountEmail("magic-link", () =>
     createClient().auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: confirmPage.href,
+        emailRedirectTo: confirmPage(env.NEXT_PUBLIC_SITE_URL, { next: returnUrl }),
         shouldCreateUser: false,
         captchaToken,
       },

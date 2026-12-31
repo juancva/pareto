@@ -2,19 +2,19 @@ import { expect, it } from "vitest";
 import { getInitials, personName } from "../src/index";
 
 it.each([
-  ["Juan", "Doe", undefined, "JD"],
+  ["Juan", "Doe", "", "JD"],
   ["ana", "bolivar", "x@example.test", "AB"],
-  ["A", "Diaz", undefined, "AD"],
-  ["Carlos", undefined, undefined, "CA"],
-  ["Z", undefined, undefined, "Z"],
-  [undefined, "Smith", undefined, "SM"],
-  [undefined, "X", undefined, "X"],
-  ["   ", "Rivera", undefined, "RI"],
+  ["A", "Diaz", "", "AD"],
+  ["Carlos", null, "", "CA"],
+  ["Z", null, "", "Z"],
+  [null, "Smith", "", "SM"],
+  [null, "X", "", "X"],
+  ["   ", "Rivera", "", "RI"],
   ["   ", "   ", "test@example.test", "T"],
-  [undefined, undefined, undefined, "U"],
+  [null, null, "", "U"],
   ["", "   ", "", "U"],
 ])("shows %j %j %j as %s", (firstName, lastName, email, initials) => {
-  expect(getInitials(firstName, lastName, email)).toBe(initials);
+  expect(getInitials({ firstName, lastName, email })).toBe(initials);
 });
 
 it.each([

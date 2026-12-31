@@ -11,7 +11,6 @@ const { mockRequireAdmin, mockLogError, mockLogAudit, mockRpc, mockUpdateTag } =
 }));
 
 vi.mock("@/lib/auth/action-guards", () => ({
-  requireAuthAction: vi.fn(),
   requireActiveUserAction: vi.fn(),
   requireAdminAction: mockRequireAdmin,
 }));

@@ -1,15 +1,8 @@
-import { UserAvatar } from "@/components/user-avatar";
+import { UserAvatar, type PersonWithAvatar } from "@/components/user-avatar";
 import { cn, personName } from "@repo/utils";
 
-export interface NavUserBase {
-  firstName: string | null;
-  lastName: string | null;
-  email: string;
-  avatarUrl: string | null;
-}
-
 interface NavUserProfileProps {
-  user: NavUserBase;
+  user: PersonWithAvatar;
   className?: string;
 }
 
@@ -19,13 +12,7 @@ export function NavUserProfile({ user, className }: NavUserProfileProps) {
   return (
     <div className={cn("flex items-center gap-2 text-left text-sm", className)}>
       <div aria-hidden="true" className="shrink-0">
-        <UserAvatar
-          src={user.avatarUrl}
-          firstName={user.firstName}
-          lastName={user.lastName}
-          email={user.email}
-          size="sm"
-        />
+        <UserAvatar person={user} size="sm" />
       </div>
       <div className="grid min-w-0 flex-1 leading-tight">
         <span className="truncate font-medium">{displayName}</span>

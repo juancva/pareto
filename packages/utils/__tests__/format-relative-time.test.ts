@@ -16,7 +16,7 @@ it.each([
   ["2026-06-15T16:00:00Z", "in 2 hours"],
   ["not-a-date", ""],
 ])("says when %s was: %j", (value, text) => {
-  expect(formatRelativeTime(value, { now })).toBe(text);
+  expect(formatRelativeTime(value, now)).toBe(text);
 });
 
 it.each([

@@ -1,7 +1,6 @@
 import { createClient } from "@repo/db";
 import { AppError, toAppError } from "@repo/db/errors";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
-import type { DbClient } from "@repo/db/types";
 import { UPLOAD_TIMEOUT_MIN_MS } from "./_internal/constants";
 import { validateImageMagicBytes } from "./_internal/validate-image";
 import { compressImage } from "./_internal/compress-image";
@@ -11,14 +10,10 @@ const AVATAR_MAX_DIMENSION = 400;
 const AVATAR_CACHE_SECONDS = "60";
 const UNSAVED_AVATAR_GRACE_MS = 10 * 60_000;
 
-function client(): DbClient {
-  return createClient();
-}
-
 export async function uploadAvatar(file: File, userId: string): Promise<string> {
   const {
     data: { session },
-  } = await client().auth.getSession();
+  } = await createClient().auth.getSession();
   if (!session?.access_token) {
     throw new AppError("auth_required");
   }
@@ -32,7 +27,7 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   try {
     await sendUpload(
       () =>
-        client().storage.from(STORAGE_BUCKETS.AVATARS).upload(path, photo, {
+        createClient().storage.from(STORAGE_BUCKETS.AVATARS).upload(path, photo, {
           upsert: false,
           contentType: photo.type,
           cacheControl: AVATAR_CACHE_SECONDS,
@@ -59,7 +54,9 @@ export async function removeUnusedAvatars({
   replacedUrl,
   readSavedUrl,
 }: UnusedAvatars): Promise<void> {
-  const { data: files, error } = await client().storage.from(STORAGE_BUCKETS.AVATARS).list(userId);
+  const { data: files, error } = await createClient()
+    .storage.from(STORAGE_BUCKETS.AVATARS)
+    .list(userId);
   if (error) throw toAppError(error);
 
   const unsavedSince = Date.now() - UNSAVED_AVATAR_GRACE_MS;
@@ -84,10 +81,10 @@ export async function removeUnsavedAvatar(
 
 function isUrlOf(path: string | null, url: string | null): boolean {
   if (path === null || url === null) return path === url;
-  return url === getPublicStorageUrl(client(), STORAGE_BUCKETS.AVATARS, path);
+  return url === getPublicStorageUrl(createClient(), STORAGE_BUCKETS.AVATARS, path);
 }
 
 async function removeAvatars(paths: string[]): Promise<void> {
-  const { error } = await client().storage.from(STORAGE_BUCKETS.AVATARS).remove(paths);
+  const { error } = await createClient().storage.from(STORAGE_BUCKETS.AVATARS).remove(paths);
   if (error) throw toAppError(error);
 }

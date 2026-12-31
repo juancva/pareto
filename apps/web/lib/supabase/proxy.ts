@@ -7,6 +7,7 @@ import { env } from "@/lib/env";
 import { isOutage } from "../../../../supabase/functions/_shared/is-outage.ts";
 
 import { isPublicRoute, isApiRoute, REQUESTED_PAGE_HEADER } from "@/lib/auth/routes";
+import { authPageHref } from "@/lib/auth/auth-page-href";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { homeOfRole } from "@/lib/auth/resolve-destination";
 
@@ -72,11 +73,7 @@ function pageOf({ nextUrl }: NextRequest): string {
 }
 
 function loginThenBack(request: NextRequest): URL {
-  const url = request.nextUrl.clone();
-  url.pathname = "/login";
-  url.search = "";
-  url.searchParams.set("return-url", pageOf(request));
-  return url;
+  return new URL(authPageHref("/login", pageOf(request)), request.nextUrl);
 }
 
 function redirectFor(request: NextRequest, user: JwtPayload | undefined): URL | null {

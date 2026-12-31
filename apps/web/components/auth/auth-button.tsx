@@ -21,10 +21,10 @@ async function getAuthSession(): Promise<AuthSession | null> {
   if (!claims) return null;
 
   const result = await loadMyProfile(supabase);
-  if (!result.ok && SESSION_ENDED.has(toAppError(result.detail).code)) return null;
-  if (!result.ok && result.reason === "rpc_failed") {
-    void logError("auth/auth-button", result.detail?.message ?? result.reason, {
-      code: result.detail?.code,
+  if (!result.ok && SESSION_ENDED.has(toAppError(result.error).code)) return null;
+  if (!result.ok) {
+    void logError("auth/auth-button", result.error.message, {
+      code: result.error.code,
       user_id: claims.sub,
     });
   }

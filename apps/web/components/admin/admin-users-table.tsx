@@ -38,7 +38,6 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
           <DataTable
             columns={columns}
             data={data?.users ?? []}
-            getRowId={({ id }) => id}
             isLoading={isLoading}
             isShowingPreviousRows={isPlaceholderData}
             emptyMessage={{

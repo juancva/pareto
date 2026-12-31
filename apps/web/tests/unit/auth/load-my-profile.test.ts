@@ -18,7 +18,7 @@ describe("loadMyProfile", () => {
     expect(result).toEqual({ ok: true, profile: RAW_PROFILE });
   });
 
-  it("returns rpc_failed with message + code when the RPC errors", async () => {
+  it("fails with message + code when the RPC errors", async () => {
     const client = makeClient({
       data: null,
       error: { message: "Not authenticated", code: "28000" },
@@ -28,8 +28,7 @@ describe("loadMyProfile", () => {
 
     expect(result).toEqual({
       ok: false,
-      reason: "rpc_failed",
-      detail: { message: "Not authenticated", code: "28000" },
+      error: { message: "Not authenticated", code: "28000" },
     });
   });
 
@@ -42,28 +41,27 @@ describe("loadMyProfile", () => {
 
     const result = await loadMyProfile(client);
 
-    expect(result).toMatchObject({ ok: false, reason: "rpc_failed" });
+    expect(result).toMatchObject({ ok: false });
     expect(JSON.stringify(result)).toContain("Unexpected reply from get_my_profile");
     expect(JSON.stringify(result)).not.toContain(RAW_PROFILE.email);
   });
 
-  it("returns no_profile when the RPC succeeds with null data", async () => {
+  it("fails when the RPC succeeds with null data", async () => {
     const client = makeClient({ data: null, error: null });
 
     const result = await loadMyProfile(client);
 
-    expect(result).toMatchObject({ ok: false, reason: "no_profile" });
+    expect(JSON.stringify(result)).toContain("Unexpected reply from get_my_profile");
   });
 
-  it("returns rpc_failed when the RPC throws (never throws itself)", async () => {
+  it("fails when the RPC throws (never throws itself)", async () => {
     const client = { rpc: vi.fn().mockRejectedValue(new Error("Network failure")) } as never;
 
     const result = await loadMyProfile(client);
 
     expect(result).toEqual({
       ok: false,
-      reason: "rpc_failed",
-      detail: { message: "Network failure" },
+      error: { message: "Network failure" },
     });
   });
 });

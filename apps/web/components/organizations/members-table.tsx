@@ -58,7 +58,6 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
         <DataTable
           columns={columns}
           data={data?.members ?? []}
-          getRowId={({ id }) => id}
           isLoading={isLoading}
           isShowingPreviousRows={isPlaceholderData}
           emptyMessage={{ filtered: "No members match your search.", empty: "No members yet." }}

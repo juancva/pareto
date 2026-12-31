@@ -4,13 +4,20 @@ import type { PaginationState } from "@tanstack/react-table";
 
 import {
   RowsPerPageSelect,
-  TablePaginationNumberedRail,
+  scrollToTop,
   TablePaginationShell,
-  TablePaginationSummaryText,
 } from "@/components/data-table/table-pagination-shared";
+import {
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLinkButton,
+  PaginationNextButton,
+  PaginationPreviousButton,
+} from "@/components/ui/pagination";
 import { PAGE_SIZE_OPTIONS } from "@/lib/data-table/page-size";
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
-import { formatNumber } from "@repo/utils";
+import { cn, formatNumber } from "@repo/utils";
 
 function offsetPaginationSummaryText(
   totalCount: number,
@@ -21,6 +28,64 @@ function offsetPaginationSummaryText(
   const start = pageIndex * pageSize + 1;
   const end = Math.min((pageIndex + 1) * pageSize, totalCount);
   return `Showing ${formatNumber(start)} to ${formatNumber(end)} of ${formatNumber(totalCount)} results`;
+}
+
+const PREV_NEXT_CLASS =
+  "min-w-28 shrink-0 justify-center lg:w-auto lg:min-w-0 lg:justify-start [&_span]:block";
+
+interface NumberedPagesProps {
+  pageIndex: number;
+  pageCount: number;
+  onGoToPage: (index: number) => void;
+}
+
+function NumberedPages({ pageIndex, pageCount, onGoToPage }: NumberedPagesProps) {
+  const siblingCount = pageCount >= 100 ? 0 : 1;
+  const goTo = (index: number) => {
+    onGoToPage(index);
+    scrollToTop();
+  };
+
+  return (
+    <PaginationContent className="w-full max-w-none flex-nowrap justify-between gap-1 lg:w-auto lg:justify-end">
+      <PaginationItem className="list-none">
+        <PaginationPreviousButton
+          className={PREV_NEXT_CLASS}
+          disabled={pageIndex <= 0}
+          onClick={() => goTo(pageIndex - 1)}
+        />
+      </PaginationItem>
+      {getOffsetPaginationItems(pageIndex, pageCount, siblingCount).map((item, i) => (
+        <PaginationItem
+          key={item === "ellipsis" ? `e-${i}` : item}
+          className={cn("list-none", item === pageIndex ? "flex" : "hidden lg:flex")}
+        >
+          {item === "ellipsis" ? (
+            <PaginationEllipsis />
+          ) : (
+            <PaginationLinkButton
+              isActive={item === pageIndex}
+              size={item + 1 < 1000 ? "icon" : "default"}
+              className={cn(item === 0 && item !== pageIndex && "text-muted-foreground")}
+              aria-label={`Go to page ${item + 1}`}
+              onClick={() => {
+                if (item !== pageIndex) goTo(item);
+              }}
+            >
+              {formatNumber(item + 1)}
+            </PaginationLinkButton>
+          )}
+        </PaginationItem>
+      ))}
+      <PaginationItem className="list-none">
+        <PaginationNextButton
+          className={PREV_NEXT_CLASS}
+          disabled={pageIndex + 1 >= pageCount}
+          onClick={() => goTo(pageIndex + 1)}
+        />
+      </PaginationItem>
+    </PaginationContent>
+  );
 }
 
 interface DataTablePaginationProps {
@@ -37,40 +102,26 @@ export function DataTablePagination({
   onPaginationChange,
 }: DataTablePaginationProps) {
   const { pageIndex, pageSize } = pagination;
-  const goToPage = (target: number) => onPaginationChange({ pageIndex: target, pageSize });
-
   const canChangePageSize = pageCount > 1 || (totalCount ?? 0) > PAGE_SIZE_OPTIONS[0];
-  const siblingCount = pageCount >= 100 ? 0 : 1;
-  const pageItems = getOffsetPaginationItems(pageIndex, pageCount, siblingCount);
 
   return (
     <TablePaginationShell
       summary={
-        totalCount !== undefined ? (
-          <TablePaginationSummaryText>
-            {offsetPaginationSummaryText(totalCount, pagination)}
-          </TablePaginationSummaryText>
-        ) : null
+        totalCount !== undefined ? offsetPaginationSummaryText(totalCount, pagination) : null
       }
       controls={
         <>
           {canChangePageSize && (
             <RowsPerPageSelect
               value={pageSize}
-              onValueChange={(value) =>
-                onPaginationChange({ pageIndex: 0, pageSize: Number(value) })
-              }
+              onValueChange={(size) => onPaginationChange({ pageIndex: 0, pageSize: size })}
             />
           )}
           {pageCount > 1 && (
-            <TablePaginationNumberedRail
-              pageItems={pageItems}
+            <NumberedPages
               pageIndex={pageIndex}
-              onGoToPage={goToPage}
-              canPrevious={pageIndex > 0}
-              canNext={pageIndex + 1 < pageCount}
-              onPrevious={() => goToPage(pageIndex - 1)}
-              onNext={() => goToPage(pageIndex + 1)}
+              pageCount={pageCount}
+              onGoToPage={(target) => onPaginationChange({ pageIndex: target, pageSize })}
             />
           )}
         </>

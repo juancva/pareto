@@ -1,6 +1,7 @@
 import "server-only";
 
 import { errorDetail } from "@repo/db/errors";
+import type { AuditAction, AuditEntityType } from "@/lib/audit/types";
 import { createServiceClient } from "@/lib/supabase/service";
 import { reportError } from "@/lib/observability";
 import { keepServerAliveUntil } from "@/lib/logging/keep-server-alive";
@@ -92,8 +93,8 @@ export function logError(
 
 type AuditEventPayload = {
   userId: string | null;
-  action: string;
-  entityType?: string;
+  action: AuditAction;
+  entityType?: AuditEntityType;
   entityId?: string;
   beforeData?: Record<string, unknown>;
   afterData?: Record<string, unknown>;

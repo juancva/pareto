@@ -11,7 +11,6 @@ import { actionFail } from "@/lib/actions/types";
 import { sanitizeLegalPageHtml } from "@/lib/sanitize-html";
 import { createServiceClient } from "@/lib/supabase/service";
 import { logAudit } from "@/lib/logging";
-import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 import { LEGAL_PAGES_TAG } from "@/lib/legal/get-legal-page";
 import { LEGAL_PAGES, LEGAL_SLUGS } from "@/lib/legal/legal-pages";
 
@@ -48,8 +47,8 @@ export async function upsertLegalPageAction(raw: unknown) {
 
     void logAudit({
       userId: profile.id,
-      action: AUDIT_ACTIONS.LEGAL_PAGE_UPDATED,
-      entityType: ENTITY_TYPES.LEGAL_PAGE,
+      action: "legal_page.updated",
+      entityType: "legal_page",
       entityId: input.slug,
       afterData: { slug: input.slug, title },
     });

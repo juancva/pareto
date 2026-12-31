@@ -11,7 +11,7 @@ import { failAction, type CodeOverrides } from "@/lib/errors/fail-action";
 import { logAudit, logError } from "@/lib/logging";
 import { createServiceClient } from "@/lib/supabase/service";
 import { recordRefusal } from "@/lib/audit/record-refusal";
-import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
+import { buildConfirmLink } from "../../../../supabase/functions/_shared/confirm-link.ts";
 
 const ADMIN_AUTH_CODES: CodeOverrides = {
   user_not_found: "not_found",
@@ -130,15 +130,17 @@ export async function generateRecoveryLinkAction(
 
     await logAudit({
       userId: adminId,
-      action: AUDIT_ACTIONS.USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN,
-      entityType: ENTITY_TYPES.USER,
+      action: "user.password_reset_link_generated_by_admin",
+      entityType: "user",
       entityId: user.id,
     });
 
-    const confirmUrl = new URL("/confirm", env.NEXT_PUBLIC_SITE_URL);
-    confirmUrl.searchParams.set("token_hash", data.properties.hashed_token);
-    confirmUrl.searchParams.set("type", "recovery");
-    return { actionLink: confirmUrl.toString(), email: user.email };
+    const actionLink = buildConfirmLink(
+      "recovery",
+      data.properties.hashed_token,
+      env.NEXT_PUBLIC_SITE_URL,
+    );
+    return { actionLink, email: user.email };
   });
 }
 
@@ -156,8 +158,8 @@ export async function sendPasswordResetEmailAction(
 
     await logAudit({
       userId: adminId,
-      action: AUDIT_ACTIONS.USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN,
-      entityType: ENTITY_TYPES.USER,
+      action: "user.password_reset_email_sent_by_admin",
+      entityType: "user",
       entityId: id,
     });
     return { email };
@@ -235,8 +237,8 @@ export async function changeUserEmailAction(
 
     await logAudit({
       userId: adminId,
-      action: AUDIT_ACTIONS.USER_EMAIL_CHANGED_BY_ADMIN,
-      entityType: ENTITY_TYPES.USER,
+      action: "user.email_changed_by_admin",
+      entityType: "user",
       entityId: id,
       beforeData: { email },
       afterData: { email: input.newEmail },

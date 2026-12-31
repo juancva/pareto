@@ -2,7 +2,6 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { type NextRequest } from "next/server";
-import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 const { mockActor, mockSignOut, mockLogAudit, mockLogError, mockGetClientIp } = vi.hoisted(() => ({
   mockActor: vi.fn(),
@@ -103,17 +102,22 @@ describe("POST /api/auth/logout — audit attribution", () => {
     await POST(makeRequest({ origin: "https://example.test" }));
     expect(mockLogAudit).toHaveBeenCalledWith({
       userId: "user-123",
-      action: AUDIT_ACTIONS.LOGOUT,
-      entityType: ENTITY_TYPES.AUTH,
+      action: "logout",
+      entityType: "auth",
       ipAddress: "1.2.3.4",
     });
   });
 
   it("does NOT write an audit row when there is no authenticated user", async () => {
-    mockActor.mockResolvedValue({ ok: false, reason: "rpc_failed", detail: { code: "28000" } });
+    mockActor.mockResolvedValue({
+      ok: false,
+      error: { message: "Not authenticated", code: "28000" },
+    });
     const res = await POST(makeRequest({ origin: "https://example.test" }));
     expect(res.status).toBe(200);
     expect(mockLogAudit).not.toHaveBeenCalled();
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockLogError).not.toHaveBeenCalled();
   });
 });
 
