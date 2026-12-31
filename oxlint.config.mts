@@ -48,16 +48,24 @@ const openChannel = {
   message:
     "Only subscribeToBroadcast opens a channel. LiveUpdates already listens for each query built with liveQueryOptions and for the server pages.",
 };
-const appShortcut = {
-  selector:
-    "CallExpression[callee.property.name='addEventListener'][callee.object.name=/^(window|document)$/][arguments.length=2][arguments.0.value=/^key/]",
+const appShortcuts = [
+  "CallExpression[callee.property.name='addEventListener'][arguments.0.value=/^key/]",
+  "CallExpression[callee.name='addEventListener'][arguments.0.value=/^key/]",
+  "AssignmentExpression[left.property.name=/^onkey/]",
+].map((selector) => ({
+  selector,
   message: "Add the key to SHORTCUT_OF_KEY in apps/web/lib/shortcuts.ts and listen there.",
-};
+}));
+const ownersOfKeyListeners = [
+  "apps/web/lib/shortcuts.ts",
+  "apps/web/components/unsaved-changes-guard.tsx",
+];
 const localDateText = {
   selector: "CallExpression[callee.property.name=/^toLocale(Date|Time)String$/]",
   message:
     "Server and browser can print different days. Use formatDate* from @repo/utils with the zone from useViewerTimeZone().",
 };
+const restrictedInApp = [...hardCodedColors, openChannel, localDateText];
 const onlyThroughTheEntriesOfEmails = (
   group: string[],
   message: string,
@@ -252,22 +260,14 @@ export default defineConfig({
       files: appCode,
       excludeFiles: [...vendoredUi, ...tests],
       rules: {
-        "eslint-js/no-restricted-syntax": [
-          "error",
-          ...hardCodedColors,
-          openChannel,
-          localDateText,
-          appShortcut,
-        ],
+        "eslint-js/no-restricted-syntax": ["error", ...restrictedInApp, ...appShortcuts],
         "typescript/no-unsafe-type-assertion": "error",
         "typescript/no-non-null-assertion": "error",
       },
     },
     {
-      files: ["apps/web/lib/shortcuts.ts"],
-      rules: {
-        "eslint-js/no-restricted-syntax": ["error", ...hardCodedColors, openChannel, localDateText],
-      },
+      files: ownersOfKeyListeners,
+      rules: { "eslint-js/no-restricted-syntax": ["error", ...restrictedInApp] },
     },
     {
       files: ["supabase/functions/**/*.{ts,tsx}"],

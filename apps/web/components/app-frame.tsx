@@ -38,7 +38,10 @@ export function AppFrame({ isSidebarOpen, children }: AppFrameProps) {
       <SidebarInset className="overflow-hidden">
         <ConnectionProvider>
           <SiteHeader />
-          <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
+          <main
+            id="main-content"
+            className="min-w-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto"
+          >
             {children}
           </main>
         </ConnectionProvider>

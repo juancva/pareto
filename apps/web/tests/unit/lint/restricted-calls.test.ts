@@ -34,13 +34,20 @@ const otherNavigations = [
   "export const open = (url: string) => location.assign(url);",
 ].map((code, index) => ({ code, path: `apps/web/lib/other-${index}.ts` }));
 
-const KEY_LISTENER = "apps/web/components/key-listener.tsx";
+const keyListeners = [
+  'window.addEventListener("keydown", act)',
+  'window.addEventListener("keydown", act, { capture: true })',
+  'globalThis.addEventListener("keyup", act)',
+  'document.body.addEventListener("keydown", act)',
+  'addEventListener("keydown", act)',
+  "window.onkeydown = act",
+].map((code, index) => ({ code, path: `apps/web/components/key-listener-${index}.tsx` }));
 
 const broken = lintPlanted([
-  {
-    path: KEY_LISTENER,
-    code: 'export const listen = (act: () => void) => window.addEventListener("keydown", act);\n',
-  },
+  ...keyListeners.map(({ path, code }) => ({
+    path,
+    code: `export const listen = (act: () => void) => {\n  ${code};\n};\n`,
+  })),
   ...channelPaths.map((path) => ({ path, code: opensChannel })),
   { path: DATE, code: "export const show = (date: Date) => date.toLocaleDateString();\n" },
   ...internalPages,
@@ -51,8 +58,8 @@ it.each(channelPaths)("rejects a channel opened in %s", (path) => {
   expect(broken.get(path)).toEqual([RESTRICTED]);
 });
 
-it("rejects a shortcut of the app outside the catalog", () => {
-  expect(broken.get(KEY_LISTENER)).toEqual([RESTRICTED]);
+it.each(keyListeners)("rejects a shortcut of the app outside the catalog: $code", ({ path }) => {
+  expect(broken.get(path)).toEqual([RESTRICTED]);
 });
 
 it("rejects a date printed in the zone of the machine", () => {

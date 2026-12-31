@@ -16,12 +16,15 @@ export function describeShortcut(key: ShortcutKey) {
   };
 }
 
-const KEEPS_ITS_KEYS = "[role=dialog], [role=alertdialog], [data-slot=rich-text-editor]";
+const OPEN_LAYER =
+  "[role=dialog]:not([data-mobile]), [role=alertdialog], [role=menu], [role=listbox]";
+const EDITOR = "[data-slot=rich-text-editor]";
 
 function keepFromTheApp(event: KeyboardEvent) {
   const isShortcut = (event.metaKey || event.ctrlKey) && event.key in SHORTCUT_OF_KEY;
-  const isInside = event.target instanceof Element && event.target.closest(KEEPS_ITS_KEYS);
-  if (isShortcut && isInside) event.stopPropagation();
+  if (!isShortcut) return;
+  const isInEditor = event.target instanceof Element && event.target.closest(EDITOR);
+  if (isInEditor || document.querySelector(OPEN_LAYER)) event.stopPropagation();
 }
 
 export function useShortcutScope() {
