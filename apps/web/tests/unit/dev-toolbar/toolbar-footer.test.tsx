@@ -1,20 +1,16 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ToolbarFooter } from "@/components/dev-toolbar/toolbar-footer";
 
 afterEach(() => vi.unstubAllEnvs());
 
-it("links to the emails and the database of a local copy", () => {
-  vi.stubEnv("DEV_TOOLBAR_PLACE", "local");
-  const { container } = render(<ToolbarFooter />);
-  expect([...container.querySelectorAll("a")].map((link) => link.textContent)).toEqual([
-    "Emails",
-    "Database",
-  ]);
-});
-
-it("shows nothing on a preview, which has neither", () => {
-  vi.stubEnv("DEV_TOOLBAR_PLACE", "preview");
-  const { container } = render(<ToolbarFooter />);
-  expect(container.innerHTML).toBe("");
+it.each([
+  ["local", ["Emails", "Database"]],
+  ["preview", []],
+])("on a %s copy offers Devices and the tools %j", (place, tools) => {
+  vi.stubEnv("DEV_TOOLBAR_PLACE", place);
+  const { container } = render(<ToolbarFooter onDevices={vi.fn()} />);
+  expect(screen.getByRole("button", { name: "Devices" })).toBeTruthy();
+  const links = [...container.querySelectorAll("a")].map((link) => link.textContent);
+  expect(links).toEqual(tools);
 });

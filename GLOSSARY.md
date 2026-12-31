@@ -48,7 +48,7 @@ An invented person, for one case, whose session the Dev Toolbar opens without a 
 _Avoid_: Seed user, demo account, fake user
 
 **Dev Toolbar**:
-The button and panel that change the Test User on a local copy, and on a Preview that turned it on. It is not part of a production build.
+The button and panel that change the Test User and show the page at the size of a device, on a local copy and on a Preview that turned it on. It is not part of a production build.
 _Avoid_: Debug bar, admin toolbar
 
 ## Organizations

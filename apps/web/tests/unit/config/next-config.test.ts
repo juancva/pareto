@@ -41,17 +41,41 @@ describe("next.config redirects", () => {
   });
 });
 
-async function securityHeader(name: string): Promise<string> {
-  const [everyRoute] = await nextConfig.headers!();
+async function securityHeader(name: string, config = nextConfig): Promise<string> {
+  const [everyRoute] = await config.headers!();
   const header = everyRoute?.headers.find(({ key }) => key === name);
   if (!header) throw new Error(`next.config does not send ${name}`);
   return header.value;
 }
 
 describe("next.config security headers", () => {
-  it("forbids framing in both the old and the new header", async () => {
-    expect(await securityHeader("Content-Security-Policy")).toContain("frame-ancestors 'none'");
-    expect(await securityHeader("X-Frame-Options")).toBe("DENY");
+  const CONFIG = `${PRODUCTION}\n[studio]\nport = 54373\n\n[local_smtp]\nport = 54374\n`;
+  const framing = async (vercel: string, node: string, supabaseUrl: string) => {
+    vi.stubEnv("NODE_ENV", node);
+    const { default: config } = await build(vercel, supabaseUrl, CONFIG);
+    const policy = await securityHeader("Content-Security-Policy", config);
+    return [
+      await securityHeader("X-Frame-Options", config),
+      policy.split("; ").find((rule) => rule.startsWith("frame-ancestors")),
+    ];
+  };
+
+  it.each([
+    ["production on Vercel", "production", "production", "https://prodref.supabase.co"],
+    ["a production build outside Vercel", "", "production", "http://127.0.0.1:54371"],
+    ["a dev server with a hosted database", "", "development", "https://testref.supabase.co"],
+  ])("refuses every frame in %s", async (_place, vercel, node, supabaseUrl) => {
+    expect(await framing(vercel, node, supabaseUrl)).toEqual(["DENY", "frame-ancestors 'none'"]);
+  });
+
+  it.each([
+    ["a local copy", "", "development", "http://127.0.0.1:54371"],
+    ["a Vercel Preview", "preview", "production", "https://testref.supabase.co"],
+  ])("lets only the app frame itself in %s", async (_place, vercel, node, supabaseUrl) => {
+    expect(await framing(vercel, node, supabaseUrl)).toEqual([
+      "SAMEORIGIN",
+      "frame-ancestors 'self'",
+    ]);
   });
 
   it("forces HTTPS on this host only, because a fork's other subdomains may still need HTTP", async () => {

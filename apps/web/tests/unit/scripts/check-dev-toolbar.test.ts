@@ -8,6 +8,7 @@ import { filesWithToolbar } from "../../../../../scripts/check-dev-toolbar.mjs";
 import { readCheckout } from "../../utils/checkout-addresses";
 
 const PANEL = "components/dev-toolbar/dev-toolbar.tsx";
+const DEVICE_FRAME = "components/dev-toolbar/device-frame.tsx";
 const BROWSER_FILE = ".next/static/chunks/app.js";
 const SERVER_FILE = ".next/server/app/page.js";
 
@@ -19,7 +20,7 @@ const write = (file: string, text: string) => {
 
 beforeEach(() => {
   web = mkdtempSync(join(tmpdir(), "toolbar-build-"));
-  write(PANEL, readCheckout(`apps/web/${PANEL}`));
+  for (const file of [PANEL, DEVICE_FRAME]) write(file, readCheckout(`apps/web/${file}`));
   write(BROWSER_FILE, "login()");
   write(SERVER_FILE, "login()");
 });
@@ -34,12 +35,20 @@ it.each([BROWSER_FILE, SERVER_FILE])("finds the panel in %s", (file) => {
   expect(filesWithToolbar(web)).toEqual([file]);
 });
 
+it("finds the device frame without the panel", () => {
+  write(BROWSER_FILE, 'jsx(Dialog,{"aria-label":"Device view"})');
+  expect(filesWithToolbar(web)).toEqual([BROWSER_FILE]);
+});
+
 it.each([".next/static", ".next/server"])("rejects a build without %s", (folder) => {
   rmSync(join(web, folder), { recursive: true });
   expect(() => filesWithToolbar(web)).toThrow(folder);
 });
 
-it("rejects a panel that no longer has the text it searches, because it would find nothing", () => {
-  write(PANEL, "<PopoverContent />");
-  expect(() => filesWithToolbar(web)).toThrow(PANEL);
-});
+it.each([PANEL, DEVICE_FRAME])(
+  "rejects a %s that no longer has the text it searches, because it would find nothing",
+  (file) => {
+    write(file, "<PopoverContent />");
+    expect(() => filesWithToolbar(web)).toThrow(file);
+  },
+);
