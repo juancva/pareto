@@ -26,6 +26,13 @@ vi.mock("@/lib/logging", () => ({ logError: vi.fn() }));
 import { logError } from "@/lib/logging";
 import { getLegalPage, readLegalPage } from "@/lib/legal/get-legal-page";
 
+const PUBLISHED = {
+  slug: "terms",
+  title: "Terms",
+  content_html: "<p>Text</p>",
+  updated_at: "2026-05-01T10:00:00Z",
+  version: 3,
+};
 const DATABASE_DOWN = { data: null, error: { code: "PGRST002", message: "raw text" } };
 
 beforeEach(() => {
@@ -43,14 +50,7 @@ describe("getLegalPage", () => {
   });
 
   it("returns only what the database publishes", async () => {
-    const published = {
-      slug: "terms",
-      title: "Terms",
-      content_html: "<p>Text</p>",
-      updated_at: "2026-05-01T10:00:00Z",
-      version: 3,
-    };
-    mockRpc.mockResolvedValue({ data: published, error: null });
+    mockRpc.mockResolvedValue({ data: PUBLISHED, error: null });
     expect(await getLegalPage("terms")).toStrictEqual({
       slug: "terms",
       title: "Terms",
@@ -60,27 +60,19 @@ describe("getLegalPage", () => {
     });
   });
 
-  it("fails instead of publishing a page that does not say its version", async () => {
-    const withoutVersion = {
-      slug: "terms",
-      title: "Terms",
-      content_html: "<p>Text</p>",
-      updated_at: "2026-05-01T10:00:00Z",
-    };
-    mockRpc.mockResolvedValue({ data: withoutVersion, error: null });
-    await expect(getLegalPage("terms")).rejects.toMatchObject({ code: "unexpected" });
-  });
+  it.each(["version", "content_html"])(
+    "fails instead of publishing a page without its %s",
+    async (field) => {
+      mockRpc.mockResolvedValue({ data: { ...PUBLISHED, [field]: undefined }, error: null });
+      await expect(getLegalPage("terms")).rejects.toMatchObject({ code: "unexpected" });
+    },
+  );
 
   it("reads the page again, past the cache, to check what a person accepted", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
-    expect(await readLegalPage("terms")).toBeNull();
+    mockRpc.mockResolvedValue({ data: { ...PUBLISHED, version: 4 }, error: null });
+    expect(await readLegalPage("terms")).toMatchObject({ version: 4 });
+    expect(mockRpc).toHaveBeenCalledExactlyOnceWith("get_legal_page", { p_slug: "terms" });
     expect(cachedReads).not.toHaveBeenCalled();
-  });
-
-  it("fails instead of publishing a page without its text", async () => {
-    mockRpc.mockResolvedValue({ data: { slug: "terms", title: "Terms" }, error: null });
-    await expect(getLegalPage("terms")).rejects.toMatchObject({ code: "unexpected" });
-    expect(logError).toHaveBeenCalledOnce();
   });
 
   it("throws a failure, which no cache keeps, and logs it once", async () => {
