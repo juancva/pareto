@@ -14,7 +14,11 @@ const ACCESS: Record<string, Access> = {
     validInput: { slug: "terms", contentHtml: "<p>Text</p>" },
   },
   "apps/web/lib/settings/server-actions.ts updateAppSettingAction": {
-    validInput: { key: "auth_magic_link_enabled", value: false },
+    validInput: {
+      key: "auth_magic_link_enabled",
+      value: false,
+      expectedUpdatedAt: "2026-01-01T00:00:00Z",
+    },
   },
   "apps/web/lib/admin/server-actions.ts changeUserEmailAction": {
     validInput: {

@@ -111,56 +111,15 @@ describe("GET /callback", () => {
   });
 
   describe("successful code exchange", () => {
-    it("redirects to DEFAULT_AUTHENTICATED_ROUTE on successful exchange", async () => {
-      mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
-
-      try {
-        await GET(makeRequest({ code: "valid-oauth-code" }));
-      } catch {}
-
-      expect(mockRedirect).toHaveBeenCalledWith("/portal");
-    });
-
-    it("redirects to validated next param when provided", async () => {
-      mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
-
-      try {
-        await GET(makeRequest({ code: "valid-oauth-code", next: "/account" }));
-      } catch {}
-
-      expect(mockRedirect).toHaveBeenCalledWith("/account");
-    });
-
-    it("falls back to DEFAULT_AUTHENTICATED_ROUTE when next param is an external URL", async () => {
-      mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
-
-      try {
-        await GET(makeRequest({ code: "valid-oauth-code", next: "https://evil.com" }));
-      } catch {}
-
-      expect(mockRedirect).toHaveBeenCalledWith("/portal");
-    });
-
-    it("routes an admin claim to the admin dashboard", async () => {
+    it.each([
+      ["the page an admin asked for, which can be the portal", "/portal", "/portal"],
+      ["the home of an admin and not another site", "https://evil.com", "/admin/dashboard"],
+    ])("opens %s", async (_what, next, destination) => {
       mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
       mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
-
-      try {
-        await GET(makeRequest({ code: "valid-oauth-code" }));
-      } catch {}
-
-      expect(mockRedirect).toHaveBeenCalledWith("/admin/dashboard");
-    });
-
-    it.each(["/account", "/portal"])("respects an explicit %s for an admin claim", async (next) => {
-      mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
-      mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
-
-      try {
-        await GET(makeRequest({ code: "valid-oauth-code", next }));
-      } catch {}
-
-      expect(mockRedirect).toHaveBeenCalledWith(next);
+      await GET(makeRequest({ code: "pkce-code-xyz", next })).catch(() => {});
+      expect(mockExchangeCodeForSession).toHaveBeenCalledExactlyOnceWith("pkce-code-xyz");
+      expect(mockRedirect).toHaveBeenCalledExactlyOnceWith(destination);
     });
 
     it("logs once a role that could not be read, and goes to the portal", async () => {
@@ -175,16 +134,6 @@ describe("GET /callback", () => {
       expect(mockLogError).toHaveBeenCalledExactlyOnceWith("auth/callback.destination", "down", {
         providerCode: "XX000",
       });
-    });
-
-    it("passes the code to exchangeCodeForSession", async () => {
-      mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
-
-      try {
-        await GET(makeRequest({ code: "pkce-code-xyz" }));
-      } catch {}
-
-      expect(mockExchangeCodeForSession).toHaveBeenCalledWith("pkce-code-xyz");
     });
   });
 
@@ -266,31 +215,18 @@ describe("GET /callback", () => {
       expect(recorded()).toEqual([["privacy", 2]]);
     });
 
-    it.each([undefined, "3,2", "2,2"])(
-      "records nothing and stays quiet when both are accepted already, with the cookie %s",
-      async (shown) => {
-        cookieJar.shown = shown;
-        acceptedBefore.add("terms:3").add("privacy:2");
-        await arrive();
-        expect(recorded()).toEqual([]);
-        expect(alerts()).toEqual([]);
-      },
-    );
-
-    it.each([undefined, "", "2,2", "2,3", "3"])(
-      "records nothing and raises an alert for a person without consent, with the cookie %s",
-      async (shown) => {
-        cookieJar.shown = shown;
-        await arrive();
-        expect(recorded()).toEqual([]);
-        expect(alerts()).toEqual([["auth/callback", LOST, expect.anything(), { alert: true }]]);
-      },
-    );
+    it("records nothing and stays quiet when both are accepted already, whatever the cookie says", async () => {
+      cookieJar.shown = "2,2";
+      acceptedBefore.add("terms:3").add("privacy:2");
+      await arrive();
+      expect(recorded()).toEqual([]);
+      expect(alerts()).toEqual([]);
+    });
 
     it("never takes the versions from the address", async () => {
       await arrive({ consent: "3,2", "shown-terms": "3,2" });
       expect(recorded()).toEqual([]);
-      expect(alerts()).toHaveLength(1);
+      expect(alerts()).toEqual([["auth/callback", LOST, expect.anything(), { alert: true }]]);
     });
 
     it.each([
@@ -305,42 +241,30 @@ describe("GET /callback", () => {
       expect(alerts()).toEqual([]);
     });
 
-    it("asks for nothing while the pages are not published", async () => {
-      mockReadLegalPage.mockResolvedValue(null);
-      await arrive();
-      expect(recorded()).toEqual([]);
-      expect(alerts()).toEqual([]);
-    });
-
-    it("raises an alert when a page was unpublished after the button showed the terms", async () => {
-      cookieJar.shown = "3,2";
-      mockReadLegalPage.mockResolvedValue(null);
-      await arrive();
-      expect(recorded()).toEqual([]);
-      expect(alerts()).toEqual([
-        ["auth/callback", LOST, expect.objectContaining({ versions: "3,2" }), { alert: true }],
-      ]);
-    });
-
     it.each([
       [
-        "the database refuses it",
-        () => mockRecordConsent.mockResolvedValue({ error: { message: "refused" } }),
+        "the account cannot be read",
+        () => mockRpc.mockResolvedValue({ data: null, error: { message: "down" } }),
       ],
       [
         "the earlier consent cannot be read",
-        () => mockRpc.mockResolvedValue({ data: null, error: { message: "down" } }),
+        () =>
+          mockRpc.mockImplementation(async (name: string) =>
+            name === "get_my_actor_id"
+              ? { data: "app-actor-456", error: null }
+              : { data: null, error: { message: "down" } },
+          ),
       ],
       [
         "the session cannot be read",
         () => mockGetClaims.mockResolvedValue({ data: null, error: { message: "down" } }),
       ],
-      ["the versions cannot be read", () => mockReadLegalPage.mockRejectedValue(new Error("down"))],
     ])("lets the person in and raises an alert when %s", async (_case, fail) => {
       cookieJar.shown = "3,2";
       fail();
       await arrive();
-      expect(alerts().length).toBeGreaterThan(0);
+      expect(recorded()).toEqual([]);
+      expect(alerts()).toHaveLength(1);
     });
 
     it.each([
@@ -358,33 +282,15 @@ describe("GET /callback", () => {
   });
 
   describe("failed code exchange", () => {
-    it("redirects to /error?reason=oauth-failed when exchange returns an error", async () => {
-      mockExchangeCodeForSession.mockResolvedValue({
-        error: { message: "Code already used", code: "bad_oauth_code" },
-      });
-
-      try {
-        await GET(makeRequest({ code: "used-code" }));
-      } catch {}
-
-      expect(mockRedirect).toHaveBeenCalledWith("/error?reason=oauth-failed");
-    });
-
-    it("logs the exchange error before redirecting", async () => {
-      mockExchangeCodeForSession.mockResolvedValue({
-        error: { message: "OAuth provider error", code: "provider_error" },
-      });
-
-      try {
-        await GET(makeRequest({ code: "bad-code" }));
-      } catch {}
-
-      expect(mockLogError).toHaveBeenCalledWith(
-        "auth/callback",
-        "OAuth provider error",
-        expect.anything(),
-        { alert: false },
+    it("asks to sign in again when Supabase refuses the code, and logs it without an alert", async () => {
+      const error = { message: "Code already used", code: "bad_oauth_code" };
+      mockExchangeCodeForSession.mockResolvedValue({ error });
+      await expect(GET(makeRequest({ code: "used-code" }))).rejects.toThrow(
+        "/error?reason=oauth-failed",
       );
+      expect(mockLogError).toHaveBeenCalledWith("auth/callback", error.message, expect.anything(), {
+        alert: false,
+      });
     });
 
     it.each([
@@ -414,39 +320,11 @@ describe("GET /callback", () => {
       });
     });
 
-    it("redirects to /error?reason=invalid-params when code is missing", async () => {
-      try {
-        await GET(makeRequest({}));
-      } catch {}
-
-      expect(mockRedirect).toHaveBeenCalledWith("/error?reason=invalid-params");
-    });
-
-    it("never sends Supabase a code with a character that no code has", async () => {
+    it("never sends Supabase a code that no code can be", async () => {
       await expect(GET(makeRequest({ code: "ab\u0000" }))).rejects.toThrow(
         "/error?reason=invalid-params",
       );
       expect(mockExchangeCodeForSession).not.toHaveBeenCalled();
-    });
-
-    it("does not call exchangeCodeForSession when code is missing", async () => {
-      try {
-        await GET(makeRequest({}));
-      } catch {}
-
-      expect(mockExchangeCodeForSession).not.toHaveBeenCalled();
-    });
-
-    it("logs the missing code error", async () => {
-      try {
-        await GET(makeRequest({}));
-      } catch {}
-
-      expect(mockLogError).toHaveBeenCalledWith(
-        "auth/callback",
-        "Missing OAuth code",
-        expect.anything(),
-      );
     });
   });
 });

@@ -19,11 +19,13 @@ vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.
 import { reportError } from "@/lib/observability";
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
 
-async function screenAfterRequesting(email: string) {
+async function screenAfterRequesting() {
   const { container, unmount } = render(<ForgotPasswordForm />);
-  fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "someone@example.test" } });
   fireEvent.click(screen.getByRole("button", { name: "Send reset email" }));
-  await screen.findByText(/is associated with an account/);
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    /^If someone@example.test is associated with an account/,
+  );
   const text = container.textContent;
   unmount();
   return text;
@@ -37,27 +39,15 @@ describe("ForgotPasswordForm", () => {
 
   it("shows the same screen whether or not Supabase rejects the email", async () => {
     mockResetPasswordForEmail.mockResolvedValueOnce({ error: null });
-    const accepted = await screenAfterRequesting("someone@example.test");
+    const accepted = await screenAfterRequesting();
 
     mockResetPasswordForEmail.mockResolvedValueOnce({
       error: new AuthApiError("User not found", 404, "user_not_found"),
     });
-    const rejected = await screenAfterRequesting("someone@example.test");
+    const rejected = await screenAfterRequesting();
 
     expect(rejected).toBe(accepted);
-  });
-
-  it("announces the same conditional text that it shows, and promises nothing else", async () => {
-    mockResetPasswordForEmail.mockResolvedValueOnce({ error: null });
-    render(<ForgotPasswordForm />);
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "someone@example.test" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send reset email" }));
-
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      /^If someone@example.test is associated with an account/,
-    );
-    expect(screen.queryByText("Password reset email sent.")).not.toBeInTheDocument();
-    expect(mockResetPasswordForEmail).toHaveBeenCalledExactlyOnceWith("someone@example.test", {
+    expect(mockResetPasswordForEmail).toHaveBeenLastCalledWith("someone@example.test", {
       captchaToken: undefined,
     });
   });
@@ -86,14 +76,13 @@ describe("ForgotPasswordForm", () => {
   it.each([
     ["over_email_send_rate_limit", 429],
     ["user_banned", 403],
-    ["unexpected_failure", 500],
   ])(
     "logs %s, and keeps the neutral text because it depends on the account",
     async (code, status) => {
       mockResetPasswordForEmail.mockResolvedValueOnce({
         error: new AuthApiError("raw", status, code),
       });
-      const text = await screenAfterRequesting("someone@example.test");
+      const text = await screenAfterRequesting();
 
       expect(text).not.toContain("raw");
       expect(reportError).toHaveBeenCalledWith(

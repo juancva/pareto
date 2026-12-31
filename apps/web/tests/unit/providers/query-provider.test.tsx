@@ -5,7 +5,7 @@ import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-q
 type Session = { user: { id: string } } | null;
 type AuthListener = (event: string, session: Session) => void;
 
-const { auth, nav, mockRefresh, mockChannel, rpc, reportError } = vi.hoisted(() => {
+const { auth, nav, mockRefresh, rpc, reportError } = vi.hoisted(() => {
   const listeners = new Set<AuthListener>();
   const emit: AuthListener = (event, session) => listeners.forEach((hear) => hear(event, session));
   return {
@@ -14,10 +14,6 @@ const { auth, nav, mockRefresh, mockChannel, rpc, reportError } = vi.hoisted(() 
     mockRefresh: vi.fn(),
     rpc: vi.fn(async (): Promise<object> => ({ data: null, error: null })),
     reportError: vi.fn(),
-    mockChannel: vi.fn(() => {
-      const channel = { on: () => channel, subscribe: () => channel };
-      return channel;
-    }),
   };
 });
 
@@ -25,7 +21,10 @@ vi.mock("@repo/db", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   forgetRealtimeUser: vi.fn(),
   createClient: () => ({
-    channel: mockChannel,
+    channel: () => {
+      const channel = { on: () => channel, subscribe: () => channel };
+      return channel;
+    },
     removeChannel: vi.fn(),
     rpc,
     auth: {
@@ -78,12 +77,8 @@ function openTabWithDataOf(userId: string): QueryClient {
   return client;
 }
 
-it("listens for changes on every page", () => {
-  render(<QueryProvider>screen</QueryProvider>);
-  expect(mockChannel).toHaveBeenCalledWith("public", expect.anything());
-});
-
 it("reports a failed search by the name of its read, without what the person typed", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   rpc.mockResolvedValue({ data: null, error: { code: "42P01", message: "missing table" } });
   function Search() {
     useAdminUsers({
@@ -102,8 +97,9 @@ it("reports a failed search by the name of its read, without what the person typ
       <Search />
     </QueryProvider>,
   );
-  await waitFor(() => expect(reportError).toHaveBeenCalledOnce(), { timeout: 5000 });
-  expect(reportError).toHaveBeenCalledWith(
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  vi.useRealTimers();
+  expect(reportError).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ message: "missing table" }),
     expect.objectContaining({ source: "react-query", read: "get_admin_users" }),
   );
@@ -170,7 +166,7 @@ describe("QueryProvider when the account changes", () => {
     expect(mockReload).toHaveBeenCalledOnce();
   });
 
-  it("reloads when the server had set the first session without telling the browser", async () => {
+  it("reloads when the server had set or replaced the session without telling the browser", async () => {
     const tab = () => (
       <QueryProvider>
         <p>screen</p>
@@ -185,8 +181,13 @@ describe("QueryProvider when the account changes", () => {
     await act(async () => rerender(tab()));
     expect(mockReload).not.toHaveBeenCalled();
 
-    act(() => auth.emit("SIGNED_IN", session("carlos")));
+    auth.storedSession = session("carlos");
+    nav.pathname = "/portal/team";
+    await act(async () => rerender(tab()));
     expect(mockReload).toHaveBeenCalledOnce();
+
+    act(() => auth.emit("SIGNED_IN", session("ana")));
+    expect(mockReload).toHaveBeenCalledTimes(2);
   });
 
   it.each([

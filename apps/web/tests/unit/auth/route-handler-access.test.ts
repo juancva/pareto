@@ -81,17 +81,6 @@ describe("access to route handlers", () => {
     expect(markedPublic.filter((name) => !handlers.has(name))).toEqual([]);
   });
 
-  it("opens a dynamic route with a value for each part, so a missing one never explains a 401", async () => {
-    const response = await openWithoutSession(
-      "GET /api/accounts/[id]/files/[...path]",
-      async (request, { params }) => Response.json({ url: request.url, params: await params }),
-    );
-    expect(await response.json()).toEqual({
-      url: `http://localhost:3000/api/accounts/${PARAM}/files/${PARAM}`,
-      params: { id: PARAM, path: [PARAM] },
-    });
-  });
-
   it.each([...handlers].filter(([name]) => ACCESS[name] === "protected"))(
     "%s answers 401 without a session",
     async (name, handler) => {

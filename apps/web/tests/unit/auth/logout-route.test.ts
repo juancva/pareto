@@ -50,11 +50,17 @@ beforeEach(() => {
 });
 
 describe("POST /api/auth/logout — origin/referer CSRF gate", () => {
-  it("allows when origin matches the site origin", async () => {
+  it("ends the session of this browser only, and records who logged out", async () => {
     const res = await POST(makeRequest({ origin: "https://example.test" }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
+    expect(mockLogAudit).toHaveBeenCalledWith({
+      userId: "user-123",
+      action: "logout",
+      entityType: "auth",
+      ipAddress: "1.2.3.4",
+    });
   });
 
   it("allows when referer matches even if origin is absent", async () => {
@@ -90,24 +96,7 @@ describe("POST /api/auth/logout — origin/referer CSRF gate", () => {
   });
 });
 
-describe("POST /api/auth/logout, scope", () => {
-  it("ends the session of this browser and leaves the other devices signed in", async () => {
-    await POST(makeRequest({ origin: "https://example.test" }));
-    expect(mockSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
-  });
-});
-
 describe("POST /api/auth/logout — audit attribution", () => {
-  it("writes a LOGOUT audit row for the pre-signOut user with IP", async () => {
-    await POST(makeRequest({ origin: "https://example.test" }));
-    expect(mockLogAudit).toHaveBeenCalledWith({
-      userId: "user-123",
-      action: "logout",
-      entityType: "auth",
-      ipAddress: "1.2.3.4",
-    });
-  });
-
   it("does NOT write an audit row when there is no authenticated user", async () => {
     mockActor.mockResolvedValue({
       ok: false,

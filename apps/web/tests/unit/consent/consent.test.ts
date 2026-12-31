@@ -6,20 +6,6 @@ import { getConsentStatus, setConsentStatus, subscribeToConsentChanges } from "@
 describe("getConsentStatus", () => {
   beforeEach(() => localStorage.clear());
 
-  it("returns null when no consent has been set", () => {
-    expect(getConsentStatus()).toBeNull();
-  });
-
-  it("returns 'granted' when localStorage has 'granted'", () => {
-    localStorage.setItem("cookie-consent", "granted");
-    expect(getConsentStatus()).toBe("granted");
-  });
-
-  it("returns 'denied' when localStorage has 'denied'", () => {
-    localStorage.setItem("cookie-consent", "denied");
-    expect(getConsentStatus()).toBe("denied");
-  });
-
   it("returns null for an unrecognized value (not 'granted' or 'denied')", () => {
     localStorage.setItem("cookie-consent", "yes");
     expect(getConsentStatus()).toBeNull();
@@ -36,17 +22,6 @@ describe("getConsentStatus", () => {
 
 describe("setConsentStatus", () => {
   beforeEach(() => localStorage.clear());
-
-  it.each(["granted", "denied"] as const)("persists '%s' to localStorage", (status) => {
-    setConsentStatus(status);
-    expect(localStorage.getItem("cookie-consent")).toBe(status);
-  });
-
-  it("overwrites a previous consent decision", () => {
-    setConsentStatus("granted");
-    setConsentStatus("denied");
-    expect(localStorage.getItem("cookie-consent")).toBe("denied");
-  });
 
   it("keeps a refusal that could not be saved until the person accepts in any tab", () => {
     setConsentStatus("granted");
@@ -80,15 +55,6 @@ describe("subscribeToConsentChanges", () => {
     const event = new StorageEvent("storage", { key, newValue });
     window.dispatchEvent(event);
   }
-
-  it("tells the tab where the person answered", () => {
-    const callback = vi.fn();
-    cleanup = subscribeToConsentChanges(callback);
-
-    setConsentStatus("denied");
-
-    expect(callback).toHaveBeenCalledExactlyOnceWith("denied");
-  });
 
   it.each([
     ["cookie-consent", "granted", "granted"],

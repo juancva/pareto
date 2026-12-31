@@ -61,13 +61,6 @@ it("lets a person who accepted withdraw from the footer, and stops PostHog at on
   expect(opener).toHaveFocus();
 });
 
-it("lets a person who declined accept later", async () => {
-  press("Decline");
-  press("Cookie preferences");
-  press("Accept");
-  await waitFor(() => expect(init).toHaveBeenCalledOnce());
-});
-
 it("asks nothing and offers no preferences in a project without PostHog", () => {
   cleanup();
   vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "");

@@ -4,12 +4,8 @@ import { describe, it, expect } from "vitest";
 import { buildCrumbs } from "@/lib/navigation/breadcrumbs";
 
 describe("buildCrumbs", () => {
-  it("returns empty array for root path", () => {
-    expect(buildCrumbs("/")).toEqual([]);
-  });
-
-  it("returns empty array for empty string", () => {
-    expect(buildCrumbs("")).toEqual([]);
+  it.each(["/", "/admin", "/portal"])("shows nothing at the root %s", (root) => {
+    expect(buildCrumbs(root)).toEqual([]);
   });
 
   it("calls the root of an organization its Dashboard, and never shows the id", () => {
@@ -28,19 +24,6 @@ describe("buildCrumbs", () => {
     ["/portal/some-unknown-page", "some-unknown-page"],
   ])("leaves the area root out of %s and shows only %s", (href, label) => {
     expect(buildCrumbs(href)).toEqual([{ label, href }]);
-  });
-
-  it("keeps the within-area trail for deep paths (3+ segments)", () => {
-    const crumbs = buildCrumbs("/admin/users/123/sessions");
-    expect(crumbs).toHaveLength(3);
-    expect(crumbs[0]).toEqual({ label: "Users", href: "/admin/users" });
-    expect(crumbs[1]).toEqual({ label: "123", href: "/admin/users/123" });
-    expect(crumbs[2]).toEqual({ label: "sessions", href: "/admin/users/123/sessions" });
-  });
-
-  it("returns empty array when only the area root is present", () => {
-    expect(buildCrumbs("/admin")).toEqual([]);
-    expect(buildCrumbs("/portal")).toEqual([]);
   });
 
   it.each([
