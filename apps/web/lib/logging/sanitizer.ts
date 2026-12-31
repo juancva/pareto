@@ -18,18 +18,11 @@ export function scrubMessage(text: string): string {
   );
 }
 
-export interface SanitizeOpts {
-  exemptEmail?: boolean;
-}
-
 type JsonObject = { [key: string]: Json | undefined };
 
-export function sanitize(input: Record<string, unknown>, opts?: SanitizeOpts): JsonObject;
-export function sanitize(
-  input: Record<string, unknown> | undefined,
-  opts?: SanitizeOpts,
-): JsonObject | undefined;
-export function sanitize(input: unknown, opts?: SanitizeOpts): unknown;
-export function sanitize(input: unknown, opts?: SanitizeOpts): unknown {
-  return scrub(input, { ...DB_POLICY, keepsEmails: opts?.exemptEmail });
+export function sanitize(input: Record<string, unknown>): JsonObject;
+export function sanitize(input: Record<string, unknown> | undefined): JsonObject | undefined;
+export function sanitize(input: unknown): unknown;
+export function sanitize(input: unknown): unknown {
+  return scrub(input, DB_POLICY);
 }

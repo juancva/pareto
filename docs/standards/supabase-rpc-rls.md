@@ -45,7 +45,7 @@ In a `userEndpoint()`, when the person should see why the database said no, answ
 
 An RPC returns its data with no wrapper and raises an error to refuse. An Edge Function or HTTP handler returns `{data, error}` and an HTTP status.
 
-Offset pages: count the matching rows first and pass the count to `public.offset_page()`. Copy `get_admin_users`.
+Offset pages: count the matching rows first and pass the count to `private.offset_page()`. Copy `get_admin_users`.
 
 ## getUser() or getClaims()
 

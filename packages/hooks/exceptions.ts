@@ -70,7 +70,7 @@ export const READ_EXCEPTIONS: ReadExceptions = {
     },
     {
       read: "get_admin_users",
-      table: "identity_private.logins",
+      table: "private.logins",
       refetchMs: EVERY_MINUTE,
       reason: "Finds the login of each Profile, to show the last sign-in. It sends no notice.",
       ...APPROVED,
@@ -84,7 +84,7 @@ export const READ_EXCEPTIONS: ReadExceptions = {
     },
     {
       read: "get_my_invitation",
-      table: "identity_private.logins",
+      table: "private.logins",
       refetchMs: DEFAULT_REFETCH_MS,
       reason: "Finds the login of the caller and of the inviter. It sends no notice.",
       ...APPROVED,
@@ -98,7 +98,7 @@ export const READ_EXCEPTIONS: ReadExceptions = {
     },
     {
       read: "get_organization_invitations",
-      table: "identity_private.logins",
+      table: "private.logins",
       refetchMs: DEFAULT_REFETCH_MS,
       reason: "Finds the login of the inviter. It sends no notice.",
       ...APPROVED,

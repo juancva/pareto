@@ -31,7 +31,7 @@
 Every sign-up is `standard` and only an admin can change a role, so the first one is made by hand, once. Sign up in the app with your own address and confirm it; with sign-up closed, create the account in the Supabase dashboard instead. Then run this in the SQL editor of the production project, and log out and in again. It answers with the id of the account, or with an error when the address has no confirmed `standard` account. Name every later admin in `/admin/users`.
 
 ```sql
-SELECT identity_private.promote_to_admin('<your email>');
+SELECT private.promote_to_admin('<your email>');
 ```
 
 ## Turnstile

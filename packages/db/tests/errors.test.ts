@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { AuthApiError, AuthRetryableFetchError, FunctionsFetchError } from "@supabase/supabase-js";
 import { AppError, ERROR_TEXT, errorDetail, errorText, toAppError } from "../errors";
@@ -57,22 +59,27 @@ describe("one stable code per failure", () => {
     ["28000", "auth_required"],
     ["40001", "conflict"],
     ["P0002", "not_found"],
-    ["ORG01", "organization_needs_owner"],
-    ["INV01", "invitation_closed"],
-    ["INV02", "invitation_for_another"],
-    ["INV03", "already_member"],
-    ["INV04", "too_many_invitations"],
-    ["INV05", "too_many_to_address"],
-    ["INV06", "has_account"],
-    ["INV07", "already_invited"],
-    ["INV08", "too_many_app_invitations"],
-    ["INV09", "too_many_app_invitations_to_address"],
-    ["INV10", "invitation_not_pending"],
+    ["40P01", "conflict"],
+    ["55P03", "unavailable"],
+    ["57014", "unavailable"],
     ["PGRST116", "not_found"],
     ["PGRST301", "auth_required"],
     ["PGRST000", "unavailable"],
   ])("database %s is %s", (code, expected) => {
     expect(toAppError(rejectedWith(code)).code).toBe(expected);
+  });
+
+  it("maps every code that the migrations raise, except the one that only the email hook reads", () => {
+    const folder = join(import.meta.dirname, "../../../supabase/migrations");
+    const sql = readdirSync(folder).map((file) => readFileSync(join(folder, file), "utf8"));
+    const raised = sql.join().matchAll(/'([A-Z]{3}\d{2})'|ERRCODE = '(\w{5})'/g);
+    const codes = new Set([...raised].map(([, own, standard]) => own ?? standard ?? ""));
+    expect(codes.size).toBeGreaterThan(20);
+
+    const unknown = [...codes].filter(
+      (code) => toAppError(rejectedWith(code)).code === "unexpected",
+    );
+    expect(unknown).toEqual(["SUC01"]);
   });
 
   it("reads the reason that the email hook sends through Supabase Auth, which has no code", () => {

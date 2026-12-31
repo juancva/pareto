@@ -8,14 +8,7 @@ const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const REQUIRED = [
   {
     what: "active scheduled jobs",
-    names: [
-      "cleanup-orphan-user-files",
-      "purge-app-invitations",
-      "purge-email-events",
-      "purge-email-logs",
-      "purge-organization-invitations",
-      "purge-system-logs",
-    ],
+    names: ["cleanup-orphan-user-files", "purge-expired-rows", "report-background-failures"],
     present: "select jobname from cron.job where active",
   },
   {
@@ -35,6 +28,10 @@ const REQUIRED = [
       "on_auth_user_email_proved",
       "on_auth_user_first_confirmed",
       "on_auth_user_password_changed",
+      "on_auth_user_password_set",
+      "on_auth_user_replaced_login",
+      "on_auth_user_retire_binding",
+      "on_auth_user_soft_retire_binding",
     ],
     present: `select tgname from pg_trigger
       where tgrelid in ('auth.users'::regclass, 'auth.sessions'::regclass) and tgenabled = 'O'`,
@@ -46,12 +43,23 @@ describe.skipIf(!RUN)("what fails in silence when it is missing (integration)", 
     expect(runSqlLocally(present).split("\n")).toEqual(expect.arrayContaining(names));
   });
 
-  it("every function in public has an empty search_path", () => {
+  it("every function has an empty search_path", () => {
     const withoutOne = runSqlLocally(`
       select oid::regprocedure from pg_proc
-      where pronamespace = 'public'::regnamespace
+      where pronamespace in ('public'::regnamespace, 'private'::regnamespace)
         and not coalesce(proconfig, '{}') @> array['search_path=""']
     `);
     expect(withoutOne).toBe("");
+  });
+
+  it("every function that nobody calls through the API is in private", () => {
+    const uncallable = runSqlLocally(`
+      select oid::regprocedure from pg_proc
+      where pronamespace = 'public'::regnamespace and not exists (
+        select 1 from unnest(array['anon', 'authenticated', 'service_role', 'supabase_auth_admin']) role
+        where has_function_privilege(role, pg_proc.oid, 'execute')
+      )
+    `);
+    expect(uncallable).toBe("");
   });
 });

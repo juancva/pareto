@@ -9,7 +9,6 @@ import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import { sanitizeLegalPageHtml } from "@/lib/sanitize-html";
 import { createServiceClient } from "@/lib/supabase/service";
-import { logAudit } from "@/lib/logging";
 import { legalPagesCache } from "@/lib/legal/get-legal-page";
 import { LEGAL_PAGES, LEGAL_SLUGS } from "@/lib/legal/legal-pages";
 
@@ -43,14 +42,6 @@ export async function upsertLegalPageAction(raw: unknown) {
     if (error) throw error;
 
     legalPagesCache.clear();
-
-    void logAudit({
-      userId: profile.id,
-      action: "legal_page.updated",
-      entityType: "legal_page",
-      entityId: input.slug,
-      afterData: { slug: input.slug, title },
-    });
 
     return toLegalPage(parseReply(legalPageSchema, data, "upsert_legal_page"));
   });

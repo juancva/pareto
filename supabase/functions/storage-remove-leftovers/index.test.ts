@@ -18,6 +18,11 @@ const LOG_EVENT = "/rest/v1/rpc/log_event";
 const call = (apikey = "test-secret-key") =>
   handler(new Request(FUNCTION_URL, { method: "POST", headers: { apikey } }));
 
+function onceThenNothing(leftovers: Record<"bucket" | "storage_path", string>[]) {
+  const batches = [leftovers];
+  return () => Response.json(batches.shift() ?? []);
+}
+
 const refused = {
   "no key": {},
   "the publishable key": { apikey: "test-publishable-key" },
@@ -91,12 +96,11 @@ Deno.test({
   async fn() {
     await withStubbedFetch(
       {
-        [LEFTOVERS]: () =>
-          Response.json([
-            { bucket: "files", storage_path: "u/a.pdf" },
-            { bucket: "avatars", storage_path: "u/b.pdf" },
-            { bucket: "files", storage_path: "u/c.pdf" },
-          ]),
+        [LEFTOVERS]: onceThenNothing([
+          { bucket: "avatars", storage_path: "u/b.pdf" },
+          { bucket: "files", storage_path: "u/a.pdf" },
+          { bucket: "files", storage_path: "u/c.pdf" },
+        ]),
         "/storage/v1/object/": () => Response.json([]),
       },
       async (requests) => {
@@ -106,13 +110,17 @@ Deno.test({
           requests.map(({ path, authorization, body }) => [path, authorization, body]),
           [
             [LEFTOVERS, "Bearer test-secret-key", "{}"],
+            ["/storage/v1/object/avatars", "Bearer test-secret-key", '{"prefixes":["u/b.pdf"]}'],
             [
               "/storage/v1/object/files",
               "Bearer test-secret-key",
               '{"prefixes":["u/a.pdf","u/c.pdf"]}',
             ],
-            ["/storage/v1/object/avatars", "Bearer test-secret-key", '{"prefixes":["u/b.pdf"]}'],
-            [LEFTOVERS, "Bearer test-secret-key", "{}"],
+            [
+              LEFTOVERS,
+              "Bearer test-secret-key",
+              '{"p_after_bucket":"files","p_after_path":"u/c.pdf"}',
+            ],
           ],
         );
       },
@@ -127,11 +135,10 @@ Deno.test({
   async fn() {
     await withStubbedFetch(
       {
-        [LEFTOVERS]: () =>
-          Response.json([
-            { bucket: "files", storage_path: "u/a.pdf" },
-            { bucket: "avatars", storage_path: "u/b.pdf" },
-          ]),
+        [LEFTOVERS]: onceThenNothing([
+          { bucket: "files", storage_path: "u/a.pdf" },
+          { bucket: "avatars", storage_path: "u/b.pdf" },
+        ]),
         "/storage/v1/object/files": () => Response.json({ message: "down" }, { status: 500 }),
         "/storage/v1/object/avatars": () => Response.json([]),
         [LOG_EVENT]: () => Response.json(null),
@@ -168,15 +175,12 @@ async function removedPathsPerBatch(batches: (batch: number) => string[]) {
 }
 
 Deno.test({
-  name: "goes on with the next batch, and tries a file that stays only once",
+  name: "goes on with the next batch until one is empty",
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
-    const batches = [["stuck", "a"], ["stuck", "b"], ["stuck"]];
-    assertEquals(await removedPathsPerBatch((batch) => batches[batch] ?? []), [
-      ["stuck", "a"],
-      ["b"],
-    ]);
+    const batches = [["a", "b"], ["c"]];
+    assertEquals(await removedPathsPerBatch((batch) => batches[batch] ?? []), batches);
   },
 });
 

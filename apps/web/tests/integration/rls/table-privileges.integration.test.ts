@@ -3,8 +3,6 @@ import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const READABLE_SIGNED_OUT = ["app_settings", "legal_pages"];
-const READABLE_SIGNED_IN = ["app_settings", "legal_pages", "user_files"];
 
 const CLIENT_PRIVILEGES = `
   select distinct c.relname as table_name,
@@ -40,9 +38,9 @@ it.skipIf(!RUN)("browser roles only read tables; functions do the writing (integ
 
   expect(rows.filter(({ privilege }) => privilege !== "SELECT")).toEqual([]);
   const signedOut = rows.filter(({ grantee }) => grantee !== "authenticated");
-  expect(signedOut.map(({ table_name }) => table_name).sort()).toEqual(READABLE_SIGNED_OUT);
+  expect(signedOut.map(({ table_name }) => table_name).sort()).toEqual([]);
   const signedIn = rows.filter(({ grantee }) => grantee === "authenticated");
-  expect(signedIn.map(({ table_name }) => table_name).sort()).toEqual(READABLE_SIGNED_IN);
+  expect(signedIn.map(({ table_name }) => table_name).sort()).toEqual(["user_files"]);
 });
 
 it.skipIf(!RUN)("a table created later gives browser roles nothing (integration)", () => {

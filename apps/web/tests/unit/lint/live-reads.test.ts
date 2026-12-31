@@ -213,10 +213,6 @@ export const write = (name: Any) => createClient().rpc(name);`,
     path: "apps/web/lib/admin/server-actions.ts",
     code: `"use server";\n${CLIENT}export const load = async () => createClient().from("profiles");`,
   },
-  anotherTable: {
-    path: "packages/storage/lib/log-storage-operation.ts",
-    code: `${CLIENT}export const load = () => createClient().from("profiles");`,
-  },
 };
 
 const elsewhere: Planted[] = [
@@ -252,13 +248,9 @@ it.each(allowed)("accepts in $path: $code", ({ path }) => {
   expect(broken.get(path)).toEqual([]);
 });
 
-it("lets a named caller use only the functions and tables of its entry", () => {
+it("lets a named caller use only the functions of its entry", () => {
   const rejected = Object.entries(callers).filter(([, { path }]) => broken.get(path)?.length);
-  expect(rejected.map(([name]) => name)).toEqual([
-    "anotherFunction",
-    "widerVariable",
-    "anotherTable",
-  ]);
+  expect(rejected.map(([name]) => name)).toEqual(["anotherFunction", "widerVariable", "table"]);
 });
 
 it("names the function to use instead", () => {

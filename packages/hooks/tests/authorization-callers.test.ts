@@ -6,10 +6,10 @@ import { AUTHORIZATION_CALLERS } from "../authorization-callers";
 const ROOT = resolve(__dirname, "../../..");
 
 it.each(AUTHORIZATION_CALLERS)(
-  "$file still calls every function and table of its entry",
-  ({ file, functions, tables }) => {
+  "$file still calls every function of its entry",
+  ({ file, functions }) => {
     const source = readFileSync(resolve(ROOT, file), "utf8");
-    const unused = [...functions, ...tables].filter((name) => !source.includes(`"${name}"`));
+    const unused = functions.filter((name) => !source.includes(`"${name}"`));
     expect(unused).toEqual([]);
   },
 );

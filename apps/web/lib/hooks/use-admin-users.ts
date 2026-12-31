@@ -3,7 +3,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { callFunction, succeed } from "@repo/db/call-function";
-import { AppError, toAppError, type AppErrorCode } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import {
   adminUsersKeys,
@@ -21,13 +20,6 @@ import { usersCsv } from "@/lib/admin/users-csv";
 import { changeUserEmailAction, sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 import { downloadFile } from "@/lib/download-file";
 import { reportFailure } from "@/lib/errors/report-failure";
-
-const explainOnOwnAccount = (userId: string, code: AppErrorCode) => async (error: unknown) => {
-  const failure = toAppError(error);
-  if (failure.code !== "forbidden") throw failure;
-  const { data } = await createClient().rpc("get_my_actor_id");
-  throw data === userId ? new AppError(code, { cause: failure.cause }) : failure;
-};
 
 interface UserChange<Input, Reply> {
   mutationFn: (input: Input) => Promise<Reply>;
@@ -101,7 +93,7 @@ export const useUpdateUserRole = () =>
           p_new_role: input.newRole,
           p_expected_updated_at: input.expectedUpdatedAt,
         }),
-      ).catch(explainOnOwnAccount(input.userId, "cannot_change_own_role"));
+      );
       return parseReply(savedUserSchema, reply, "update_user_app_role");
     },
   });
@@ -127,9 +119,7 @@ export const useWithdrawAppInvitation = () =>
 export const useDeactivateUser = () =>
   useUserChange("deactivate-user", {
     mutationFn: async (userId: string) => {
-      const reply = await succeed(
-        createClient().rpc("deactivate_user", { p_user_id: userId }),
-      ).catch(explainOnOwnAccount(userId, "cannot_deactivate_self"));
+      const reply = await succeed(createClient().rpc("deactivate_user", { p_user_id: userId }));
       return parseReply(userStatusChangeSchema, reply, "deactivate_user");
     },
   });

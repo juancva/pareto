@@ -17,7 +17,7 @@ CREATE TABLE public.email_template_versions (
 );
 
 CREATE TRIGGER append_only_email_template_versions BEFORE DELETE OR UPDATE ON public.email_template_versions
-  FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
+  FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
 
 ALTER TABLE public.email_template_versions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.email_template_versions FORCE ROW LEVEL SECURITY;
@@ -28,7 +28,7 @@ RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM public.require_admin();
+  PERFORM private.require_admin();
 
   RETURN (
     SELECT COALESCE(json_agg(json_build_object(
@@ -66,12 +66,12 @@ AS $$
 DECLARE
   v_current integer;
 BEGIN
-  PERFORM public.assert_internal_role();
-  IF NOT public.is_active_admin(p_actor_id) THEN
-    RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
-  END IF;
+  PERFORM private.assert_internal_role();
 
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('email_templates:' || p_template_key, 0));
+  IF NOT private.is_active_admin(p_actor_id) THEN
+    RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
+  END IF;
 
   SELECT COALESCE(max(version), 0) INTO v_current
     FROM public.email_template_versions
@@ -112,11 +112,14 @@ DECLARE
   v_page_size int := GREATEST(LEAST(p_page_size, 100), 1);
   v_before    int;
 BEGIN
-  PERFORM public.require_admin();
+  PERFORM private.require_admin();
 
   IF p_cursor IS NOT NULL THEN
     BEGIN
       v_before := convert_from(decode(p_cursor, 'base64'), 'UTF8')::int;
+      IF v_before IS NULL THEN
+        RAISE EXCEPTION 'Incomplete cursor';
+      END IF;
     EXCEPTION WHEN OTHERS THEN
       RAISE EXCEPTION 'Invalid cursor' USING ERRCODE = '22023';
     END;
@@ -164,7 +167,7 @@ AS $$
 DECLARE
   v_content json;
 BEGIN
-  PERFORM public.require_admin();
+  PERFORM private.require_admin();
 
   SELECT json_build_object(
     'subject',      subject,

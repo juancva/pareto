@@ -7,7 +7,7 @@ CREATE TABLE public.app_invitations (
                           ),
   first_name  text        CHECK (char_length(first_name) BETWEEN 2 AND 100),
   last_name   text        CHECK (char_length(last_name) BETWEEN 2 AND 100),
-  app_role    text        NOT NULL CHECK (app_role = ANY (public.app_roles())),
+  app_role    text        NOT NULL CHECK (app_role = ANY (private.app_roles())),
   invited_by  uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
   code_hash   bytea       NOT NULL UNIQUE,
   expires_at  timestamptz NOT NULL,
@@ -27,40 +27,40 @@ ALTER TABLE public.app_invitations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_invitations FORCE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.app_invitations TO service_role;
 
-CREATE FUNCTION public.is_app_invitation_open(p_invitation public.app_invitations)
+CREATE FUNCTION private.is_app_invitation_open(p_invitation public.app_invitations)
 RETURNS boolean
 LANGUAGE sql STABLE SET search_path = ''
 AS $$
   SELECT p_invitation.accepted_at IS NULL AND p_invitation.revoked_at IS NULL AND p_invitation.expires_at > now()
 $$;
 
-CREATE FUNCTION public.can_app_invitation_be_used(p_invitation public.app_invitations)
+CREATE FUNCTION private.can_app_invitation_be_used(p_invitation public.app_invitations)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
-  SELECT public.is_app_invitation_open(p_invitation)
-    AND public.is_active_admin(p_invitation.invited_by)
-    AND identity_private.usable_supabase_subject(p_invitation.invited_by) IS NOT NULL
+  SELECT private.is_app_invitation_open(p_invitation)
+    AND private.is_active_admin(p_invitation.invited_by)
+    AND private.usable_supabase_subject(p_invitation.invited_by) IS NOT NULL
 $$;
 
-CREATE FUNCTION public.is_app_invitation(p_code text)
+CREATE FUNCTION private.is_app_invitation(p_code text)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
   SELECT EXISTS (SELECT 1 FROM public.app_invitations WHERE code_hash = sha256(convert_to(p_code, 'UTF8')))
 $$;
 
-CREATE FUNCTION public.my_open_app_invitation(p_code text)
+CREATE FUNCTION private.my_open_app_invitation(p_code text)
 RETURNS public.app_invitations
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_uid        uuid := public.require_active_user();
+  v_uid        uuid := private.require_active_user();
   v_invitation public.app_invitations;
 BEGIN
   SELECT i.* INTO v_invitation
   FROM public.app_invitations i
-  WHERE i.code_hash = sha256(convert_to(p_code, 'UTF8')) AND public.can_app_invitation_be_used(i);
+  WHERE i.code_hash = sha256(convert_to(p_code, 'UTF8')) AND private.can_app_invitation_be_used(i);
 
   IF v_invitation.id IS NULL THEN
     RAISE EXCEPTION 'This invitation no longer works' USING ERRCODE = 'INV01';
@@ -68,7 +68,7 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM auth.users
-    WHERE id = identity_private.supabase_subject(v_uid) AND email_confirmed_at IS NOT NULL AND lower(email) = v_invitation.email
+    WHERE id = private.supabase_subject(v_uid) AND email_confirmed_at IS NOT NULL AND lower(email) = v_invitation.email
   ) THEN
     RAISE EXCEPTION 'This invitation is for another address' USING ERRCODE = 'INV02';
   END IF;
@@ -77,36 +77,37 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.has_account(p_email text)
+CREATE FUNCTION private.has_account(p_email text)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
   SELECT EXISTS (
     SELECT 1 FROM auth.users
-    WHERE lower(email) = p_email AND email_confirmed_at IS NOT NULL AND deleted_at IS NULL
+    WHERE instance_id = '00000000-0000-0000-0000-000000000000' AND lower(email) = p_email
+      AND email_confirmed_at IS NOT NULL AND deleted_at IS NULL
   ) OR EXISTS (
     SELECT 1
     FROM public.profiles p
-    LEFT JOIN auth.users u ON u.id = identity_private.supabase_subject(p.id)
-    WHERE lower(p.email) = p_email AND p.deleted_at IS NULL
+    LEFT JOIN auth.users u ON u.id = private.supabase_subject(p.id)
+    WHERE p.email = p_email AND p.deleted_at IS NULL
       AND (u.id IS NULL OR u.email_confirmed_at IS NOT NULL)
   )
 $$;
 
-CREATE FUNCTION public.lock_app_invitations_as_admin()
+CREATE FUNCTION private.lock_app_invitations_as_admin()
 RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   v_caller_id uuid;
 BEGIN
-  PERFORM public.require_admin();
+  PERFORM private.require_admin();
   PERFORM pg_advisory_xact_lock(hashtextextended('app_invitations', 0));
-  v_caller_id := public.require_admin();
+  v_caller_id := private.require_admin();
 
   IF NOT EXISTS (
     SELECT 1 FROM auth.users
-    WHERE id = identity_private.usable_supabase_subject(v_caller_id) AND email_confirmed_at IS NOT NULL
+    WHERE id = private.usable_supabase_subject(v_caller_id) AND email_confirmed_at IS NOT NULL
   ) THEN
     RAISE EXCEPTION 'Your own email must be confirmed before you invite' USING ERRCODE = '42501';
   END IF;
@@ -115,9 +116,9 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.assert_app_invitation_limits(p_email text)
+CREATE FUNCTION private.assert_app_invitation_limits(p_email text)
 RETURNS void
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   c_daily_sends            constant int := 500;
@@ -164,7 +165,7 @@ RETURNS json
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_caller_id  uuid := public.lock_app_invitations_as_admin();
+  v_caller_id  uuid := private.lock_app_invitations_as_admin();
   v_email      text := lower(trim(p_email));
   v_first_name text := NULLIF(trim(p_first_name), '');
   v_last_name  text := NULLIF(trim(p_last_name), '');
@@ -172,15 +173,15 @@ DECLARE
   v_pending    public.app_invitations;
   v_invitation public.app_invitations;
 BEGIN
-  PERFORM public.assert_profile_fields(NULL, v_first_name, v_last_name, NULL);
+  PERFORM private.assert_profile_fields(NULL, v_first_name, v_last_name, NULL);
 
   SELECT * INTO v_pending
   FROM public.app_invitations
   WHERE email = v_email AND accepted_at IS NULL AND revoked_at IS NULL
   FOR UPDATE;
-  PERFORM public.require_admin();
+  PERFORM private.require_admin();
 
-  IF public.has_account(v_email) THEN
+  IF private.has_account(v_email) THEN
     RAISE EXCEPTION 'This address already has an account' USING ERRCODE = 'INV06';
   END IF;
 
@@ -189,11 +190,11 @@ BEGIN
        OR (v_pending.id <> p_replaces AND v_pending.invited_by IS DISTINCT FROM v_caller_id) THEN
       RAISE EXCEPTION 'This invitation is no longer pending' USING ERRCODE = 'INV10';
     END IF;
-  ELSIF public.can_app_invitation_be_used(v_pending) THEN
+  ELSIF private.can_app_invitation_be_used(v_pending) THEN
     RAISE EXCEPTION 'This address already has an invitation' USING ERRCODE = 'INV07';
   END IF;
 
-  PERFORM public.assert_app_invitation_limits(v_email);
+  PERFORM private.assert_app_invitation_limits(v_email);
 
   UPDATE public.app_invitations SET revoked_at = now() WHERE id = v_pending.id;
 
@@ -216,18 +217,18 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.invite_to_app(text, text, uuid, text, text) TO authenticated;
 
-CREATE FUNCTION public.answer_my_app_invitation(p_code text, p_accept boolean)
+CREATE FUNCTION private.answer_my_app_invitation(p_code text, p_accept boolean)
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_uid        uuid := public.require_active_user();
-  v_invitation public.app_invitations := public.my_open_app_invitation(p_code);
+  v_uid        uuid := private.require_active_user();
+  v_invitation public.app_invitations := private.my_open_app_invitation(p_code);
   v_app_role   text;
 BEGIN
-  SELECT app_role INTO v_app_role FROM public.profiles WHERE id = v_uid FOR UPDATE;
+  SELECT app_role INTO v_app_role FROM public.profiles WHERE id = v_uid FOR NO KEY UPDATE;
   PERFORM 1 FROM public.app_invitations WHERE id = v_invitation.id FOR UPDATE;
-  v_invitation := public.my_open_app_invitation(p_code);
+  v_invitation := private.my_open_app_invitation(p_code);
 
   IF EXISTS (
     SELECT 1
@@ -260,7 +261,7 @@ BEGIN
   END IF;
 
   IF p_accept AND v_app_role = 'standard' THEN
-    PERFORM identity_private.change_app_role(v_uid, v_uid, v_invitation.app_role, v_invitation.id);
+    PERFORM private.change_app_role(v_uid, v_uid, v_invitation.app_role, v_invitation.id);
   END IF;
 END;
 $$;
@@ -274,19 +275,19 @@ RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_pattern text := public.search_pattern(p_search);
+  v_pattern text := private.search_pattern(p_search);
   v_address text := lower(trim(p_search));
 BEGIN
-  PERFORM public.require_admin();
+  PERFORM private.require_admin();
 
   RETURN (WITH matching AS (
     SELECT id, email
     FROM public.app_invitations
     WHERE accepted_at IS NULL AND revoked_at IS NULL
-      AND (v_pattern IS NULL OR public.person_search_text(first_name, last_name, email) ILIKE v_pattern)
+      AND (v_pattern IS NULL OR private.person_search_text(first_name, last_name, email) ILIKE v_pattern)
   ),
   offset_page AS (
-    SELECT * FROM public.offset_page((SELECT count(*) FROM matching), p_page, p_page_size)
+    SELECT * FROM private.offset_page((SELECT count(*) FROM matching), p_page, p_page_size)
   ),
   page_ids AS (
     SELECT id
@@ -297,7 +298,7 @@ BEGIN
   ),
   page_rows AS (
     SELECT i.id, i.email, i.first_name, i.last_name, i.app_role, i.created_at, i.expires_at,
-      public.is_app_invitation_open(i) AND public.is_active_admin(i.invited_by) AS is_usable
+      private.is_app_invitation_open(i) AND private.is_active_admin(i.invited_by) AS is_usable
     FROM page_ids
     JOIN public.app_invitations i ON i.id = page_ids.id
   )
@@ -314,7 +315,7 @@ RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_caller_id uuid := public.require_admin();
+  v_caller_id uuid := private.require_admin();
   v_app_role  text;
 BEGIN
   UPDATE public.app_invitations SET revoked_at = now()
@@ -325,7 +326,7 @@ BEGIN
     RAISE EXCEPTION 'This invitation is no longer pending' USING ERRCODE = 'INV10';
   END IF;
 
-  v_caller_id := public.require_admin();
+  v_caller_id := private.require_admin();
 
   INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data)
   VALUES (v_caller_id, 'app_invitation.withdrawn', 'app_invitation', p_invitation_id::text, jsonb_build_object('app_role', v_app_role));
@@ -333,31 +334,15 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.withdraw_app_invitation(uuid) TO authenticated;
 
-CREATE FUNCTION public.purge_app_invitations()
-RETURNS integer
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-DECLARE
-  v_deleted integer;
-BEGIN
-  PERFORM public.assert_internal_role(true);
-  DELETE FROM public.app_invitations
-  WHERE LEAST(accepted_at, revoked_at, expires_at) < now() - interval '90 days';
-  GET DIAGNOSTICS v_deleted = ROW_COUNT;
-  RETURN v_deleted;
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.purge_app_invitations() TO service_role;
-
 CREATE FUNCTION public.get_my_invitation(p_code text)
 RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  IF public.is_app_invitation(p_code) THEN
+  IF private.is_app_invitation(p_code) THEN
     RETURN (
       SELECT json_build_object('app_role', i.app_role, 'invited_by', p.email)
-      FROM public.my_open_app_invitation(p_code) i
+      FROM private.my_open_app_invitation(p_code) i
       JOIN public.profiles p ON p.id = i.invited_by
     );
   END IF;
@@ -368,7 +353,7 @@ BEGIN
       'org_role', i.org_role,
       'invited_by', p.email
     )
-    FROM public.my_open_invitation(p_code) i
+    FROM private.my_open_invitation(p_code) i
     JOIN public.organizations o ON o.id = i.organization_id
     JOIN public.profiles p ON p.id = i.invited_by
   );
@@ -381,7 +366,7 @@ RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_uid        uuid := public.require_active_user();
+  v_uid        uuid := private.require_active_user();
   v_invitation public.organization_invitations;
   v_joined     boolean := false;
 BEGIN
@@ -389,15 +374,15 @@ BEGIN
     RAISE EXCEPTION 'Accept or decline' USING ERRCODE = '22023';
   END IF;
 
-  IF public.is_app_invitation(p_code) THEN
-    PERFORM public.answer_my_app_invitation(p_code, p_accept);
+  IF private.is_app_invitation(p_code) THEN
+    PERFORM private.answer_my_app_invitation(p_code, p_accept);
     RETURN NULL;
   END IF;
 
-  v_invitation := public.my_open_invitation(p_code);
+  v_invitation := private.my_open_invitation(p_code);
   PERFORM 1 FROM public.organizations WHERE id = v_invitation.organization_id FOR NO KEY UPDATE;
   PERFORM 1 FROM public.profiles WHERE id = v_uid FOR NO KEY UPDATE;
-  v_invitation := public.my_open_invitation(p_code);
+  v_invitation := private.my_open_invitation(p_code);
 
   UPDATE public.organization_invitations
   SET accepted_at = CASE WHEN p_accept THEN now() END,

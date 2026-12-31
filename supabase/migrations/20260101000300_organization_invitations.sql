@@ -6,7 +6,7 @@ CREATE TABLE public.organization_invitations (
                                 AND length(email) <= 254
                                 AND email ~ '^[^@[:space:]<>,;"]+@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$'
                               ),
-  org_role        text        NOT NULL CHECK (org_role = ANY (public.org_roles_managed_by('owner'))),
+  org_role        text        NOT NULL CHECK (org_role = ANY (private.org_roles_managed_by('owner'))),
   invited_by      uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
   code_hash       bytea       NOT NULL UNIQUE,
   expires_at      timestamptz NOT NULL,
@@ -26,18 +26,18 @@ ALTER TABLE public.organization_invitations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.organization_invitations FORCE ROW LEVEL SECURITY;
 GRANT ALL ON public.organization_invitations TO service_role;
 
-CREATE FUNCTION public.is_open(p_invitation public.organization_invitations)
+CREATE FUNCTION private.is_open(p_invitation public.organization_invitations)
 RETURNS boolean
 LANGUAGE sql STABLE SET search_path = ''
 AS $$
   SELECT p_invitation.accepted_at IS NULL AND p_invitation.revoked_at IS NULL AND p_invitation.expires_at > now()
 $$;
 
-CREATE FUNCTION public.can_be_used(p_invitation public.organization_invitations)
+CREATE FUNCTION private.can_be_used(p_invitation public.organization_invitations)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
-  SELECT public.is_open(p_invitation)
+  SELECT private.is_open(p_invitation)
     AND EXISTS (
       SELECT 1
       FROM public.organizations o
@@ -45,26 +45,26 @@ AS $$
         ON inviter.organization_id = o.id
        AND inviter.user_id = p_invitation.invited_by
        AND inviter.deleted_at IS NULL
-       AND p_invitation.org_role = ANY (public.org_roles_managed_by(inviter.org_role))
+       AND p_invitation.org_role = ANY (private.org_roles_managed_by(inviter.org_role))
       JOIN public.profiles p ON p.id = inviter.user_id AND p.is_active AND p.deleted_at IS NULL
       WHERE o.id = p_invitation.organization_id AND o.deleted_at IS NULL
-        AND identity_private.usable_supabase_subject(inviter.user_id) IS NOT NULL
+        AND private.usable_supabase_subject(inviter.user_id) IS NOT NULL
     );
 $$;
 
-CREATE FUNCTION public.my_open_invitation(p_code text)
+CREATE FUNCTION private.my_open_invitation(p_code text)
 RETURNS public.organization_invitations
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_uid        uuid := public.require_active_user();
+  v_uid        uuid := private.require_active_user();
   v_invitation public.organization_invitations;
 BEGIN
   SELECT i.* INTO v_invitation
   FROM public.organization_invitations i
   WHERE i.code_hash = sha256(convert_to(p_code, 'UTF8'))
-    AND public.can_be_used(i)
-    AND public.has_other_active_owner(i.organization_id, v_uid);
+    AND private.can_be_used(i)
+    AND private.has_other_active_owner(i.organization_id, v_uid);
 
   IF v_invitation.id IS NULL THEN
     RAISE EXCEPTION 'This invitation no longer works' USING ERRCODE = 'INV01';
@@ -72,7 +72,7 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM auth.users
-    WHERE id = identity_private.supabase_subject(v_uid) AND email_confirmed_at IS NOT NULL AND lower(email) = v_invitation.email
+    WHERE id = private.supabase_subject(v_uid) AND email_confirmed_at IS NOT NULL AND lower(email) = v_invitation.email
   ) THEN
     RAISE EXCEPTION 'This invitation is for another address' USING ERRCODE = 'INV02';
   END IF;
@@ -91,7 +91,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.close_invitations_of_former_member()
+CREATE FUNCTION private.close_invitations_of_former_member()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
@@ -99,7 +99,7 @@ BEGIN
   UPDATE public.organization_invitations i
   SET revoked_at = now()
   FROM auth.users u
-  WHERE u.id = identity_private.supabase_subject(NEW.user_id)
+  WHERE u.id = private.supabase_subject(NEW.user_id)
     AND u.email_confirmed_at IS NOT NULL
     AND i.email = lower(u.email)
     AND i.organization_id = NEW.organization_id
@@ -110,30 +110,71 @@ END;
 $$;
 
 CREATE TRIGGER close_invitations_of_former_member AFTER UPDATE OF deleted_at ON public.organization_members
-  FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL) EXECUTE FUNCTION public.close_invitations_of_former_member();
+  FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL) EXECUTE FUNCTION private.close_invitations_of_former_member();
 
-CREATE FUNCTION public.invite_to_organization(p_org_id uuid, p_email text, p_org_role text)
-RETURNS json
+CREATE FUNCTION private.assert_organization_invitation_limits(p_org_id uuid, p_email text)
+RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   c_hourly_sends                    constant int := 20;
   c_daily_sends_to_address          constant int := 3;
   c_daily_sends_to_address_from_all constant int := 10;
-  v_caller_id   uuid := public.require_active_user();
-  v_may_give    text[] := public.org_roles_managed_by(public.lock_organization_as_manager(p_org_id));
+  v_now     timestamptz;
+  v_free_at timestamptz;
+BEGIN
+  SELECT created_at + interval '1 hour' INTO v_free_at
+  FROM public.organization_invitations
+  WHERE organization_id = p_org_id AND created_at > clock_timestamp() - interval '1 hour'
+  ORDER BY created_at DESC OFFSET c_hourly_sends - 1 LIMIT 1;
+
+  IF v_free_at IS NOT NULL THEN
+    RAISE EXCEPTION 'Too many invitations' USING
+      ERRCODE = 'INV04', DETAIL = ceil(extract(epoch FROM v_free_at - clock_timestamp()))::text;
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended('invitation:' || p_email, 0));
+  v_now := clock_timestamp();
+
+  SELECT GREATEST(
+    (
+      SELECT created_at
+      FROM public.organization_invitations
+      WHERE email = p_email AND organization_id = p_org_id AND created_at > v_now - interval '1 day'
+      ORDER BY created_at DESC OFFSET c_daily_sends_to_address - 1 LIMIT 1
+    ),
+    (
+      SELECT created_at
+      FROM public.organization_invitations
+      WHERE email = p_email AND created_at > v_now - interval '1 day'
+      ORDER BY created_at DESC OFFSET c_daily_sends_to_address_from_all - 1 LIMIT 1
+    )
+  ) + interval '1 day' INTO v_free_at;
+
+  IF v_free_at IS NOT NULL THEN
+    RAISE EXCEPTION 'Too many invitations to this address' USING
+      ERRCODE = 'INV05', DETAIL = ceil(extract(epoch FROM v_free_at - v_now))::text;
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION public.invite_to_organization(p_org_id uuid, p_email text, p_org_role text)
+RETURNS json
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  v_caller_id   uuid := private.require_active_user();
+  v_may_give    text[] := private.org_roles_managed_by(private.lock_organization_as_manager(p_org_id));
   v_email       text := lower(trim(p_email));
   v_code        text := encode(extensions.gen_random_bytes(32), 'hex');
   v_pending     public.organization_invitations;
   v_invitation  public.organization_invitations;
-  v_sends_today int;
-  v_sends_today_from_all int;
 BEGIN
-  IF identity_private.usable_supabase_subject(v_caller_id) IS NULL THEN
+  IF private.usable_supabase_subject(v_caller_id) IS NULL THEN
     RAISE EXCEPTION 'Your own email must be confirmed before you invite' USING ERRCODE = '42501';
   END IF;
 
-  IF p_org_role IS NULL OR p_org_role <> ALL (public.org_roles_managed_by('owner')) THEN
+  IF p_org_role IS NULL OR p_org_role <> ALL (private.org_roles_managed_by('owner')) THEN
     RAISE EXCEPTION 'Invalid email or role' USING ERRCODE = '22023';
   END IF;
 
@@ -142,7 +183,7 @@ BEGIN
   WHERE organization_id = p_org_id AND email = v_email AND accepted_at IS NULL AND revoked_at IS NULL;
 
   IF p_org_role <> ALL (v_may_give)
-     OR (public.is_open(v_pending) AND v_pending.org_role <> ALL (v_may_give)) THEN
+     OR (private.is_open(v_pending) AND v_pending.org_role <> ALL (v_may_give)) THEN
     RAISE EXCEPTION 'Your role cannot give or replace this role' USING ERRCODE = '42501';
   END IF;
 
@@ -150,30 +191,14 @@ BEGIN
     SELECT 1
     FROM public.organization_members m
     JOIN public.profiles p ON p.id = m.user_id AND p.deleted_at IS NULL
-    JOIN auth.users u ON u.id = identity_private.supabase_subject(m.user_id)
+    JOIN auth.users u ON u.id = private.supabase_subject(m.user_id)
     WHERE m.organization_id = p_org_id AND m.deleted_at IS NULL
       AND u.email_confirmed_at IS NOT NULL AND lower(u.email) = v_email
   ) THEN
     RAISE EXCEPTION 'This person is already a member' USING ERRCODE = 'INV03';
   END IF;
 
-  IF (
-    SELECT count(*)
-    FROM public.organization_invitations
-    WHERE organization_id = p_org_id AND created_at > now() - interval '1 hour'
-  ) >= c_hourly_sends THEN
-    RAISE EXCEPTION 'Too many invitations' USING ERRCODE = 'INV04';
-  END IF;
-
-  PERFORM pg_advisory_xact_lock(hashtextextended('invitation:' || v_email, 0));
-  SELECT count(*) FILTER (WHERE organization_id = p_org_id), count(*)
-  INTO v_sends_today, v_sends_today_from_all
-  FROM public.organization_invitations
-  WHERE email = v_email AND created_at > now() - interval '1 day';
-  IF v_sends_today >= c_daily_sends_to_address
-    OR v_sends_today_from_all >= c_daily_sends_to_address_from_all THEN
-    RAISE EXCEPTION 'Too many invitations to this address' USING ERRCODE = 'INV05';
-  END IF;
+  PERFORM private.assert_organization_invitation_limits(p_org_id, v_email);
 
   UPDATE public.organization_invitations SET revoked_at = now() WHERE id = v_pending.id;
 
@@ -224,7 +249,7 @@ BEGIN
           'org_role', i.org_role,
           'created_at', i.created_at,
           'expires_at', i.expires_at,
-          'is_usable', public.can_be_used(i)
+          'is_usable', private.can_be_used(i)
         )
         ORDER BY i.email
       ),
@@ -242,8 +267,8 @@ RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_caller_id   uuid := public.require_active_user();
-  v_caller_role text := public.lock_organization_as_manager(p_org_id);
+  v_caller_id   uuid := private.require_active_user();
+  v_caller_role text := private.lock_organization_as_manager(p_org_id);
   v_org_role    text;
 BEGIN
   SELECT org_role INTO v_org_role
@@ -256,7 +281,7 @@ BEGIN
   IF v_org_role IS NULL THEN
     RAISE EXCEPTION 'Invitation not found' USING ERRCODE = 'P0002';
   END IF;
-  IF v_org_role <> ALL (public.org_roles_managed_by(v_caller_role)) THEN
+  IF v_org_role <> ALL (private.org_roles_managed_by(v_caller_role)) THEN
     RAISE EXCEPTION 'Your role cannot revoke an invitation for this role' USING ERRCODE = '42501';
   END IF;
 
@@ -274,19 +299,3 @@ BEGIN
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.revoke_organization_invitation(uuid, uuid) TO authenticated;
-
-CREATE FUNCTION public.purge_organization_invitations()
-RETURNS integer
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-DECLARE
-  v_deleted integer;
-BEGIN
-  PERFORM public.assert_internal_role(true);
-  DELETE FROM public.organization_invitations
-  WHERE COALESCE(accepted_at, revoked_at, expires_at) < now() - interval '90 days';
-  GET DIAGNOSTICS v_deleted = ROW_COUNT;
-  RETURN v_deleted;
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.purge_organization_invitations() TO service_role;

@@ -22,6 +22,8 @@ const EVENT_TYPE_MAP: Record<string, string> = {
   "email.complained": "complained",
 };
 
+const NEEDS_ATTENTION = new Set(["bounced", "complained"]);
+
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
 function readEvent(event: Json) {
@@ -106,6 +108,9 @@ export async function handler(req: Request): Promise<Response> {
   const outcome = await recordEmailEvent({ ...email, p_svix_id: svixId });
   if (!outcome.ok) {
     return envelopeError("event_not_recorded", "Failed to record event", 500);
+  }
+  if (outcome.recorded && NEEDS_ATTENTION.has(email.p_event_type)) {
+    trackError(`an email ${email.p_event_type}`, { email_id: email.p_email_id });
   }
   return envelopeOk({ recorded: outcome.recorded });
 }

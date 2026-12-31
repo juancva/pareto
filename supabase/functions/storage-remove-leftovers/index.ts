@@ -3,23 +3,22 @@ import { envelopeOk, envelopeUnexpected } from "../_shared/envelope.ts";
 
 const MAX_BATCHES = 10;
 
-const keyOf = (file: { bucket: string; storage_path: string }) =>
-  `${file.bucket}/${file.storage_path}`;
-
 async function removeLeftovers({ admin, trackError }: DatabaseCall): Promise<Response> {
-  const attempted = new Set<string>();
   const failedBuckets = new Set<string>();
+  let last: { bucket: string; storage_path: string } | undefined;
   for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
-    const { data: leftovers, error } = await admin.rpc("get_leftover_uploads");
+    const { data: leftovers, error } = await admin.rpc("get_leftover_uploads", {
+      p_after_bucket: last?.bucket,
+      p_after_path: last?.storage_path,
+    });
     if (error) {
       trackError("get_leftover_uploads RPC failed", { error: error.message, code: error.code });
       return envelopeUnexpected();
     }
 
-    const untried = leftovers.filter((file) => !attempted.has(keyOf(file)));
-    if (untried.length === 0) break;
-    for (const [bucket, files] of Map.groupBy(untried, (file) => file.bucket)) {
-      for (const file of files) attempted.add(keyOf(file));
+    last = leftovers.at(-1);
+    if (!last) break;
+    for (const [bucket, files] of Map.groupBy(leftovers, (file) => file.bucket)) {
       const { error: removeError } = await admin.storage
         .from(bucket)
         .remove(files.map((file) => file.storage_path));

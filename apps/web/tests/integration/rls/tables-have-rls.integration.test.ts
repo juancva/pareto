@@ -4,10 +4,10 @@ import { runSqlLocally } from "@/tests/utils/run-sql";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-it.skipIf(!RUN)("every public table has row level security on (integration)", () => {
+it.skipIf(!RUN)("every table has row level security on (integration)", () => {
   const open = runSqlLocally(`
-    select relname from pg_class
-    where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity
+    select oid::regclass from pg_class
+    where relnamespace in ('public'::regnamespace, 'private'::regnamespace) and relkind in ('r', 'p') and not relrowsecurity
   `);
   expect(open).toBe("");
 });

@@ -79,7 +79,7 @@ const FUNCTIONS: Record<string, Row> = {
   },
   get_email_templates: { allowed: ADMIN, refusedWith: [NO_PERMISSION] },
   get_app_invitations: { allowed: ADMIN },
-  get_app_settings: { allowed: SIGNED_IN },
+  get_app_settings: { allowed: ADMIN },
   get_legal_page: { allowed: EVERYONE, args: () => ({ p_slug: "terms" }) },
   get_my_actor_id: { allowed: SIGNED_IN },
   get_my_organizations: { allowed: SIGNED_IN },
@@ -238,12 +238,12 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
   it("lets no session and no server call the function that changes an App Role", async () => {
     const callers = runSqlLocally(`
       select role from unnest(array['anon', 'authenticated', 'service_role']) role
-      where has_function_privilege(role, 'identity_private.change_app_role(uuid, uuid, text, uuid)', 'execute')
+      where has_function_privilege(role, 'private.change_app_role(uuid, uuid, text, uuid)', 'execute')
     `);
     expect(callers).toBe("");
 
     for (const client of [...Object.values(clients), service]) {
-      const { error } = await client.schema("identity_private").rpc("change_app_role", {
+      const { error } = await client.schema("private").rpc("change_app_role", {
         p_actor_id: fixture.ids.admin,
         p_user_id: fixture.ids.member,
         p_new_role: "admin",

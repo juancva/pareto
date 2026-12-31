@@ -7,6 +7,14 @@ const EMAIL_NOTICES = ["password_paused"] as const;
 
 type EmailNotice = (typeof EMAIL_NOTICES)[number];
 
+const ALERTS = new Map<unknown, string>([
+  ["password_pause_failed", "a part of the password pause failed, and the System Log says which"],
+  [
+    "background_work_failed",
+    "a scheduled job or a call to an Edge Function failed, and the System Log says which",
+  ],
+]);
+
 async function sendNotice(
   { admin, trackError, errorContext }: DatabaseCall,
   notice: EmailNotice,
@@ -44,14 +52,13 @@ async function sendNotice(
 
 async function answer(call: DatabaseCall): Promise<Response> {
   const { body, trackError, errorContext } = call;
-  const { notice, alert: failure, auth_user_id: authUserId } = body;
+  const { notice, alert, auth_user_id: authUserId } = body;
   errorContext.notice = String(notice);
   errorContext.auth_user_id = String(authUserId);
 
-  if (failure === "password_pause_failed") {
-    trackError("a part of the password pause failed, and the System Log says which", {
-      auth_user_id: String(authUserId),
-    });
+  const failure = ALERTS.get(alert);
+  if (failure) {
+    trackError(failure, { auth_user_id: authUserId ? String(authUserId) : undefined });
     return envelopeOk({ alerted: true });
   }
   const emailNotice = EMAIL_NOTICES.find((known) => known === notice);

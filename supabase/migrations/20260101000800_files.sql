@@ -5,8 +5,7 @@ VALUES
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   ]),
-  ('avatars', 'avatars', true, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
-  ('app-assets', 'app-assets', true, 5242880, ARRAY['image/png', 'image/jpeg', 'image/webp'])
+  ('avatars', 'avatars', true, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
 ON CONFLICT (id) DO UPDATE
   SET public = EXCLUDED.public,
       file_size_limit = EXCLUDED.file_size_limit,
@@ -49,7 +48,7 @@ CREATE TABLE public.user_files (
 CREATE INDEX idx_user_files_user_active ON public.user_files (user_id, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX idx_user_files_unconfirmed ON public.user_files (created_at) WHERE confirmed_at IS NULL;
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.user_files
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+  FOR EACH ROW EXECUTE FUNCTION private.set_updated_at();
 
 ALTER TABLE public.user_files ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_files FORCE ROW LEVEL SECURITY;
@@ -89,7 +88,7 @@ AS $$
 DECLARE
   v_file_id uuid;
 BEGIN
-  PERFORM public.assert_internal_role();
+  PERFORM private.assert_internal_role();
 
   IF NOT EXISTS (
     SELECT 1
@@ -123,7 +122,7 @@ DECLARE
   v_uid  uuid;
   v_file public.user_files;
 BEGIN
-  v_uid := public.require_active_user();
+  v_uid := private.require_active_user();
 
   IF p_file_id IS NULL THEN
     RAISE EXCEPTION 'file_id is required'
@@ -177,7 +176,7 @@ DECLARE
   v_bucket  text;
   v_path    text;
 BEGIN
-  v_uid := public.require_active_user();
+  v_uid := private.require_active_user();
 
   IF p_file_id IS NULL THEN
     RAISE EXCEPTION 'file_id is required'
@@ -208,12 +207,12 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.soft_delete_user_file(uuid) TO authenticated;
 
-CREATE FUNCTION public.get_leftover_uploads()
+CREATE FUNCTION public.get_leftover_uploads(p_after_bucket text DEFAULT '', p_after_path text DEFAULT '')
 RETURNS TABLE(bucket text, storage_path text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM public.assert_internal_role(p_allow_direct => true);
+  PERFORM private.assert_internal_role(p_allow_direct => true);
 
   RETURN QUERY
   SELECT o.bucket_id, o.name
@@ -225,7 +224,7 @@ BEGIN
   ) file ON file.bucket = o.bucket_id AND file.storage_path = o.name
   LEFT JOIN public.profiles p ON p.id = CASE
     WHEN pg_input_is_valid(split_part(o.name, '/', 1), 'uuid') THEN split_part(o.name, '/', 1)::uuid END
-  WHERE (
+  WHERE (o.bucket_id, o.name) > (p_after_bucket, p_after_path) AND ((
     o.bucket_id = 'files'
     AND COALESCE(NOT file.is_live, o.created_at < now() - INTERVAL '24 hours')
   ) OR (
@@ -233,45 +232,31 @@ BEGIN
     AND split_part(o.name, '/', 1) ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
     AND p.avatar_url IS DISTINCT FROM o.name
     AND o.created_at < now() - INTERVAL '24 hours'
-  )
-  ORDER BY o.created_at
+  ))
+  ORDER BY o.bucket_id, o.name
   LIMIT 1000;
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.get_leftover_uploads() TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_leftover_uploads(text, text) TO service_role;
 
-CREATE FUNCTION public.cleanup_orphan_user_files()
-RETURNS TABLE(deleted_count integer)
+CREATE FUNCTION private.cleanup_orphan_user_files()
+RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
-DECLARE
-  v_count int;
 BEGIN
-  WITH deleted AS (
-    UPDATE public.user_files uf
-       SET deleted_at = pg_catalog.now(),
-           deleted_by = NULL
-     WHERE uf.deleted_at IS NULL
-       AND uf.confirmed_at IS NULL
-       AND uf.created_at < pg_catalog.now() - INTERVAL '24 hours'
-    RETURNING uf.id
-  )
-  SELECT pg_catalog.count(*) INTO v_count FROM deleted;
+  UPDATE public.user_files
+  SET deleted_at = now()
+  WHERE deleted_at IS NULL AND confirmed_at IS NULL AND created_at < now() - interval '24 hours';
 
   IF EXISTS (SELECT 1 FROM public.get_leftover_uploads()) THEN
     BEGIN
-      PERFORM identity_private.call_edge_function('storage-remove-leftovers');
+      PERFORM private.call_edge_function('storage-remove-leftovers');
     EXCEPTION WHEN OTHERS THEN
-      PERFORM public.log_event(
-        'error',
-        'cleanup_orphan_user_files',
-        'Leftover uploads stay in storage',
-        pg_catalog.jsonb_build_object('error', SQLSTATE || ' ' || SQLERRM)
+      PERFORM private.log_failure(
+        'cleanup_orphan_user_files', 'Leftover uploads stay in storage',
+        jsonb_build_object('error', SQLSTATE || ' ' || SQLERRM)
       );
     END;
   END IF;
-
-  RETURN QUERY SELECT v_count;
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.cleanup_orphan_user_files() TO service_role;

@@ -21,18 +21,12 @@ CREATE TABLE public.app_settings (
 );
 
 CREATE TRIGGER set_audit_user BEFORE INSERT OR UPDATE ON public.app_settings
-  FOR EACH ROW EXECUTE FUNCTION public.set_audit_user();
+  FOR EACH ROW EXECUTE FUNCTION private.set_audit_user();
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.app_settings
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+  FOR EACH ROW EXECUTE FUNCTION private.set_updated_at();
 
 ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_settings FORCE ROW LEVEL SECURITY;
-CREATE POLICY app_settings_select_public ON public.app_settings FOR SELECT TO anon, authenticated
-  USING (is_public = true AND deleted_at IS NULL);
-CREATE POLICY app_settings_select_admin ON public.app_settings FOR SELECT TO authenticated
-  USING ((SELECT public.is_admin()) AND deleted_at IS NULL);
-GRANT SELECT (id, key, value, description, value_type, is_public, created_at, updated_at, deleted_at)
-  ON public.app_settings TO anon, authenticated;
 GRANT ALL ON public.app_settings TO service_role;
 
 INSERT INTO public.app_settings (key, value, description, value_type, is_public)
@@ -59,12 +53,17 @@ RETURNS TABLE(
   description text,
   updated_at timestamptz
 )
-LANGUAGE sql STABLE SET search_path = ''
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
+BEGIN
+  PERFORM private.require_admin();
+
+  RETURN QUERY
   SELECT a.key, a.value, a.description, a.updated_at
   FROM public.app_settings a
   WHERE a.deleted_at IS NULL
   ORDER BY a.key;
+END;
 $$;
 GRANT EXECUTE ON FUNCTION public.get_app_settings() TO authenticated;
 
@@ -73,13 +72,15 @@ RETURNS TABLE(key text, value jsonb, description text, updated_at timestamptz)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_actor_id uuid := public.require_admin();
+  v_actor_id uuid := private.require_admin();
   v_before   public.app_settings;
 BEGIN
   SELECT * INTO v_before
   FROM public.app_settings a
   WHERE a.key = p_key AND a.deleted_at IS NULL
   FOR UPDATE;
+
+  PERFORM private.require_admin();
 
   IF v_before.id IS NULL THEN
     RAISE EXCEPTION 'Setting not found' USING ERRCODE = 'P0002';
@@ -105,11 +106,19 @@ GRANT EXECUTE ON FUNCTION public.update_app_setting(text, jsonb, timestamptz) TO
 
 CREATE FUNCTION public.get_notification_flag(p_key text)
 RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
-  SELECT COALESCE(
-    (SELECT value::boolean FROM public.app_settings WHERE key = p_key AND value_type = 'boolean' AND deleted_at IS NULL),
-    true
-  )
+DECLARE
+  v_is_on boolean;
+BEGIN
+  SELECT value::boolean INTO v_is_on
+  FROM public.app_settings
+  WHERE key = p_key AND value_type = 'boolean' AND deleted_at IS NULL;
+
+  IF v_is_on IS NULL THEN
+    RAISE EXCEPTION 'There is no notification setting %', p_key USING ERRCODE = 'P0002';
+  END IF;
+  RETURN v_is_on;
+END;
 $$;
 GRANT EXECUTE ON FUNCTION public.get_notification_flag(text) TO service_role;

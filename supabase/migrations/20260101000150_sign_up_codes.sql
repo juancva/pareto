@@ -20,14 +20,13 @@ DECLARE
   v_address_hash   bytea := sha256(convert_to(lower(p_email), 'UTF8'));
   v_code           text;
 BEGIN
-  PERFORM public.assert_internal_role();
+  PERFORM private.assert_internal_role();
   PERFORM pg_advisory_xact_lock(hashtextextended(encode(v_address_hash, 'hex'), 0));
-
-  DELETE FROM public.sign_up_codes WHERE created_at < now() - interval '1 hour';
 
   IF (
     SELECT count(*) FROM public.sign_up_codes
     WHERE address_hash = v_address_hash AND token_hash <> p_token_hash
+      AND created_at > now() - interval '1 hour'
   ) >= c_codes_per_hour THEN
     RAISE EXCEPTION 'Too many sign-up codes for this address' USING ERRCODE = 'SUC01';
   END IF;
@@ -57,7 +56,7 @@ DECLARE
   c_lifetime       constant interval := interval '10 minutes';
   v_sent           public.sign_up_codes;
 BEGIN
-  PERFORM public.assert_internal_role();
+  PERFORM private.assert_internal_role();
 
   SELECT sent.* INTO v_sent
   FROM public.sign_up_codes sent

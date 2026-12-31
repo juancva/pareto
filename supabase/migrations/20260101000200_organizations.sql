@@ -1,4 +1,4 @@
-CREATE FUNCTION public.org_roles_managed_by(p_org_role text)
+CREATE FUNCTION private.org_roles_managed_by(p_org_role text)
 RETURNS text[]
 LANGUAGE sql IMMUTABLE SET search_path = ''
 AS $$
@@ -8,11 +8,11 @@ AS $$
     ELSE '{}'
   END
 $$;
-GRANT EXECUTE ON FUNCTION public.org_roles_managed_by(text) TO service_role;
+GRANT EXECUTE ON FUNCTION private.org_roles_managed_by(text) TO service_role;
 
 CREATE TABLE public.organizations (
   id         uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
-  public_id  text        NOT NULL DEFAULT public.new_public_id('org')
+  public_id  text        NOT NULL DEFAULT private.new_public_id('org')
                          CONSTRAINT organizations_public_id_format CHECK (public_id ~ '^org_[123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz]{16}$'),
   name       text        NOT NULL CHECK (length(name) BETWEEN 2 AND 100),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -29,7 +29,7 @@ CREATE TABLE public.organization_members (
   id              uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid        NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
   user_id         uuid        NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  org_role        text        NOT NULL CHECK (org_role = ANY (public.org_roles_managed_by('owner'))),
+  org_role        text        NOT NULL CHECK (org_role = ANY (private.org_roles_managed_by('owner'))),
   created_at      timestamptz NOT NULL DEFAULT now(),
   deleted_at      timestamptz,
   deleted_by      uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
@@ -59,12 +59,12 @@ AS $$
   SELECT EXISTS (
     SELECT 1
     FROM public.my_memberships()
-    WHERE organization_id = p_org_id AND public.org_roles_managed_by(org_role) <> '{}'
+    WHERE organization_id = p_org_id AND private.org_roles_managed_by(org_role) <> '{}'
   )
 $$;
 GRANT EXECUTE ON FUNCTION public.is_org_admin(uuid) TO authenticated;
 
-CREATE FUNCTION public.has_other_active_owner(p_org_id uuid, p_user_id uuid)
+CREATE FUNCTION private.has_other_active_owner(p_org_id uuid, p_user_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
@@ -78,11 +78,11 @@ AS $$
       AND m.deleted_at IS NULL
       AND p.is_active
       AND p.deleted_at IS NULL
-      AND identity_private.usable_supabase_subject(p.id) IS NOT NULL
+      AND private.usable_supabase_subject(p.id) IS NOT NULL
   )
 $$;
 
-CREATE FUNCTION public.lock_organizations_of(p_user_id uuid)
+CREATE FUNCTION private.lock_organizations_of(p_user_id uuid)
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
@@ -99,7 +99,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.lock_organization_as_member(p_org_id uuid)
+CREATE FUNCTION private.lock_organization_as_member(p_org_id uuid)
 RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
@@ -121,14 +121,14 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.lock_organization_as_manager(p_org_id uuid)
+CREATE FUNCTION private.lock_organization_as_manager(p_org_id uuid)
 RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_org_role text := public.lock_organization_as_member(p_org_id);
+  v_org_role text := private.lock_organization_as_member(p_org_id);
 BEGIN
-  IF public.org_roles_managed_by(v_org_role) = '{}' THEN
+  IF private.org_roles_managed_by(v_org_role) = '{}' THEN
     RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
   END IF;
   RETURN v_org_role;
@@ -136,11 +136,11 @@ END;
 $$;
 
 CREATE TRIGGER enforce_public_id BEFORE UPDATE ON public.organizations
-  FOR EACH ROW WHEN (NEW.public_id IS DISTINCT FROM OLD.public_id) EXECUTE FUNCTION identity_private.enforce_public_id();
+  FOR EACH ROW WHEN (NEW.public_id IS DISTINCT FROM OLD.public_id) EXECUTE FUNCTION private.enforce_public_id();
 CREATE TRIGGER set_audit_user BEFORE INSERT OR UPDATE ON public.organizations
-  FOR EACH ROW EXECUTE FUNCTION public.set_audit_user();
+  FOR EACH ROW EXECUTE FUNCTION private.set_audit_user();
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.organizations
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+  FOR EACH ROW EXECUTE FUNCTION private.set_updated_at();
 
 ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.organizations FORCE ROW LEVEL SECURITY;
@@ -150,14 +150,14 @@ ALTER TABLE public.organization_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.organization_members FORCE ROW LEVEL SECURITY;
 GRANT ALL ON public.organization_members TO service_role;
 
-CREATE FUNCTION public.keep_organization_owner()
+CREATE FUNCTION private.keep_organization_owner()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   v_goes_for_good boolean := TG_OP = 'DELETE' OR NEW.deleted_at IS NOT NULL;
 BEGIN
-  PERFORM public.lock_organizations_of(OLD.id);
+  PERFORM private.lock_organizations_of(OLD.id);
 
   IF EXISTS (
     SELECT 1
@@ -174,7 +174,7 @@ BEGIN
     WHERE mine.user_id = OLD.id
       AND mine.org_role = 'owner'
       AND mine.deleted_at IS NULL
-      AND NOT public.has_other_active_owner(mine.organization_id, OLD.id)
+      AND NOT private.has_other_active_owner(mine.organization_id, OLD.id)
       AND (
         (OLD.is_active AND others.active_members > 0)
         OR (v_goes_for_good AND others.members > 0)
@@ -192,16 +192,16 @@ CREATE TRIGGER keep_organization_owner_on_deactivate BEFORE UPDATE OF deactivate
   FOR EACH ROW WHEN (
     OLD.deleted_at IS NULL
     AND (NEW.deleted_at IS NOT NULL OR (OLD.deactivated_at IS NULL AND NEW.deactivated_at IS NOT NULL))
-  ) EXECUTE FUNCTION public.keep_organization_owner();
+  ) EXECUTE FUNCTION private.keep_organization_owner();
 CREATE TRIGGER keep_organization_owner_on_delete BEFORE DELETE ON public.profiles
-  FOR EACH ROW WHEN (OLD.deleted_at IS NULL) EXECUTE FUNCTION public.keep_organization_owner();
+  FOR EACH ROW WHEN (OLD.deleted_at IS NULL) EXECUTE FUNCTION private.keep_organization_owner();
 
-CREATE FUNCTION public.need_active_owner_to_return()
+CREATE FUNCTION private.need_active_owner_to_return()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM public.lock_organizations_of(OLD.id);
+  PERFORM private.lock_organizations_of(OLD.id);
 
   IF EXISTS (
     SELECT 1
@@ -209,7 +209,7 @@ BEGIN
     WHERE m.user_id = OLD.id
       AND m.org_role <> 'owner'
       AND m.deleted_at IS NULL
-      AND NOT public.has_other_active_owner(m.organization_id, OLD.id)
+      AND NOT private.has_other_active_owner(m.organization_id, OLD.id)
   ) THEN
     RAISE EXCEPTION 'The organization has no active owner: reactivate its owner first'
       USING ERRCODE = 'ORG01';
@@ -221,19 +221,19 @@ $$;
 
 CREATE TRIGGER need_active_owner_to_return BEFORE UPDATE OF deactivated_at ON public.profiles
   FOR EACH ROW WHEN (OLD.deactivated_at IS NOT NULL AND NEW.deactivated_at IS NULL AND NEW.deleted_at IS NULL)
-  EXECUTE FUNCTION public.need_active_owner_to_return();
+  EXECUTE FUNCTION private.need_active_owner_to_return();
 
 CREATE FUNCTION public.open_my_organization(p_last_visited text DEFAULT NULL)
 RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_uid    uuid := public.require_active_user();
+  v_uid    uuid := private.require_active_user();
   v_org_id uuid;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.organization_members WHERE user_id = v_uid) THEN
     PERFORM 1 FROM public.profiles WHERE id = v_uid FOR UPDATE;
-    PERFORM public.require_active_user();
+    PERFORM private.require_active_user();
 
     IF NOT EXISTS (SELECT 1 FROM public.organization_members WHERE user_id = v_uid) THEN
       INSERT INTO public.organizations (name, created_by, updated_by)
@@ -297,7 +297,7 @@ DECLARE
   v_old_name   text;
   v_updated_at timestamptz;
 BEGIN
-  PERFORM public.lock_organization_as_manager(p_org_id);
+  PERFORM private.lock_organization_as_manager(p_org_id);
 
   p_name := NULLIF(TRIM(p_name), '');
   IF p_name IS NULL OR length(p_name) < 2 OR length(p_name) > 100 THEN
@@ -335,7 +335,7 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.update_organization_name(uuid, text, timestamptz) TO authenticated;
 
-CREATE FUNCTION public.offset_page(p_total bigint, p_page integer, p_page_size integer)
+CREATE FUNCTION private.offset_page(p_total bigint, p_page integer, p_page_size integer)
 RETURNS TABLE(page_size integer, row_offset bigint, reply jsonb)
 LANGUAGE sql IMMUTABLE SET search_path = ''
 AS $$
@@ -356,7 +356,7 @@ RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_pattern  text := public.search_pattern(p_search);
+  v_pattern  text := private.search_pattern(p_search);
   v_manages  boolean := public.is_org_admin(p_org_id);
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.my_memberships() WHERE organization_id = p_org_id) THEN
@@ -374,11 +374,11 @@ BEGIN
       AND (pr.is_active OR v_manages)
       AND (
         v_pattern IS NULL
-        OR public.person_search_text(pr.first_name, pr.last_name, pr.email) ILIKE v_pattern
+        OR private.person_search_text(pr.first_name, pr.last_name, pr.email) ILIKE v_pattern
       )
   ),
   offset_page AS (
-    SELECT * FROM public.offset_page((SELECT count(*) FROM matching), p_page, p_page_size)
+    SELECT * FROM private.offset_page((SELECT count(*) FROM matching), p_page, p_page_size)
   ),
   page_rows AS (
     SELECT
@@ -408,18 +408,18 @@ RETURNS json
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_caller_id   uuid := public.require_active_user();
+  v_caller_id   uuid := private.require_active_user();
   v_caller_role text;
   v_may_give    text[];
   v_target_role text;
 BEGIN
-  IF p_new_role IS NULL OR p_new_role <> ALL (public.org_roles_managed_by('owner')) THEN
+  IF p_new_role IS NULL OR p_new_role <> ALL (private.org_roles_managed_by('owner')) THEN
     RAISE EXCEPTION 'Invalid role: %', p_new_role
       USING ERRCODE = '22023';
   END IF;
 
-  v_caller_role := public.lock_organization_as_manager(p_org_id);
-  v_may_give := public.org_roles_managed_by(v_caller_role);
+  v_caller_role := private.lock_organization_as_manager(p_org_id);
+  v_may_give := private.org_roles_managed_by(v_caller_role);
 
   SELECT m.org_role INTO v_target_role
   FROM public.organization_members m
@@ -442,7 +442,7 @@ BEGIN
   END IF;
 
   IF v_target_role <> p_new_role THEN
-    IF v_target_role = 'owner' AND NOT public.has_other_active_owner(p_org_id, p_user_id) THEN
+    IF v_target_role = 'owner' AND NOT private.has_other_active_owner(p_org_id, p_user_id) THEN
       RAISE EXCEPTION 'The organization needs another active owner first' USING ERRCODE = 'ORG01';
     END IF;
 
@@ -473,15 +473,15 @@ RETURNS json
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_caller_id   uuid := public.require_active_user();
+  v_caller_id   uuid := private.require_active_user();
   v_leaves      boolean := p_user_id IS NOT DISTINCT FROM v_caller_id;
   v_caller_role text;
   v_target_role text;
 BEGIN
   IF v_leaves THEN
-    v_caller_role := public.lock_organization_as_member(p_org_id);
+    v_caller_role := private.lock_organization_as_member(p_org_id);
   ELSE
-    v_caller_role := public.lock_organization_as_manager(p_org_id);
+    v_caller_role := private.lock_organization_as_manager(p_org_id);
   END IF;
 
   SELECT org_role INTO v_target_role
@@ -494,10 +494,10 @@ BEGIN
     RAISE EXCEPTION 'User not found in organization' USING ERRCODE = 'P0002';
   END IF;
 
-  IF NOT v_leaves AND v_target_role <> ALL (public.org_roles_managed_by(v_caller_role)) THEN
+  IF NOT v_leaves AND v_target_role <> ALL (private.org_roles_managed_by(v_caller_role)) THEN
     RAISE EXCEPTION 'Your role cannot remove a person with this role' USING ERRCODE = '42501';
   END IF;
-  IF v_target_role = 'owner' AND NOT public.has_other_active_owner(p_org_id, p_user_id) THEN
+  IF v_target_role = 'owner' AND NOT private.has_other_active_owner(p_org_id, p_user_id) THEN
     RAISE EXCEPTION 'The organization needs another active owner first' USING ERRCODE = 'ORG01';
   END IF;
 

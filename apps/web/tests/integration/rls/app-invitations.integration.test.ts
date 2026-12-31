@@ -779,7 +779,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       const demotion = commitOnceSomeoneWaits(
         `set local lock_timeout = '3s';
          select 1 from public.profiles where id = '${guest.id}' for update`,
-        `select public.is_last_active_admin('${inviter.id}');
+        `select private.lock_active_admins();
          set local app.bypass_columns = 'app_role';
          update public.profiles set app_role = 'standard' where id = '${inviter.id}'`,
       );

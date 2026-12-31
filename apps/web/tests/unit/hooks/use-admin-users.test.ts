@@ -77,16 +77,12 @@ describe("changing a user", () => {
   });
 
   it.each([
-    ["update_user_app_role", changeRole, "cannot_change_own_role"],
-    ["deactivate_user", deactivate, "cannot_deactivate_self"],
+    ["update_user_app_role", changeRole, "ACC03", "cannot_change_own_role"],
+    ["deactivate_user", deactivate, "ACC04", "cannot_deactivate_self"],
   ])(
-    "%s explains a refusal on the admin's own account, and does not report it",
-    async (name, change, code) => {
-      mockRpc.mockImplementation(async (called: string) =>
-        called === name
-          ? { data: null, error: { code: "42501", message: "raw" } }
-          : { data: "user-1", error: null },
-      );
+    "%s explains a refusal of the database, and does not report it",
+    async (_name, change, refusal, code) => {
+      mockRpc.mockResolvedValue({ data: null, error: { code: refusal, message: "raw" } });
       const result = change();
       await waitFor(() => expect(result.current.error).toMatchObject({ code }));
       expect(mockReportError).not.toHaveBeenCalled();

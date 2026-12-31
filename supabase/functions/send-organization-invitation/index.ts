@@ -7,8 +7,6 @@ const SOURCE = "send-organization-invitation";
 
 const STATUS_OF_REFUSAL = { INV03: 409, INV04: 429, INV05: 429 };
 
-const SECONDS_TO_WAIT: Record<string, string> = { INV04: "3600", INV05: "86400" };
-
 type Invitation = Record<"id" | "email" | "code" | "organization_name", string>;
 
 function isInvitation(data: unknown): data is Invitation {
@@ -55,12 +53,7 @@ async function invite(call: UserCall): Promise<Response> {
     p_email: email,
     p_org_role: org_role,
   });
-  if (error) {
-    const refusal = refuse(error, "the invitation was not created", STATUS_OF_REFUSAL);
-    const wait = SECONDS_TO_WAIT[error.code];
-    if (wait) refusal.headers.set("Retry-After", wait);
-    return refusal;
-  }
+  if (error) return refuse(error, "the invitation was not created", STATUS_OF_REFUSAL);
 
   if (!isInvitation(data)) throw new Error("invite_to_organization answered without an invitation");
 

@@ -210,6 +210,14 @@ Deno.test("alerts that a part of the password pause failed, and writes to nobody
   );
 });
 
+Deno.test("alerts that background work failed, and writes to nobody", async () => {
+  const { status, asked, emails, alerts } = await call({
+    body: { alert: "background_work_failed" },
+  });
+  assertEquals([status, asked, emails, alerts.length], [200, [], [], 1]);
+  assertStringIncludes(alerts[0]!, "a scheduled job or a call to an Edge Function failed");
+});
+
 Deno.test("alerts for a notice that it does not know, or without a Login", async () => {
   const bodies = [
     { ...PAUSED, notice: "welcome" },

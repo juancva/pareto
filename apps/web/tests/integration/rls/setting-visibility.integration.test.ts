@@ -7,10 +7,8 @@ import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const DENIED = "42501";
-const EDITOR_COLUMNS = ["created_by", "updated_by", "deleted_by"];
 
-describe.skipIf(!RUN)("who edited the settings and legal pages (integration)", () => {
+describe.skipIf(!RUN)("who sees a setting (integration)", () => {
   const service = serviceClient();
   const visitor = visitorClient();
   const userIds: string[] = [];
@@ -18,7 +16,7 @@ describe.skipIf(!RUN)("who edited the settings and legal pages (integration)", (
   let admin: SupabaseClient;
 
   async function newPerson() {
-    const person = await createSignedInPerson(service, "editor-columns");
+    const person = await createSignedInPerson(service, "settings");
     userIds.push(person.id);
     return person;
   }
@@ -33,21 +31,6 @@ describe.skipIf(!RUN)("who edited the settings and legal pages (integration)", (
   afterAll(async () => {
     for (const id of userIds) await deleteTestUser(service, id);
   });
-
-  it.each(["app_settings", "legal_pages"])(
-    "refuses the editor columns of %s to a visitor and a standard user",
-    async (table) => {
-      for (const client of [visitor, standard]) {
-        for (const column of [...EDITOR_COLUMNS, "*"]) {
-          expect((await client.from(table).select(column)).error?.code, column).toBe(DENIED);
-        }
-        expect(
-          (await client.from(table).select("id").eq("updated_by", userIds[0])).error?.code,
-        ).toBe(DENIED);
-        expect((await client.from(table).select("id, updated_at")).error).toBeNull();
-      }
-    },
-  );
 
   it("gives a private setting only to an admin, and a deleted one to nobody", async () => {
     const setting = (name: string, changes: object) => ({
@@ -74,7 +57,7 @@ describe.skipIf(!RUN)("who edited the settings and legal pages (integration)", (
       for (const client of [visitor, standard, admin]) {
         expect(await keysFrom(client, "get_public_app_settings")).toEqual([shown.key]);
       }
-      expect(await keysFrom(standard, "get_app_settings")).toEqual([shown.key]);
+      expect((await standard.rpc("get_app_settings")).error?.code).toBe("42501");
       expect(await keysFrom(admin, "get_app_settings")).toEqual([hidden.key, shown.key]);
     } finally {
       expect((await service.from("app_settings").delete().in("key", keys)).error).toBeNull();

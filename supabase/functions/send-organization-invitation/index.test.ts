@@ -194,14 +194,14 @@ Deno.test("a render that fails sends the original invitation, with its only link
 for (const [code, status, retryAfter] of [
   ["42501", 403, null],
   ["INV03", 409, null],
-  ["INV04", 429, "3600"],
-  ["INV05", 429, "86400"],
+  ["INV04", 429, "120"],
+  ["INV05", 429, "4000"],
   ["22023", 400, null],
 ] as const) {
   Deno.test(`a refusal ${code} of the database sends nothing and says which`, async () => {
     const refused = await call(VALID, {
       "/rest/v1/rpc/invite_to_organization": () =>
-        Response.json({ code, message: "refused" }, { status: 400 }),
+        Response.json({ code, message: "refused", details: retryAfter }, { status: 400 }),
     });
     assertEquals([refused.status, refused.body.error.code], [status, code]);
     assertEquals(refused.emails, []);

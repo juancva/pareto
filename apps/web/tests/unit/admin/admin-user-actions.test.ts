@@ -9,8 +9,6 @@ const {
   mockGenerateLink,
   mockUpdateUserById,
   mockGetUserById,
-  mockProfileSelect,
-  mockVersionSelect,
   mockResetPasswordForEmail,
   mockRpc,
 } = vi.hoisted(() => ({
@@ -20,8 +18,6 @@ const {
   mockGenerateLink: vi.fn(),
   mockUpdateUserById: vi.fn(),
   mockGetUserById: vi.fn(),
-  mockProfileSelect: vi.fn(),
-  mockVersionSelect: vi.fn(),
   mockResetPasswordForEmail: vi.fn(),
   mockRpc: vi.fn(),
 }));
@@ -50,16 +46,6 @@ vi.mock("@/lib/supabase/service", () => ({
         getUserById: mockGetUserById,
       },
     },
-    from: () => ({
-      select: () => ({
-        eq: (wantedColumn: string, wanted: string) => ({
-          is: () => ({ maybeSingle: () => mockProfileSelect(wantedColumn, wanted) }),
-          eq: (_column: string, value: string) => ({
-            maybeSingle: () => mockVersionSelect(value),
-          }),
-        }),
-      }),
-    }),
   }),
 }));
 
@@ -81,10 +67,12 @@ const FORBIDDEN_CTX = {
   error: { code: "forbidden" },
 };
 
-const subjectOf = ({ p_user_id }: { p_user_id: string }) => ({
-  data: p_user_id === STANDARD_TARGET ? SUPABASE_SUBJECT : null,
-  error: null,
-});
+const refusedWith = (code: string) => ({ data: null, error: { code, message: "refused" } });
+
+const subjectOf = ({ p_expected_updated_at }: { p_expected_updated_at?: string }) =>
+  p_expected_updated_at === undefined || p_expected_updated_at === LOADED_VERSION
+    ? { data: SUPABASE_SUBJECT, error: null }
+    : refusedWith("40001");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -94,14 +82,6 @@ beforeEach(() => {
   mockRequireAdminAction.mockResolvedValue(ADMIN_CTX);
   mockLogAudit.mockResolvedValue(undefined);
   mockLogError.mockResolvedValue(undefined);
-  mockVersionSelect.mockImplementation(async (version) => ({
-    data: version === LOADED_VERSION ? { id: STANDARD_TARGET } : null,
-    error: null,
-  }));
-  mockProfileSelect.mockResolvedValue({
-    data: { id: STANDARD_TARGET, app_role: "standard", email: "old@example.test" },
-    error: null,
-  });
   mockGenerateLink.mockResolvedValue({
     data: {
       user: { id: SUPABASE_SUBJECT },
@@ -130,11 +110,8 @@ import { updateAppSettingAction } from "@/lib/settings/server-actions";
 
 describe("generateRecoveryLinkAction", () => {
   describe("admin-on-admin guard", () => {
-    it("fails closed on a profile-lookup DB error (no silent privilege grant)", async () => {
-      mockProfileSelect.mockResolvedValue({
-        data: null,
-        error: { message: "connection_refused" },
-      });
+    it("makes no link when the database cannot say if the admin may", async () => {
+      mockRpc.mockResolvedValue({ data: null, error: { message: "connection_refused" } });
 
       const res = await generateRecoveryLinkAction({ userId: STANDARD_TARGET });
 
@@ -169,7 +146,10 @@ describe("generateRecoveryLinkAction", () => {
         },
         error: null,
       });
-      expect(mockProfileSelect).toHaveBeenCalledWith("id", STANDARD_TARGET);
+      expect(mockRpc).toHaveBeenCalledWith("get_supabase_login_subject", {
+        p_actor_id: ADMIN_ACTOR,
+        p_user_id: STANDARD_TARGET,
+      });
       expect(mockGenerateLink).toHaveBeenCalledWith({
         type: "recovery",
         email: "old@example.test",
@@ -246,7 +226,7 @@ describe("changeUserEmailAction", () => {
     if (data === null) expect(result.error?.code).toBe("not_found");
     else
       expect(mockLogError).toHaveBeenCalledWith(
-        "findLogin",
+        "findModifiableUser",
         "invalid_login_subject",
         expect.anything(),
         expect.anything(),
@@ -285,7 +265,7 @@ describe("changeUserEmailAction", () => {
     });
 
     it("changes nothing when the version cannot be read", async () => {
-      mockVersionSelect.mockResolvedValue({ data: null, error: { message: "down" } });
+      mockRpc.mockResolvedValue({ data: null, error: { message: "down" } });
       expect(await change(LOADED_VERSION)).toEqual({
         data: null,
         error: { code: "unexpected", reference: expect.any(String) },
@@ -327,7 +307,7 @@ describe("changeUserEmailAction", () => {
       expect(res).toEqual({ data: { oldAccessRemoved: false }, error: null });
     });
 
-    it("calls updateUserById and writes the audit row with new_email", async () => {
+    it("calls updateUserById and writes the audit row without the addresses", async () => {
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
         newEmail: "new@example.test",
@@ -338,16 +318,13 @@ describe("changeUserEmailAction", () => {
       expect(mockUpdateUserById).toHaveBeenCalledWith(SUPABASE_SUBJECT, {
         email: "new@example.test",
       });
-      expect(mockLogAudit).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: ADMIN_ACTOR,
-          action: "user.email_changed_by_admin",
-          entityType: "user",
-          entityId: STANDARD_TARGET,
-          beforeData: { email: "old@example.test" },
-          afterData: { email: "new@example.test" },
-        }),
-      );
+      expect(mockLogAudit).toHaveBeenCalledWith({
+        userId: ADMIN_ACTOR,
+        action: "user.email_changed_by_admin",
+        entityType: "user",
+        entityId: STANDARD_TARGET,
+        afterData: { changed_fields: ["email"] },
+      });
     });
   });
 
@@ -450,14 +427,11 @@ describe.each([
   ["changeUserEmailAction", changeUserEmailAction, "admin-users.change-email"],
 ])("%s changes nothing and records the refusal", (_name, action, attempted) => {
   it.each([
-    ["the admin's own account", ADMIN_ACTOR, "admin", ["cannot_modify_self", "cannot_modify_self"]],
-    ["another admin", ADMIN_TARGET, "admin", ["cannot_modify_admin", "cannot_modify_admin"]],
-    ["a user without a profile", STANDARD_TARGET, null, ["not_found", "target_not_found"]],
-  ])("for %s", async (_who, userId, app_role, [code, reason]) => {
-    mockProfileSelect.mockResolvedValue({
-      data: app_role && { id: userId, app_role },
-      error: null,
-    });
+    ["the admin's own account", ADMIN_ACTOR, "ACC01", ["cannot_modify_self", "cannot_modify_self"]],
+    ["another admin", ADMIN_TARGET, "ACC02", ["cannot_modify_admin", "cannot_modify_admin"]],
+    ["a user without a profile", STANDARD_TARGET, "P0002", ["not_found", "target_not_found"]],
+  ])("for %s", async (_who, userId, refusal, [code, reason]) => {
+    mockRpc.mockResolvedValue(refusedWith(refusal));
 
     const res = await action({
       userId,

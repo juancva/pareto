@@ -115,7 +115,6 @@ type AuditEventPayload = {
   beforeData?: Record<string, unknown>;
   afterData?: Record<string, unknown>;
   ipAddress?: string;
-  unsafeAuditFullEmail?: boolean;
 };
 
 export function logAudit(payload: AuditEventPayload): Promise<void> {
@@ -124,10 +123,8 @@ export function logAudit(payload: AuditEventPayload): Promise<void> {
     p_action: payload.action,
     p_entity_type: payload.entityType ?? null,
     p_entity_id: payload.entityId ?? null,
-    p_before_data:
-      sanitize(payload.beforeData, { exemptEmail: payload.unsafeAuditFullEmail }) ?? null,
-    p_after_data:
-      sanitize(payload.afterData, { exemptEmail: payload.unsafeAuditFullEmail }) ?? null,
+    p_before_data: sanitize(payload.beforeData) ?? null,
+    p_after_data: sanitize(payload.afterData) ?? null,
     p_ip_address: payload.ipAddress ?? null,
   }));
 }

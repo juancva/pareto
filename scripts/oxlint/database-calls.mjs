@@ -98,8 +98,6 @@ export function databaseCalls({ report, file, tracer, isClientFile }) {
       if (isBound || isDatabaseClient(member.object, tracer)) report(member, "alias", "from");
       return;
     }
-    const tables = tracer.namesIn(member.parent.arguments[0]);
-    if (caller && tables?.every((table) => caller.tables.includes(table))) return;
     report(member.parent, "table");
   }
 

@@ -207,21 +207,6 @@ describe("logAudit — email fidelity (S4)", () => {
     expect(call.p_before_data.email).toBe("[REDACTED]");
     expect(call.p_after_data.email).toBe("[REDACTED]");
   });
-
-  it("keeps the email, and still redacts a token, when unsafeAuditFullEmail=true", async () => {
-    await logAudit({
-      userId: "admin-1",
-      action: "email_changed",
-      beforeData: { email: "juancamilo@example.test", access_token: "secret-value" },
-      afterData: { email: "new@example.test" },
-      unsafeAuditFullEmail: true,
-    });
-
-    const call = mockRpc.mock.calls[0]?.[1];
-    expect(call.p_before_data.email).toBe("juancamilo@example.test");
-    expect(call.p_after_data.email).toBe("new@example.test");
-    expect(call.p_before_data.access_token).toBe("[REDACTED]");
-  });
 });
 
 describe("swallow boundary — throwing-getter payload (C2 regression guard)", () => {

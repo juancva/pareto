@@ -282,7 +282,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
   it("refuses a row that points outside its owner's folder", async () => {
     for (const target of [
       { bucket: "avatars", storage_path: `${userIds[1]}/photo.webp` },
-      { bucket: "app-assets", storage_path: "logo.png" },
+      { bucket: "other", storage_path: "logo.png" },
       { bucket: "files", storage_path: `${userIds[1]}/documents/a.pdf` },
     ]) {
       const { error } = await service.from("user_files").insert({

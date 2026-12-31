@@ -31,20 +31,20 @@ A new column of an append-only table that references a user goes in the list of 
 
 A payment, an order or any critical creation needs an idempotency key with a unique constraint. Never retry `invite_to_organization` automatically: each call sends an email and cancels the earlier link.
 
-- An RPC that edits a row takes `p_expected_updated_at` with no default, reads the row `FOR UPDATE` and raises `40001` when it differs. Copy `admin_update_user_profile`; when the form can also create the row, copy `upsert_legal_page`.
+- An RPC that edits a row takes `p_expected_updated_at` with no default, reads the row `FOR NO KEY UPDATE` and raises `40001` when it differs. Copy `admin_update_user_profile`; when the form can also create the row, copy `upsert_legal_page`.
 - The form sends the `updated_at` from when the edit started, never the newest one from Realtime. Use `useEditVersion`, `saveVersioned` and `ConflictDialog`.
 
 ## Function security
 
-Every function sets `search_path = ''`, also in `identity_private`, which no test checks.
+The API can call every function in `public`. A helper goes in `private`, which no browser role can use.
 
-Internal functions check the caller with `assert_internal_role()`, never by hand. Pass `p_allow_direct => true` only for functions that seeds, migrations or scheduled jobs call.
+A function in `public` that only the server calls checks it with `assert_internal_role()`, never by hand. Pass `p_allow_direct => true` only for functions that seeds, migrations or scheduled jobs call.
 
 Return `TABLE(...)` and not `SETOF`, so a new column does not leak.
 
 ## Migrations
 
-- Never edit, join or delete a migration that already ran in a hosted project: a schema dump loses function revokes, policies outside `public`, cron jobs and the rows of `app_settings`.
+- In Pareto, change an object in the migration that creates it, and recreate the hosted test project after the owner agrees. In a project made from Pareto, never edit, join or delete a migration that already ran in a hosted project: a schema dump loses function revokes, policies outside `public`, cron jobs and the rows of `app_settings`.
 - Test a migration that rewrites rows on rows in the old shape, inserted before it runs. CI migrates before it seeds, so a wrong rewrite can still pass there.
 
 ### New object grants
