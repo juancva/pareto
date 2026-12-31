@@ -47,6 +47,8 @@ CREATE OR REPLACE FUNCTION public.get_admin_users(
 RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
+DECLARE
+  v_address text := lower(TRIM(p_search));
 BEGIN
   PERFORM public.require_admin();
 
@@ -84,6 +86,7 @@ BEGIN
     FROM matching
     JOIN public.profiles p ON p.id = matching.user_id
     ORDER BY
+      lower(p.email) = v_address DESC,
       CASE WHEN p_sort_dir = 'asc' THEN
         CASE p_sort_by WHEN 'created_at' THEN p.created_at END
       END ASC NULLS LAST,

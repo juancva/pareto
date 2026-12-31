@@ -8,6 +8,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   v_pattern text := public.search_pattern(p_search);
+  v_address text := lower(trim(p_search));
 BEGIN
   PERFORM public.require_admin();
 
@@ -23,7 +24,7 @@ BEGIN
   page_ids AS (
     SELECT id
     FROM matching
-    ORDER BY email
+    ORDER BY email = v_address DESC, email
     LIMIT (SELECT page_size FROM offset_page)
     OFFSET (SELECT row_offset FROM offset_page)
   ),
@@ -34,7 +35,7 @@ BEGIN
     JOIN public.app_invitations i ON i.id = page_ids.id
   )
   SELECT reply || jsonb_build_object(
-    'data', (SELECT COALESCE(jsonb_agg(to_jsonb(page_rows) ORDER BY page_rows.email), '[]'::jsonb) FROM page_rows)
+    'data', (SELECT COALESCE(jsonb_agg(to_jsonb(page_rows) ORDER BY page_rows.email = v_address DESC, page_rows.email), '[]'::jsonb) FROM page_rows)
   )
   FROM offset_page);
 END;

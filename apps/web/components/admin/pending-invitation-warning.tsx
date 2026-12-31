@@ -19,7 +19,7 @@ export function PendingInvitationWarning({
   isSending,
   onSendAgain,
 }: PendingInvitationWarningProps) {
-  const { data, isPending } = useAppInvitations({ page: 1, pageSize: 100, search: email });
+  const { data, isPending } = useAppInvitations({ page: 1, pageSize: 1, search: email });
   const invitation = data?.invitations.find((found) => isSameEmail(found.email, email));
   const wasClosedMeanwhile = data !== undefined && !invitation;
   if (isPending || wasClosedMeanwhile) return null;

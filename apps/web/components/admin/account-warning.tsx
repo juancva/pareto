@@ -9,7 +9,7 @@ import { APP_ROLE_LABEL } from "@/lib/admin/utils";
 
 const FIRST_OF_ANY_USER = {
   page: 1,
-  pageSize: 100,
+  pageSize: 1,
   role: null,
   status: null,
   sortBy: "email",

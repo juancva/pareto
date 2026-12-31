@@ -508,6 +508,15 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       expect(found.data).toMatchObject({ total: 1, data: [{ email: second }] });
     });
 
+    it("put the exact address first, before the longer ones that contain it", async () => {
+      const email = newAddress("m");
+      const longer = ["a", "b", "c"].map((start) => `${start}.${email}`);
+      for (const address of [...longer, email]) await invited(address);
+      const { data } = await list(admin, { p_page_size: 2, p_search: ` ${email.toUpperCase()} ` });
+      expect(data.total).toBe(4);
+      expect(data.data).toMatchObject([{ email }, { email: longer[0] }]);
+    });
+
     it("stop working when they expire, and while their inviter is not an active App Admin", async () => {
       const inviter = await createAdmin("inviter");
       const email = newAddress();
