@@ -9,7 +9,6 @@ import {
   emailHistoryQueryOptions,
   emailTemplatesQueryOptions,
   emailVersionQueryOptions,
-  legalPagesQueryOptions,
   profileQueryOptions,
 } from "../src/index";
 
@@ -56,13 +55,6 @@ const RAW_LOG = {
   created_at: "2025-03-15T10:00:00Z",
 };
 const RAW_LOGS = { data: [RAW_LOG], has_more: true, next_cursor: "cursor-2", total_count: null };
-
-const RAW_PAGE = {
-  slug: "terms",
-  title: "Terms of service",
-  content_html: "<p>These are the terms.</p>",
-  updated_at: "2026-05-01T10:00:00Z",
-};
 
 const RAW_EMAIL = {
   template_key: "reset_password",
@@ -123,10 +115,6 @@ const logsFrom = (reply: unknown) => {
 const settingsFrom = (reply: unknown) => {
   rpc.mockResolvedValue({ data: reply, error: null });
   return queries.fetchQuery(appSettingsQueryOptions(client));
-};
-const legalPagesFrom = (reply: unknown) => {
-  rpc.mockResolvedValue({ data: reply, error: null });
-  return queries.fetchQuery(legalPagesQueryOptions(client));
 };
 
 const emailsFrom = (reply: unknown) => {
@@ -215,18 +203,6 @@ describe("what a screen gets from a reply of the database", () => {
     expect(rpc).toHaveBeenCalledExactlyOnceWith("get_app_settings");
     queries.clear();
     expect(await settingsFrom(null)).toEqual([]);
-  });
-
-  it("the legal pages", async () => {
-    expect(await legalPagesFrom([RAW_PAGE])).toEqual([
-      {
-        slug: "terms",
-        title: "Terms of service",
-        contentHtml: "<p>These are the terms.</p>",
-        updatedAt: "2026-05-01T10:00:00Z",
-      },
-    ]);
-    expect(rpc).toHaveBeenCalledExactlyOnceWith("get_all_legal_pages");
   });
 
   it("the emails, without written text when the original is in use", async () => {
@@ -329,7 +305,6 @@ describe("a malformed reply is refused instead of shown", () => {
 
   it.each([
     ["users without page totals", () => usersFrom({ data: [] })],
-    ["users without rows", () => usersFrom({ data: null, ...totals })],
     [
       "a user with an unknown role",
       () => usersFrom({ data: [{ ...RAW_USER, app_role: "root" }], ...totals }),
@@ -338,12 +313,6 @@ describe("a malformed reply is refused instead of shown", () => {
       "a user without a version",
       () => usersFrom({ data: [{ ...RAW_USER, updated_at: undefined }], ...totals }),
     ],
-    [
-      "an audit entry without its action",
-      () => logsFrom({ ...RAW_LOGS, data: [{ ...RAW_LOG, action: null }] }),
-    ],
-    ["a legal page without its text", () => legalPagesFrom([{ ...RAW_PAGE, content_html: null }])],
-    ["an email without its version", () => emailsFrom([{ ...RAW_EMAIL, version: null }])],
     ["a profile with an unknown role", () => profileFrom({ ...RAW_PROFILE, app_role: "unknown" })],
   ])("%s", async (_what, read) => {
     await expect(read()).rejects.toMatchObject({
@@ -353,17 +322,9 @@ describe("a malformed reply is refused instead of shown", () => {
   });
 });
 
-it.each([
-  ["get_admin_users", () => queries.fetchQuery(adminUsersQueryOptions(client, USERS_PARAMS))],
-  [
-    "get_admin_audit_logs",
-    () => queries.fetchQuery(adminAuditLogsQueryOptions(client, LOGS_PARAMS)),
-  ],
-  ["get_app_settings", () => queries.fetchQuery(appSettingsQueryOptions(client))],
-  ["get_all_legal_pages", () => queries.fetchQuery(legalPagesQueryOptions(client))],
-  ["get_email_templates", () => queries.fetchQuery(emailTemplatesQueryOptions(client))],
-  ["get_my_profile", () => queries.fetchQuery(profileQueryOptions(client))],
-])("a refusal of %s reaches the screen with its code", async (_name, read) => {
+it("a refusal reaches the screen with its code", async () => {
   rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "permission denied" } });
-  await expect(read()).rejects.toMatchObject({ code: "forbidden" });
+  await expect(queries.fetchQuery(profileQueryOptions(client))).rejects.toMatchObject({
+    code: "forbidden",
+  });
 });

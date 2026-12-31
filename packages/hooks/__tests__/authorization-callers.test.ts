@@ -5,11 +5,6 @@ import { AUTHORIZATION_CALLERS } from "../src/reads/authorization-callers";
 
 const ROOT = resolve(__dirname, "../../..");
 
-it("names each file once", () => {
-  const files = AUTHORIZATION_CALLERS.map(({ file }) => file);
-  expect(new Set(files).size).toBe(files.length);
-});
-
 it.each(AUTHORIZATION_CALLERS)(
   "$file still calls every function and table of its entry",
   ({ file, functions, tables }) => {

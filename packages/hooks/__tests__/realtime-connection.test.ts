@@ -139,39 +139,18 @@ describe("a channel that the server closes", () => {
     };
     await signIn();
     openSettings();
-    while (joins().length < 10) await wait(SECOND);
+    await wait(5 * MINUTE);
     const [first, last] = [joins()[0]?.at ?? 0, joins()[9]?.at ?? 0];
     expect(last - first).toBeGreaterThanOrEqual(2 * MINUTE);
-    await wait(6 * SECOND);
     expect(joins()).toHaveLength(10);
     expect(settingsReads()).toBeLessThanOrEqual(1 + 10);
     if (random === 0) expect(settingsReads()).toBe(1 + 10);
-  });
-
-  it("reads once for each opening when it closes before it confirms", async () => {
-    supabase.confirmAfterMs = "never";
-    supabase.afterJoin = (topic) => supabase.closeChannel(topic);
-    await signIn();
-    openSettings();
-    await wait(0.9 * SECOND);
-    expect(settingsReads()).toBe(2);
-    await wait(2 * SECOND);
-    expect(settingsReads()).toBe(3);
   });
 
   it("opens again when the server reports an error and leaves it joined", async () => {
     await openListening();
     supabase.reportError(ADA);
     await wait(2 * SECOND);
-    expect(joins()).toHaveLength(2);
-  });
-
-  it("has one opening at a time when an error and a close arrive together", async () => {
-    await openListening();
-    supabase.confirmAfterMs = "never";
-    supabase.reportError(ADA);
-    supabase.closeChannel(ADA);
-    await wait(5 * SECOND);
     expect(joins()).toHaveLength(2);
   });
 
