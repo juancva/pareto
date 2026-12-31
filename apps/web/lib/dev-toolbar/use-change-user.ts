@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { errorText } from "@repo/db/errors";
 import { leaveAsAnotherUser } from "@/lib/auth/leave-as-another-user";
-import { REASON_MESSAGES } from "@/lib/auth/login-reasons";
+import { DEACTIVATED } from "@/lib/auth/login-reasons";
 import { performLogout } from "@/lib/auth/logout";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { signInAsTestUser } from "./sign-in-as-test-user";
@@ -19,7 +19,7 @@ async function goAs({ choice, address }: Destination): Promise<string | null> {
     return null;
   }
   const outcome = await signInAsTestUser(choice, address);
-  return REASON_MESSAGES.get(outcome)?.description ?? null;
+  return outcome === "deactivated" ? DEACTIVATED.description : null;
 }
 
 export function useChangeUser() {

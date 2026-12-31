@@ -48,6 +48,7 @@ import { useAdminUsers, useAnswerInvitation } from "@repo/hooks";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { leaveAsAnotherUser } from "@/lib/auth/leave-as-another-user";
 import { QueryProvider } from "@/components/providers/query-provider";
+import { UnsavedChangesGuard } from "@/components/unsaved-changes-guard";
 
 const mockReload = vi.fn();
 const mockAssign = vi.fn();
@@ -282,5 +283,34 @@ describe("the tab that leaves for another page as another user", () => {
 
     act(() => auth.emit("SIGNED_IN", session("carlos")));
     expect(mockReload).toHaveBeenCalledOnce();
+  });
+
+  it("forgets the previous user when the change fails after it ended the session", async () => {
+    const client = openTabWithDataOf("maria");
+    const endsAndFails = async () => {
+      auth.emit("SIGNED_OUT", null);
+      throw new Error("offline");
+    };
+    await act(() => expect(leaveAsAnotherUser(endsAndFails, "/login")).rejects.toThrow("offline"));
+
+    expect(client.getQueryData(["profile"])).toBeUndefined();
+    expect(mockRefresh).toHaveBeenCalledOnce();
+  });
+
+  it("changes nothing while the page has unsaved changes", async () => {
+    openTabWithDataOf("maria");
+    render(<UnsavedChangesGuard isDirty />);
+    await act(async () => undefined);
+    const heardBefore = auth.listeners.size;
+    const changeUser = vi.fn(async () => undefined);
+    await act(() =>
+      expect(leaveAsAnotherUser(changeUser, "/portal")).rejects.toMatchObject({
+        code: "unsaved_changes",
+      }),
+    );
+
+    expect(changeUser).not.toHaveBeenCalled();
+    expect(mockAssign).not.toHaveBeenCalled();
+    expect(auth.listeners.size).toBe(heardBefore);
   });
 });

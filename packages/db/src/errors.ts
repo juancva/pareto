@@ -12,6 +12,7 @@ export const ERROR_TEXT = {
   already_exists: "This record already exists.",
   record_in_use: "A related record is missing or still in use.",
   conflict: "This record was changed by someone else. Reload and try again.",
+  unsaved_changes: "This page has unsaved changes. Save or discard them first.",
 
   invalid_credentials:
     "That email and password didn't work. Try again, or reset your password to get in now.",
