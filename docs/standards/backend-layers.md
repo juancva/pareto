@@ -49,6 +49,7 @@ A Server Action is a public endpoint, so it lives in `apps/web/lib/<feature>/ser
 
 - Take CORS headers from `corsHeaders(origin)` in `supabase/functions/_shared/cors.ts`. It answers only an exact match with `ALLOWED_ORIGINS`, and the function does not start when that list is empty, unless `ENV` is `development`.
 - Create a client that carries the caller's session inside the request, never at module level, or sessions leak between users.
+- A function that only the database calls starts with `refuseWithoutSecretKey()` (`supabase/functions/_shared/refuse-without-secret-key.ts`). It alerts for a wrong key, because after a rotation that forgets the Vault nobody else sees the 401, and stays silent without a key, so a stranger who only finds the address does not fill the alerts.
 - Edge Functions run on Deno and cannot import from `apps/web`, so the web app imports the rate limiter from `supabase/functions/_shared/rate-limit.ts`; keep that file free of Deno APIs. The count lives in one instance and resets when it restarts: for a paid call or a code that can be guessed, count in Postgres.
 - A constant that both sides need lives in `supabase/functions/_shared/`, without imports, and the package reads it from there (`storage-constants.ts`).
 - A caller can invent any header with an address. `getClientIp()` in the web app trusts only `x-forwarded-for`, because Vercel overwrites it. On another host, change the header first.

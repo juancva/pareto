@@ -41,6 +41,8 @@ A secret that reached git is compromised even after you clean the history.
    select status_code, error_msg from net._http_response where id = <id>;
    ```
 
+   If the Vault keeps a key that you revoked, the function that the database calls answers 401 and alerts, at most once a minute, to check `secret_key` in the Vault. The alert comes only with the next call, and the storage cleanup calls once a day and only when it has files to remove, so do not wait for it instead of this proof.
+
 4. Revoke the old one, within 72 hours. If the secret leaked, revoke it as soon as step 3 passes.
 5. Write down the date, the secret and who did it. Never the value.
 

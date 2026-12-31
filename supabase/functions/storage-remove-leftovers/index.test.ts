@@ -4,14 +4,16 @@ Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key","cleanup":"test-second-key"}');
 Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 
-import { assertEquals } from "jsr:@std/assert@1";
+import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { FakeTime } from "jsr:@std/testing@1/time";
 
-import { withStubbedFetch } from "../_shared/stub-fetch.ts";
+import { answerWithStubbedLogs, withStubbedFetch } from "../_shared/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
 
 const FUNCTION_URL = "http://localhost/storage-remove-leftovers";
 const LEFTOVERS = "/rest/v1/rpc/get_leftover_uploads";
+const LOG_EVENT = "/rest/v1/rpc/log_event";
 const call = (apikey = "test-secret-key") =>
   handler(new Request(FUNCTION_URL, { method: "POST", headers: { apikey } }));
 
@@ -24,13 +26,30 @@ const refused = {
 };
 for (const [what, headers] of Object.entries(refused)) {
   Deno.test(`reads and removes nothing for ${what}`, async () => {
-    await withStubbedFetch({}, async (requests) => {
+    await withStubbedFetch({ [LOG_EVENT]: () => Response.json(null) }, async (requests) => {
       const res = await handler(new Request(FUNCTION_URL, { method: "POST", headers }));
       assertEquals(res.status, 401);
-      assertEquals(requests, []);
+      assertEquals(
+        requests.filter(({ path }) => path !== LOG_EVENT),
+        [],
+      );
     });
   });
 }
+
+Deno.test("alerts to check the Vault when it refuses a secret key", async () => {
+  using _aMinuteLater = new FakeTime(Date.now() + 61_000);
+  const headers = { apikey: "sb_secret_revoked" };
+  const { logs } = await answerWithStubbedLogs(
+    handler,
+    new Request(FUNCTION_URL, { method: "POST", headers }),
+  );
+  assertEquals(
+    logs.map(({ p_source }) => p_source),
+    ["storage-remove-leftovers"],
+  );
+  assertStringIncludes(String(logs[0]?.p_message), "check secret_key in the Vault");
+});
 
 Deno.test("accepts any secret key of the project, so one can be rotated", async () => {
   await withStubbedFetch({ [LEFTOVERS]: () => Response.json([]) }, async () => {
@@ -92,7 +111,7 @@ Deno.test({
           ]),
         "/storage/v1/object/files": () => Response.json({ message: "down" }, { status: 500 }),
         "/storage/v1/object/avatars": () => Response.json([]),
-        "/rest/v1/rpc/log_event": () => Response.json(null),
+        [LOG_EVENT]: () => Response.json(null),
       },
       async (requests, backgroundWork) => {
         const res = await call();
@@ -100,7 +119,7 @@ Deno.test({
         await backgroundWork();
         const paths = requests.map(({ path }) => path);
         assertEquals(paths.includes("/storage/v1/object/avatars"), true);
-        assertEquals(paths.includes("/rest/v1/rpc/log_event"), true);
+        assertEquals(paths.includes(LOG_EVENT), true);
       },
     );
   },

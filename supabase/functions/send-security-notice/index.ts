@@ -2,9 +2,10 @@ import { buildFrom } from "../_shared/build-from.ts";
 import { composeEmail } from "../_shared/emails/compose.ts";
 import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
 import { parseObject } from "../_shared/parse-object.ts";
+import { refuseWithoutSecretKey } from "../_shared/refuse-without-secret-key.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
-import { createServiceClient, hasSecretKey } from "../_shared/supabase-client.ts";
-import { makeTrackError, trackOncePerMinute } from "../_shared/track-error.ts";
+import { createServiceClient } from "../_shared/supabase-client.ts";
+import { makeTrackError } from "../_shared/track-error.ts";
 
 const SOURCE = "send-security-notice";
 const EMAIL_NOTICES = ["password_paused"] as const;
@@ -55,17 +56,8 @@ export async function handler(req: Request): Promise<Response> {
   if (req.method !== "POST") {
     return envelopeError("method_not_allowed", "Method not allowed", 405);
   }
-  if (!hasSecretKey(req)) {
-    if (req.headers.has("apikey")) {
-      trackOncePerMinute(
-        `${SOURCE}:unauthorized`,
-        trackError,
-        "a call with a wrong key was refused: if the database sent it, check secret_key in the Vault",
-        {},
-      );
-    }
-    return envelopeError("unauthorized", "Unauthorized", 401);
-  }
+  const refusal = refuseWithoutSecretKey(req, SOURCE, trackError);
+  if (refusal) return refusal;
 
   let request: Record<string, unknown> = {};
   try {
