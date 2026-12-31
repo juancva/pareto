@@ -6,6 +6,7 @@ import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { updateMyProfile } from "@/tests/utils/versioned-edits";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { setProfile } from "@/tests/utils/test-person";
+import { letTheDatabaseCallEdgeFunctions } from "@/tests/utils/vault";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -125,7 +126,6 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
   });
 
   describe("the daily cleanup", () => {
-    const GATEWAY_INSIDE_DOCKER = "http://api.supabase.internal:8000";
     const isStored = async (bucket: string, path: string) =>
       (await service.storage.from(bucket).exists(path)).data;
 
@@ -155,33 +155,11 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       expect({ remaining: await remaining(), answers }).toEqual({ remaining: [], answers: "" });
     }
 
-    const SECRET_NAMES = "('project_url', 'secret_key')";
-    let previousSecrets: Record<string, string>;
-
-    function setSecrets(secrets: Record<string, string | undefined>) {
-      const quoted = (value = "") => `'${value.replaceAll("'", "''")}'`;
-      const creations = Object.entries(secrets).map(
-        ([name, value]) => `select vault.create_secret(${quoted(value)}, ${quoted(name)});`,
-      );
-      runSqlLocally(
-        `begin; delete from vault.secrets where name in ${SECRET_NAMES}; ${creations.join(" ")} commit;`,
-      );
-    }
-
+    let restoreVault: () => void;
     beforeAll(() => {
-      previousSecrets = JSON.parse(
-        runSqlLocally(
-          `select coalesce(json_object_agg(name, decrypted_secret), '{}')
-           from vault.decrypted_secrets where name in ${SECRET_NAMES}`,
-        ),
-      );
-      setSecrets({
-        project_url: GATEWAY_INSIDE_DOCKER,
-        secret_key: process.env.SUPABASE_SERVICE_ROLE_KEY,
-      });
+      restoreVault = letTheDatabaseCallEdgeFunctions();
     });
-
-    afterAll(() => setSecrets(previousSecrets));
+    afterAll(() => restoreVault());
 
     it("removes from storage what no live row uses, and only for the server", async () => {
       const request = () => call("storage-create-upload-url", UPLOAD);

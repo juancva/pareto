@@ -181,6 +181,9 @@ verify_jwt = false
 [functions.storage-remove-leftovers]
 verify_jwt = false
 
+[functions.send-security-notice]
+verify_jwt = false
+
 [functions.redeem-sign-up-code]
 verify_jwt = false
 

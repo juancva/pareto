@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   open,
   waitForSelector,
@@ -9,11 +9,12 @@ import {
   waitForText,
   evalJs,
 } from "./helpers/agent-browser";
-import { getEmailLink, waitForEmailTo } from "./helpers/mailpit";
+import { extractLink, getEmailLink, waitForEmailTo } from "./helpers/mailpit";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
+import { letTheDatabaseCallEdgeFunctions } from "@/tests/utils/vault";
 
 const RUN = requireSuiteEnv("E2E");
 const APP_URL = suiteAddress("APP_URL");
@@ -31,6 +32,12 @@ describe.skipIf(!RUN)("Password recovery E2E", () => {
   let createdUserId: string | null = null;
 
   const adminClient = serviceClient();
+  let restoreVault: () => void;
+
+  beforeAll(() => {
+    restoreVault = letTheDatabaseCallEdgeFunctions();
+  });
+  afterAll(() => restoreVault());
 
   afterEach(async () => {
     await close().catch(() => undefined);
@@ -100,7 +107,7 @@ describe.skipIf(!RUN)("Password recovery E2E", () => {
   );
 
   it(
-    "gets in with a reset after ten wrong passwords paused the right one",
+    "tells the owner by email that ten wrong passwords paused the right one, and its button leads to the reset that gets them in",
     async () => {
       const email = `paused-e2e-${RUN_ID}@example.test`;
       await createAccount(email);
@@ -114,8 +121,11 @@ describe.skipIf(!RUN)("Password recovery E2E", () => {
       }
       await refusedLoginWith(FIXTURE_PASSWORD);
 
-      await click('a[href="/forgot-password"]');
-      await waitForUrlContains("/forgot-password");
+      const notice = await waitForEmailTo(email, {
+        since: startedAt,
+        subjectIncludes: "password is paused",
+      });
+      await open(extractLink(notice, /https?:\/\/\S+\/forgot-password/));
       await waitForSelector("input[name=email]");
       await fill("input[name=email]", email);
       await click("button[type=submit]");

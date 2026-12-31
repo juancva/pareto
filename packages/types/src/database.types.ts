@@ -931,6 +931,13 @@ export type Database = {
           value: Json;
         }[];
       };
+      get_security_notice_recipient: {
+        Args: { p_auth_user_id: string };
+        Returns: {
+          email: string;
+          user_id: string;
+        }[];
+      };
       get_supabase_login_subject: { Args: { p_user_id: string }; Returns: string };
       has_other_active_owner: { Args: { p_org_id: string; p_user_id: string }; Returns: boolean };
       has_visible_text: { Args: { p_html: string }; Returns: boolean };
