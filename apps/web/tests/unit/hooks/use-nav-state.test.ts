@@ -6,8 +6,9 @@ vi.mock("next/navigation", () => ({
   usePathname: () => mockUsePathname(),
 }));
 
+import { useNavMenuItems } from "@/lib/hooks/use-nav-menu-items";
 import { useNavState } from "@/lib/hooks/use-nav-state";
-import { ADMIN_ROUTES, PORTAL_ROUTES, DEFAULT_ACCOUNT_TAB } from "@/lib/routes";
+import { ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES, DEFAULT_ACCOUNT_TAB } from "@/lib/routes";
 
 function navState(pathname: string, role: "admin" | "standard") {
   mockUsePathname.mockReturnValue(pathname);
@@ -22,6 +23,8 @@ describe("useNavState area resolution", () => {
     expect(s.accountUrl).toBe(`${ADMIN_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`);
     expect(s.dashboardUrl).toBe(ADMIN_ROUTES.dashboard);
     expect(s.isOnAdmin).toBe(true);
+    expect(s.showPortalLink).toBe(true);
+    expect(s.showAdminLink).toBe(false);
   });
 
   it("admin in the portal area stays in the portal (current area wins over role)", () => {
@@ -30,16 +33,12 @@ describe("useNavState area resolution", () => {
     expect(s.dashboardUrl).toBe(PORTAL_ROUTES.home);
   });
 
-  it("admin on a neutral page falls back to the admin home area by role", () => {
+  it("admin on a neutral page falls back to the admin home area by role, and can enter both", () => {
     const s = navState("/", "admin");
-    expect(s.accountUrl).toBe(`${ADMIN_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`);
-    expect(s.dashboardUrl).toBe(ADMIN_ROUTES.dashboard);
-  });
-
-  it("admin on a neutral page can enter both areas", () => {
-    const s = navState("/legal/terms", "admin");
     expect(s.showAdminLink).toBe(true);
     expect(s.showPortalLink).toBe(true);
+    expect(s.accountUrl).toBe(`${ADMIN_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`);
+    expect(s.dashboardUrl).toBe(ADMIN_ROUTES.dashboard);
   });
 
   it("standard user always resolves to the portal twins (with default tab)", () => {
@@ -68,10 +67,11 @@ describe("useNavState area resolution", () => {
     expect(navState("/portal/account/profile", "standard").dashboardUrl).toBe(PORTAL_ROUTES.home);
     expect(navState("/portal/o/not-an-id", "standard").dashboardUrl).toBe(PORTAL_ROUTES.home);
   });
+});
 
-  it("admin inside the admin area can go to the portal, where their organizations are", () => {
-    const s = navState("/admin/users", "admin");
-    expect(s.showPortalLink).toBe(true);
-    expect(s.showAdminLink).toBe(false);
-  });
+it("lists the links of the user menu, with the logout alone at the end", () => {
+  mockUsePathname.mockReturnValue("/portal");
+  const [links, session] = renderHook(() => useNavMenuItems("admin")).result.current;
+  expect(links?.map(({ key }) => key)).toEqual(["admin-portal", "account"]);
+  expect(session?.map(({ href }) => href)).toEqual([AUTH_ROUTES.logout]);
 });
