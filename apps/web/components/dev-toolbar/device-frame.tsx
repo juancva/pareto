@@ -42,6 +42,22 @@ function useRoom() {
   return { room, area };
 }
 
+function CloseButton() {
+  return (
+    <DialogClose asChild>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-label="Close device view"
+        title="Close device view"
+        className="absolute top-3 right-3"
+      >
+        <XIcon />
+      </Button>
+    </DialogClose>
+  );
+}
+
 export function DeviceFrame({
   frame,
   view,
@@ -56,6 +72,7 @@ export function DeviceFrame({
   const { device, zoom } = view;
   const { room, area } = useRoom();
   const { width, height } = device;
+  const isDesktop = Math.min(width, height) >= SHORT_SIDE_OF_A_DESKTOP_PX;
   const scale = zoom === FIT ? scaleToFit(device, room) : zoom / 100;
 
   return (
@@ -64,13 +81,21 @@ export function DeviceFrame({
         aria-label="Device view"
         showCloseButton={false}
         onCloseAutoFocus={onCloseAutoFocus}
-        className="bg-muted inset-0 flex max-h-none max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 ring-0 sm:max-w-none md:flex-row"
+        className={cn(
+          "bg-muted inset-0 flex max-h-none max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 ring-0 sm:max-w-none",
+          !isDesktop && "lg:flex-row",
+        )}
       >
         <DialogTitle className="sr-only">Device view</DialogTitle>
         <DialogDescription className="sr-only">
           The current page, at the size of a device.
         </DialogDescription>
-        <div className="bg-background relative mx-4 mt-4 flex shrink-0 flex-wrap items-center gap-3 rounded-xl border p-3 shadow-lg md:mr-0 md:w-56 md:flex-col md:items-start md:self-start">
+        <div
+          className={cn(
+            "bg-background relative mx-4 mt-4 flex shrink-0 flex-wrap items-center gap-3 rounded-xl border p-3 shadow-lg",
+            !isDesktop && "lg:mr-0 lg:w-56 lg:flex-col lg:items-stretch lg:self-start",
+          )}
+        >
           <DeviceControls
             device={device}
             onChange={(next) => onChange({ ...view, device: next })}
@@ -80,19 +105,12 @@ export function DeviceFrame({
             scale={scale}
             onChange={(next) => onChange({ ...view, zoom: next })}
           />
-          <DialogClose asChild>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label="Close device view"
-              title="Close device view"
-              className="absolute top-3 right-3"
-            >
-              <XIcon />
-            </Button>
-          </DialogClose>
+          <CloseButton />
         </div>
-        <div ref={area} className="flex min-h-0 flex-1 overflow-auto p-6">
+        <div
+          ref={area}
+          className={cn("flex min-h-0 flex-1 overflow-auto p-6", !isDesktop && "lg:mr-60")}
+        >
           <div className="m-auto shrink-0" style={{ width: width * scale, height: height * scale }}>
             <iframe
               ref={frame}
@@ -103,7 +121,7 @@ export function DeviceFrame({
               style={{ transform: `scale(${scale})` }}
               className={cn(
                 "bg-background ring-border max-w-none origin-top-left shadow-xl ring-1",
-                Math.min(width, height) < SHORT_SIDE_OF_A_DESKTOP_PX ? "rounded-3xl" : "rounded-lg",
+                isDesktop ? "rounded-lg" : "rounded-3xl",
               )}
             />
           </div>

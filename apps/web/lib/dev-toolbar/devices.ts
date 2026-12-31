@@ -21,7 +21,8 @@ export const DEVICES_BY_KIND: readonly {
       FIRST_DEVICE,
       { name: "iPhone 18 Pro Max", width: 440, height: 956 },
       { name: "iPhone SE", width: 375, height: 667 },
-      { name: "Galaxy S26", width: 360, height: 780 },
+      { name: "Galaxy S26 Ultra", width: 412, height: 891 },
+      { name: "Pixel 10", width: 412, height: 924 },
     ],
   },
   {

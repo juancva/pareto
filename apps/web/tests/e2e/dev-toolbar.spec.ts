@@ -254,8 +254,34 @@ describe.skipIf(!onDevServer)("devices of the dev toolbar on a local copy", () =
       await type("Width", "wide");
       await expectView({ device: "Custom", width: 240, height: 3840 });
 
-      await choosePreset("Device", "Galaxy S26 360 × 780");
-      await expectView({ device: "Galaxy S26", width: 360, height: 780 });
+      await choosePreset("Device", "Pixel 10 412 × 924");
+      await expectView({ device: "Pixel 10", width: 412, height: 924 });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it.each(["Phone", "Tablet", "Desktop"])(
+    "centers a %s in the window, clear of the controls, which do not move",
+    async (kind) => {
+      const leftOfTheKinds = () =>
+        evalJs(
+          `document.querySelector('${BAR} button[aria-label=Phone]').getBoundingClientRect().x`,
+        );
+      const before = await leftOfTheKinds();
+      await clickButton(kind);
+      await expect
+        .poll(() =>
+          evalJs(`(() => {
+            const page = document.querySelector('${FRAME}').getBoundingClientRect();
+            const controls = document.querySelector('${BAR} [aria-label="Zoom presets"]')
+              .closest(".shadow-lg").getBoundingClientRect();
+            const isCentered = Math.abs(page.x + page.width / 2 - innerWidth / 2) < 1;
+            const isClear = page.x >= controls.right || page.y >= controls.bottom;
+            return page.width > 0 && isCentered && isClear;
+          })()`),
+        )
+        .toBe("true");
+      expect(await leftOfTheKinds()).toBe(before);
     },
     TEST_TIMEOUT_MS,
   );
