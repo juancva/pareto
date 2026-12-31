@@ -165,6 +165,12 @@ ${CLIENT}${CHECKED}export const useSave = () =>
     code: `"use server";\n${CLIENT}export async function saveAction() {\n  await ${WRITE};\n}`,
   },
   {
+    path: "apps/web/lib/half-read-action.ts",
+    code: `"use server";\n${CLIENT}export async function saveAction() {
+  const { data } = await ${WRITE};
+  return data;\n}`,
+  },
+  {
     path: "apps/web/app/save-form.tsx",
     code: `${CLIENT}export async function save() {\n  "use server";\n  await ${WRITE};\n}`,
   },

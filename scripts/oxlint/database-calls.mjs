@@ -41,12 +41,17 @@ function endOfChain(call) {
   return end;
 }
 
+const ignoresTheError = ({ type, id }) =>
+  type === "VariableDeclarator" &&
+  id.type === "ObjectPattern" &&
+  !id.properties.some((property) => property.type === "RestElement" || keyOf(property) === "error");
+
 function isDiscarded(call) {
   let { parent } = endOfChain(call);
   while (parent.type === "AwaitExpression" || parent.type === "UnaryExpression") {
     parent = parent.parent;
   }
-  return parent.type === "ExpressionStatement";
+  return parent.type === "ExpressionStatement" || ignoresTheError(parent);
 }
 
 const isClientType = (pattern) =>

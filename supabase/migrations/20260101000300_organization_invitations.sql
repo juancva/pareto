@@ -184,9 +184,8 @@ BEGIN
     SELECT 1
     FROM public.organization_members m
     JOIN public.profiles p ON p.id = m.user_id AND p.deleted_at IS NULL
-    JOIN auth.users u ON u.id = private.supabase_subject(m.user_id)
     WHERE m.organization_id = p_org_id AND m.deleted_at IS NULL
-      AND u.email_confirmed_at IS NOT NULL AND lower(u.email) = v_email
+      AND private.confirmed_email(m.user_id) = v_email
   ) THEN
     RAISE EXCEPTION 'This person is already a member' USING ERRCODE = 'INV03';
   END IF;

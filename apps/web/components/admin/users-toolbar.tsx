@@ -80,7 +80,7 @@ interface ExportButtonProps {
 }
 
 function ExportButton({ table, isSearchPending }: ExportButtonProps) {
-  const { mutate, isPending } = useExportUsers();
+  const { mutateAsync, isPending } = useExportUsers();
 
   return (
     <Button
@@ -88,9 +88,9 @@ function ExportButton({ table, isSearchPending }: ExportButtonProps) {
       disabled={isPending || isSearchPending}
       aria-busy={isPending}
       onClick={() =>
-        mutate(table.params, {
-          onError: (error) => toast.error(errorText(error), { id: "users.export" }),
-        })
+        mutateAsync(table.params).catch((error) =>
+          toast.error(errorText(error), { id: "users.export" }),
+        )
       }
       className="@min-[28rem]:@max-[58rem]:min-w-11 @min-[44rem]:ml-auto"
     >
