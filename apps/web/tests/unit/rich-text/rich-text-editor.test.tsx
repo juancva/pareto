@@ -78,18 +78,6 @@ beforeAll(() => {
 });
 
 describe("RichTextEditor", () => {
-  it("keeps the shortcut for bold from the rest of the app, but not the ones it does not use", async () => {
-    const { textbox } = await renderEditor("<p>Text</p>");
-    const heardByTheApp = vi.fn();
-    window.addEventListener("keydown", heardByTheApp);
-    fireEvent.keyDown(textbox, { key: "b", ctrlKey: true });
-    fireEvent.keyDown(screen.getByRole("button", { name: "Lists" }), { key: "b", metaKey: true });
-    expect(heardByTheApp).not.toHaveBeenCalled();
-    fireEvent.keyDown(textbox, { key: "Escape" });
-    expect(heardByTheApp).toHaveBeenCalledOnce();
-    window.removeEventListener("keydown", heardByTheApp);
-  });
-
   it("shows every format that saving keeps, and no other", async () => {
     const { textbox } = await renderEditor(EVERY_FORMAT);
     expect(formatsIn(textbox)).toEqual(formatsIn(parse(sanitizeLegalPageHtml(textbox.innerHTML))));

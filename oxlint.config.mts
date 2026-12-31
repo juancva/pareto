@@ -48,6 +48,11 @@ const openChannel = {
   message:
     "Only subscribeToBroadcast opens a channel. LiveUpdates already listens for each query built with liveQueryOptions and for the server pages.",
 };
+const appShortcut = {
+  selector:
+    "CallExpression[callee.property.name='addEventListener'][callee.object.name=/^(window|document)$/][arguments.length=2][arguments.0.value=/^key/]",
+  message: "Add the key to SHORTCUT_OF_KEY in apps/web/lib/shortcuts.ts and listen there.",
+};
 const localDateText = {
   selector: "CallExpression[callee.property.name=/^toLocale(Date|Time)String$/]",
   message:
@@ -247,9 +252,21 @@ export default defineConfig({
       files: appCode,
       excludeFiles: [...vendoredUi, ...tests],
       rules: {
-        "eslint-js/no-restricted-syntax": ["error", ...hardCodedColors, openChannel, localDateText],
+        "eslint-js/no-restricted-syntax": [
+          "error",
+          ...hardCodedColors,
+          openChannel,
+          localDateText,
+          appShortcut,
+        ],
         "typescript/no-unsafe-type-assertion": "error",
         "typescript/no-non-null-assertion": "error",
+      },
+    },
+    {
+      files: ["apps/web/lib/shortcuts.ts"],
+      rules: {
+        "eslint-js/no-restricted-syntax": ["error", ...hardCodedColors, openChannel, localDateText],
       },
     },
     {

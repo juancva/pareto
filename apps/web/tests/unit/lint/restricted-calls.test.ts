@@ -34,7 +34,13 @@ const otherNavigations = [
   "export const open = (url: string) => location.assign(url);",
 ].map((code, index) => ({ code, path: `apps/web/lib/other-${index}.ts` }));
 
+const KEY_LISTENER = "apps/web/components/key-listener.tsx";
+
 const broken = lintPlanted([
+  {
+    path: KEY_LISTENER,
+    code: 'export const listen = (act: () => void) => window.addEventListener("keydown", act);\n',
+  },
   ...channelPaths.map((path) => ({ path, code: opensChannel })),
   { path: DATE, code: "export const show = (date: Date) => date.toLocaleDateString();\n" },
   ...internalPages,
@@ -43,6 +49,10 @@ const broken = lintPlanted([
 
 it.each(channelPaths)("rejects a channel opened in %s", (path) => {
   expect(broken.get(path)).toEqual([RESTRICTED]);
+});
+
+it("rejects a shortcut of the app outside the catalog", () => {
+  expect(broken.get(KEY_LISTENER)).toEqual([RESTRICTED]);
 });
 
 it("rejects a date printed in the zone of the machine", () => {
