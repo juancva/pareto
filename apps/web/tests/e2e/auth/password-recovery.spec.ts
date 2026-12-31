@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   open,
   waitForSelector,
@@ -31,12 +31,8 @@ describe.skipIf(!RUN)("Password recovery E2E", () => {
   let createdUserId: string | null = null;
 
   const adminClient = serviceClient();
-  let restoreVault: () => void;
 
-  beforeAll(() => {
-    restoreVault = letTheDatabaseCallEdgeFunctions();
-  });
-  afterAll(() => restoreVault());
+  beforeAll(letTheDatabaseCallEdgeFunctions);
 
   afterEach(async () => {
     await close().catch(() => undefined);

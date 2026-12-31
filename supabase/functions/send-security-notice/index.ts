@@ -56,7 +56,7 @@ export async function handler(req: Request): Promise<Response> {
   if (req.method !== "POST") {
     return envelopeError("method_not_allowed", "Method not allowed", 405);
   }
-  const refusal = refuseWithoutSecretKey(req, SOURCE, trackError);
+  const refusal = refuseWithoutSecretKey(req, trackError);
   if (refusal) return refusal;
 
   let request: Record<string, unknown> = {};

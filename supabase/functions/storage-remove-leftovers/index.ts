@@ -13,7 +13,7 @@ const keyOf = (file: { bucket: string; storage_path: string }) =>
 
 export async function handler(req: Request): Promise<Response> {
   if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-  const refusal = refuseWithoutSecretKey(req, SOURCE, trackError);
+  const refusal = refuseWithoutSecretKey(req, trackError);
   if (refusal) return refusal;
 
   const attempted = new Set<string>();

@@ -51,8 +51,16 @@ Deno.test("alerts to check the Vault when it refuses a secret key", async () => 
   assertStringIncludes(String(logs[0]?.p_message), "check secret_key in the Vault");
 });
 
-Deno.test("answers 500 and leaves one record when the list of leftovers fails", async () => {
+Deno.test("refuses in silence a call without a key", async () => {
   using _twoMinutesLater = new FakeTime(Date.now() + 122_000);
+  for (const headers of [refused["no key"], refused["an empty key"]]) {
+    const request = new Request(FUNCTION_URL, { method: "POST", headers });
+    const { response, logs } = await answerWithStubbedLogs(handler, request);
+    assertEquals([response.status, logs], [401, []]);
+  }
+});
+
+Deno.test("answers 500 and leaves one record when the list of leftovers fails", async () => {
   const { response, logs } = await answerWithStubbedLogs(
     handler,
     new Request(FUNCTION_URL, { method: "POST", headers: { apikey: "test-secret-key" } }),

@@ -9,6 +9,7 @@ import {
   fill,
   open,
   setCookie,
+  setViewport,
   waitForSelector,
   waitForText,
   waitForUrlContains,
@@ -30,8 +31,25 @@ const TEXT = '[aria-label="Text of the email"]';
 const PREVIEW = 'iframe[title="Preview of the email"]';
 const ORIGINAL_ROW = '[aria-label="Versions"] > button:last-of-type';
 const SENT_SENTENCE = `Our new sentence for ${withoutLinks(brand.appName)} ${RUN_ID}.`;
+const BACK_TO_THE_VERSIONS = '[aria-label="Back to the versions"]';
 const EDITOR_PATH = "/admin/emails/reset_password";
 const NEW_SUBJECT = `Reset with new words ${RUN_ID}`;
+const LONG_TEXT = Array.from({ length: 40 }, (_, line) => `<p>Line ${line}</p>`).join("");
+const LAST_LINE_OF_THE_VERSION = `(() => {
+  const region = document.querySelector('[aria-label="Preview of the version"]');
+  const frame = region?.querySelector('iframe[title="Preview of this version"]');
+  const body = frame?.contentDocument?.body;
+  if (!body?.textContent.includes("Line 39")) return "not loaded";
+  region.scrollTo(0, region.scrollHeight);
+  const lines = [...body.querySelectorAll("*")].filter(
+    (element) => element.childElementCount === 0 && element.textContent.trim() !== "",
+  );
+  const sheet = frame.getBoundingClientRect();
+  const scale = sheet.width / frame.clientWidth;
+  const end = sheet.top + lines.at(-1).getBoundingClientRect().bottom * scale;
+  const visibleEnd = Math.min(sheet.bottom, region.getBoundingClientRect().bottom);
+  return frame.clientWidth + (end <= visibleEnd + 1 ? " reached" : " cut");
+})()`;
 const DROP_THE_BUTTON_AT_THE_BOTTOM = `(() => {
   const text = document.querySelector('[aria-label="Text of the email"]');
   const handle = text.querySelector("[data-drag-handle]");
@@ -48,6 +66,15 @@ const DROP_THE_BUTTON_AT_THE_BOTTOM = `(() => {
   handle.dispatchEvent(new DragEvent("dragend", event));
 })()`;
 const BUTTON_IS_LAST = `document.querySelector('[aria-label="Text of the email"] > :last-child [data-drag-handle]') !== null`;
+const SAVE_IS_ABOVE_THE_TOAST = `(() => {
+  const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "Save");
+  const toast = document.querySelector("[data-sonner-toast]");
+  return save.getBoundingClientRect().bottom < toast.offsetParent.getBoundingClientRect().top;
+})()`;
+const IS_WHOLE_ON_SCREEN = `(target) => {
+  const { x, y, height, right, bottom } = target.getBoundingClientRect();
+  return height > 0 && x >= 0 && y >= 0 && right <= innerWidth && bottom <= innerHeight;
+}`;
 const NEW_SENTENCE = `Our new sentence for {{app_name}} ${RUN_ID}.`;
 
 describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
@@ -101,6 +128,9 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
   const writeSubject = (subject: string) =>
     command(SUBJECT, `setContent(${JSON.stringify(subject)}, { emitUpdate: true })`);
 
+  const isWholeOnScreen = (selector: string) => () =>
+    evalJs(`(${IS_WHOLE_ON_SCREEN})(document.querySelector(${JSON.stringify(selector)}))`);
+
   const previewedHtml = () =>
     evalJs(`document.querySelector('${PREVIEW}')?.contentDocument.documentElement.outerHTML ?? ""`);
 
@@ -129,10 +159,12 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
         onTestFinished(() => deleteTestUser(service, data.user.id));
         await openTheResetEmail();
         await writeSubject(NEW_SUBJECT);
+        await command(TEXT, `insertContentAt(0, ${JSON.stringify(LONG_TEXT)})`);
         await command(TEXT, `insertContentAt(0, ${JSON.stringify(NEW_SENTENCE)})`);
         await expect.poll(previewedHtml, { timeout: 20_000 }).toContain(SENT_SENTENCE);
         await clickButton("Save");
         await waitForText("Email saved.");
+        expect(await evalJs(SAVE_IS_ABOVE_THE_TOAST)).toBe("true");
 
         await close();
         const startedAt = new Date();
@@ -156,9 +188,24 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
         await openTheResetEmail();
         await clickButton("History");
         await waitForText("Always today's text in code");
-        await evalJs(`document.querySelector('${ORIGINAL_ROW}').scrollIntoView()`);
-        await click(ORIGINAL_ROW);
-        await waitForSelector('iframe[title="Preview of this version"]');
+        const lastLine = () => evalJs(LAST_LINE_OF_THE_VERSION);
+        await expect.poll(lastLine, { timeout: 15_000 }).toBe("600 reached");
+        await click('[role="dialog"] [aria-label="Preview size"] button:last-of-type');
+        await expect.poll(lastLine, { timeout: 15_000 }).toBe("375 reached");
+
+        await setViewport(390, 844);
+        const chooseTheOriginal = async () => {
+          await waitForSelector(ORIGINAL_ROW);
+          await evalJs(`document.querySelector('${ORIGINAL_ROW}').scrollIntoView()`);
+          await expect.poll(isWholeOnScreen(ORIGINAL_ROW)).toBe("true");
+          await click(ORIGINAL_ROW);
+          await waitForSelector('iframe[title="Preview of this version"]');
+        };
+        await click(BACK_TO_THE_VERSIONS);
+        await chooseTheOriginal();
+        await expect.poll(isWholeOnScreen('[aria-label="Preview of the version"]')).toBe("true");
+        const restore = `[...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent === "Restore this version")`;
+        await expect.poll(() => evalJs(`(${IS_WHOLE_ON_SCREEN})(${restore})`)).toBe("true");
         await clickButton("Restore this version");
         await expect
           .poll(() => evalJs('document.querySelector("[role=dialog]") === null'))
@@ -177,12 +224,29 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
   });
 
   it(
-    "drops the button of the email below its last line",
+    "drops the button below the last line, and keeps the place of the reader when the preview is refreshed",
     async () => {
       await openTheResetEmail();
       expect(await evalJs(BUTTON_IS_LAST)).toBe("false");
       await evalJs(DROP_THE_BUTTON_AT_THE_BOTTOM);
       await expect.poll(() => evalJs(BUTTON_IS_LAST)).toBe("true");
+
+      const region = `document.querySelector('[aria-label="Email"][role="region"]')`;
+      await waitForSelector(PREVIEW);
+      await command(TEXT, `insertContentAt(0, ${JSON.stringify(LONG_TEXT)})`);
+      await expect.poll(previewedHtml, { timeout: 15_000 }).toContain("Line 39");
+      await expect
+        .poll(() => evalJs(`${region}.scrollTo(0, 600), ${region}.scrollTop`))
+        .toBe("600");
+      await writeSubject(NEW_SUBJECT);
+      await expect.poll(previewedHtml, { timeout: 15_000 }).toContain(NEW_SUBJECT);
+      expect(await evalJs(`${region}.scrollTop`)).toBe("600");
+
+      await setViewport(390, 844);
+      await click("[role=tab][id$=preview]");
+      await expect
+        .poll(() => evalJs(`document.querySelector('${PREVIEW}').clientHeight > 300`))
+        .toBe("true");
     },
     TIMEOUT_MS,
   );

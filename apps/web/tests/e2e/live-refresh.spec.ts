@@ -19,14 +19,20 @@ const ROUTE_AND_SEGMENTS = 2;
 const REFRESH_WHILE_EVERY_PREFETCH_FAILS = `(() => {
   const send = window.fetch;
   window.failedPrefetches = 0;
+  let refreshed;
+  const theRefreshIsOnScreen = new Promise((resolve) => (refreshed = resolve));
   window.fetch = async (input, init) => {
     const headers = new Headers(init?.headers);
-    if (!headers.has("next-router-prefetch") && !headers.has("next-router-segment-prefetch")) {
-      return send(input, init);
+    if (headers.has("next-router-prefetch") || headers.has("next-router-segment-prefetch")) {
+      await theRefreshIsOnScreen;
+      window.failedPrefetches += 1;
+      return new Response("", { status: 503 });
     }
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    window.failedPrefetches += 1;
-    return new Response("", { status: 503 });
+    const response = await send(input, init);
+    if (headers.has("rsc")) {
+      response.clone().text().then(() => requestIdleCallback(refreshed));
+    }
+    return response;
   };
   window.next.router.refresh();
 })()`;

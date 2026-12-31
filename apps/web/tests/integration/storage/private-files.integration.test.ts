@@ -161,11 +161,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       expect({ remaining: await remaining(), answers }).toEqual({ remaining: [], answers: "" });
     }
 
-    let restoreVault: () => void;
-    beforeAll(() => {
-      restoreVault = letTheDatabaseCallEdgeFunctions();
-    });
-    afterAll(() => restoreVault());
+    beforeAll(letTheDatabaseCallEdgeFunctions);
 
     async function uploadPhoto({ id, client }: { id: string; client: SupabaseClient }) {
       const path = `${id}/${randomUUID()}.webp`;
@@ -219,18 +215,18 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
         ["avatars", unusedPhoto],
         ["avatars", photoOfTheDeleted],
       ];
-      expect(await call("storage-remove-leftovers", {})).toEqual({
-        status: 401,
-        code: "unauthorized",
-      });
-      expect(await stillStored(unused)).toEqual(unused);
-
-      await runScheduledStepUntilGone(unused);
       const used: typeof unused = [
         ["files", keptFile],
         ["avatars", savedPhoto],
         ["avatars", recentPhoto],
       ];
+      expect(await call("storage-remove-leftovers", {})).toEqual({
+        status: 401,
+        code: "unauthorized",
+      });
+      expect(await stillStored([...unused, ...used])).toEqual([...unused, ...used]);
+
+      await runScheduledStepUntilGone(unused);
       expect(await stillStored(used)).toEqual(used);
 
       const withVersion = await updateMyProfile(owner, { p_avatar_url: `${savedPhoto}?v=1` });
