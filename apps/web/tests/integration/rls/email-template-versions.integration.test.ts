@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
-import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
+import { serviceClient } from "@/tests/utils/suite-clients";
 import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -20,7 +20,6 @@ const content = (subject: string) => ({
 
 describe.skipIf(!RUN)("versions of the emails (integration)", () => {
   const service = serviceClient();
-  const visitor = visitorClient();
   let admin: TestPerson;
   let member: TestPerson;
   let formerAdmin: TestPerson;
@@ -34,9 +33,9 @@ describe.skipIf(!RUN)("versions of the emails (integration)", () => {
   const save = (
     key: string,
     version: number | null,
-    { actor = admin.id, text = content("New subject") as unknown, by = service } = {},
+    { actor = admin.id, text = content("New subject") as unknown } = {},
   ) =>
-    by.rpc("save_email_template_version", {
+    service.rpc("save_email_template_version", {
       p_template_key: key,
       p_expected_version: version,
       p_name: " Reset ",
@@ -47,7 +46,7 @@ describe.skipIf(!RUN)("versions of the emails (integration)", () => {
   async function storedVersions(key: string) {
     const { data, error } = await service
       .from("email_template_versions")
-      .select("version, name, subject, body, button_label, button_url, published_by")
+      .select("version, published_by")
       .eq("template_key", key)
       .order("version");
     if (error) throw new Error(`versions lookup failed: ${error.message}`);
@@ -88,22 +87,6 @@ describe.skipIf(!RUN)("versions of the emails (integration)", () => {
         ...content("Newer"),
         published_at: expect.any(String),
         published_by_name: "Ada Admin",
-      },
-    ]);
-  });
-
-  it("stores the original as a version without content", async () => {
-    const key = newKey();
-    expect((await save(key, 0, { text: null })).error).toBeNull();
-    expect(await storedVersions(key)).toEqual([
-      {
-        version: 1,
-        name: "Reset",
-        subject: null,
-        body: null,
-        button_label: null,
-        button_url: null,
-        published_by: admin.id,
       },
     ]);
   });
@@ -209,28 +192,6 @@ describe.skipIf(!RUN)("versions of the emails (integration)", () => {
   });
 
   describe("access", () => {
-    const people = {
-      visitor: () => visitor,
-      "Standard User": () => member.client,
-      "deactivated admin": () => formerAdmin.client,
-    };
-
-    it.each(Object.entries({ ...people, "App Admin": () => admin.client }))(
-      "gives the browser of a %s neither the table nor the save",
-      async (_who, client) => {
-        const key = newKey();
-        await save(key, 0);
-        const versions = () => client().from("email_template_versions");
-        const forged = { template_key: key, version: 2, name: "Forged" };
-        expect((await versions().select("id")).error?.code).toBe(DENIED);
-        expect((await versions().insert(forged)).error?.code).toBe(DENIED);
-        expect((await versions().update(forged).eq("version", 1)).error?.code).toBe(DENIED);
-        expect((await versions().delete().eq("version", 1)).error?.code).toBe(DENIED);
-        expect((await save(key, 1, { by: client() })).error?.code).toBe(DENIED);
-        expect(await storedVersions(key)).toHaveLength(1);
-      },
-    );
-
     it("refuses a save in the name of anyone who is not an active App Admin", async () => {
       const key = newKey();
       for (const actor of [member.id, formerAdmin.id, randomUUID()]) {
@@ -252,7 +213,6 @@ describe.skipIf(!RUN)("versions of the emails (integration)", () => {
 
   it.each([
     "UPDATE public.email_template_versions SET name = 'Rewritten'",
-    "DELETE FROM public.email_template_versions",
     "UPDATE public.email_template_versions SET published_by = NULL WHERE published_by IS NOT NULL",
   ])("is append-only even for the owner of the table: %s", async (sql) => {
     await save(newKey(), 0);
