@@ -5,20 +5,13 @@ import type { FieldValues } from "react-hook-form";
 
 import { AuthFormError } from "@/components/auth/auth-form-error";
 import { SubmitForm } from "@/components/submit-form";
+import { TASK_LAYOUT, TaskBody, TaskDialog, TaskFooter } from "@/components/task-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 
 interface FormDialogProps<T extends FieldValues>
   extends
     Pick<ComponentProps<typeof SubmitForm<T>>, "form" | "submit">,
-    Pick<ComponentProps<typeof DialogContent>, "className" | "onOpenAutoFocus"> {
+    Pick<ComponentProps<typeof TaskDialog>, "className" | "onOpenAutoFocus"> {
   open?: boolean;
   title: string;
   description: ReactNode;
@@ -45,43 +38,37 @@ export function FormDialog<T extends FieldValues>({
   ...content
 }: FormDialogProps<T>) {
   return (
-    <Dialog
+    <TaskDialog
       open={open}
-      onOpenChange={(next) => {
-        if (open && !next && !isSubmitting) onClose();
-      }}
+      title={title}
+      description={description}
+      isDescriptionLive={isDone !== undefined}
+      isBusy={isSubmitting}
+      onClose={onClose}
+      {...content}
     >
-      <DialogContent {...content}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription
-            role={isDone === undefined ? undefined : "status"}
-            className="wrap-anywhere"
-          >
-            {description}
-          </DialogDescription>
-        </DialogHeader>
-        {isDone ? (
-          <DialogFooter>
-            <Button type="button" autoFocus onClick={onClose}>
-              Done
-            </Button>
-          </DialogFooter>
-        ) : (
-          <SubmitForm form={form} submit={submit} className="flex flex-col gap-6">
+      {isDone ? (
+        <TaskFooter>
+          <Button type="button" autoFocus onClick={onClose}>
+            Done
+          </Button>
+        </TaskFooter>
+      ) : (
+        <SubmitForm form={form} submit={submit} className={TASK_LAYOUT}>
+          <TaskBody>
             {children}
             <AuthFormError form={form} />
-            <DialogFooter>
-              <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
-                {isSubmitting ? submittingLabel : submitLabel}
-              </Button>
-            </DialogFooter>
-          </SubmitForm>
-        )}
-      </DialogContent>
-    </Dialog>
+          </TaskBody>
+          <TaskFooter>
+            <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
+              {isSubmitting ? submittingLabel : submitLabel}
+            </Button>
+          </TaskFooter>
+        </SubmitForm>
+      )}
+    </TaskDialog>
   );
 }

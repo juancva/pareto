@@ -150,7 +150,7 @@ BEGIN
     OFFSET (SELECT row_offset FROM offset_page)
   ),
   page_rows AS (
-    SELECT i.id, i.email, i.first_name, i.last_name, i.app_role, i.expires_at,
+    SELECT i.id, i.email, i.first_name, i.last_name, i.app_role, i.created_at, i.expires_at,
       public.is_app_invitation_open(i) AND public.is_active_admin(i.invited_by) AS is_usable
     FROM page_ids
     JOIN public.app_invitations i ON i.id = page_ids.id

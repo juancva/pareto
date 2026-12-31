@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AuditLogEntry, AuditLogParams } from "@repo/hooks";
-import { columns } from "@/app/(app)/admin/audit-logs/columns";
+import { columnsFor as auditColumnsFor } from "@/app/(app)/admin/audit-logs/columns";
 import { columnsFor } from "@/app/(app)/admin/users/columns";
 import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
 import { AuditLogFilters } from "@/components/admin/audit-log/filters";
@@ -15,9 +15,11 @@ const ALREADY_NEXT_DAY_IN_UTC = "2026-01-06T02:30:00.000Z";
 const VIEWER_TIME_ZONE = "America/Bogota";
 
 function auditTimestamp(): ReactElement {
-  const cell = columns.find(({ id }) => id === "timestamp")?.cell;
+  const cell = auditColumnsFor(() => undefined).find(({ id }) => id === "timestamp")?.cell;
   if (typeof cell !== "function") throw new Error("the timestamp column has no cell");
-  const row = { original: { createdAt: ALREADY_NEXT_DAY_IN_UTC } as AuditLogEntry };
+  const row = {
+    original: { action: "user.updated", createdAt: ALREADY_NEXT_DAY_IN_UTC } as AuditLogEntry,
+  };
   return cell({ row } as Parameters<typeof cell>[0]) as ReactElement;
 }
 

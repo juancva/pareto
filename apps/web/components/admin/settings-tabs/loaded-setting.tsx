@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useAppSettings, type AppSetting } from "@repo/hooks";
 import { ErrorState } from "@/components/error-state";
+import { LateSkeleton } from "@/components/late-skeleton";
 import { LoadedContent } from "@/components/loaded-content";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -28,7 +29,11 @@ export function LoadedSetting<Key extends string>({
   return (
     <LoadedContent name={name} query={query}>
       {setting && children(setting)}
-      {!query.data && <Skeleton className="h-9 w-full" />}
+      {query.isPending && (
+        <LateSkeleton label={`Loading ${name}`}>
+          <Skeleton className="h-9 w-full" />
+        </LateSkeleton>
+      )}
       {query.data && !setting && (
         <ErrorState
           title="This setting does not exist yet"

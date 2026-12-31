@@ -1,3 +1,6 @@
+import type { ColumnDef } from "@tanstack/react-table";
+
+import { LateSkeleton } from "@/components/late-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   TableWithOverflowHint,
@@ -7,20 +10,22 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { cellClassesOf, TABLE_ONLY_HEADER } from "@/lib/data-table/list-or-table";
 
 const ROW_COUNT = 5;
 
-export type CellClasses = readonly (string | undefined)[];
-
-interface SkeletonRowsProps {
-  cellClasses: CellClasses;
+interface SkeletonRowsProps<TData, TValue> {
+  columns: ColumnDef<TData, TValue>[];
   rowCount?: number;
 }
 
-export function SkeletonRows({ cellClasses, rowCount = ROW_COUNT }: SkeletonRowsProps) {
+export function SkeletonRows<TData, TValue>({
+  columns,
+  rowCount = ROW_COUNT,
+}: SkeletonRowsProps<TData, TValue>) {
   return Array.from({ length: rowCount }, (_, row) => (
     <TableRow key={row} suppressHover aria-hidden="true">
-      {cellClasses.map((className, cell) => (
+      {cellClassesOf(columns).map((className, cell) => (
         <TableCell key={cell} className={className}>
           <Skeleton className="my-2 h-4 w-full" />
         </TableCell>
@@ -29,21 +34,35 @@ export function SkeletonRows({ cellClasses, rowCount = ROW_COUNT }: SkeletonRows
   ));
 }
 
-export function DataTableSkeleton({ cellClasses }: { cellClasses: CellClasses }) {
+interface TableSkeletonProps<TData, TValue> {
+  columns: ColumnDef<TData, TValue>[];
+}
+
+export function TableSkeleton<TData, TValue>({ columns }: TableSkeletonProps<TData, TValue>) {
   return (
-    <TableWithOverflowHint>
-      <TableHeader>
-        <TableRow suppressHover>
-          {cellClasses.map((className, cell) => (
-            <TableHead key={cell} className={className}>
-              <Skeleton className="h-4 w-20" />
-            </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        <SkeletonRows cellClasses={cellClasses} />
-      </TableBody>
-    </TableWithOverflowHint>
+    <div className="@container">
+      <TableWithOverflowHint>
+        <TableHeader className={TABLE_ONLY_HEADER}>
+          <TableRow suppressHover>
+            {cellClassesOf(columns).map((className, cell) => (
+              <TableHead key={cell} className={className}>
+                <Skeleton className="h-4 w-20" />
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <SkeletonRows columns={columns} />
+        </TableBody>
+      </TableWithOverflowHint>
+    </div>
+  );
+}
+
+export function DataTableSkeleton<TData, TValue>(props: TableSkeletonProps<TData, TValue>) {
+  return (
+    <LateSkeleton label="Loading">
+      <TableSkeleton {...props} />
+    </LateSkeleton>
   );
 }

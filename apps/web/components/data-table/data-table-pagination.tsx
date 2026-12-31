@@ -97,7 +97,7 @@ function NumberedPages({ pageIndex, pageCount, onGoToPage }: NumberedPagesProps)
   );
 }
 
-interface ShownByCursor {
+export interface ShownByCursor {
   rowCount: number;
   isTotalEstimated: boolean;
 }

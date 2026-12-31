@@ -449,6 +449,23 @@ describe("Pending invitations", () => {
     await readAgain();
     expect(await screen.findByText("No pending invitations", { selector: "td *" })).toBeVisible();
     expect(screen.getByRole("tab", { name: "Pending invitations" })).toBeInTheDocument();
+    const [, inTheEmptyTable] = screen.getAllByRole("button", { name: "Invite a user" });
+    fireEvent.click(inTheEmptyTable!);
+    expect(await screen.findByRole("dialog", { name: "Invite a user" })).toBeVisible();
+  });
+
+  it("says when each one was sent and when it expires, each in its own column", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2026-12-31T12:00:00Z") });
+    arePending(
+      invitationOf(GUEST, {
+        created_at: "2026-12-31T09:00:00Z",
+        expires_at: "2027-01-07T09:00:00Z",
+      }),
+    );
+    open(PENDING_TAB);
+    await screen.findByText(GUEST);
+    expect(within(row(GUEST)).getByRole("cell", { name: "3 hours ago" })).toBeVisible();
+    expect(within(row(GUEST)).getByRole("cell", { name: /^Jan 7, 2027/ })).toBeVisible();
   });
 
   it("stops saying that one works when its time passes", async () => {

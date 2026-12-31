@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { AuditLogEntry } from "@repo/hooks";
 
 export function useEntryDetail(entriesOnPage: AuditLogEntry[] | undefined) {
@@ -9,12 +9,14 @@ export function useEntryDetail(entriesOnPage: AuditLogEntry[] | undefined) {
   const latest = entriesOnPage?.find(({ id }) => id === entry?.id);
   if (latest && latest !== entry) setEntry(latest);
 
+  const openEntry = useCallback((opened: AuditLogEntry, openedFrom: HTMLElement) => {
+    opener.current = openedFrom;
+    setEntry(opened);
+    setIsOpen(true);
+  }, []);
+
   return {
-    openEntry: (opened: AuditLogEntry, openedFrom: HTMLElement) => {
-      opener.current = openedFrom;
-      setEntry(opened);
-      setIsOpen(true);
-    },
+    openEntry,
     sheet: {
       open: isOpen,
       onOpenChange: setIsOpen,

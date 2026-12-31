@@ -109,7 +109,7 @@ beforeEach(() => {
 describe("AdminUsersTable", () => {
   it("shows a skeleton and then the rows in the order of the server", async () => {
     open("?sort-by=first_name&sort-dir=asc");
-    expect(screen.getAllByRole("columnheader")).toHaveLength(7);
+    expect(screen.getAllByText("Loading")[0]).toBeInTheDocument();
     await screen.findByText("Zoe Nolan");
     const [, first, second] = screen.getAllByRole("row");
     expect(first).toHaveTextContent("Zoe Nolan");
@@ -117,7 +117,7 @@ describe("AdminUsersTable", () => {
     expect(header("User")).toHaveAttribute("aria-sort", "ascending");
     expect(header("Role")).toHaveAttribute("aria-sort", "none");
     expect(header("Last login")).not.toHaveAttribute("aria-sort");
-    expect(header("Last login")).toHaveClass("hidden", "lg:table-cell");
+    expect(header("Last login")).toHaveClass("hidden", "@4xl:table-cell");
   });
 
   it("says beside the name, for a phone, that a user is deactivated", async () => {

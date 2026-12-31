@@ -26,6 +26,7 @@ export const RAW_APP_INVITATION = {
   last_name: null,
   app_role: "standard",
   expires_at: "2099-01-01T12:00:00Z",
+  created_at: "2026-12-25T12:00:00Z",
   is_usable: true,
 };
 

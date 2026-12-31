@@ -5,36 +5,26 @@ import { MailIcon } from "lucide-react";
 import { parseAsStringLiteral, useQueryStates } from "nuqs";
 import type { PaginationState } from "@tanstack/react-table";
 import { useEmailTemplates } from "@repo/hooks";
-import { cn } from "@repo/utils";
-import { EmailLink } from "@/components/admin/emails/email-link";
-import { LastEdit } from "@/components/admin/emails/last-edit";
-import { NotInUseBadge } from "@/components/admin/emails/not-in-use-badge";
-import { SendSwitch } from "@/components/admin/emails/send-switch";
+import { EMAIL_COLUMNS } from "@/components/admin/emails/email-columns";
 import { LoadedSetting } from "@/components/admin/settings-tabs/loaded-setting";
-import { DataTablePagination } from "@/components/data-table/data-table-pagination";
-import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
+import { DataTable } from "@/components/data-table/data-table";
 import { OptionFilter } from "@/components/data-table/option-filter";
-import { ResultsTable, type TableEmptyStates } from "@/components/data-table/results-table";
+import type { TableEmptyStates } from "@/components/data-table/results-table";
 import { SearchInput } from "@/components/data-table/search-input";
 import { LoadedContent } from "@/components/loaded-content";
 import { preloadEmailEditor } from "@/components/rich-text-editor";
-import { TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { LocalDateTime } from "@/components/viewer-time";
 import {
   EMAIL_CATEGORIES,
   EMAIL_SEND_SETTINGS,
   type EmailInUse,
   emailsInUse,
   emailTemplate,
-  subjectAsSent,
 } from "@/lib/emails/email-templates";
+import { localPage } from "@/lib/data-table/local-page";
 import { parseAsPage, parseAsPageSize } from "@/lib/data-table/page-size";
-import { env } from "@/lib/env";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 
 const CATEGORY_OPTIONS = EMAIL_CATEGORIES.map((value) => ({ value, label: value }));
-const WIDE_ONLY = "hidden xl:table-cell";
-const CELL_CLASSES = [undefined, WIDE_ONLY, WIDE_ONLY, WIDE_ONLY, undefined];
 const EMPTY_STATES: TableEmptyStates = {
   filtered: {
     title: "No matching emails",
@@ -90,12 +80,9 @@ function useEmailFilters() {
 export function EmailList() {
   const query = useEmailTemplates();
   const filters = useEmailFilters();
-  const found = query.data && emailsInUse(query.data).filter(filters.matches);
-  const { pageSize } = filters.pagination;
-  const pageCount = Math.ceil((found?.length ?? 0) / pageSize);
-  const pageIndex = Math.min(filters.pagination.pageIndex, Math.max(0, pageCount - 1));
-  const pagination = { pageIndex, pageSize };
-  const shown = found?.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize) ?? [];
+  const found = emailsInUse(query.data ?? [])
+    .filter(filters.matches)
+    .map((email) => ({ ...email, id: email.key }));
 
   useEffect(() => void preloadEmailEditor(), []);
 
@@ -124,93 +111,16 @@ export function EmailList() {
         </LoadedSetting>
       ))}
       <LoadedContent name="the emails" query={query}>
-        {found ? (
-          <>
-            <ResultsTable
-              header={<EmailColumns />}
-              cellClasses={CELL_CLASSES}
-              pageIndex={pageIndex}
-              isShowingPreviousRows={false}
-              emptyStates={EMPTY_STATES}
-              hasActiveFilters
-              onClearFilters={filters.clear}
-            >
-              {shown.map((email) => (
-                <EmailRow key={email.key} email={email} />
-              ))}
-            </ResultsTable>
-            <DataTablePagination
-              pagination={pagination}
-              pageCount={pageCount}
-              totalCount={found.length}
-              onPaginationChange={filters.changePagination}
-            />
-          </>
-        ) : (
-          <DataTableSkeleton cellClasses={CELL_CLASSES} />
-        )}
+        <DataTable
+          columns={EMAIL_COLUMNS}
+          {...localPage(found, filters.pagination)}
+          isLoading={!query.data}
+          emptyStates={EMPTY_STATES}
+          hasActiveFilters
+          onClearFilters={filters.clear}
+          onPaginationChange={filters.changePagination}
+        />
       </LoadedContent>
     </div>
-  );
-}
-
-function EmailColumns() {
-  return (
-    <TableHeader>
-      <TableRow suppressHover>
-        <TableHead>Email</TableHead>
-        <TableHead className={WIDE_ONLY}>Subject</TableHead>
-        <TableHead className={WIDE_ONLY}>Category</TableHead>
-        <TableHead className={WIDE_ONLY}>Last edited</TableHead>
-        <TableHead className="text-right">Status</TableHead>
-      </TableRow>
-    </TableHeader>
-  );
-}
-
-function EmailRow({ email }: { email: EmailInUse }) {
-  const { key, written, hasError, lastEdit } = email;
-  const { category, trigger } = emailTemplate(key);
-  const subject = subjectAsSent(key, written.subject, env.NEXT_PUBLIC_SITE_URL);
-
-  return (
-    <TableRow className="relative">
-      <TableCell className="whitespace-normal">
-        <div className="grid justify-items-start gap-1 wrap-anywhere">
-          <EmailLink
-            emailKey={key}
-            className="focus-visible:after:ring-ring font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset"
-          >
-            {written.name}
-          </EmailLink>
-          {hasError && <NotInUseBadge />}
-          <span className="text-muted-foreground text-xs">{trigger}</span>
-          <div className="text-muted-foreground grid gap-1 text-xs xl:hidden">
-            <span className="text-foreground text-sm">{subject}</span>
-            <span>{category}</span>
-            <span>
-              <LastEdit lastEdit={lastEdit} />
-            </span>
-          </div>
-        </div>
-      </TableCell>
-      <TableCell className={cn(WIDE_ONLY, "wrap-anywhere whitespace-normal")}>{subject}</TableCell>
-      <TableCell className={WIDE_ONLY}>{category}</TableCell>
-      <TableCell className={WIDE_ONLY}>
-        {lastEdit ? (
-          <div className="grid">
-            <LocalDateTime iso={lastEdit.at} />
-            <span className="text-muted-foreground max-w-48 truncate text-xs">{lastEdit.by}</span>
-          </div>
-        ) : (
-          <LastEdit lastEdit={null} />
-        )}
-      </TableCell>
-      <TableCell>
-        <div className="relative z-10 flex justify-end">
-          <SendSwitch email={email} />
-        </div>
-      </TableCell>
-    </TableRow>
   );
 }

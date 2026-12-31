@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
@@ -18,6 +18,8 @@ export const metadata: Metadata = {
   description:
     "Next.js + Supabase boilerplate with secure defaults and best practices baked in, not bolted on.",
 };
+
+export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 const geistSans = Geist({
   variable: "--font-sans",

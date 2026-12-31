@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import type { ColumnDef } from "@tanstack/react-table";
+import { useMemo, useState, type ComponentProps } from "react";
 import { MailOpenIcon, UserPlus } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useAppInvitations, type AppInvitation } from "@repo/hooks";
@@ -13,7 +12,7 @@ import {
 } from "@/app/(app)/admin/users/search-params";
 import { DataTable } from "@/components/data-table/data-table";
 import { SearchInput } from "@/components/data-table/search-input";
-import { InvitedCell } from "@/components/invited-cell";
+import { invitationColumns } from "@/components/invitation-columns";
 import { LoadedContent } from "@/components/loaded-content";
 import { RowMenu } from "@/components/row-menu";
 import { Badge } from "@/components/ui/badge";
@@ -54,10 +53,7 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
             aria-label="Search invitations"
             className="@min-[28rem]:max-w-sm"
           />
-          <Button onClick={onInvite}>
-            <UserPlus />
-            Invite a user
-          </Button>
+          <InviteButton onClick={onInvite} />
         </div>
       </div>
 
@@ -77,6 +73,7 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
                 icon: MailOpenIcon,
                 title: "No pending invitations",
                 description: "Invitations you send stay here until they are accepted.",
+                action: <InviteButton variant="outline" size="sm" onClick={onInvite} />,
               },
             }}
             hasActiveFilters={search !== ""}
@@ -105,48 +102,32 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
   );
 }
 
+function InviteButton(props: ComponentProps<typeof Button>) {
+  return (
+    <Button {...props}>
+      <UserPlus />
+      Invite a user
+    </Button>
+  );
+}
+
 function AppRoleBadge({ appRole }: { appRole: AppRole }) {
   return <Badge variant={getRoleBadgeVariant(appRole)}>{APP_ROLE_LABEL[appRole]}</Badge>;
 }
 
-function columnsFor(
-  onSendAgain: OnInvitation,
-  onWithdraw: OnInvitation,
-): ColumnDef<AppInvitation>[] {
-  return [
-    {
-      id: "email",
-      header: "Invitation",
-      enableSorting: false,
-      cell: ({ row: { original } }) => (
-        <InvitedCell
-          invitation={original}
-          onOpen={() => onSendAgain(original)}
-          closedText="No longer works. Send it again."
-          roleBadge={<AppRoleBadge appRole={original.appRole} />}
-        />
-      ),
-    },
-    {
-      id: "role",
-      header: "Role",
-      meta: { hideBelowSm: true },
-      enableSorting: false,
-      cell: ({ row: { original } }) => <AppRoleBadge appRole={original.appRole} />,
-    },
-    {
-      id: "actions",
-      header: () => <span className="sr-only">Actions</span>,
-      enableSorting: false,
-      cell: ({ row: { original } }) => (
-        <RowMenu about={original.email}>
-          <DropdownMenuItem onSelect={() => onSendAgain(original)}>Send again</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem className="text-destructive" onSelect={() => onWithdraw(original)}>
-            Withdraw invitation
-          </DropdownMenuItem>
-        </RowMenu>
-      ),
-    },
-  ];
+function columnsFor(onSendAgain: OnInvitation, onWithdraw: OnInvitation) {
+  return invitationColumns<AppInvitation>({
+    roleBadge: ({ appRole }) => <AppRoleBadge appRole={appRole} />,
+    closedText: () => "No longer works. Send it again.",
+    onOpen: onSendAgain,
+    menu: (invitation) => (
+      <RowMenu about={invitation.email}>
+        <DropdownMenuItem onSelect={() => onSendAgain(invitation)}>Send again</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className="text-destructive" onSelect={() => onWithdraw(invitation)}>
+          Withdraw invitation
+        </DropdownMenuItem>
+      </RowMenu>
+    ),
+  });
 }

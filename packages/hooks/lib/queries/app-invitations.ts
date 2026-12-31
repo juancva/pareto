@@ -18,6 +18,7 @@ const appInvitationSchema = z.object({
   first_name: z.string().nullable(),
   last_name: z.string().nullable(),
   app_role: z.enum(APP_ROLES),
+  created_at: z.string(),
   expires_at: z.string(),
   is_usable: z.boolean(),
 });
@@ -37,6 +38,7 @@ function toAppInvitation(raw: z.infer<typeof appInvitationSchema>) {
     firstName: raw.first_name,
     lastName: raw.last_name,
     appRole: raw.app_role,
+    invitedAt: raw.created_at,
     expiresAt: raw.expires_at,
     isUsable: raw.is_usable,
   };

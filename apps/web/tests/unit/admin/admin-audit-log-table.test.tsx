@@ -223,7 +223,7 @@ describe("AdminAuditLogTable paging", () => {
     });
     renderTable("");
     expect(await screen.findByRole("row", { name: /ana@example\.test.*Login/ })).toBeVisible();
-    expect(screen.getAllByText("ana@example.test")).toHaveLength(1);
+    expect(screen.getAllByRole("cell", { name: "ana@example.test" })).toHaveLength(1);
     expect(screen.getByRole("row", { name: /leo@example\.test.*Login/ })).toBeVisible();
   });
 

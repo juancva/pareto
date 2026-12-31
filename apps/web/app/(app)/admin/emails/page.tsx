@@ -5,11 +5,10 @@ import { PageShell } from "@/components/page-shell";
 import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { getQueryClient } from "@/lib/get-query-client";
+import { EMAILS_PAGE } from "@/lib/pages";
 import { appSettingsQueryOptions, emailTemplatesQueryOptions } from "@repo/hooks";
 
-const DESCRIPTION = "Edit the emails that the app sends, and choose if new users get Welcome.";
-
-export const metadata: Metadata = { title: "Emails", description: DESCRIPTION };
+export const metadata: Metadata = EMAILS_PAGE;
 
 export default async function AdminEmailsPage() {
   await requireRole("admin");
@@ -22,7 +21,7 @@ export default async function AdminEmailsPage() {
   ]);
 
   return (
-    <PageShell title="Emails" description={DESCRIPTION}>
+    <PageShell {...EMAILS_PAGE}>
       <HydrationBoundary state={dehydrate(queryClient)}>
         <EmailList />
       </HydrationBoundary>

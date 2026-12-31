@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { personName, type Person } from "@repo/utils";
 import { RowButton } from "@/components/row-button";
 import { UserAvatar, type PersonWithAvatar } from "@/components/user-avatar";
@@ -5,15 +6,15 @@ import { UserAvatar, type PersonWithAvatar } from "@/components/user-avatar";
 interface PersonNameProps {
   person: Person;
   isViewer?: boolean;
-  badgeBelowSm?: React.ReactNode;
   onOpen?: () => void;
+  children?: ReactNode;
 }
 
-export function PersonName({ person, isViewer, badgeBelowSm, onOpen }: PersonNameProps) {
+export function PersonName({ person, isViewer, onOpen, children }: PersonNameProps) {
   const { email } = person;
   const name = personName(person);
   return (
-    <div className="flex min-w-0 flex-col items-start max-sm:whitespace-normal">
+    <div className="flex min-w-0 flex-col items-start whitespace-normal">
       <span className="text-sm font-medium wrap-anywhere">
         {onOpen ? <RowButton onClick={onOpen}>{name}</RowButton> : name}
         {isViewer && <span className="text-muted-foreground font-normal"> (you)</span>}
@@ -21,7 +22,7 @@ export function PersonName({ person, isViewer, badgeBelowSm, onOpen }: PersonNam
       {name !== email && (
         <span className="text-muted-foreground text-xs wrap-anywhere">{email}</span>
       )}
-      {badgeBelowSm && <div className="pt-1 sm:hidden">{badgeBelowSm}</div>}
+      {children}
     </div>
   );
 }

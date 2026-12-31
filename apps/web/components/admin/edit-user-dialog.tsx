@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { AdminUser } from "@repo/hooks";
 import { EditUserFields } from "@/components/admin/edit-user/edit-user-fields";
+import { UserFacts } from "@/components/admin/edit-user/user-facts";
 import { useEditUserForm } from "@/components/admin/edit-user/use-edit-user-form";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ConflictDialog } from "@/components/conflict-dialog";
@@ -58,6 +59,7 @@ function EditUserForm({ user, isSelf, onClose, onLoadLatest }: EditUserFormProps
         <fieldset disabled={isSaving} className="flex min-w-0 flex-col gap-4">
           <EditUserFields user={user} isSelf={isSelf} avatar={avatar} />
         </fieldset>
+        <UserFacts user={user} />
       </FormDialog>
 
       {email.awaitingEmailConfirm && (

@@ -7,15 +7,8 @@ import type { OrgRole } from "@repo/types/auth";
 import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
 import { RolePicker } from "@/components/organizations/role-picker";
+import { TaskBody, TaskDialog, TaskFooter } from "@/components/task-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { toast } from "@/components/ui/sonner";
 import { useSaveFailure } from "@/lib/hooks/use-save-failure";
 import { useChangeMemberRole } from "@/lib/hooks/use-manage-organization";
@@ -42,20 +35,19 @@ export function ChangeRoleDialog({ organization, member, onClose }: ChangeRoleDi
 
   return (
     <>
-      <Dialog
+      <TaskDialog
         open={!conflict.open}
-        onOpenChange={(next) => {
-          if (!next && !isPending) onClose();
-        }}
+        title="Change role"
+        description={
+          <>
+            Role of <span className="text-foreground font-medium">{member.email}</span> in{" "}
+            {organization.name}.
+          </>
+        }
+        isBusy={isPending}
+        onClose={onClose}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Change role</DialogTitle>
-            <DialogDescription className="wrap-anywhere">
-              Role of <span className="text-foreground font-medium">{member.email}</span> in{" "}
-              {organization.name}.
-            </DialogDescription>
-          </DialogHeader>
+        <TaskBody>
           <RolePicker
             roles={rolesManagedBy(organization.orgRole)}
             value={orgRole}
@@ -65,16 +57,16 @@ export function ChangeRoleDialog({ organization, member, onClose }: ChangeRoleDi
             disabled={isPending}
           />
           <FormAlert message={message} />
-          <DialogFooter>
-            <Button variant="outline" disabled={isPending} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button disabled={isPending || orgRole === member.orgRole} onClick={save}>
-              {isPending ? "Saving..." : "Save role"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </TaskBody>
+        <TaskFooter>
+          <Button variant="outline" disabled={isPending} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={isPending || orgRole === member.orgRole} onClick={save}>
+            {isPending ? "Saving..." : "Save role"}
+          </Button>
+        </TaskFooter>
+      </TaskDialog>
       <ConflictDialog
         title={`Someone else changed the role of ${member.email}`}
         {...conflict}
