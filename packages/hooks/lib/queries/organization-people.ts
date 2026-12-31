@@ -56,6 +56,7 @@ const invitationSchema = z.object({
   id: z.string(),
   email: z.string(),
   org_role: z.enum(ORG_ROLES),
+  created_at: z.string(),
   expires_at: z.string(),
   is_usable: z.boolean(),
 });
@@ -65,6 +66,7 @@ function toPendingInvitation(raw: z.infer<typeof invitationSchema>) {
     id: raw.id,
     email: raw.email,
     orgRole: raw.org_role,
+    invitedAt: raw.created_at,
     expiresAt: raw.expires_at,
     isUsable: raw.is_usable,
   };

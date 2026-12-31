@@ -27,6 +27,7 @@ vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.
 
 import { organizationKeys } from "@repo/hooks";
 import { toast } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { OrganizationPage } from "@/components/organizations/organization-page";
 
 const ACME = "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
@@ -54,6 +55,7 @@ const invitation = (email: string, org_role: OrgRole, is_usable = true) => ({
   id: `id-${email}`,
   email,
   org_role,
+  created_at: "2026-12-25T12:00:00+00:00",
   expires_at: "2099-01-01T12:00:00+00:00",
   is_usable,
 });
@@ -90,7 +92,9 @@ function openPageAs(
   render(
     <NuqsTestingAdapter hasMemory {...address}>
       <QueryClientProvider client={queryClient}>
-        <OrganizationPage publicId={ACME_PUBLIC_ID} viewerId="viewer" />
+        <TooltipProvider>
+          <OrganizationPage publicId={ACME_PUBLIC_ID} viewerId="viewer" />
+        </TooltipProvider>
       </QueryClientProvider>
     </NuqsTestingAdapter>,
   );
@@ -151,7 +155,7 @@ describe("what each role sees of an organization", () => {
       },
     });
     openPendingInvitations();
-    expect(await screen.findByText(`No longer works. ${who}`)).toBeVisible();
+    expect(await screen.findByRole("cell", { name: `No longer works. ${who}` })).toBeVisible();
     expect(peopleWithMenu().includes("late-owner@example.test")).toBe(role === "owner");
   });
 
@@ -168,11 +172,14 @@ describe("what each role sees of an organization", () => {
       },
     });
     openPendingInvitations();
-    expect(await screen.findAllByText(/^Expires/)).toHaveLength(2);
+    const working = () => screen.queryAllByRole("cell", { name: /@example.test.*Expires/ });
+    await waitFor(() => expect(working()).toHaveLength(2));
     await act(() => vi.advanceTimersByTimeAsync(180_000));
-    expect(screen.queryAllByText(/^Expires/)).toEqual([]);
-    expect(screen.getByText("No longer works. Send it again.")).toBeVisible();
-    expect(screen.getByText("No longer works. Only an owner can send it again.")).toBeVisible();
+    expect(working()).toEqual([]);
+    expect(screen.getByRole("cell", { name: "No longer works. Send it again." })).toBeVisible();
+    expect(
+      screen.getByRole("cell", { name: "No longer works. Only an owner can send it again." }),
+    ).toBeVisible();
   });
 
   it("lets an owner manage everyone, and change their own role but not remove themselves", async () => {
@@ -189,7 +196,7 @@ describe("what each role sees of an organization", () => {
       queryClient.invalidateQueries({ queryKey: organizationKeys.invitations(ACME) }),
     );
     openPendingInvitations();
-    expect(await screen.findByText("No pending invitations.")).toBeVisible();
+    expect(await screen.findByText("No pending invitations")).toBeVisible();
     expect(screen.getByRole("tab", { name: "Pending invitations" })).toBeVisible();
   });
 
@@ -261,7 +268,7 @@ it("announces that a search found nobody, and offers a way out of it", async () 
     target: { value: "nobody" },
   });
   expect(
-    await screen.findByText("No members match your search.", { selector: "[role=status]" }),
+    await screen.findByText(/^No matching members/, { selector: "[role=status]" }),
   ).toBeInTheDocument();
 
   delete answers.get_organization_members;
@@ -702,7 +709,9 @@ describe("inviting to an organization", () => {
   it("says which link no longer works, and sends it again with the same role", async () => {
     await openPageAs("admin");
     openPendingInvitations();
-    expect(await screen.findByText("No longer works. Send it again.")).toBeVisible();
+    expect(
+      await screen.findByRole("cell", { name: "No longer works. Send it again." }),
+    ).toBeVisible();
     await openMenuOf("late@example.test");
     chooseInMenu("Send again");
     await waitFor(() => expect(invoke).toHaveBeenCalledOnce());

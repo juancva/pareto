@@ -517,15 +517,17 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       const answered = newAddress(`${ours}-ab`);
       const { code } = await invited(answered);
       await answer(await createPerson("guest", answered), code);
-      const gone = await invited(newAddress(`${ours}-aa`));
-      await withdraw(admin, gone.id);
+      await withdraw(admin, (await invited(newAddress(`${ours}-aa`))).id);
 
       const { data } = await list(admin, { p_page_size: 2, p_search: ours });
       expect(data).toEqual({
         data: [first, second].map((email) => ({
           id: expect.any(String),
           email,
+          first_name: null,
+          last_name: null,
           app_role: "admin",
+          created_at: expect.any(String),
           expires_at: expect.any(String),
           is_usable: true,
         })),
@@ -534,8 +536,8 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
         page_size: 2,
         total_pages: 2,
       });
-      const last = await list(admin, { p_page: 9, p_page_size: 2, p_search: ours });
-      expect(last.data.data).toMatchObject([{ email: third }]);
+      const lastPage = { p_page: 9, p_page_size: 2, p_search: ours };
+      expect((await list(admin, lastPage)).data.data).toMatchObject([{ email: third }]);
       const found = await list(admin, { p_search: second!.toUpperCase() });
       expect(found.data).toMatchObject({ total: 1, data: [{ email: second }] });
     });

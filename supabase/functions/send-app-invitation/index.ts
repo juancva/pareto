@@ -26,17 +26,22 @@ function isInvitation(data: unknown): data is Invitation {
   return [data.id, data.email, data.code].every((field) => typeof field === "string");
 }
 
+const isOptionalText = (value: unknown): value is string | undefined =>
+  value === undefined || typeof value === "string";
+
 async function invite(call: UserCall): Promise<Response> {
   const { userId, confirmedEmail, body, supabase, trackError, ok, fail, failUnexpectedly } = call;
-  const { email, app_role, replaces } = body;
+  const { email, app_role, first_name, last_name, replaces } = body;
   if (
     typeof email !== "string" ||
     typeof app_role !== "string" ||
+    !isOptionalText(first_name) ||
+    !isOptionalText(last_name) ||
     (replaces !== undefined && !isUuid(replaces))
   ) {
     return fail(
       "22023",
-      "email and app_role are required, and replaces is the id of an invitation.",
+      "email and app_role are required, the names are text, and replaces is the id of an invitation.",
       400,
     );
   }
@@ -48,6 +53,8 @@ async function invite(call: UserCall): Promise<Response> {
   const { data, error } = await supabase.rpc("invite_to_app", {
     p_email: email,
     p_app_role: app_role,
+    p_first_name: first_name,
+    p_last_name: last_name,
     p_replaces: replaces,
   });
   if (error) {

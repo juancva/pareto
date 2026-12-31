@@ -56,7 +56,7 @@ describe("legal page in the admin settings", () => {
   it("says it is loading instead of opening an empty editor", () => {
     rpc.mockReturnValue(new Promise(() => {}));
     openTab();
-    expect(screen.getByRole("status", { name: "Loading Terms of service" })).toBeInTheDocument();
+    expect(screen.getByText("Loading Terms of service")).toBeInTheDocument();
     expect(screen.queryByText("editor: new")).not.toBeInTheDocument();
   });
 

@@ -11,13 +11,24 @@ Do not install the auth components of Supabase UI: they bring their own browser 
 - In the app only `#main-content` scrolls: scroll it, not the window.
 - A toolbar wraps with container queries (`@container`), not viewport breakpoints: the sidebar changes its width. Copy `apps/web/components/admin/users-toolbar.tsx`.
 
+- A page starts next to the sidebar and never centers. Tables fill it; forms stop at `max-w-2xl`.
+
+## Tables
+
+Below 672px of its own container a `DataTable` is a list, never a sideways scroll: the first column carries in `ListDetails` what a person needs to choose a row, and `meta.showsFrom` leaves the rest for the table. The row opens everything with `RowButton` or a link, never `onClick` on a `<tr>`.
+
+## Loading and empty
+
+- Nothing new shows for 300ms, then a skeleton with the shape of that screen: `LateSkeleton`. "Loading" is text only for screen readers.
+- An `EmptyState` without data offers the action that adds the first record.
+
 ## Interactive states
 
 A disabled control says why in a tooltip when the reason is not evident.
 
 ## Dialogs and sheets
 
-A dialog with a form is a `FormDialog` (`apps/web/components/form-dialog.tsx`), which cannot close while it saves.
+A form is a `FormDialog`, which fills a phone and cannot close while it saves. A yes or no is a small `ConfirmDialog`. A record to read is a `Sheet`.
 
 - No dialog inside a dialog: show one step at a time.
 - A destructive action says who or what it affects and what happens, in an `AlertDialog`, never `window.confirm()`.
@@ -53,6 +64,8 @@ Tabs of settings are routes, with `route-tabs.tsx`; only tabs nested inside one 
 ## Accessibility
 
 WCAG 2.2 AA.
+
+The only shortcut is Cmd+B, for the sidebar. A second one needs a catalog, with a test against repeated keys.
 
 `globals.css` gives the shared controls 44px on touch, so never size them for it at a call site. A custom target adds `pointer-coarse:min-h-11`.
 

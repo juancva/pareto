@@ -11,8 +11,10 @@ export type Database = {
           created_at: string;
           email: string;
           expires_at: string;
+          first_name: string | null;
           id: string;
           invited_by: string | null;
+          last_name: string | null;
           revoked_at: string | null;
           can_app_invitation_be_used: boolean | null;
           is_app_invitation_open: boolean | null;
@@ -25,8 +27,10 @@ export type Database = {
           created_at?: string;
           email: string;
           expires_at: string;
+          first_name?: string | null;
           id?: string;
           invited_by?: string | null;
+          last_name?: string | null;
           revoked_at?: string | null;
         };
         Update: {
@@ -36,8 +40,10 @@ export type Database = {
           created_at?: string;
           email?: string;
           expires_at?: string;
+          first_name?: string | null;
           id?: string;
           invited_by?: string | null;
+          last_name?: string | null;
           revoked_at?: string | null;
         };
         Relationships: [
@@ -1017,7 +1023,13 @@ export type Database = {
       has_welcome_email: { Args: { p_user_id: string }; Returns: boolean };
       immutable_unaccent: { Args: { "": string }; Returns: string };
       invite_to_app: {
-        Args: { p_app_role: string; p_email: string; p_replaces?: string };
+        Args: {
+          p_app_role: string;
+          p_email: string;
+          p_first_name?: string;
+          p_last_name?: string;
+          p_replaces?: string;
+        };
         Returns: Json;
       };
       invite_to_organization: {
@@ -1094,8 +1106,10 @@ export type Database = {
           created_at: string;
           email: string;
           expires_at: string;
+          first_name: string | null;
           id: string;
           invited_by: string | null;
+          last_name: string | null;
           revoked_at: string | null;
         };
         SetofOptions: {

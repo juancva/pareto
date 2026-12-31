@@ -6,8 +6,8 @@ import { editedNamesSchema, type SavedNames } from "./person-name";
 export const adminEditUserSchema = (saved: SavedNames) =>
   editedNamesSchema(saved).extend({ email: emailSchema, appRole: z.enum(APP_ROLES) });
 
-export const inviteToAppSchema = z
-  .object({
+export const inviteToAppSchema = editedNamesSchema({ firstName: null, lastName: null })
+  .extend({
     email: emailSchema,
     appRole: z.enum(APP_ROLES),
     repeatedEmail: z.string(),

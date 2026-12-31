@@ -24,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <DeactivationGuard>
           <ThemeSync />
           <ActivityHeartbeat />
-          <AppFrame isSidebarOpen={cookieStore.get("sidebar_state")?.value !== "false"}>
+          <AppFrame isSidebarOpen={cookieStore.get("sidebar_state")?.value === "true"}>
             {children}
           </AppFrame>
         </DeactivationGuard>

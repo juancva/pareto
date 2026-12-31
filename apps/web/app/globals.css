@@ -169,6 +169,14 @@
     .group\/toggle {
       min-width: 2.75rem !important;
     }
+    [data-collapsible="icon"] [data-sidebar="menu-button"] {
+      min-width: 2.75rem;
+      margin-inline: -0.375rem;
+      padding-inline: 0.875rem !important;
+    }
+    [data-collapsible="icon"] [data-sidebar="menu-button"][data-size="lg"] {
+      padding-inline: 0.375rem !important;
+    }
     [data-slot="tabs-list"][data-orientation="horizontal"] {
       min-height: 3.25rem;
     }

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
+import { UsersIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useOrganizationMembers, type MyOrganization, type OrganizationMember } from "@repo/hooks";
 
@@ -11,6 +12,7 @@ import {
 } from "@/app/(app)/portal/o/[organizationId]/organization/search-params";
 import type { OrgRole } from "@repo/types/auth";
 import { DataTable } from "@/components/data-table/data-table";
+import { ListDetails } from "@/components/data-table/list-details";
 import { SearchInput } from "@/components/data-table/search-input";
 import { LoadedContent } from "@/components/loaded-content";
 import { ChangeRoleDialog } from "@/components/organizations/change-role-dialog";
@@ -37,7 +39,7 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
   const query = useOrganizationMembers(organization.id, toMembersParams(filters, search));
   const { data, isLoading, isPlaceholderData } = query;
   const columns = useMemo(
-    () => columnsFor(organization.orgRole, viewerId, setTarget),
+    () => memberColumns(organization.orgRole, viewerId, setTarget),
     [organization.orgRole, viewerId],
   );
   const Dialog = target?.action === "remove" ? RemoveMemberDialog : ChangeRoleDialog;
@@ -60,7 +62,17 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
           data={data?.members ?? []}
           isLoading={isLoading}
           isShowingPreviousRows={isPlaceholderData}
-          emptyMessage={{ filtered: "No members match your search.", empty: "No members yet." }}
+          emptyStates={{
+            filtered: {
+              title: "No matching members",
+              description: "Try another name or email.",
+            },
+            empty: {
+              icon: UsersIcon,
+              title: "No members yet",
+              description: "People who join this organization show up here.",
+            },
+          }}
           hasActiveFilters={search !== ""}
           onClearFilters={clearSearch}
           pageCount={data?.totalPages ?? 0}
@@ -96,7 +108,7 @@ function canManage(viewerRole: OrgRole, viewerId: string, { id, orgRole }: Organ
   return rolesManagedBy(viewerRole).includes(orgRole) && (!isOwnRow || viewerRole === "owner");
 }
 
-function columnsFor(
+export function memberColumns(
   viewerRole: OrgRole,
   viewerId: string,
   onAction: (target: DialogTarget) => void,
@@ -107,17 +119,17 @@ function columnsFor(
       header: "Member",
       enableSorting: false,
       cell: ({ row: { original } }) => (
-        <PersonCell
-          person={original}
-          isViewer={original.id === viewerId}
-          badgeBelowSm={<MemberBadges member={original} />}
-        />
+        <PersonCell person={original} isViewer={original.id === viewerId}>
+          <ListDetails>
+            <MemberBadges member={original} />
+          </ListDetails>
+        </PersonCell>
       ),
     },
     {
       id: "role",
       header: "Role",
-      meta: { hideBelowSm: true },
+      meta: { showsFrom: "table" },
       enableSorting: false,
       cell: ({ row: { original } }) => <MemberBadges member={original} />,
     },

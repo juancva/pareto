@@ -1,20 +1,22 @@
+import { LateSkeleton } from "@/components/late-skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function ThemeOptionsSkeleton() {
   return (
-    <div className="grid max-w-md grid-cols-1 gap-4 sm:grid-cols-3">
-      <Skeleton className="h-[104px] rounded-md" />
-      <Skeleton className="h-[104px] rounded-md" />
-      <Skeleton className="h-[104px] rounded-md" />
-    </div>
+    <LateSkeleton label="Loading the theme">
+      <div className="grid max-w-md grid-cols-1 gap-4 sm:grid-cols-3">
+        <Skeleton className="h-[104px] rounded-md" />
+        <Skeleton className="h-[104px] rounded-md" />
+        <Skeleton className="h-[104px] rounded-md" />
+      </div>
+    </LateSkeleton>
   );
 }
 
 export function ProfileFormSkeleton() {
   return (
-    <div className="flex flex-col gap-6" aria-busy="true">
-      <span className="sr-only">Loading profile</span>
+    <LateSkeleton label="Loading profile">
       <div className="flex items-center gap-4">
         <Skeleton className="size-16 rounded-full" />
         <Skeleton className="h-9 w-28" />
@@ -30,7 +32,7 @@ export function ProfileFormSkeleton() {
       <div className="flex justify-end">
         <Skeleton className="h-9 w-28" />
       </div>
-    </div>
+    </LateSkeleton>
   );
 }
 
@@ -50,16 +52,16 @@ function SecurityCardHeaderSkeleton() {
 
 export function SecurityTabSkeleton() {
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
-      <Card>
+    <LateSkeleton label="Loading your security settings">
+      <Card className="max-w-2xl">
         <SecurityCardHeaderSkeleton />
       </Card>
-      <Card>
+      <Card className="max-w-2xl">
         <SecurityCardHeaderSkeleton />
         <CardContent>
           <Skeleton className="h-5 w-64" />
         </CardContent>
       </Card>
-    </div>
+    </LateSkeleton>
   );
 }

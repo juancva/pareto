@@ -5,6 +5,7 @@ import { PageShell } from "@/components/page-shell";
 import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { getQueryClient } from "@/lib/get-query-client";
+import { USERS_PAGE } from "@/lib/pages";
 import { adminUsersQueryOptions, appInvitationsQueryOptions } from "@repo/hooks";
 import {
   APP_INVITATIONS_COUNT_PARAMS,
@@ -38,7 +39,7 @@ export default async function AdminUsersPage({
   ]);
 
   return (
-    <PageShell title="Users" description="Manage user accounts, roles, and access.">
+    <PageShell {...USERS_PAGE}>
       <HydrationBoundary state={dehydrate(queryClient)}>
         <ManagedUsers currentUserId={profile.id} />
       </HydrationBoundary>

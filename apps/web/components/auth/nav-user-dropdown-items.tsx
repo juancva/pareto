@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import Link from "next/link";
+import { EagerLink } from "@/components/eager-link";
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -25,10 +25,10 @@ export function NavUserDropdownItems({ sections, onNavigate }: NavUserDropdownIt
                 asChild
                 variant={item.danger ? "destructive" : "default"}
               >
-                <Link href={item.href} onClick={onNavigate}>
+                <EagerLink href={item.href} onClick={onNavigate}>
                   <item.icon aria-hidden="true" />
                   {item.label}
-                </Link>
+                </EagerLink>
               </DropdownMenuItem>
             ))}
           </DropdownMenuGroup>
