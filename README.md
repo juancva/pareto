@@ -1,19 +1,6 @@
 # Pareto
 
-A Next.js and Supabase template to fork. It covers the features that most web apps share, so a new project starts from the part that is its own.
-
-## What you get
-
-- **Sign in.** Email and password, magic link and OAuth; password reset, email change, and an account page with avatar and appearance.
-- **Organizations and roles.** A user can belong to several, with one role in each; whoever has never been in one gets their own on the first visit. App roles (`admin`, `standard`) and organization roles (`owner`, `admin`, `member`). The database isolates each organization.
-- **Admin area.** Users, audit logs, app settings and legal pages.
-- **Email.** Branded auth and welcome emails through Resend, captured locally with Mailpit.
-- **Logs.** System, audit and email logs in the database. PostHog is optional.
-- **File storage.** Uploads with private and public buckets.
-- **Marketing page**, dark mode, and a design system on shadcn/ui.
-- **Guardrails for people and AI agents.** Written standards, lint and import rules, unit, database and end-to-end tests, and a dependency audit in CI.
-
-Not included: payments, AI features, in-app notifications and mobile apps.
+A Next.js and Supabase template to fork, with accounts, organizations, an admin area, email and file storage. It has no payments, AI features, in-app notifications or mobile app.
 
 ## Run it
 
@@ -27,12 +14,4 @@ Run `/start-here` in Claude Code, or:
 ./scripts/create-project.sh <project-name>    # --no-github skips the GitHub repo
 ```
 
-The GitHub repo needs an authenticated `gh`. It copies the last commit to `~/code/<project-name>` without the files that only serve to make projects; gives it a name and ports that no other project under `~/code` uses; and opens a GitHub issue with what is pending before the first deploy. Then follow [docs/fork-guide.md](docs/fork-guide.md) in the new project.
-
-Before you send email to real people read [docs/operations-sop/email-resend.md](docs/operations-sop/email-resend.md): until a domain is verified, Resend reports success and delivers nothing.
-
-How we build, for people and AI agents: [CLAUDE.md](CLAUDE.md). To report a vulnerability: [.github/SECURITY.md](.github/SECURITY.md).
-
-## Credits
-
-Built on the [Next.js and Supabase starter](https://github.com/vercel/next.js/tree/canary/examples/with-supabase) by Vercel.
+It writes the project to `~/code/<project-name>`. Then follow [docs/fork-guide.md](docs/fork-guide.md) there.
