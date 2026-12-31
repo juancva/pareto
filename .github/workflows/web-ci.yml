@@ -223,7 +223,7 @@ jobs:
         name: Start Supabase in the background (migrations + seed)
         run: |
           (
-            npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
+            bash scripts/supabase.sh start -x studio,logflare,vector
             touch "$RUNNER_TEMP/supabase-is-up"
           ) > "$RUNNER_TEMP/supabase.log" 2>&1 &
           echo "SUPABASE_START=$!" >> "$GITHUB_ENV"
