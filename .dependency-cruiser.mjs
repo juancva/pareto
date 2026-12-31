@@ -1,8 +1,9 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path/posix";
 
-const PACKAGE_ENTRIES = readdirSync("packages").flatMap((name) => {
-  const { exports } = JSON.parse(readFileSync(`packages/${name}/package.json`, "utf8"));
-  return Object.values(exports).map((file) => `^packages/${name}/${file.replace("./", "")}$`);
+const PACKAGE_ENTRIES = globSync("packages/*/package.json").flatMap((manifest) => {
+  const { exports = {} } = JSON.parse(readFileSync(manifest, "utf8"));
+  return Object.values(exports).map((file) => `^${RegExp.escape(join(dirname(manifest), file))}$`);
 });
 const TESTS = "(^|/)(__tests__|tests)/|\\.(test|spec)\\.tsx?$";
 
