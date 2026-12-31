@@ -1,6 +1,8 @@
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
 
+export type { VariablePlace } from "@/components/rich-text/variables";
+
 export const RichTextEditor = dynamic(
   () => import("@/components/rich-text/rich-text-surface").then((mod) => mod.RichTextSurface),
   {
@@ -8,6 +10,23 @@ export const RichTextEditor = dynamic(
     loading: () => <RichTextEditorSkeleton />,
   },
 );
+
+const loadEmailText = () =>
+  import("@/components/rich-text/email-text-surface").then((mod) => mod.EmailTextSurface);
+const loadVariableLine = () =>
+  import("@/components/rich-text/variable-line").then((mod) => mod.VariableLine);
+
+export const preloadEmailEditor = () => Promise.allSettled([loadEmailText(), loadVariableLine()]);
+
+export const EmailTextEditor = dynamic(loadEmailText, {
+  ssr: false,
+  loading: () => <RichTextEditorSkeleton />,
+});
+
+export const VariableLineEditor = dynamic(loadVariableLine, {
+  ssr: false,
+  loading: () => <Skeleton className="h-5 w-40" />,
+});
 
 function RichTextEditorSkeleton() {
   return (

@@ -6,9 +6,11 @@ Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
 Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 Deno.env.set("RESEND_API_KEY", "test-resend-key");
 Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
+Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://app.example.com");
 
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
+import { brand } from "../_shared/brand.ts";
 import { captureConsole } from "../_shared/capture-console.ts";
 import {
   type CapturedRequest,
@@ -16,11 +18,18 @@ import {
   type FetchRoutes,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
+import {
+  ONLY_IN_THE_EDIT,
+  UNUSABLE_TEXTS,
+  whileTheFirstRenderFails,
+} from "../_shared/unusable-text.ts";
+import { withAppName } from "../_shared/with-app-name.ts";
 
 const { handler } = await import("./index.ts");
 
 const EMAIL = "sarah@example.test";
 const CONFIRMED_AT = "2026-01-01T00:00:00Z";
+const VERSIONS = "/rest/v1/email_template_versions";
 const USER_WRITTEN_NAME = "winner, claim your prize at evil.example";
 
 interface Call {
@@ -57,8 +66,7 @@ async function call({
       }),
     "/rest/v1/rpc/has_welcome_email": () => Response.json(false),
     "/rest/v1/rpc/get_notification_flag": () => Response.json(true),
-    "/rest/v1/rpc/get_public_app_settings": () =>
-      Response.json([{ key: "app_name", value: "Acme" }]),
+    [VERSIONS]: () => Response.json([]),
     "/rest/v1/rpc/log_e": () => new Response(null, { status: 204 }),
     "/emails": () => Response.json({ id: "email_1" }),
   };
@@ -97,8 +105,8 @@ Deno.test("sends to the signed-in user, whoever the body names", async () => {
     emails.map(({ to }) => to),
     [[EMAIL]],
   );
-  assertEquals(emails[0].subject, "Welcome to Acme");
-  assertStringIncludes(emails[0].html, "Hi there,");
+  assertEquals(emails[0].subject, `Welcome to ${brand.appName}`);
+  assertStringIncludes(emails[0].html, "Your account is ready.");
   assertEquals(JSON.stringify(emails).includes("evil.example"), false);
   assertEquals(logged.includes("example.test"), false);
 
@@ -107,6 +115,74 @@ Deno.test("sends to the signed-in user, whoever the body names", async () => {
   const record = requests.find(({ path }) => path === "/rest/v1/rpc/log_email");
   const { p_template, p_user_id } = JSON.parse(record?.body ?? "{}");
   assertEquals([p_template, p_user_id], ["welcome", userId]);
+});
+
+Deno.test("an app named like a site sends its welcome, and the name is no link", async () => {
+  const { status, emails } = await withAppName("example.app", () => call());
+  assertEquals(status, 200);
+  assertEquals(emails[0].subject, "Welcome to example.app");
+  assertEquals(emails[0].from, '"example.app" <noreply@example.test>');
+  assertEquals(/example\.app/.test(emails[0].html + emails[0].text), false);
+});
+
+const editedWelcome = (blocks: unknown[], button_url: string | null) => ({
+  subject: "Good to see you",
+  body: { type: "doc", content: blocks },
+  button_label: button_url && "Read the guide",
+  button_url,
+});
+const sendEdited = (stored: unknown) =>
+  call({ routes: { [VERSIONS]: () => Response.json([stored]) } });
+
+Deno.test("the welcome has one button to the app, and no link printed below it", async () => {
+  const { emails } = await call();
+  assertEquals(emails[0].html.match(/<a href="https?:[^"]*"/g), [
+    '<a href="https://app.example.com/portal"',
+  ]);
+  assertStringIncludes(emails[0].text, "https://app.example.com/portal");
+  assertEquals(/\{\{|\}\}/.test(emails[0].text), false);
+});
+
+for (const [saved, sent] of [
+  ["https://example.com/guide", "https://example.com/guide"],
+  ["{{app_url}}/login", "https://app.example.com/login"],
+] as const) {
+  Deno.test(`the button of an edited welcome opens ${saved}`, async () => {
+    const { emails } = await sendEdited(editedWelcome([{ type: "emailButton" }], saved));
+    assertEquals(emails[0].subject, "Good to see you");
+    assertStringIncludes(emails[0].html, `href="${sent}"`);
+    assertStringIncludes(emails[0].html, "Read the guide");
+  });
+}
+
+Deno.test("an edited welcome can have no button", async () => {
+  const { emails, logged } = await sendEdited(editedWelcome([{ type: "paragraph" }], null));
+  assertEquals(emails[0].subject, "Good to see you");
+  assertEquals(/<a href="https?:/.test(emails[0].html), false);
+  assertEquals(logged.includes("the original email was used"), false);
+});
+
+function assertOriginalWelcome({ status, emails, logged }: Awaited<ReturnType<typeof call>>) {
+  assertEquals([status, emails.length], [200, 1]);
+  assertEquals(emails[0].subject, `Welcome to ${brand.appName}`);
+  assertStringIncludes(logged, "the original email was used");
+}
+
+Deno.test("a read that fails sends the original welcome once, and is reported", async () => {
+  const routes = { [VERSIONS]: UNUSABLE_TEXTS["a read that fails"]! };
+  assertOriginalWelcome(await call({ routes }));
+});
+
+Deno.test("a render that fails sends the original welcome once, and is reported", async () => {
+  const sentence = { type: "paragraph", content: [{ type: "text", text: ONLY_IN_THE_EDIT }] };
+  const stored = editedWelcome([sentence], null);
+  const [usable] = (await sendEdited(stored)).emails;
+  assertStringIncludes(usable.html, ONLY_IN_THE_EDIT);
+  assertStringIncludes(usable.text, ONLY_IN_THE_EDIT);
+
+  const sent = await whileTheFirstRenderFails(() => sendEdited(stored));
+  assertOriginalWelcome(sent);
+  assertEquals((sent.emails[0].html + sent.emails[0].text).includes(ONLY_IN_THE_EDIT), false);
 });
 
 Deno.test("without a session it asks nothing of Auth, the database or Resend", async () => {
@@ -146,18 +222,50 @@ Deno.test("a user without a confirmed email address gets nothing", async () => {
   }
 });
 
-Deno.test("sends nothing when it was already sent or an admin turned it off", async () => {
-  const silencing: FetchRoutes[] = [
-    { "/rest/v1/rpc/has_welcome_email": () => Response.json(true) },
-    { "/rest/v1/rpc/get_notification_flag": () => Response.json(false) },
-  ];
-  for (const routes of silencing) {
-    const { status, body, emails } = await call({ routes });
-    assertEquals(status, 200);
-    assertEquals(body, { data: { sent: false }, error: null });
-    assertEquals(emails, []);
-  }
+Deno.test("sends nothing when it was already sent", async () => {
+  const { status, body, emails } = await call({
+    routes: { "/rest/v1/rpc/has_welcome_email": () => Response.json(true) },
+  });
+  assertEquals(status, 200);
+  assertEquals(body, { data: { sent: false }, error: null });
+  assertEquals(emails, []);
 });
+
+Deno.test("nobody receives Welcome while its App Setting is off", async () => {
+  const flag = "/rest/v1/rpc/get_notification_flag";
+  const { status, body, emails, requests } = await call({
+    routes: { [flag]: () => Response.json(false) },
+  });
+  assertEquals(status, 200);
+  assertEquals(body, { data: { sent: false }, error: null });
+  assertEquals(emails, []);
+  const asked = requests.find(({ path }) => path === flag);
+  assertEquals(JSON.parse(asked?.body ?? "{}"), { p_key: "email_welcome_enabled" });
+});
+
+const unreadable = () => Response.json({ message: "down" }, { status: 400 });
+
+Deno.test(
+  "nobody receives Welcome when its App Setting cannot be read, and it is reported",
+  async () => {
+    const { status, body, emails, logged } = await call({
+      routes: { "/rest/v1/rpc/get_notification_flag": unreadable },
+    });
+    assertEquals([status, body.data, emails], [200, { sent: false }, []]);
+    assertStringIncludes(logged, "could not read the switch of Welcome");
+  },
+);
+
+Deno.test(
+  "Welcome goes out when nobody can tell whether it was sent, and it is reported",
+  async () => {
+    const { emails, logged } = await call({
+      routes: { "/rest/v1/rpc/has_welcome_email": unreadable },
+    });
+    assertEquals(emails.length, 1);
+    assertStringIncludes(logged, "could not check whether Welcome was sent");
+  },
+);
 
 Deno.test("two requests at once carry the same key, so Resend sends one email", async () => {
   const userId = crypto.randomUUID();

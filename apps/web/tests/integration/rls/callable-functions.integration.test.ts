@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
@@ -10,6 +11,9 @@ import { serviceClient, visitorClient } from "../../utils/suite-clients";
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
+const SAVED_EMAIL = `suite_${randomUUID()}`;
+const NO_PERMISSION = "42501";
+const REFUSALS = [NO_PERMISSION, "28000"];
 
 const PERSONAS = [
   "signedOut",
@@ -37,6 +41,7 @@ interface Fixture {
 
 interface Row {
   allowed: Persona[];
+  refusedWith?: string[];
   args?: (fixture: Fixture, callerId: string) => Record<string, unknown>;
 }
 
@@ -58,6 +63,17 @@ const FUNCTIONS: Record<string, Row> = {
   get_admin_audit_logs: { allowed: ADMIN },
   get_admin_users: { allowed: ADMIN },
   get_all_legal_pages: { allowed: ADMIN },
+  get_email_template_history: {
+    allowed: ADMIN,
+    refusedWith: [NO_PERMISSION],
+    args: () => ({ p_template_key: SAVED_EMAIL }),
+  },
+  get_email_template_version: {
+    allowed: ADMIN,
+    refusedWith: [NO_PERMISSION],
+    args: () => ({ p_template_key: SAVED_EMAIL, p_version: 1 }),
+  },
+  get_email_templates: { allowed: ADMIN, refusedWith: [NO_PERMISSION] },
   get_app_settings: { allowed: SIGNED_IN },
   get_legal_page: { allowed: EVERYONE, args: () => ({ p_slug: "terms" }) },
   get_my_actor_id: { allowed: SIGNED_IN },
@@ -118,8 +134,6 @@ const FUNCTIONS: Record<string, Row> = {
   },
 };
 
-const DENIED_CODES = ["42501", "28000"];
-
 describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)", () => {
   const service = serviceClient();
   const clients = {} as Record<Persona, SupabaseClient>;
@@ -148,18 +162,26 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
       is_active: false,
       deactivated_at: new Date().toISOString(),
     });
+    const { error } = await service.rpc("save_email_template_version", {
+      p_template_key: SAVED_EMAIL,
+      p_expected_version: 0,
+      p_name: "Reset password",
+      p_content: null,
+      p_actor_id: fixture.ids.admin,
+    });
+    if (error) throw new Error(`email setup failed: ${error.message}`);
   });
 
   afterAll(() => deleteTestColleagues(service, Object.values(fixture.ids)));
 
-  async function isDenied(name: string, persona: Persona) {
+  async function answerTo(name: string, persona: Persona) {
     const callerId = persona === "signedOut" ? UNKNOWN_ID : fixture.ids[persona];
     const args = FUNCTIONS[name]?.args?.(fixture, callerId);
-    const { error } = await clients[persona].rpc(name, args);
+    const { data, error } = await clients[persona].rpc(name, args);
     if (error?.code.startsWith("PGRST")) {
       throw new Error(`${name} was not called: ${error.code} ${error.message}`);
     }
-    return DENIED_CODES.includes(error?.code ?? "");
+    return { data, code: error?.code };
   }
 
   it("has a row for every callable function, granted to the roles its row needs", () => {
@@ -180,12 +202,15 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     expect(alsoForTheServer).toEqual(["get_my_actor_id", "get_public_app_settings"]);
   });
 
-  for (const [name, { allowed }] of Object.entries(FUNCTIONS)) {
+  for (const [name, { allowed, refusedWith = REFUSALS }] of Object.entries(FUNCTIONS)) {
     for (const persona of PERSONAS) {
       const mayUse = allowed.includes(persona);
 
       it(`${name}: ${persona} is ${mayUse ? "allowed" : "refused"}`, async () => {
-        expect(await isDenied(name, persona)).toBe(!mayUse);
+        const { data, code } = await answerTo(name, persona);
+        if (mayUse) return expect(REFUSALS).not.toContain(code);
+        expect(data).toBeNull();
+        expect(refusedWith).toContain(code);
       });
     }
   }

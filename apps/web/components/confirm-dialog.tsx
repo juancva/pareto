@@ -19,7 +19,7 @@ interface ConfirmDialogProps {
   title: string;
   verb: string;
   variant?: "destructive" | "default";
-  change: { isPending: boolean; error: Error | null };
+  change?: { isPending: boolean; error: Error | null };
   onConfirm: () => void;
   onClose: () => void;
   children: ReactNode;
@@ -29,7 +29,7 @@ export function ConfirmDialog({
   title,
   verb,
   variant = "destructive",
-  change: { isPending, error },
+  change: { isPending, error } = { isPending: false, error: null },
   onConfirm,
   onClose,
   children,

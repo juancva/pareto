@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { EMAIL_SEND_SETTINGS } from "@/lib/emails/email-templates";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 
@@ -18,7 +19,7 @@ const REQUIRED = [
   },
   {
     what: "app settings",
-    names: ["app_name", "email_welcome_enabled"],
+    names: ["auth_magic_link_enabled", ...EMAIL_SEND_SETTINGS],
     present: "select key from public.app_settings where deleted_at is null",
   },
   {

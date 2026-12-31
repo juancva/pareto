@@ -14,7 +14,7 @@ import {
 } from "@/lib/routes";
 import { appSettingsQueryOptions, legalPagesQueryOptions } from "@repo/hooks";
 
-const DESCRIPTION = "Manage the app name, sign-in methods, notifications and legal pages.";
+const DESCRIPTION = "Manage the login methods and legal pages.";
 
 interface PageProps {
   params: Promise<{ tab?: string[] }>;
@@ -41,7 +41,6 @@ export default async function AdminSettingsPage({ params }: PageProps) {
   const prefetch = {
     general: () => queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
     legal: () => queryClient.prefetchQuery(legalPagesQueryOptions(supabase)),
-    notifications: () => queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
   };
   await prefetch[tab]();
 

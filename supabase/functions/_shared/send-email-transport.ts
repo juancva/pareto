@@ -1,13 +1,19 @@
-import { render } from "npm:@react-email/components@1.0.10";
-import type React from "npm:react@19.3.1";
-
-import { sendEmail as sendViaResend, type SendEmailParams, type SendEmailResult } from "./email.ts";
+import { sendEmail as sendViaResend, type SendEmailResult } from "./email.ts";
 import { logger } from "./logger.ts";
 import { recordSentEmail } from "./record-sent-email.ts";
 
-type RenderedEmail = SendEmailParams & { template: string; userId?: string };
+export type TransportPayload = {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  from: string;
+  template: string;
+  userId?: string;
+  idempotencyKey?: string;
+};
 
-export type TransportPayload = Omit<RenderedEmail, "html" | "text"> & { element: React.ReactNode };
+export type TransportResult = SendEmailResult;
 
 function resolveMailpitHost(): string {
   return Deno.env.get("MAILPIT_HOST") ?? "host.docker.internal";
@@ -17,11 +23,26 @@ const SET_MAILPIT_PORT =
   "Check `smtp_port` under `[local_smtp]` in supabase/config.toml, then run " +
   "`pnpm supabase:stop && pnpm dev:start`: it copies that port to MAILPIT_PORT.";
 
-function captureFailed(message: string): SendEmailResult {
+function captureFailed(message: string): TransportResult {
   return { data: null, error: { code: "EMAIL_TRANSPORT_LOCAL", message } };
 }
 
-async function rawSmtpSend(host: string, port: number, payload: RenderedEmail): Promise<void> {
+function alternativeParts({ html, text }: TransportPayload): string {
+  const boundary = `part_${crypto.randomUUID()}`;
+  const part = (type: string, content: string) =>
+    `--${boundary}\n` +
+    `Content-Type: ${type}; charset=utf-8\n` +
+    `Content-Transfer-Encoding: 8bit\n\n` +
+    `${content}\n`;
+  return (
+    `Content-Type: multipart/alternative; boundary="${boundary}"\n\n` +
+    part("text/plain", text) +
+    part("text/html", html) +
+    `--${boundary}--`
+  );
+}
+
+async function rawSmtpSend(host: string, port: number, payload: TransportPayload): Promise<void> {
   const stripCRLF = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
   const safeFrom = stripCRLF(payload.from);
   const safeTo = stripCRLF(payload.to);
@@ -54,15 +75,14 @@ async function rawSmtpSend(host: string, port: number, payload: RenderedEmail): 
     await conn.write(enc.encode("DATA\r\n"));
     await readReply();
 
-    const body = payload.html.replace(/\r?\n/g, "\r\n").replace(/\r\n\./g, "\r\n..");
+    const body = alternativeParts(payload)
+      .replace(/\r?\n/g, "\r\n")
+      .replace(/\r\n\./g, "\r\n..");
     const message =
       `From: ${safeFrom}\r\n` +
       `To: ${safeTo}\r\n` +
       `Subject: ${safeSubject}\r\n` +
       `MIME-Version: 1.0\r\n` +
-      `Content-Type: text/html; charset=utf-8\r\n` +
-      `Content-Transfer-Encoding: 8bit\r\n` +
-      `\r\n` +
       body +
       `\r\n.\r\n`;
     await conn.write(enc.encode(message));
@@ -75,7 +95,7 @@ async function rawSmtpSend(host: string, port: number, payload: RenderedEmail): 
   }
 }
 
-async function sendViaMailpit(payload: RenderedEmail): Promise<SendEmailResult> {
+async function sendViaMailpit(payload: TransportPayload): Promise<TransportResult> {
   const host = resolveMailpitHost();
   const port = Number(Deno.env.get("MAILPIT_PORT"));
   if (!port) {
@@ -119,14 +139,14 @@ async function sendViaMailpit(payload: RenderedEmail): Promise<SendEmailResult> 
   }
 }
 
-type Delivery = { to: string; result: SendEmailResult };
+type Delivery = { to: string; result: TransportResult };
 
 function allowedRecipient(intended: string): string | null {
   if (Deno.env.get("ENV") === "production") return intended;
   return Deno.env.get("EMAIL_REDIRECT_TO")?.trim() || null;
 }
 
-async function deliver(payload: RenderedEmail): Promise<Delivery> {
+async function deliver(payload: TransportPayload): Promise<Delivery> {
   if (Deno.env.get("LOCAL_EMAIL_CAPTURE") === "true") {
     return { to: payload.to, result: await sendViaMailpit(payload) };
   }
@@ -154,15 +174,10 @@ async function deliver(payload: RenderedEmail): Promise<Delivery> {
   return { to, result: await sendViaResend({ to, subject, html, text, from, idempotencyKey }) };
 }
 
-export async function sendViaTransport({
-  element,
-  ...message
-}: TransportPayload): Promise<SendEmailResult> {
-  const html = await render(element);
-  const text = await render(element, { plainText: true });
-  const { to, result } = await deliver({ ...message, html, text });
+export async function sendViaTransport(payload: TransportPayload): Promise<TransportResult> {
+  const { to, result } = await deliver(payload);
   if (result.data) {
-    const { subject, template, userId } = message;
+    const { subject, template, userId } = payload;
     recordSentEmail({ to, subject, template, userId, providerId: result.data.id });
   }
   return result;

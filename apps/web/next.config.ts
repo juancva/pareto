@@ -88,7 +88,7 @@ const buildId = process.env.NEXT_PUBLIC_BUILD_ID ?? randomUUID();
 
 const nextConfig: NextConfig = {
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  experimental: { agentUpgrade: false, useOffline: true },
   env: { NEXT_PUBLIC_BUILD_ID: buildId, VERCEL_ENV: process.env.VERCEL_ENV },
   allowedDevOrigins: ["127.0.0.1"],
   turbopack: {
@@ -109,6 +109,10 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: securityHeaders,
+      },
+      {
+        source: "/email-font.woff2",
+        headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
       },
       {
         source: "/favicon.ico",

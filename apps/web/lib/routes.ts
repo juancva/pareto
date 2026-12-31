@@ -42,9 +42,14 @@ export const ADMIN_ROUTES = {
   dashboard: `${ADMIN_BASE}/dashboard`,
   users: `${ADMIN_BASE}/users`,
   auditLogs: `${ADMIN_BASE}/audit-logs`,
+  emails: `${ADMIN_BASE}/emails`,
   settings: `${ADMIN_BASE}/settings`,
   account: `${ADMIN_BASE}/account`,
 } as const;
+
+export const emailEditorPath = (key: string) => `${ADMIN_ROUTES.emails}/${key}`;
+
+export const fillsTheScreen = (pathname: string) => pathname.startsWith(emailEditorPath(""));
 
 export const ACCOUNT_TABS = ["profile", "security", "appearance"] as const;
 export type AccountTab = (typeof ACCOUNT_TABS)[number];
@@ -62,7 +67,6 @@ export function isAccountTab(value: string): value is AccountTab {
 
 export const ADMIN_SETTINGS_TAB_LABELS = {
   general: "General",
-  notifications: "Notifications",
   legal: "Legal",
 } as const;
 export type AdminSettingsTab = keyof typeof ADMIN_SETTINGS_TAB_LABELS;

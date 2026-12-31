@@ -24,7 +24,7 @@ What a Profile may do across the whole platform: admin or standard.
 _Avoid_: Global role, user type
 
 **App Admin**:
-A Profile whose App Role is admin. Manages users, App Settings, Legal Pages and the Audit Log.
+A Profile whose App Role is admin. Manages users, App Settings, Email Templates, Legal Pages and the Audit Log.
 _Avoid_: Admin on its own, superuser
 
 **Standard User**:
@@ -76,8 +76,20 @@ A record of a technical error or event, kept for a limited time to diagnose prob
 _Avoid_: Audit Log, error log
 
 **App Settings**:
-Platform-wide values an App Admin can change without a release, such as the app name.
+Platform-wide values an App Admin can change without a release, such as whether the login page offers a sign-in link. The name, logo and contact of the app are not among them: they live in code.
 _Avoid_: Configuration, preferences
+
+**Email Template**:
+An email that the platform sends, with a fixed trigger and an original text that lives in code. An App Admin changes its text, not when it goes out.
+_Avoid_: Notification, campaign
+
+**Email Version**:
+One saved text of an Email Template, with its date and author. It never changes: the newest one is in use, and it can stand for the original.
+_Avoid_: Draft, revision
+
+**Email Variable**:
+A name in double braces, such as `{{app_name}}`, that becomes its value when the email goes out. Each Email Template has its own list.
+_Avoid_: Placeholder, merge tag
 
 **Notice**:
 A message that tells an open screen which table changed, and nothing else. It goes to each person who sees that row or whose access depends on it.

@@ -51,6 +51,9 @@ export const READ_CALLS: Record<string, readonly string[]> = {
   get_admin_users: ["get_admin_users(p_page_size => 100, p_search => 'viewer-')"],
   get_all_legal_pages: ["get_all_legal_pages()"],
   get_app_settings: ["get_app_settings()"],
+  get_email_template_history: ["get_email_template_history('viewer_email')"],
+  get_email_template_version: ["get_email_template_version('viewer_email', 1)"],
+  get_email_templates: ["get_email_templates()"],
   get_legal_page: ["get_legal_page('terms')", "get_legal_page('privacy')"],
   get_my_invitation: ["invited", "otherInvited"].map(
     (name) => `get_my_invitation('${invitationCode(name)}')`,
@@ -197,6 +200,8 @@ const PROFILE_CASES: ViewerCase[] = [
   },
   {
     name: "an App Admin loses the App Role and gets it back",
+    plant: `insert into public.email_template_versions (template_key, version, name)
+      values ('viewer_email', 1, 'Viewer')`,
     steps: [
       {
         as: "otherAdmin",
@@ -544,6 +549,27 @@ const APP_CASES: ViewerCase[] = [
         as: "service",
         do: "delete from public.legal_pages where slug = 'terms'",
         hears: { legal_pages: [...ADMINS, "public"] },
+      },
+    ],
+  },
+  {
+    name: "the versions of an email only grow",
+    steps: [
+      {
+        as: "service",
+        do: `select public.save_email_template_version(
+               'viewer_email', 0, 'Viewer', null, ${id("admin")})`,
+        hears: { email_template_versions: ADMINS, audit_logs: ADMINS },
+      },
+      {
+        do: "update public.email_template_versions set name = 'Rewritten'",
+        hears: {},
+        refuses: { table: "email_template_versions", operation: "UPDATE" },
+      },
+      {
+        do: "delete from public.email_template_versions",
+        hears: {},
+        refuses: { table: "email_template_versions", operation: "DELETE" },
       },
     ],
   },

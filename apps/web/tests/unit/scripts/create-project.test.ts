@@ -1,243 +1,41 @@
 // @vitest-environment node
 import { execFileSync } from "node:child_process";
 import {
-  copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
   symlinkSync,
-  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { join } from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   configWith,
   envExampleWith,
   type Ports,
   readCheckout,
-  REPO_ROOT,
   TEMPLATE_PORTS,
 } from "../../utils/checkout-addresses";
+import { commitAll, fakeCommand, git, pathWith, writeFile } from "../../utils/script-sandbox";
 
-vi.setConfig({ testTimeout: 30_000 });
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
-const FILES_WITH_PORTS = [
-  "supabase/config.toml",
-  "supabase/functions/.env.example",
-  "apps/web/.env.example",
-  ".github/workflows/web-ci.yml",
-];
+const CONFIG = "supabase/config.toml";
+const ENV_EXAMPLES = ["supabase/functions/.env.example", "apps/web/.env.example"];
+const WEB_CI = ".github/workflows/web-ci.yml";
 const ONLY_IN_THE_TEMPLATE = [
   ".claude/skills/start-here/SKILL.md",
   ".gitattributes",
   "apps/web/tests/unit/scripts/create-project.test.ts",
   "scripts/create-project.sh",
 ];
-const MOVED_TEMPLATE = { api: 55321, inspector: 8083, app: 4000 };
-
-const gitEnv = {
-  ...process.env,
-  GIT_AUTHOR_NAME: "Test",
-  GIT_AUTHOR_EMAIL: "test@example.test",
-  GIT_COMMITTER_NAME: "Test",
-  GIT_COMMITTER_EMAIL: "test@example.test",
-};
-
-describe("the ports of a new project", () => {
-  let sandbox: string;
-
-  beforeEach(() => {
-    extraFiles = {};
-    sandbox = mkdtempSync(join(tmpdir(), "create-project-ports-"));
-    mkdirSync(join(sandbox, "bin"));
-    for (const command of ["docker", "supabase", "pnpm", "rsync"]) {
-      writeFileSync(join(sandbox, "bin", command), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
-    }
-  });
-  afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
-
-  const at = (offset: number): Ports => ({
-    api: TEMPLATE_PORTS.api + offset,
-    inspector: TEMPLATE_PORTS.inspector + offset,
-    app: TEMPLATE_PORTS.app + offset / 10,
-  });
-  const configOf = (name: string) => join(sandbox, "home/code", name, "supabase/config.toml");
-  const addProject = (name: string, ports: Ports, extra = "") => {
-    mkdirSync(dirname(configOf(name)), { recursive: true });
-    writeFileSync(
-      configOf(name),
-      configWith(readCheckout("supabase/config.toml"), ports, name) + extra,
-    );
-  };
-  const portsWithWorktrees = (name: string) => {
-    const script = `source scripts/local-ports.sh
-for slot in 0 1 2 3 4 5 6 7 8 9; do
-  cp "${configOf(name)}" "${sandbox}/slot.toml"
-  shift_config_ports "${sandbox}/slot.toml" $slot
-  config_all_ports "${sandbox}/slot.toml"
-  config_app_port "${sandbox}/slot.toml"
-done`;
-    const ports = execFileSync("bash", ["-c", script], { cwd: REPO_ROOT, encoding: "utf8" });
-    return ports.trim().split("\n");
-  };
-  const template = () => join(sandbox, "template");
-  let extraFiles: Record<string, string> = {};
-  const createProject = (name: string, ...flags: string[]) => {
-    if (!existsSync(template())) {
-      const write = (file: string, content: string) => {
-        mkdirSync(dirname(join(template(), file)), { recursive: true });
-        writeFileSync(join(template(), file), content);
-      };
-      write("package.json", "{}\n");
-      write("CLAUDE.md", readCheckout("CLAUDE.md"));
-      write(
-        "supabase/config.toml",
-        configWith(readCheckout("supabase/config.toml"), TEMPLATE_PORTS),
-      );
-      for (const file of [
-        "supabase/functions/.env.example",
-        "apps/web/.env.example",
-        "scripts/create-project.sh",
-        "scripts/local-ports.sh",
-      ]) {
-        write(file, readCheckout(file));
-      }
-      const git = (...args: string[]) =>
-        execFileSync("git", args, { cwd: template(), env: gitEnv });
-      for (const [file, content] of Object.entries(extraFiles)) write(file, content);
-      git("init", "-q", "-b", "main");
-      git("add", "--force", ".");
-      git("commit", "-q", "-m", "template");
-    }
-    const script = join(template(), "scripts/create-project.sh");
-    execFileSync("bash", [script, name, "--no-github", ...flags], {
-      env: {
-        ...gitEnv,
-        HOME: join(sandbox, "home"),
-        PATH: `${join(sandbox, "bin")}:${process.env.PATH}`,
-      },
-      stdio: "pipe",
-    });
-  };
-
-  it.each([
-    ["the first project", [], 100],
-    ["a project in the block before", [at(100)], 200],
-    ["an old project, whose worktrees end inside the next block", [at(90)], 200],
-    ["old projects ten ports apart", [at(10), at(20), at(130)], 300],
-    ["a project that moved its app port up", [{ ...at(100), app: 3025 }], 400],
-    ["a project that moved its inspector port up", [{ ...at(100), inspector: 8350 }], 400],
-  ])("are free in every worktree slot: %s", (_name, existing: Ports[], offset) => {
-    existing.forEach((ports, index) => addProject(`existing-${index}`, ports));
-    createProject("new-app");
-    const own = portsWithWorktrees("new-app");
-    expect(own).toContain(String(TEMPLATE_PORTS.api + offset));
-    for (const index of existing.keys()) {
-      const taken = new Set(portsWithWorktrees(`existing-${index}`));
-      expect(own.filter((port) => taken.has(port))).toEqual([]);
-    }
-  });
-
-  it("leave out any other port that an existing project uses", () => {
-    addProject("existing", at(100), `\n[new_service]\nport = ${TEMPLATE_PORTS.api + 250}\n`);
-    createProject("new-app");
-    expect(portsWithWorktrees("new-app")).toContain(String(TEMPLATE_PORTS.api + 400));
-  });
-
-  it("stop with a clear message when the block would pass the last port", () => {
-    addProject("existing", { ...at(0), api: 65400 });
-    expect(() => createProject("new-app")).toThrow(/would pass port 65535.*65400/);
-  });
-
-  it("are not given to a name that Supabase would cut, and nothing is written", () => {
-    expect(() => createProject("a".repeat(39))).toThrow(/project name .*39 characters.*38/);
-    expect(existsSync(join(sandbox, "home"))).toBe(false);
-    createProject("a".repeat(38));
-    expect(existsSync(configOf("a".repeat(38)))).toBe(true);
-  });
-
-  it.each(["my app", "_shop", "../shop"])(
-    "are not given to %s, a name that Supabase would rename",
-    (name) => {
-      expect(() => createProject(name)).toThrow(/letters, digits/);
-      expect(existsSync(join(sandbox, "home"))).toBe(false);
-    },
-  );
-
-  it.each(["shop-1", "shop-9"])(
-    "are not given to %s, the database name of a worktree of shop",
-    (name) => {
-      expect(() => createProject(name)).toThrow(/ends in -1 to -9.*worktree/);
-      expect(existsSync(join(sandbox, "home"))).toBe(false);
-      createProject("shop-10");
-    },
-  );
-
-  it.each([
-    ["shop", "shop"],
-    ["shop", "shop-1"],
-    ["pareto", "another"],
-  ])("are not given to %s when a project in another folder is %s", (name, existing) => {
-    addProject("renamed-folder", at(100));
-    writeFileSync(
-      configOf("renamed-folder"),
-      configWith(readCheckout("supabase/config.toml"), at(100), existing),
-    );
-    expect(() => createProject(name)).toThrow(/share.*database/);
-    expect(existsSync(join(sandbox, "home/code", name))).toBe(false);
-  });
-
-  it("are given from a branch other than main only when asked", () => {
-    createProject("from-main");
-    execFileSync("git", ["checkout", "-q", "-b", "feat/x"], { cwd: template() });
-    expect(() => createProject("new-app")).toThrow(/on feat\/x, not on main.*--any-branch/);
-    expect(existsSync(configOf("new-app"))).toBe(false);
-    createProject("new-app", "--any-branch");
-    expect(existsSync(configOf("new-app"))).toBe(true);
-  });
-
-  it("reach the first commit with every file, whatever the developer excludes from git", () => {
-    const home = join(sandbox, "home");
-    mkdirSync(join(home, "git-template/info"), { recursive: true });
-    writeFileSync(join(home, "git-template/info/exclude"), "deno.lock\n");
-    writeFileSync(join(home, "excludes"), "CLAUDE.md\n*.sql\n");
-    writeFileSync(
-      join(home, ".gitconfig"),
-      `[core]\nexcludesFile = ${home}/excludes\n[init]\ntemplateDir = ${home}/git-template\n`,
-    );
-    const excluded = { "supabase/migrations/1_a.sql": "select 1;\n", "deno.lock": "{}\n" };
-    extraFiles = { ...excluded, ".gitignore": ".env\n" };
-    createProject("new-app");
-    const committed = execFileSync("git", ["ls-tree", "-r", "--name-only", "HEAD"], {
-      cwd: join(home, "code/new-app"),
-      encoding: "utf8",
-    });
-    expect(committed.split("\n")).toEqual(
-      expect.arrayContaining(["CLAUDE.md", ".gitignore", ...Object.keys(excluded)]),
-    );
-  });
-
-  it("stop when the .gitignore of the template would leave out one of its own files", () => {
-    extraFiles = { ".gitignore": "kept.txt\n", "docs/kept.txt": "kept\n" };
-    expect(() => createProject("new-app")).toThrow(/not in the first commit[^]*docs\/kept\.txt/);
-  });
-
-  it("are free in every worktree slot of two projects created in a row", () => {
-    createProject("first-app");
-    createProject("second-app");
-    const first = new Set(portsWithWorktrees("first-app"));
-    expect(portsWithWorktrees("second-app").filter((port) => first.has(port))).toEqual([]);
-  });
-});
-
-describe("the GitHub repo of a new project", () => {
-  const CHECKLIST = "docs/operations-sop/first-deploy-checklist.md";
-  const REPO_URL = "https://github.com/tester/new-app";
-  const HOW_TO_OPEN_IT = "bash scripts/open-first-deploy-issue.sh";
-  const FAKE_GH = `#!/bin/bash
+const EXCLUDED_BY_THE_DEVELOPER = ["CLAUDE.md", "supabase/migrations/1_a.sql", "deno.lock"];
+const BASE: Ports = { api: 55321, inspector: 8083, app: 4000 };
+const REPO_URL = "https://github.com/tester/new-app";
+const FAKE_GH = `echo "$*" >> "$GH_CALLS"
 case "$1 $2" in
   "api user") echo tester ;;
   "repo create")
@@ -250,78 +48,302 @@ case "$1 $2" in
     echo "${REPO_URL}" ;;
   "issue create")
     [ -z "$ISSUE_FAILS" ] || { echo "issues are disabled" >&2; exit 1; }
-    touch "$ISSUES" ;;
-esac
-`;
-  let sandbox: string;
+    touch "$HOME/issue" ;;
+esac`;
+
+let sandbox: string;
+let bin: string;
+let template: string;
+let home: string;
+
+const newHome = () => mkdtempSync(join(sandbox, "home-"));
+const projectOf = (name: string) => join(home, "code", name);
+const configOf = (name: string) => join(projectOf(name), CONFIG);
+
+function createFrom(from: string, name: string, flags: string[], env: Record<string, string> = {}) {
+  return execFileSync("bash", [join(from, "scripts/create-project.sh"), name, ...flags], {
+    cwd: sandbox,
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: "Test",
+      GIT_AUTHOR_EMAIL: "test@example.test",
+      GIT_COMMITTER_NAME: "Test",
+      GIT_COMMITTER_EMAIL: "test@example.test",
+      HOME: home,
+      PATH: pathWith(bin),
+      GH_CALLS: join(home, "gh-calls"),
+      ...env,
+    },
+    stdio: "pipe",
+    encoding: "utf8",
+  });
+}
+const createProject = (name: string) => createFrom(template, name, ["--no-github"]);
+
+beforeAll(() => {
+  sandbox = mkdtempSync(join(tmpdir(), "create-project-"));
+  bin = join(sandbox, "bin");
+  template = join(sandbox, "template");
+  for (const command of ["docker", "supabase", "pnpm", "rsync"]) {
+    fakeCommand(bin, command, "exit 1");
+  }
+  fakeCommand(bin, "gh", FAKE_GH);
+
+  const files: Record<string, string> = {
+    "package.json": '{"name":"template"}\n',
+    "README.md": "what the template is\n",
+    "docs/kept.md": "kept\n",
+    "excluded/tracked.md": "excluded\n",
+    "supabase/migrations/1_a.sql": "select 1;\n",
+    "deno.lock": "{}\n",
+    ".gitignore": ".env\n",
+    [CONFIG]: configWith(readCheckout(CONFIG), BASE),
+  };
+  for (const file of ENV_EXAMPLES) files[file] = envExampleWith(readCheckout(file), BASE);
+  for (const file of [
+    ...ONLY_IN_THE_TEMPLATE,
+    "CLAUDE.md",
+    WEB_CI,
+    "docs/operations-sop/first-deploy-checklist.md",
+    "scripts/dev-start.sh",
+    "scripts/local-ports.sh",
+    "scripts/open-first-deploy-issue.sh",
+  ]) {
+    files[file] = readCheckout(file);
+  }
+  files[".gitattributes"] += "\nexcluded export-ignore\n";
+  for (const [file, content] of Object.entries(files)) writeFile(join(template, file), content);
+  symlinkSync("CLAUDE.md", join(template, "AGENTS.md"));
+  commitAll(template);
+
+  git(template, "update-index", "--skip-worktree", CONFIG);
+  writeFile(join(template, CONFIG), 'project_id = "pareto"\n[api]\nport = 54999\n');
+  writeFile(join(template, "supabase/functions/.env"), "DUMMY_SECRET=planted\n");
+  writeFile(join(template, "untracked-notes.txt"), "planted\n");
+});
+afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
+
+describe("a new project", () => {
+  let project: string;
+  let output: string;
+
+  beforeAll(() => {
+    home = newHome();
+    project = projectOf("new-app");
+    writeFile(join(home, "git-template/info/exclude"), "deno.lock\n");
+    writeFile(join(home, "excludes"), "CLAUDE.md\n*.sql\n");
+    writeFile(
+      join(home, ".gitconfig"),
+      `[core]\nexcludesFile = ${home}/excludes\n[init]\ntemplateDir = ${home}/git-template\n`,
+    );
+    output = createProject("new-app");
+  });
+  const read = (file: string) => readFileSync(join(project, file), "utf8");
+
+  it("says from which branch and commit it comes", () => {
+    const head = git(template, "log", "-1", "--format=%h").trim();
+    expect(output).toContain(`From main at ${head} `);
+  });
+
+  it("has in its first commit every file of the template, whatever the developer excludes from git", () => {
+    const onlyThere = [...ONLY_IN_THE_TEMPLATE, "excluded/tracked.md"];
+    const tracked = git(template, "ls-files").split("\n");
+    const committed = git(project, "ls-tree", "-r", "--name-only", "main").split("\n");
+    expect(committed).toEqual(tracked.filter((file) => !onlyThere.includes(file)));
+    expect(tracked).toEqual(expect.arrayContaining([...onlyThere, ...EXCLUDED_BY_THE_DEVELOPER]));
+  });
+
+  it("has no secret and no untracked file of the template", () => {
+    expect(existsSync(join(project, "supabase/functions/.env"))).toBe(false);
+    expect(existsSync(join(project, "untracked-notes.txt"))).toBe(false);
+  });
+
+  it.each(["CLAUDE.md", "AGENTS.md"])("asks in %s what the project is for", (file) => {
+    const [, purpose = "", ...rest] = read(file).split(/^## /m);
+    const [, , ...restOfTheTemplate] = readCheckout("CLAUDE.md").split(/^## /m);
+    expect(purpose).toMatch(/^Purpose\n\n<FILL_IN: .*>\n\n$/);
+    expect(rest).toEqual(restOfTheTemplate);
+  });
+
+  it("has its own name and README", () => {
+    expect(JSON.parse(read("package.json")).name).toBe("new-app");
+    expect(read("README.md")).toMatch(/^# new-app\n/);
+    expect(read("README.md")).not.toContain("template");
+    expect(read("README.md")).toContain("docs/operations-sop/local-setup.md");
+  });
+
+  it("has the committed config on its own ports, not the local edits that skip-worktree hides", () => {
+    const own = { api: BASE.api + 100, inspector: BASE.inspector + 100, app: BASE.app + 10 };
+    expect(read(CONFIG)).toBe(configWith(readCheckout(CONFIG), own, "new-app"));
+    for (const file of ENV_EXAMPLES)
+      expect(read(file)).toBe(envExampleWith(readCheckout(file), own));
+    expect(output).toContain(`Supabase API: 127.0.0.1:${own.api}\n`);
+    expect(output).toContain(`Supabase DB:  127.0.0.1:${own.api + 1}\n`);
+    expect(output).toContain(`Studio:       127.0.0.1:${own.api + 2}\n`);
+    expect(output).toContain(`Next.js:      localhost:${own.app}\n`);
+  });
+
+  it.each([CONFIG, ...ENV_EXAMPLES, WEB_CI])("has no address of the template in %s", (file) => {
+    const addressOf = ({ api, inspector, app }: Ports) =>
+      `\\b${String(api).slice(0, 4)}\\d\\b|\\b${inspector}\\b|(?:localhost|127\\.0\\.0\\.1):${app}\\b`;
+    const ofTheTemplate = new RegExp(
+      `${addressOf(TEMPLATE_PORTS)}|${addressOf(BASE)}|supabase_\\w+_pareto\\b`,
+    );
+    expect(
+      read(file)
+        .split("\n")
+        .filter((line) => ofTheTemplate.test(line)),
+    ).toEqual([]);
+  });
+
+  it("without GitHub, touches no repo and says every step to publish it later", () => {
+    expect(existsSync(join(home, "gh-calls"))).toBe(false);
+    expect(output).toContain("=== Done! ===");
+    expect(output).toMatch(
+      /gh repo create new-app --private --source=\. && git push -u origin main && git push -u origin dev && bash scripts\/setup-security\.sh && bash scripts\/open-first-deploy-issue\.sh/,
+    );
+  });
+});
+
+describe("the ports of a new project", () => {
+  beforeEach(() => {
+    home = newHome();
+  });
+
+  const at = (offset: number): Ports => ({
+    api: BASE.api + offset,
+    inspector: BASE.inspector + offset,
+    app: BASE.app + offset / 10,
+  });
+  const addProject = (folder: string, ports: Ports, name = folder, extra = "") =>
+    writeFile(configOf(folder), configWith(readCheckout(CONFIG), ports, name) + extra);
+  const portsInEverySlot = (name: string) => {
+    const config = readFileSync(configOf(name), "utf8");
+    const ports = [...config.matchAll(/^\s*\w*port = (\d+)/gm)].map(([, port]) => Number(port));
+    const app = Number(/^site_url = .*:(\d+)/m.exec(config)?.[1]);
+    return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((slot) => [
+      app + slot,
+      ...ports.map((port) => port + slot * 10),
+    ]);
+  };
+  const expectNoSharedPort = (name: string, other: string) => {
+    const taken = new Set(portsInEverySlot(other));
+    expect(portsInEverySlot(name).filter((port) => taken.has(port))).toEqual([]);
+  };
+
+  it.each([
+    ["an old project, whose worktrees end inside the next block", [at(90)], 200],
+    ["old projects ten ports apart", [at(10), at(20), at(130)], 300],
+    ["a project that moved its app port up", [{ ...at(100), app: BASE.app + 25 }], 400],
+    ["a project that moved its inspector port up", [{ ...at(100), inspector: 8350 }], 400],
+  ])("are free in every worktree slot: %s", (_name, existing: Ports[], offset) => {
+    existing.forEach((ports, index) => addProject(`existing-${index}`, ports));
+    createProject("new-app");
+    expect(portsInEverySlot("new-app")).toContain(BASE.api + offset);
+    for (const index of existing.keys()) expectNoSharedPort("new-app", `existing-${index}`);
+  });
+
+  it("leave out any other port that an existing project uses", () => {
+    addProject("existing", at(100), "existing", `\n[new_service]\nport = ${BASE.api + 250}\n`);
+    createProject("new-app");
+    expect(portsInEverySlot("new-app")).toContain(BASE.api + 400);
+  });
+
+  it("are free in every worktree slot of two projects created in a row, with names at the limit", () => {
+    const longest = "a".repeat(38);
+    createProject(longest);
+    createProject("shop-10");
+    expectNoSharedPort("shop-10", longest);
+  });
+
+  it("stop with a clear message when the block would pass the last port", () => {
+    addProject("existing", { ...at(0), api: 65400 });
+    expect(() => createProject("new-app")).toThrow(/would pass port 65535.*65400/);
+  });
+
+  it.each([
+    ["a".repeat(39), /project name .*39 characters.*38/],
+    ["../shop", /letters, digits/],
+    ["shop-1", /ends in -1 to -9.*worktree/],
+    ["shop-9", /ends in -1 to -9.*worktree/],
+  ])("are not given to the name %s, and nothing is written", (name, reason) => {
+    expect(() => createProject(name)).toThrow(reason);
+    expect(existsSync(join(home, "code"))).toBe(false);
+  });
+
+  it.each([
+    ["shop", "shop"],
+    ["shop", "shop-1"],
+    ["pareto", "another"],
+  ])("are not given to %s when a project in another folder is %s", (name, existing) => {
+    addProject("renamed-folder", at(100), existing);
+    expect(() => createProject(name)).toThrow(/share.*database/);
+    expect(existsSync(projectOf(name))).toBe(false);
+  });
+});
+
+describe("a template that is not ready", () => {
+  let changed: string;
 
   beforeEach(() => {
-    sandbox = mkdtempSync(join(tmpdir(), "create-project-issue-"));
-    const template = join(sandbox, "template");
-    const write = (path: string, content: string, mode = 0o644) => {
-      mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, content, { mode });
-    };
-    write(join(template, "package.json"), "{}\n");
-    for (const file of [
-      ".gitattributes",
-      "CLAUDE.md",
-      CHECKLIST,
-      "supabase/config.toml",
-      "supabase/functions/.env.example",
-      "apps/web/.env.example",
-      "scripts/create-project.sh",
-      "scripts/local-ports.sh",
-      "scripts/open-first-deploy-issue.sh",
-    ]) {
-      write(join(template, file), readCheckout(file));
-    }
-    write(join(sandbox, "bin/gh"), FAKE_GH, 0o755);
-    const git = (...args: string[]) => execFileSync("git", args, { cwd: template, env: gitEnv });
-    git("init", "-q", "--bare", join(sandbox, "remote.git"));
-    git("init", "-q", "-b", "main");
-    git("add", ".");
-    git("commit", "-q", "-m", "template");
+    home = newHome();
+    changed = join(home, "template");
+    cpSync(template, changed, { recursive: true, verbatimSymlinks: true });
   });
-  afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
 
-  const environment = (env: Record<string, string> = {}) => ({
-    ...gitEnv,
-    HOME: join(sandbox, "home"),
-    PATH: `${join(sandbox, "bin")}:${process.env.PATH}`,
-    ISSUES: join(sandbox, "issues"),
-    GIT_CONFIG_COUNT: "1",
-    GIT_CONFIG_KEY_0: `url.${join(sandbox, "remote.git")}.insteadOf`,
-    GIT_CONFIG_VALUE_0: `${REPO_URL}.git`,
-    ...env,
-  });
-  const create = (env: Record<string, string> = {}, flags: string[] = []) =>
-    execFileSync(
-      "bash",
-      [join(sandbox, "template/scripts/create-project.sh"), "new-app", ...flags],
-      { cwd: sandbox, env: environment(env), stdio: "pipe", encoding: "utf8" },
+  it("is copied from a branch other than main only when asked", () => {
+    git(changed, "checkout", "-q", "-b", "feat/x");
+    expect(() => createFrom(changed, "new-app", ["--no-github"])).toThrow(
+      /on feat\/x, not on main.*--any-branch/,
     );
-  const hasOpenedIssue = () => existsSync(join(sandbox, "issues"));
+    expect(existsSync(projectOf("new-app"))).toBe(false);
+    createFrom(changed, "new-app", ["--no-github", "--any-branch"]);
+    expect(existsSync(configOf("new-app"))).toBe(true);
+  });
 
+  it("stops when its .gitignore would leave out one of its own files", () => {
+    writeFile(join(changed, ".gitignore"), "kept.md\n");
+    git(changed, "commit", "-q", "-m", "ignore", ".gitignore");
+    expect(() => createFrom(changed, "new-app", ["--no-github"])).toThrow(
+      /not in the first commit[^]*docs\/kept\.md/,
+    );
+  });
+});
+
+describe("the GitHub repo of a new project", () => {
+  const HOW_TO_OPEN_THE_ISSUE = "bash scripts/open-first-deploy-issue.sh";
+  let remote: string;
+
+  beforeEach(() => {
+    home = newHome();
+    remote = join(home, "remote.git");
+    mkdirSync(remote);
+    git(remote, "init", "-q", "--bare", "--template=");
+  });
+
+  const create = (env: Record<string, string> = {}) =>
+    createFrom(template, "new-app", [], {
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: `url.${remote}.insteadOf`,
+      GIT_CONFIG_VALUE_0: `${REPO_URL}.git`,
+      ...env,
+    });
+  const hasOpenedIssue = () => existsSync(join(home, "issue"));
   const pushedBranches = () =>
-    execFileSync("git", ["branch", "--format=%(refname:short)"], {
-      cwd: join(sandbox, "remote.git"),
-      encoding: "utf8",
-    })
-      .split("\n")
-      .filter(Boolean);
+    git(remote, "branch", "--format=%(refname:short)").split("\n").filter(Boolean);
 
   it("gets main, dev and the first issue, and the project stays on dev", () => {
-    expect(create()).not.toContain(HOW_TO_OPEN_IT);
+    expect(create()).not.toContain(HOW_TO_OPEN_THE_ISSUE);
     expect(hasOpenedIssue()).toBe(true);
-    const project = join(sandbox, "home/code/new-app");
     expect(pushedBranches()).toEqual(["dev", "main"]);
-    expect(readFileSync(join(project, ".git/HEAD"), "utf8")).toBe("ref: refs/heads/dev\n");
+    expect(readFileSync(join(projectOf("new-app"), ".git/HEAD"), "utf8")).toBe(
+      "ref: refs/heads/dev\n",
+    );
   });
 
   it("writes and pushes nothing when the account already has a repo with that name", () => {
     expect(() => create({ REPO_EXISTS: "1" })).toThrow(/already have a GitHub repo.*new-app/);
-    expect(existsSync(join(sandbox, "home"))).toBe(false);
+    expect(existsSync(join(home, "code"))).toBe(false);
     expect(pushedBranches()).toEqual([]);
   });
 
@@ -341,171 +363,13 @@ esac
   it("writes nothing when git does not know who commits", () => {
     const nobody = { GIT_AUTHOR_NAME: "", GIT_COMMITTER_NAME: "", GIT_CONFIG_GLOBAL: "/dev/null" };
     expect(() => create(nobody)).toThrow(/git config --global user.name/);
-    expect(existsSync(join(sandbox, "home"))).toBe(false);
+    expect(existsSync(join(home, "code"))).toBe(false);
   });
 
   it("finishes and says how to open the issue when GitHub refuses it", () => {
     const output = create({ ISSUE_FAILS: "1" });
     expect(hasOpenedIssue()).toBe(false);
     expect(output).toContain("=== Done! ===");
-    expect(output).toContain(HOW_TO_OPEN_IT);
-  });
-
-  it("without GitHub, touches no repo and says every step to publish it later", () => {
-    const output = create({}, ["--no-github"]);
-    expect(hasOpenedIssue()).toBe(false);
-    expect(pushedBranches()).toEqual([]);
-    expect(output).toContain("=== Done! ===");
-    expect(output).toMatch(
-      /gh repo create new-app --private --source=\. && git push -u origin main && git push -u origin dev && bash scripts\/setup-security\.sh && bash scripts\/open-first-deploy-issue\.sh/,
-    );
-  });
-});
-
-describe.each([
-  ["the template ports", TEMPLATE_PORTS],
-  ["a template on other ports", MOVED_TEMPLATE],
-])("create-project.sh from %s", (_name, base) => {
-  const templateValue = new RegExp(
-    `\\b${String(base.api).slice(0, 4)}\\d\\b|\\b8083\\b|(?:localhost|127\\.0\\.0\\.1):${base.app}\\b|supabase_\\w+_pareto\\b`,
-  );
-  let sandbox: string;
-  let project: string;
-  let output: string;
-
-  const write = (path: string, content: string) => {
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, content);
-  };
-
-  beforeAll(() => {
-    sandbox = mkdtempSync(join(tmpdir(), "create-project-"));
-    const template = join(sandbox, "template");
-    const home = join(sandbox, "home");
-    project = join(home, "code", "new-app");
-
-    write(join(template, "package.json"), '{"name":"template"}\n');
-    write(join(template, "docs/kept.md"), "kept\n");
-    write(join(template, "excluded/tracked.md"), "excluded\n");
-    write(join(template, "README.md"), "what the template is\n");
-    write(join(template, "CLAUDE.md"), readCheckout("CLAUDE.md"));
-    symlinkSync("CLAUDE.md", join(template, "AGENTS.md"));
-    write(join(template, ".gitignore"), ".env\n");
-    write(
-      join(template, "supabase/config.toml"),
-      configWith(readCheckout("supabase/config.toml"), base),
-    );
-    for (const file of ["supabase/functions/.env.example", "apps/web/.env.example"]) {
-      write(join(template, file), envExampleWith(readCheckout(file), base));
-    }
-    for (const file of [
-      ".github/workflows/web-ci.yml",
-      "scripts/dev-start.sh",
-      "scripts/local-ports.sh",
-      ...ONLY_IN_THE_TEMPLATE,
-    ]) {
-      mkdirSync(dirname(join(template, file)), { recursive: true });
-      copyFileSync(join(REPO_ROOT, file), join(template, file));
-    }
-
-    write(
-      join(template, ".gitattributes"),
-      `${readCheckout(".gitattributes")}\nexcluded export-ignore\n`,
-    );
-
-    const env = {
-      ...gitEnv,
-      HOME: home,
-    };
-    const git = (...args: string[]) => execFileSync("git", args, { cwd: template, env });
-    git("init", "-q", "-b", "main");
-    git("add", ".");
-    git("commit", "-q", "-m", "template");
-    git("update-index", "--skip-worktree", "supabase/config.toml");
-
-    write(join(template, "supabase/functions/.env"), "DUMMY_SECRET=planted\n");
-    write(join(template, "untracked-notes.txt"), "planted\n");
-    write(
-      join(template, "supabase/config.toml"),
-      'project_id = "local-only"\n[api]\nport = 54999\n',
-    );
-
-    output = execFileSync(
-      "bash",
-      [join(template, "scripts/create-project.sh"), "new-app", "--no-github"],
-      { env, stdio: "pipe", encoding: "utf8" },
-    );
-  }, 30_000);
-
-  afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
-
-  it("copies the tracked files, and says from which branch and commit", () => {
-    const head = execFileSync("git", ["log", "-1", "--format=%h"], {
-      cwd: join(sandbox, "template"),
-      encoding: "utf8",
-    });
-    expect(output).toContain(`From main at ${head.trim()} `);
-    expect(existsSync(join(project, "docs/kept.md"))).toBe(true);
-    expect(existsSync(join(project, "scripts/dev-start.sh"))).toBe(true);
-  });
-
-  it.each(ONLY_IN_THE_TEMPLATE)("does not copy %s, which only makes projects", (file) => {
-    expect(existsSync(join(project, file))).toBe(false);
-  });
-
-  it("does not copy a gitignored secret file", () => {
-    expect(existsSync(join(project, "supabase/functions/.env"))).toBe(false);
-  });
-
-  it("does not copy an untracked file", () => {
-    expect(existsSync(join(project, "untracked-notes.txt"))).toBe(false);
-  });
-
-  it("does not copy a tracked path marked export-ignore", () => {
-    expect(existsSync(join(project, "excluded/tracked.md"))).toBe(false);
-  });
-
-  it.each(["CLAUDE.md", "AGENTS.md"])("asks in %s what the project is for", (file) => {
-    const rules = readFileSync(join(project, file), "utf8");
-    const [, purpose = "", ...rest] = rules.split(/^## /m);
-    const [, , ...restOfTheTemplate] = readCheckout("CLAUDE.md").split(/^## /m);
-    expect(purpose).toMatch(/^Purpose\n\n<FILL_IN: .*>\n\n$/);
-    expect(rest).toEqual(restOfTheTemplate);
-  });
-
-  it("gives the project its own README", () => {
-    const readme = readFileSync(join(project, "README.md"), "utf8");
-    expect(readme).toMatch(/^# new-app\n/);
-    expect(readme).not.toContain("template");
-    expect(readme).toContain("docs/operations-sop/local-setup.md");
-  });
-
-  it("copies the committed config, not local edits hidden by skip-worktree", () => {
-    const config = readFileSync(join(project, "supabase/config.toml"), "utf8");
-    expect(config).toContain('project_id = "new-app"');
-    expect(config).not.toContain("54999");
-  });
-
-  it.each(FILES_WITH_PORTS)("leaves no template port in %s", (file) => {
-    const leftovers = readFileSync(join(project, file), "utf8")
-      .split("\n")
-      .filter((line) => templateValue.test(line));
-    expect(leftovers).toEqual([]);
-  });
-
-  it("points the email hook at the API port", () => {
-    const config = readFileSync(join(project, "supabase/config.toml"), "utf8");
-    expect(config).toContain(`[api]\nenabled = true\nport = ${base.api + 100}\n`);
-    expect(config).toContain(`host.docker.internal:${base.api + 100}/functions/v1/send-email-hook`);
-  });
-
-  it("gives the example env file and the summary the assigned addresses", () => {
-    const appEnv = readFileSync(join(project, "apps/web/.env.example"), "utf8");
-    expect(appEnv).toContain(`NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:${base.api + 100}\n`);
-    expect(appEnv).toContain(`NEXT_PUBLIC_SITE_URL=http://localhost:${base.app + 10}\n`);
-    expect(output).toContain(`Supabase API: 127.0.0.1:${base.api + 100}\n`);
-    expect(output).toContain(`Supabase DB:  127.0.0.1:${base.api + 101}\n`);
-    expect(output).toContain(`Studio:       127.0.0.1:${base.api + 102}\n`);
-    expect(output).toContain(`Next.js:      localhost:${base.app + 10}\n`);
+    expect(output).toContain(HOW_TO_OPEN_THE_ISSUE);
   });
 });

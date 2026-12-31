@@ -264,7 +264,7 @@ describe("InvitationCard", () => {
     server.invitation = async () => FOR_ANOTHER;
     await act(async () => void client.invalidateQueries({ queryKey: profileKeys.mine() }));
     await hearChange();
-    expect(await screen.findByText(/signed in as new@example.test/)).toBeInTheDocument();
+    expect(await screen.findByText(/logged in as new@example.test/)).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "This invitation is for another address" }),
     ).toBeInTheDocument();
@@ -283,14 +283,14 @@ describe("InvitationCard", () => {
     server.invitation = async () => FOR_ANOTHER;
     performLogout.mockReturnValue(new Promise(() => {}));
     const { client, hearChange } = await openCard();
-    expect(screen.getByText(/signed in as guest@example.test/)).toBeInTheDocument();
+    expect(screen.getByText(/logged in as guest@example.test/)).toBeInTheDocument();
     const readsBefore = reads();
 
     press("Use another account");
     await hearChange();
     await act(async () => client.clear());
     expect(performLogout).toHaveBeenCalledOnce();
-    expect(screen.getByRole("button", { name: "Signing out..." })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Logging out..." })).toBeDisabled();
     expect(reads()).toBe(readsBefore);
   });
 });

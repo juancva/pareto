@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, matchesGlob } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { fakeCommand, pathWith, writeFile } from "../../utils/script-sandbox";
 
 interface Job {
   name: string;
@@ -27,25 +28,24 @@ const needsOf = (id: string) => [jobs[id]?.needs ?? []].flat();
 const REQUIRED = ["ci", "integration", "e2e"];
 const WORK = Object.keys(jobs).filter((id) => id !== "proof" && !REQUIRED.includes(id));
 
+let sandbox: string;
+beforeEach(() => {
+  sandbox = mkdtempSync(join(tmpdir(), "web-ci-"));
+});
+afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+
 function protectMain(...args: string[]) {
-  const sandbox = mkdtempSync(join(tmpdir(), "protect-main-"));
-  const FAKE_GH = `#!/bin/bash
-echo "$*" >> "${sandbox}/calls"
+  const FAKE_GH = `echo "$*" >> "${sandbox}/calls"
 case "$*" in
   "repo view"*) echo tester/app ;;
   *"--input -"*) cat > "${sandbox}/ruleset" ;;
-esac
-`;
-  writeFileSync(join(sandbox, "gh"), FAKE_GH, { mode: 0o755 });
-  try {
-    const { status } = spawnSync("bash", [join(ROOT, "scripts/protect-main.sh"), ...args], {
-      env: { ...process.env, PATH: `${sandbox}:${process.env.PATH}` },
-    });
-    const sent = (file: string) => readFileSync(join(sandbox, file), "utf8");
-    return { status, ruleset: status === 0 ? JSON.parse(sent("ruleset")) : null };
-  } finally {
-    rmSync(sandbox, { recursive: true, force: true });
-  }
+esac`;
+  fakeCommand(sandbox, "gh", FAKE_GH);
+  const { status } = spawnSync("bash", [join(ROOT, "scripts/protect-main.sh"), ...args], {
+    env: { ...process.env, PATH: pathWith(sandbox) },
+  });
+  const ruleset = () => JSON.parse(readFileSync(join(sandbox, "ruleset"), "utf8"));
+  return { status, ruleset: status === 0 ? ruleset() : null };
 }
 
 describe("Web CI", () => {
@@ -96,13 +96,12 @@ describe("Web CI", () => {
       proof: { result: "failure" },
       ...Object.fromEntries(results.map((result, at) => [`job-${at}`, { result }])),
     });
-    for (const id of REQUIRED) {
-      const [step] = jobs[id]?.steps ?? [];
-      const { status } = spawnSync("bash", ["-e", "-c", step?.run ?? "false"], {
-        env: { ...process.env, PROOF, JOBS },
-      });
-      expect(status === 0).toBe(passes);
-    }
+    const [script, ...others] = new Set(REQUIRED.map((id) => jobs[id]?.steps[0]?.run));
+    expect(others).toEqual([]);
+    const { status } = spawnSync("bash", ["-e", "-c", script ?? "false"], {
+      env: { ...process.env, PROOF, JOBS },
+    });
+    expect(status === 0).toBe(passes);
   });
 
   it.each([
@@ -141,8 +140,8 @@ describe("Web CI", () => {
       branch: "dev",
       event: "push",
     };
-    const answerAsGitHub = (answerFile: string) => `#!${process.execPath}
-      const url = new URL(process.argv[3], "https://api.github.com");
+    const answerAsGitHub = (answerFile: string) => `
+      const url = new URL(process.argv[2], "https://api.github.com");
       const asked = (name) => url.searchParams.get(name);
       if (url.pathname.includes("/git/commits/")) {
         console.log("same");
@@ -160,29 +159,26 @@ describe("Web CI", () => {
       }
     `;
     const findProof = (runs: (typeof green)[]) => {
-      const sandbox = mkdtempSync(join(tmpdir(), "find-proof-"));
       const answer = runs.map(({ tree, hoursAgo, ...run }, at) => ({
         ...run,
         created_at: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
         head_commit: { tree_id: tree },
         html_url: `run-${at}`,
       }));
-      const output = join(sandbox, "output");
-      writeFileSync(join(sandbox, "answer"), JSON.stringify(answer));
-      writeFileSync(join(sandbox, "gh"), answerAsGitHub(join(sandbox, "answer")), { mode: 0o755 });
-      try {
-        spawnSync("bash", ["-e", "-c", jobs.proof?.steps[0]?.run ?? ""], {
-          env: {
-            ...process.env,
-            PATH: `${sandbox}:${process.env.PATH}`,
-            GITHUB_OUTPUT: output,
-            GITHUB_STEP_SUMMARY: join(sandbox, "summary"),
-          },
-        });
-        return readFileSync(output, "utf8").trim();
-      } finally {
-        rmSync(sandbox, { recursive: true, force: true });
-      }
+      const [output, github] = [join(sandbox, "output"), join(sandbox, "github.cjs")];
+      writeFile(output, "");
+      writeFile(join(sandbox, "answer"), JSON.stringify(answer));
+      writeFile(github, answerAsGitHub(join(sandbox, "answer")));
+      fakeCommand(sandbox, "gh", `shift; exec "${process.execPath}" "${github}" "$@"`);
+      spawnSync("bash", ["-e", "-c", jobs.proof?.steps[0]?.run ?? ""], {
+        env: {
+          ...process.env,
+          PATH: pathWith(sandbox),
+          GITHUB_OUTPUT: output,
+          GITHUB_STEP_SUMMARY: join(sandbox, "summary"),
+        },
+      });
+      return readFileSync(output, "utf8").trim();
     };
 
     it("reuses the newest push to dev with the same files", () => {

@@ -1,9 +1,16 @@
 "use client";
 
-import { useCallback, type ComponentProps, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2Icon, HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
+import {
+  Building2Icon,
+  HomeIcon,
+  MailIcon,
+  ScrollTextIcon,
+  SettingsIcon,
+  UsersIcon,
+} from "lucide-react";
 import { AppLogo } from "@/components/app-logo";
 
 import {
@@ -24,6 +31,7 @@ import { NavItem, type NavLink } from "@/components/nav-item";
 import { NavUser } from "@/components/nav-user";
 import { OrganizationSwitcher } from "@/components/organizations/organization-switcher";
 import { useProfile } from "@repo/hooks";
+import { brand } from "@/lib/brand";
 import { ADMIN_ROUTES, organizationPageOf, organizationRoot } from "@/lib/routes";
 import { useNavState } from "@/lib/hooks/use-nav-state";
 import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
@@ -31,14 +39,11 @@ import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
 const adminItems: NavLink[] = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
   { title: "Audit logs", url: ADMIN_ROUTES.auditLogs, icon: ScrollTextIcon },
+  { title: "Emails", url: ADMIN_ROUTES.emails, icon: MailIcon },
   { title: "App settings", url: ADMIN_ROUTES.settings, icon: SettingsIcon },
 ];
 
-interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
-  appName: string;
-}
-
-export function AppSidebar({ appName, ...props }: AppSidebarProps) {
+export function AppSidebar() {
   const pathname = usePathname();
   const { data: profile } = useProfile();
   const { isOnAdmin, dashboardUrl } = useNavState(profile?.appRole ?? "standard");
@@ -67,11 +72,11 @@ export function AppSidebar({ appName, ...props }: AppSidebarProps) {
   }, [setOpenMobile]);
 
   return (
-    <Sidebar collapsible="offcanvas" {...props}>
+    <Sidebar collapsible="offcanvas">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarTop appName={appName} onNavigate={closeMobileSidebar} />
+            <SidebarTop onNavigate={closeMobileSidebar} />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -112,7 +117,7 @@ function NavSection({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-function SidebarTop({ appName, onNavigate }: { appName: string; onNavigate: () => void }) {
+function SidebarTop({ onNavigate }: { onNavigate: () => void }) {
   const { organizations, current, isLoading } = useOpenOrganization();
   if (isLoading) return <Skeleton className="h-12 w-full" />;
   if (organizations.length > 0) {
@@ -125,7 +130,7 @@ function SidebarTop({ appName, onNavigate }: { appName: string; onNavigate: () =
     <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
       <Link href="/" onClick={onNavigate}>
         <AppLogo className="size-5!" />
-        <span className="text-base font-semibold">{appName}</span>
+        <span className="text-base font-semibold">{brand.appName}</span>
       </Link>
     </SidebarMenuButton>
   );

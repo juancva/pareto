@@ -84,7 +84,7 @@ export function InvitationCard({ code }: { code: string }) {
       {shown && "invitation" in shown.reading && (
         <AuthStep
           title={`Join ${shown.reading.invitation.organizationName}`}
-          description={`${shown.reading.invitation.invitedBy} invited you to be ${ROLE_OFFERED[shown.reading.invitation.orgRole]}. You are signed in as ${shown.email}.`}
+          description={`${shown.reading.invitation.invitedBy} invited you to be ${ROLE_OFFERED[shown.reading.invitation.orgRole]}. You are logged in as ${shown.email}.`}
         >
           <FormAlert message={error && errorText(error)} />
           <div className="flex flex-col gap-2">
@@ -135,11 +135,11 @@ function Refusal({ refusal, email, isSigningOut, problem, onSwitchAccount }: Ref
   return (
     <AuthStep
       title="This invitation is for another address"
-      description={`You are signed in as ${email}. Sign in with the address that received the email.`}
+      description={`You are logged in as ${email}. Log in with the address that received the email.`}
     >
       <FormAlert message={problem} />
       <Button className="w-full" disabled={isSigningOut} onClick={onSwitchAccount}>
-        {isSigningOut ? "Signing out..." : "Use another account"}
+        {isSigningOut ? "Logging out..." : "Use another account"}
       </Button>
     </AuthStep>
   );

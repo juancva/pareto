@@ -9,6 +9,7 @@ Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
 
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
+import { brand } from "../_shared/brand.ts";
 import { captureConsole } from "../_shared/capture-console.ts";
 import {
   type CapturedRequest,
@@ -16,6 +17,13 @@ import {
   type FetchRoutes,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
+import {
+  ONLY_IN_THE_EDIT,
+  UNUSABLE_TEXTS,
+  whileTheFirstRenderFails,
+} from "../_shared/unusable-text.ts";
+import { withAppName } from "../_shared/with-app-name.ts";
+import { withoutLinks } from "../_shared/without-links.ts";
 
 const { handler } = await import("./index.ts");
 
@@ -24,6 +32,8 @@ const INVITED = "guest@example.test";
 const ORGANIZATION_ID = crypto.randomUUID();
 const PUBLIC_ID = "org_7YWHMfk9JZe1LMQ5";
 const INVITATION_ID = crypto.randomUUID();
+const VERSIONS = "/rest/v1/email_template_versions";
+const INVITE = "/rest/v1/rpc/invite_to_organization";
 const VALID = { organization_id: PUBLIC_ID, email: INVITED, org_role: "member" };
 
 async function call(
@@ -52,8 +62,7 @@ async function call(
         code: CODE,
         organization_name: "Acme, see https://evil.example",
       }),
-    "/rest/v1/rpc/get_public_app_settings": () =>
-      Response.json([{ key: "app_name", value: "Pareto" }]),
+    [VERSIONS]: () => Response.json([]),
     "/rest/v1/rpc/log_e": () => new Response(null, { status: 204 }),
     "/emails": () => Response.json({ id: "email_1" }),
   };
@@ -101,7 +110,12 @@ Deno.test("invites as the caller and sends the link only to the invited address"
   assertEquals(emails.length, 1);
   assertEquals(emails[0].to, [INVITED]);
   assertStringIncludes(emails[0].html, `https://app.example.com/invitation?token=${CODE}`);
-  assertStringIncludes(emails[0].html, "ada@example.test");
+  const link = `https://app.example.com/invitation?token=${CODE}`;
+  assertEquals(emails[0].html.split(link).length - 1, 3, "the button, and the link below it");
+  assertStringIncludes(emails[0].text, link);
+  assertEquals(/\{\{|\}\}/.test(emails[0].text), false);
+  assertStringIncludes(emails[0].html, withoutLinks("ada@example.test"));
+  assertEquals((emails[0].html + emails[0].text).includes("ada@example.test"), false);
   assertEquals(
     [text, logged].some((shown) => shown.includes(CODE)),
     false,
@@ -127,10 +141,71 @@ Deno.test(
 
 Deno.test("an organization name cannot carry a link or enter the subject", async () => {
   const { emails } = await call();
-  assertEquals(emails[0].subject, "You have an invitation on Pareto");
+  assertEquals(emails[0].subject, `You're invited to an organization on ${brand.appName}`);
   assertStringIncludes(emails[0].html, "Acme");
   assertEquals(JSON.stringify(emails).includes("evil.example"), false);
   assertEquals(JSON.stringify(emails).includes("https://evil"), false);
+});
+
+Deno.test("an app named like a site sends its invitation, and the name is no link", async () => {
+  const { status, emails } = await withAppName("example.app", () => call());
+  assertEquals(status, 200);
+  assertEquals(emails[0].subject, "You're invited to an organization on example.app");
+  assertEquals(emails[0].from, '"example.app" <noreply@example.test>');
+  assertEquals(/example\.app/.test(emails[0].html + emails[0].text), false);
+});
+
+const editedInvitation = {
+  subject: "Come to {{app_name}}",
+  body: {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "{{inviter_email}} asks you to join {{organization_name}}." },
+        ],
+      },
+      { type: "paragraph", content: [{ type: "text", text: ONLY_IN_THE_EDIT }] },
+      { type: "emailButton" },
+    ],
+  },
+  button_label: "Join",
+  button_url: null,
+};
+
+Deno.test("an edited invitation goes out filled, and was read before the invitation", async () => {
+  const { emails, requests } = await call(VALID, {
+    [VERSIONS]: () => Response.json([editedInvitation]),
+  });
+  assertEquals(emails[0].subject, `Come to ${brand.appName}`);
+  assertStringIncludes(emails[0].html, `${withoutLinks("ada@example.test")} asks you to join Acme`);
+  assertStringIncludes(emails[0].html, ONLY_IN_THE_EDIT);
+  assertStringIncludes(emails[0].text, ONLY_IN_THE_EDIT);
+  assertEquals(emails[0].html.includes("evil.example"), false);
+  const paths = requests.map(({ path }) => path);
+  assertEquals(paths.indexOf(VERSIONS) < paths.indexOf(INVITE), true);
+});
+
+function assertOriginalInvitation(sent: Awaited<ReturnType<typeof call>>) {
+  assertEquals([sent.status, sent.emails.length], [200, 1]);
+  assertEquals(sent.emails[0].subject, `You're invited to an organization on ${brand.appName}`);
+  assertStringIncludes(sent.emails[0].html, `/invitation?token=${CODE}`);
+  assertEquals(sent.requests.filter(({ path }) => path === INVITE).length, 1);
+  assertStringIncludes(sent.logged, "the original email was used");
+  assertEquals(sent.logged.includes(CODE), false);
+}
+
+Deno.test("a read that fails sends the original invitation once, with its only link", async () => {
+  const routes = { [VERSIONS]: UNUSABLE_TEXTS["a read that fails"]! };
+  assertOriginalInvitation(await call(VALID, routes));
+});
+
+Deno.test("a render that fails sends the original invitation, with its only link", async () => {
+  const stored = { [VERSIONS]: () => Response.json([editedInvitation]) };
+  const sent = await whileTheFirstRenderFails(() => call(VALID, stored));
+  assertOriginalInvitation(sent);
+  assertEquals((sent.emails[0].html + sent.emails[0].text).includes(ONLY_IN_THE_EDIT), false);
 });
 
 for (const [code, status, retryAfter] of [

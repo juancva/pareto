@@ -1,11 +1,18 @@
 export interface CapturedRequest {
   path: string;
+  query: URLSearchParams;
   authorization: string | null;
   headers: Headers;
   body: string;
 }
 
 export type FetchRoutes = Record<string, () => Response | Promise<Response>>;
+
+function whenAborted(signal: AbortSignal): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
+}
 
 export async function withStubbedFetch(
   routes: FetchRoutes,
@@ -20,20 +27,24 @@ export async function withStubbedFetch(
 
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
-    const path = new URL(request.url).pathname;
+    const { pathname: path, searchParams: query } = new URL(request.url);
     requests.push({
       path,
+      query,
       authorization: request.headers.get("authorization"),
       headers: request.headers,
       body: await request.text(),
     });
     const respond = Object.entries(routes).find(([prefix]) => path.startsWith(prefix))?.[1];
-    return respond ? respond() : Response.json({ message: `no stub for ${path}` }, { status: 500 });
+    if (!respond) return Response.json({ message: `no stub for ${path}` }, { status: 500 });
+    return Promise.race([respond(), whenAborted(init?.signal ?? request.signal)]);
   };
 
+  const keepsTheTestAlive = setInterval(() => {}, 1000);
   try {
     await run(requests, backgroundWork);
   } finally {
+    clearInterval(keepsTheTestAlive);
     await backgroundWork();
     globalThis.fetch = originalFetch;
     Reflect.deleteProperty(globalThis, "EdgeRuntime");

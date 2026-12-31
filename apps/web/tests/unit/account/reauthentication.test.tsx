@@ -136,7 +136,7 @@ describe("after the current password is confirmed", () => {
     submitNewPassword();
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(toastSuccess).toHaveBeenCalledExactlyOnceWith(
-      "Password updated. Your other sessions were signed out.",
+      "Password updated. Your other sessions were logged out.",
     );
   });
 

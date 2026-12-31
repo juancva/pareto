@@ -29,6 +29,7 @@ The theme comes from CSS variables and `next-themes`, and follows the system by 
 
 - Page content goes inside `PageShell` (`apps/web/components/page-shell.tsx`), which owns width and padding. A form is limited to `max-w-2xl` inside it.
 - Only `main#main-content` scrolls in the app. The sidebar wrapper has `h-svh overflow-hidden`; `min-h-svh` would make the page scroll instead. To go back to the top, scroll `#main-content`, not the window.
+- A screen that needs the whole window, such as the email editor, is listed in `fillsTheScreen()` (`apps/web/lib/routes.ts`). There `AppFrame` leaves out the sidebar and the header of the app, and the screen brings its own header with a way back.
 - Next to the sidebar, use `lg:` for rows of filters: `sm:` fires when only about 430px are left.
 - Tailwind v4 has no centered `container`, so `globals.css` defines it.
 - Marketing: `flex min-h-svh flex-col` with `flex-1` on `<main>`. Vertical padding goes on each section, never on `<main>`.
@@ -41,7 +42,7 @@ The theme comes from CSS variables and `next-themes`, and follows the system by 
 
 ## 6. Dialogs and sheets
 
-`AlertDialog` confirms something destructive, `Dialog` holds a focused form, `Sheet` shows a detail on the right. `Drawer`, for the bottom of a phone, is not installed. A dialog with a `useSubmitForm` form is a `FormDialog` (`apps/web/components/form-dialog.tsx`), which cannot close while it saves: copy `organizations/invite-dialog.tsx`. For a sheet, copy `admin/audit-log/detail-sheet.tsx`, both in `apps/web/components/`.
+`AlertDialog` confirms something destructive, `Dialog` holds a focused form, `Sheet` shows a detail on the right, or on the left the navigation that a narrow screen hides. `Drawer`, for the bottom of a phone, is not installed. A dialog with a `useSubmitForm` form is a `FormDialog` (`apps/web/components/form-dialog.tsx`), which cannot close while it saves: copy `organizations/invite-dialog.tsx`. For a sheet, copy `admin/audit-log/detail-sheet.tsx`, both in `apps/web/components/`.
 
 - No dialog inside a dialog: show one step at a time.
 - Every `DialogContent` and `SheetContent` has a title and a description, `sr-only` when the screen already shows them. `globals.css` keeps every dialog inside the screen, with its own scroll.
@@ -54,7 +55,7 @@ A component that reads the theme, the clock or browser state, or whose root diff
 ## 8. Forms
 
 - One Zod schema for each form. When the server validates the same input, both use one schema from `packages/validators`.
-- React Hook Form with `mode: "onTouched"`: the first error appears when the person leaves the field, and then it updates live. The exception is a form whose saved value can change while the person types: `useServerSyncedField` keeps what they typed. Copy `apps/web/components/account/profile-form.tsx`, or use `NameForm` (`apps/web/components/name-form.tsx`) for a single name.
+- React Hook Form with `mode: "onTouched"`: the first error appears when the person leaves the field, and then it updates live. The exception is a form whose saved value can change while the person types: `useServerSyncedField` keeps what they typed. Copy `apps/web/components/account/profile-form.tsx`, or `apps/web/components/organizations/organization-name-form.tsx` for a single field.
 - A form that checks a schema and sends once uses `useSubmitForm` (`apps/web/lib/forms/use-submit-form.ts`) with `SubmitForm` (`apps/web/components/submit-form.tsx`): one submit at a time, and `fieldOf` puts an error of the server on its field. `SubmitForm` keeps the focus on a press; without it, the error that appears on the press moves the link below, and the first click is lost. A new password always uses `NewPasswordFields`.
 - `aria-required` on every required field: `globals.css` draws the asterisk from it.
 - In a form with a Save button nothing is saved before Save, files included, and if the upload fails the other fields are not saved either. A single toggle without a Save button may save on change.
@@ -63,7 +64,9 @@ A component that reads the theme, the clock or browser state, or whose root diff
 
 Rich text uses `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`), which loads the editor only where it is used. The editor and `sanitizeLegalPageHtml()` read one list of formats, `apps/web/lib/rich-text/formats.ts`, so nothing the person sees is lost on save. Save the HTML through that function and show it with `HtmlRenderer`. It cleans without a DOM: a sanitizer that needs `jsdom` works locally and answers 500 on Vercel.
 
-**Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; `LoadedContent` around the content of a query. It shows `ErrorState` when the first load fails; when a refresh fails it keeps the content and adds a notice with "Try again". Keep dialogs and filters outside it. The text always comes from `errorText()` ([observability-logging.md](observability-logging.md), section 4).
+A form whose text takes effort to write renders `UnsavedChangesGuard` (`apps/web/components/unsaved-changes-guard.tsx`), which asks before a link, the back button or a reload loses it. Render it where the text lives, and name in `keepsChangesAt` the pages that keep it, as `legal-drafts-provider.tsx` does, or it asks when nothing is lost.
+
+**Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; `LoadedContent` around the content of a query. It shows `ErrorState` when the first load fails; when a refresh fails it keeps the content and adds a notice with "Try again". Inside `AppFrame` a lost connection is said once, in the page header (`ConnectionNotice`), and the reads try again by themselves; a dialog that covers that header shows the notice in its own. Keep dialogs and filters outside it. The text always comes from `errorText()` ([observability-logging.md](observability-logging.md), section 4).
 
 ## 9. Tables
 
@@ -112,7 +115,7 @@ Give `preload` and `sizes` only to the image that is the largest element of the 
 
 - **Dates:** use `formatDate*` from `@repo/utils` with the zone of `useViewerTimeZone()`, or `LocalDateTime` and `RelativeTime` from `apps/web/components/viewer-time.tsx`. They print UTC until the page hydrates, so server and browser agree. Lint rejects `toLocaleDateString`.
 - **Logos** that follow the theme are inline SVG with `fill="currentColor"`. Decorative ones have `aria-hidden`.
-- **Toasts** appear at the top right, because the bottom belongs to phone navigation. Give `toast.error()` a fixed `id` when it can fire many times in a row.
+- **Toasts** appear at the top right, because the bottom belongs to phone navigation, and below the page header, because a toast that covers Save blocks the next save. Give `toast.error()` a fixed `id` when it can fire many times in a row.
 - **`browser-image-compression` hangs on SVG**, and its web worker hangs inside a Radix dialog. `packages/storage` avoids both.
 - **Truncated text in a flex row** needs `min-w-0` on its flex parent, or the column grows instead of cutting the text.
 - **A skeleton takes the prop that chooses the real content** (the active tab, the step). Otherwise every state flashes the shape of the first one.

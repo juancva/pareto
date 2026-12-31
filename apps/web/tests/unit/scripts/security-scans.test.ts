@@ -1,19 +1,11 @@
 // @vitest-environment node
-import { execFileSync, spawnSync } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { REPO_ROOT } from "../../utils/checkout-addresses";
+import { commitAll, fakeCommand, git, pathWith } from "../../utils/script-sandbox";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -24,29 +16,21 @@ let sandbox: string;
 let clone: string;
 let worktree: string;
 
-const git = (...args: string[]) =>
-  execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.test", ...args], {
-    cwd: clone,
-    stdio: "pipe",
-  });
-
-beforeEach(() => {
+beforeAll(() => {
   sandbox = realpathSync(mkdtempSync(join(tmpdir(), "security-scans-")));
   clone = join(sandbox, "clone");
   worktree = join(sandbox, "worktree");
-  mkdirSync(join(sandbox, "bin"));
-  writeFileSync(
-    join(sandbox, "bin/docker"),
-    `#!/bin/sh\nprintf '%s\\n' "$@" >> "${sandbox}/calls"\nprintf '%s' "$ANSWER"\n`,
-    { mode: 0o755 },
+  fakeCommand(
+    join(sandbox, "bin"),
+    "docker",
+    `printf '%s\\n' "$@" >> "${sandbox}/calls"\nprintf '%s' "$ANSWER"`,
   );
   cpSync(join(REPO_ROOT, "scripts/security-scans.sh"), join(clone, "scripts/security-scans.sh"));
-  git("init", "-q");
-  git("add", ".");
-  git("commit", "-q", "-m", "scans");
-  git("worktree", "add", "-q", "--detach", worktree);
+  commitAll(clone);
+  git(clone, "worktree", "add", "-q", "--detach", worktree);
 });
-afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
+beforeEach(() => rmSync(join(sandbox, "calls"), { force: true }));
 
 function scan(scanners: string[], env: Record<string, string> = {}, checkout = clone) {
   const { GITHUB_ACTIONS: _ci, SCAN_BASE: _base, ...parentEnv } = process.env;
@@ -54,7 +38,7 @@ function scan(scanners: string[], env: Record<string, string> = {}, checkout = c
     "bash",
     [join(checkout, "scripts/security-scans.sh"), ...scanners],
     {
-      env: { ...parentEnv, ...env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
+      env: { ...parentEnv, ...env, PATH: pathWith(join(sandbox, "bin")) },
       encoding: "utf8",
     },
   );

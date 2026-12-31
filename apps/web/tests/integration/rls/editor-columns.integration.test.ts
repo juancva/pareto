@@ -53,7 +53,9 @@ describe.skipIf(!RUN)("who edited the settings and legal pages (integration)", (
     for (const client of [visitor, standard, admin]) {
       const settings = await client.rpc("get_public_app_settings");
       expect(settings.error).toBeNull();
-      expect(settings.data.map(({ key }: { key: string }) => key)).toContain("app_name");
+      expect(settings.data.map(({ key }: { key: string }) => key)).toContain(
+        "auth_magic_link_enabled",
+      );
       const terms = await client.rpc("get_legal_page", { p_slug: "terms" });
       expect(terms.error).toBeNull();
       expect(terms.data).toMatchObject({ slug: "terms", version: expect.any(Number) });

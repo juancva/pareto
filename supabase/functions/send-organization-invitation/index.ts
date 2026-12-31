@@ -1,13 +1,8 @@
-import React from "npm:react@19.3.1";
-import "npm:react-dom@19.3.1";
-
 import { buildFrom } from "../_shared/build-from.ts";
-import { getBrand } from "../_shared/get-brand.ts";
+import { prepareEmail } from "../_shared/emails/compose.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
-
-import InvitationEmail, { invitationSubject } from "./invitation.tsx";
 
 const SOURCE = "send-organization-invitation";
 
@@ -31,34 +26,33 @@ function isInvitation(data: unknown): data is Invitation {
   );
 }
 
-async function prepareEmail() {
-  const { dashboardUrl, ...brand } = await getBrand();
+async function prepareInvitation({ admin, trackError }: UserCall) {
   return {
-    brand,
-    invitationUrl: new URL("/invitation", dashboardUrl),
-    from: buildFrom(brand.appName),
+    invitationUrl: new URL("/invitation", Deno.env.get("NEXT_PUBLIC_SITE_URL")),
+    from: buildFrom(),
+    fill: await prepareEmail("organization_invitation", { admin, trackError }),
   };
 }
 
-type PreparedEmail = Awaited<ReturnType<typeof prepareEmail>>;
+type PreparedInvitation = Awaited<ReturnType<typeof prepareInvitation>>;
 
 async function sendInvitation(
-  { brand, invitationUrl, from }: PreparedEmail,
+  { invitationUrl, from, fill }: PreparedInvitation,
   { email, code, organization_name }: Invitation,
-  invitedBy: string,
+  inviterEmail: string,
 ) {
   const acceptUrl = new URL(invitationUrl);
   acceptUrl.searchParams.set("token", code);
-  const element = React.createElement(InvitationEmail, {
-    ...brand,
-    organizationName: organization_name,
-    invitedBy,
-    acceptUrl: acceptUrl.href,
+  const { subject, html, text } = await fill({
+    secret: acceptUrl.href,
+    organization_name,
+    inviter_email: inviterEmail,
   });
   return await sendViaTransport({
     to: email,
-    subject: invitationSubject(brand.appName),
-    element,
+    subject,
+    html,
+    text,
     from,
     template: "organization_invitation",
   });
@@ -87,7 +81,7 @@ async function invite(call: UserCall): Promise<Response> {
   const organizationId = await findOrganization(call, organization_id);
   if (!organizationId) return fail("42501", "Access denied", 403);
 
-  const prepared = await prepareEmail();
+  const prepared = await prepareInvitation(call);
   const { data, error } = await supabase.rpc("invite_to_organization", {
     p_org_id: organizationId,
     p_email: email,

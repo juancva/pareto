@@ -22,6 +22,7 @@ const AUDIT_ACTION_LABELS = {
   "user.email_changed_by_admin": "Email changed by admin",
   "setting.updated": "Setting updated",
   "legal_page.updated": "Legal page updated",
+  "email_template.saved": "Email saved",
   "access.refused": "Access refused",
 };
 
@@ -40,6 +41,7 @@ const ENTITY_TYPE_LABELS = {
   user: "User",
   setting: "Setting",
   legal_page: "Legal page",
+  email_template: "Email",
   organization: "Organization",
   auth: "Auth",
 };

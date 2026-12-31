@@ -26,7 +26,7 @@ export function DeactivationGuard({ children }: { children?: ReactNode }) {
     kicked.current = true;
 
     const supabase = createClient();
-    if (deactivated) toast.error("Your account has been deactivated. Signing you out.");
+    if (deactivated) toast.error("Your account has been deactivated. Logging you out.");
 
     void supabase.auth
       .signOut({ scope: "local" })

@@ -27,7 +27,7 @@ Set the project up with [local-setup.md](operations-sop/local-setup.md), then ch
 ## Make it yours
 
 1. Fill the `<FILL_IN>` in `CLAUDE.md` and in `.github/SECURITY.md`.
-2. Apply your brand with the table in [DESIGN.md](../DESIGN.md#rebrand).
+2. Apply your brand with the table in [DESIGN.md](../DESIGN.md#rebrand). Until you change the support email, the login page tells a blocked person to write to `support@example.test`.
 3. Replace the landing page: the copy, images and links in `apps/web/app/(marketing)/page.tsx` and `apps/web/components/marketing/`. If the product starts at login, follow [Start at login](#start-at-login) instead.
 4. Rewrite the first paragraph of [GLOSSARY.md](../GLOSSARY.md), and add your terms.
 5. Add your tables in new migrations. Never edit, join or delete one that already ran in a hosted project.
@@ -136,17 +136,7 @@ inactivity_timeout = "30m"
 
 ### What is not in the migrations
 
-Once you are the [first admin](operations-sop/first-deploy-checklist.md#first-admin), write both legal pages in `/admin/settings` of the hosted project. They start empty, and until they are published sign-up asks nobody to accept the terms. In the Supabase dashboard upload your logo to the `app-assets` bucket as `branding/email-logo.png`: without it the emails show a broken image.
-
-The support email and the postal address have no screen. Write them in the SQL editor of the hosted project. Until you do, the login page tells a blocked person to write to `support@example.test`, and the emails name no contact or address.
-
-```sql
-insert into public.app_settings (key, value, is_public)
-values
-  ('support_email', '"help@your-domain.com"', true),
-  ('postal_address', '"123 Main St, City, Country"', true)
-on conflict (key) do update set value = excluded.value, is_public = true;
-```
+Once you are the [first admin](operations-sop/first-deploy-checklist.md#first-admin), write both legal pages in `/admin/settings` of the hosted project. They start empty, and until they are published sign-up asks nobody to accept the terms.
 
 ### Open it to people
 

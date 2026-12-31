@@ -85,7 +85,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 vi.mock("@/lib/settings/get-public-app-settings", () => ({
-  getPublicAppSettings: async () => ({ supportEmail: "a@example.test", magicLinkEnabled: false }),
+  getPublicAppSettings: async () => ({ magicLinkEnabled: false }),
 }));
 vi.mock("@/lib/legal/get-legal-page", () => {
   const readPage = async () => (published.version === null ? null : { version: published.version });

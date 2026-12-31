@@ -42,7 +42,7 @@ it("explains a refusal instead of failing", async () => {
   expect(
     screen.getByRole("heading", { name: "This invitation is for another address" }),
   ).toBeInTheDocument();
-  expect(screen.getByText(/signed in as guest@example.test/)).toBeInTheDocument();
+  expect(screen.getByText(/logged in as guest@example.test/)).toBeInTheDocument();
   expect(logError).not.toHaveBeenCalled();
 });
 

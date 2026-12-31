@@ -5,6 +5,7 @@ export * from "./queries/organizations";
 export * from "./queries/organization-people";
 export * from "./queries/profile";
 export * from "./queries/app-settings";
+export * from "./queries/email-templates";
 export * from "./queries/admin-users";
 export * from "./queries/admin-audit-logs";
 

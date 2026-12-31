@@ -5,6 +5,7 @@ import type { Editor } from "@tiptap/react";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { sanitizeLegalPageHtml } from "@/lib/sanitize-html";
+import { stubEditorLayout } from "@/tests/utils/stub-editor-layout";
 
 const EVERY_FORMAT = `
   <h1>One</h1><h2>Two</h2><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6>
@@ -72,17 +73,8 @@ function openMenu(name: string) {
 }
 
 beforeAll(() => {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
+  stubEditorLayout();
   Element.prototype.scrollIntoView = vi.fn();
-  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-  Range.prototype.getBoundingClientRect = () => new DOMRect();
 });
 
 describe("RichTextEditor", () => {
@@ -203,6 +195,15 @@ describe("RichTextEditor", () => {
     expect(url.checkValidity()).toBe(false);
     fireEvent.change(url, { target: { value: "mailto:legal@example.com" } });
     expect(url.checkValidity()).toBe(true);
+  });
+
+  it("keeps the cells of a pasted table apart, one row on each line", async () => {
+    const { textbox } = await renderEditor("<p></p>");
+    const { editor } = textbox as HTMLElement & { editor: Editor };
+    const table =
+      "<table><tbody><tr><td>Name</td><td>Price</td></tr><tr><td>Pro</td><td>10</td></tr></tbody></table>";
+    act(() => void editor.view.pasteHTML(table, new Event("paste") as ClipboardEvent));
+    expect(editor.getText({ blockSeparator: "|" })).toMatch(/^Name Price ?\|Pro 10 ?$/);
   });
 
   it("does not let the browser leave the page to open a dropped file", async () => {

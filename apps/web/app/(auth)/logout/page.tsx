@@ -25,16 +25,16 @@ export default function LogoutPage() {
   }, [router]);
 
   return (
-    <AuthStep title="Sign out" isTitleHidden>
+    <AuthStep title="Log out" isTitleHidden>
       {problem ? (
         <ErrorState
-          title="You may still be signed in"
+          title="You may still be logged in"
           description={problem}
           onRetry={() => window.location.reload()}
         />
       ) : (
         <p className="text-muted-foreground text-sm" role="status">
-          Signing out...
+          Logging out...
         </p>
       )}
     </AuthStep>

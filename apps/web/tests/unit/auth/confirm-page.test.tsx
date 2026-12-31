@@ -59,7 +59,7 @@ describe("/confirm page", () => {
   it.each([
     ["recovery", "Continue"],
     ["invite", "Accept invitation"],
-    ["magiclink", "Sign in"],
+    ["magiclink", "Log in"],
     ["email_change", "Approve email change"],
   ])("opening a %s link only shows a button and leaves the code unused", async (type, label) => {
     await openLink({ token_hash: "hash", type });
@@ -153,7 +153,7 @@ describe("/confirm page", () => {
     mockGetUser.mockResolvedValue({ data: { user: { email: "maria@example.test" } }, error: null });
     await openLink({ token_hash: "hash", type: "magiclink" });
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/signed in as maria@example\.test/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/logged in as maria@example\.test/i);
     expect(screen.getByRole("alert")).toHaveTextContent(/replaces/i);
     expect(mockVerifyOtp).not.toHaveBeenCalled();
   });

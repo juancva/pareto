@@ -1,16 +1,17 @@
-import { useRef, type FocusEvent, type MouseEvent } from "react";
+import { useRef, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 import { TextQuote } from "lucide-react";
 
-import { LinkPopover } from "@/components/rich-text/link-popover";
+import { type LinkField, LinkPopover } from "@/components/rich-text/link-popover";
 import { SectionFour } from "@/components/ui/minimal-tiptap/components/section/four";
 import { SectionOne } from "@/components/ui/minimal-tiptap/components/section/one";
 import { SectionTwo } from "@/components/ui/minimal-tiptap/components/section/two";
 import { ToolbarButton } from "@/components/ui/minimal-tiptap/components/toolbar-button";
 import { Separator } from "@/components/ui/separator";
+import { useIsMobile } from "@/lib/hooks/use-mobile";
 
 function ToolbarDivider() {
-  return <Separator orientation="vertical" className="mx-2" />;
+  return <Separator orientation="vertical" className="mx-0 @md:mx-2" />;
 }
 
 function useFocusOnTextAfterMenuChoice(editor: Editor) {
@@ -29,12 +30,19 @@ function useFocusOnTextAfterMenuChoice(editor: Editor) {
   };
 }
 
-export function RichTextToolbar({ editor }: { editor: Editor }) {
+interface RichTextToolbarProps {
+  editor: Editor;
+  links?: LinkField;
+  children?: ReactNode;
+}
+
+export function RichTextToolbar({ editor, links, children }: RichTextToolbarProps) {
   const focusOnText = useFocusOnTextAfterMenuChoice(editor);
+  const isPhone = useIsMobile();
 
   return (
     <div
-      className="border-border flex min-h-12 shrink-0 overflow-x-auto border-b px-2 py-1"
+      className="border-border @container flex min-h-12 shrink-0 overflow-x-auto border-b px-2 py-1"
       {...focusOnText}
     >
       <div className="flex w-max items-center gap-px">
@@ -43,7 +51,7 @@ export function RichTextToolbar({ editor }: { editor: Editor }) {
         <SectionTwo
           editor={editor}
           activeActions={["bold", "italic", "underline", "clearFormatting"]}
-          mainActionCount={3}
+          mainActionCount={isPhone ? 1 : 3}
         />
         <ToolbarDivider />
         <SectionFour editor={editor} />
@@ -57,7 +65,8 @@ export function RichTextToolbar({ editor }: { editor: Editor }) {
         >
           <TextQuote className="size-5" aria-hidden />
         </ToolbarButton>
-        <LinkPopover editor={editor} />
+        <LinkPopover editor={editor} links={links} />
+        {children}
       </div>
     </div>
   );

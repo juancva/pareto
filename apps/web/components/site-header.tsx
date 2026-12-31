@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { NavUserMenu } from "@/components/auth/nav-user-menu";
 import { AppBreadcrumbs } from "@/components/app-breadcrumbs";
+import { ConnectionNotice } from "@/components/connection-notice";
 import { useProfile } from "@repo/hooks";
 
 export function SiteHeader() {
@@ -19,11 +20,12 @@ export function SiteHeader() {
       <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
         <SidebarTrigger className="-ml-1" />
         <AppBreadcrumbs pathname={pathname} />
-        {profile && (isMobile || state === "collapsed") && (
-          <div className="ml-auto flex shrink-0 items-center">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <ConnectionNotice />
+          {profile && (isMobile || state === "collapsed") && (
             <NavUserMenu user={profile} role={profile.appRole} compact />
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </header>
   );

@@ -70,8 +70,8 @@ function EditUserForm({ user, isSelf, onClose, onLoadLatest }: EditUserFormProps
         >
           Change email from <span className="text-foreground font-medium">{user.email}</span> to{" "}
           <span className="text-foreground font-medium">{email.awaitingEmailConfirm.email}</span>?
-          This takes effect immediately, signs the user out and removes their password and linked
-          social sign-in. They set a new password with &quot;Forgot your password?&quot; and the new
+          This takes effect immediately, logs the user out and removes their password and linked
+          social login. They set a new password with &quot;Forgot your password?&quot; and the new
           email. The user is not notified.
         </ConfirmDialog>
       )}

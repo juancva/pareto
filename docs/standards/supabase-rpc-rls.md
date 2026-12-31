@@ -140,7 +140,7 @@ All realtime here is broadcast on private topics, sent by triggers. The `supabas
 
 ### RSC boundary
 
-Mutable data never travels as a prop from a Server Component to a client component: the prop freezes while the realtime cache moves on. That covers the values of an auth guard too, such as a name, an avatar or a role. Constants and `appName`, which is refreshed with the page, are fine. Use one mechanism for each piece of UI, never both:
+Mutable data never travels as a prop from a Server Component to a client component: the prop freezes while the realtime cache moves on. That covers the values of an auth guard too, such as a name, an avatar or a role. Constants, such as the brand, are fine. Use one mechanism for each piece of UI, never both:
 
 - **Live Query, the default.** The client component reads the hook of the entity, and the server seeds its cache with the same factory and `HydrationBoundary`. Copy `apps/web/components/nav-user.tsx`, seeded in `apps/web/app/(app)/layout.tsx`.
 - **Live Refresh**, for a page that only the server renders. It reads with `readForServerPage`, and `LiveUpdates` refreshes the page. The action that changes the data calls `updateTag()`: `revalidateTag()` serves the old page to that refresh. Copy `apps/web/lib/legal/get-legal-page.ts`.

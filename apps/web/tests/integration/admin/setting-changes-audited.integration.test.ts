@@ -135,17 +135,6 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
     expect(error?.code).toBe("P0002");
   });
 
-  it.each(["", "   ", "x".repeat(101)])("refuses %j as the name of the app", async (name) => {
-    const seen = await versionOf("app_name");
-    const { error } = await saveSetting(admin, {
-      p_key: "app_name",
-      p_value: name,
-      p_expected_updated_at: seen,
-    });
-    expect(error?.code).toBe("22023");
-    expect(await versionOf("app_name")).toBe(seen);
-  });
-
   it(
     "tells open pages that a public setting changed, without naming it",
     { timeout: 30_000 },

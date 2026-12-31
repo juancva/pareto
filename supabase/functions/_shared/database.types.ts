@@ -178,6 +178,54 @@ export type Database = {
           },
         ];
       };
+      email_template_versions: {
+        Row: {
+          body: Json | null;
+          button_label: string | null;
+          button_url: string | null;
+          id: string;
+          name: string;
+          published_at: string;
+          published_by: string | null;
+          subject: string | null;
+          template_key: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          body?: Json | null;
+          button_label?: string | null;
+          button_url?: string | null;
+          id?: string;
+          name: string;
+          published_at?: string;
+          published_by?: string | null;
+          subject?: string | null;
+          template_key: string;
+          version: number;
+        };
+        Update: {
+          body?: Json | null;
+          button_label?: string | null;
+          button_url?: string | null;
+          id?: string;
+          name?: string;
+          published_at?: string;
+          published_by?: string | null;
+          subject?: string | null;
+          template_key?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "email_template_versions_published_by_fkey";
+            columns: ["published_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       legal_page_versions: {
         Row: {
           content_html: string;
@@ -849,6 +897,15 @@ export type Database = {
           value: Json;
         }[];
       };
+      get_email_template_history: {
+        Args: { p_cursor?: string; p_page_size?: number; p_template_key: string };
+        Returns: Json;
+      };
+      get_email_template_version: {
+        Args: { p_template_key: string; p_version: number };
+        Returns: Json;
+      };
+      get_email_templates: { Args: Record<PropertyKey, never>; Returns: Json };
       get_leftover_uploads: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -1011,6 +1068,16 @@ export type Database = {
         Args: { p_invitation_id: string; p_org_id: string };
         Returns: undefined;
       };
+      save_email_template_version: {
+        Args: {
+          p_actor_id: string;
+          p_content: Json;
+          p_expected_version: number;
+          p_name: string;
+          p_template_key: string;
+        };
+        Returns: Json;
+      };
       search_pattern: { Args: { p_search: string }; Returns: string };
       soft_delete_user_file: { Args: { p_file_id: string }; Returns: Json };
       touch_user_activity: { Args: Record<PropertyKey, never>; Returns: undefined };
@@ -1066,6 +1133,13 @@ export type Database = {
       };
       who_hears_about_audit_logs: {
         Args: { p_changed: Database["public"]["Tables"]["audit_logs"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
+      who_hears_about_email_template_versions: {
+        Args: { p_changed: Database["public"]["Tables"]["email_template_versions"]["Row"][] };
         Returns: {
           is_public: boolean;
           person_id: string;

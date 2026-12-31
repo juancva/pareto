@@ -688,7 +688,7 @@ describe("EditUserDialog", () => {
     type("Email", "new@example.test");
     save();
     expect(await screen.findByRole("alertdialog")).toHaveTextContent(
-      "removes their password and linked social sign-in",
+      "removes their password and linked social login",
     );
     expect(changeEmail).not.toHaveBeenCalled();
   });

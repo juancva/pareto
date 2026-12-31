@@ -8,18 +8,17 @@ import {
   Img,
   Link,
   Preview,
-  Section,
   Text,
 } from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19.3.1";
 
-import { styles } from "./email-styles.ts";
-import type { EmailBrand } from "./get-brand.ts";
+import { emailCss, looks } from "./email-styles.ts";
+import type { EmailBrand } from "./email-brand.ts";
 
 export type EmailLayoutProps = EmailBrand & {
   title: string;
   preview: string;
-  actionUrl?: string;
+  privateLink?: string;
   children?: React.ReactNode;
 };
 
@@ -28,57 +27,46 @@ export function EmailLayout({
   title,
   preview,
   logoUrl,
+  fontUrl,
   supportEmail,
   postalAddress,
-  actionUrl,
+  privateLink,
   children,
 }: EmailLayoutProps) {
   return (
     <Html lang="en">
-      <Head />
+      <Head>
+        {React.createElement("meta", { name: "color-scheme", content: "light dark" })}
+        {React.createElement("meta", { name: "supported-color-schemes", content: "light dark" })}
+        {React.createElement("style", null, emailCss(fontUrl))}
+      </Head>
       <Preview>{preview}</Preview>
-      <Body style={styles.body}>
-        <Container style={styles.container}>
-          <Section style={styles.header}>
-            {logoUrl ? (
-              <Img src={logoUrl} height={40} alt={appName} />
-            ) : (
-              <Text style={{ ...styles.heading, margin: "0 0 24px" }}>{appName}</Text>
-            )}
-          </Section>
-          <Heading style={styles.heading}>{title}</Heading>
-          {children}
-          <Hr style={styles.hr} />
-          {actionUrl ? (
-            <Text style={styles.footer}>
-              If the button does not work, copy and paste this URL into your browser:{" "}
-              <Link href={actionUrl} style={styles.link}>
-                {actionUrl}
-              </Link>
-              {supportEmail ? (
-                <>
-                  {" "}
-                  Need help?{" "}
-                  <Link href={`mailto:${supportEmail}`} style={styles.linkMuted}>
-                    {supportEmail}
-                  </Link>
-                </>
-              ) : null}
-            </Text>
+      <Body {...looks.body}>
+        <Container {...looks.container}>
+          {logoUrl ? (
+            <Img src={logoUrl} height={40} alt={appName} {...looks.logo} />
           ) : (
-            <Text style={styles.footer}>
-              {appName}
-              {postalAddress ? `, ${postalAddress}` : null}
-              {supportEmail ? (
-                <>
-                  {". Need help? "}
-                  <Link href={`mailto:${supportEmail}`} style={styles.linkMuted}>
-                    {supportEmail}
-                  </Link>
-                </>
-              ) : null}
+            <Text {...looks.nameInPlaceOfLogo}>{appName}</Text>
+          )}
+          <Heading {...looks.heading}>{title}</Heading>
+          {children}
+          <Hr {...looks.hr} />
+          {privateLink && (
+            <Text {...looks.footer}>
+              {"Button not working? Open this link: "}
+              <Link href={privateLink} {...looks.footerLink}>
+                {privateLink}
+              </Link>
             </Text>
           )}
+          <Text {...looks.footer}>
+            {appName}
+            {postalAddress ? `, ${postalAddress}` : null}
+            {" · Need help? "}
+            <Link href={`mailto:${supportEmail}`} {...looks.footerLink}>
+              {supportEmail}
+            </Link>
+          </Text>
         </Container>
       </Body>
     </Html>
