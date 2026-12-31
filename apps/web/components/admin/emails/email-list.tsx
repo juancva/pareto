@@ -5,7 +5,7 @@ import { MailIcon } from "lucide-react";
 import { parseAsStringLiteral, useQueryStates } from "nuqs";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { useEmailTemplates } from "@repo/hooks";
-import { EMAIL_COLUMNS } from "@/components/admin/emails/email-columns";
+import { EMAIL_COLUMNS, LAST_EDITED_COLUMN } from "@/components/admin/emails/email-columns";
 import { LoadedSetting } from "@/components/admin/settings-tabs/loaded-setting";
 import { DataTable } from "@/components/data-table/data-table";
 import { OptionFilter } from "@/components/data-table/option-filter";
@@ -23,6 +23,7 @@ import {
 import { byLastEdit } from "@/lib/emails/by-last-edit";
 import { localPage } from "@/lib/data-table/local-page";
 import { parseAsPage, parseAsPageSize } from "@/lib/data-table/page-size";
+import { parseAsSortDirection } from "@/lib/data-table/sort-direction";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 
 const CATEGORY_OPTIONS = EMAIL_CATEGORIES.map((value) => ({ value, label: value }));
@@ -38,8 +39,6 @@ const EMPTY_STATES: TableEmptyStates = {
   },
 };
 
-const SORTED_COLUMN = "last-edited";
-
 const withoutAccents = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function useEmailFilters() {
@@ -49,7 +48,7 @@ function useEmailFilters() {
         category: parseAsStringLiteral(EMAIL_CATEGORIES),
         page: parseAsPage,
         "page-size": parseAsPageSize,
-        "sort-dir": parseAsStringLiteral(["asc", "desc"]),
+        "sort-dir": parseAsSortDirection,
       },
       { history: "replace" },
     );
@@ -64,9 +63,9 @@ function useEmailFilters() {
     changePagination: ({ pageIndex, pageSize: size }: PaginationState) =>
       void setFilters({ page: pageIndex + 1, "page-size": size }),
     sortDir,
-    sorting: sortDir ? [{ id: SORTED_COLUMN, desc: sortDir === "desc" }] : [],
+    sorting: [{ id: LAST_EDITED_COLUMN, desc: sortDir === "desc" }],
     changeSorting: ([column]: SortingState) =>
-      void setFilters({ "sort-dir": column ? (column.desc ? "desc" : "asc") : null, page: null }),
+      void setFilters({ "sort-dir": column?.desc ? "desc" : "asc", page: null }),
     searchBoxKey,
     changeSearch: (text: string) => {
       changeSearch(text);
@@ -92,29 +91,32 @@ export function EmailList() {
   const filters = useEmailFilters();
   const found = emailsInUse(query.data ?? [])
     .filter(filters.matches)
+    .toSorted(byLastEdit(filters.sortDir))
     .map((email) => ({ ...email, id: email.key }));
-  const sorted = filters.sortDir ? found.toSorted(byLastEdit(filters.sortDir)) : found;
 
   useEffect(() => void preloadEmailEditor(), []);
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start">
-        <SearchInput
-          key={filters.searchBoxKey}
-          onChange={filters.changeSearch}
-          placeholder="Search by name..."
-          aria-label="Search emails"
-          className="lg:max-w-sm"
-        />
-        <OptionFilter
-          label="Filter by category"
-          allLabel="All categories"
-          value={filters.category}
-          options={CATEGORY_OPTIONS}
-          onChange={filters.changeCategory}
-          className="lg:w-56"
-        />
+      <div className="@container">
+        <div className="flex min-w-0 flex-col gap-2 @min-[28rem]:flex-row @min-[28rem]:items-start">
+          <SearchInput
+            key={filters.searchBoxKey}
+            onChange={filters.changeSearch}
+            minLength={1}
+            placeholder="Search by name..."
+            aria-label="Search emails"
+            className="@min-[28rem]:max-w-sm"
+          />
+          <OptionFilter
+            label="Filter by category"
+            allLabel="All categories"
+            value={filters.category}
+            options={CATEGORY_OPTIONS}
+            onChange={filters.changeCategory}
+            className="@min-[28rem]:w-56"
+          />
+        </div>
       </div>
       {EMAIL_SEND_SETTINGS.map((settingKey) => (
         <LoadedSetting key={settingKey} name="the status of the emails" settingKey={settingKey}>
@@ -124,7 +126,7 @@ export function EmailList() {
       <LoadedContent name="the emails" query={query}>
         <DataTable
           columns={EMAIL_COLUMNS}
-          {...localPage(sorted, filters.pagination)}
+          {...localPage(found, filters.pagination)}
           isLoading={!query.data}
           emptyStates={EMPTY_STATES}
           hasActiveFilters={filters.areActive}

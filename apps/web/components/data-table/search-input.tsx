@@ -10,16 +10,15 @@ interface SearchInputProps {
   initialSearch?: string;
   onChange: (value: string) => void;
   onPendingChange?: (isPending: boolean) => void;
+  minLength?: number;
   placeholder: string;
   "aria-label": string;
   className?: string;
 }
 
-const MIN_LENGTH = 3;
-
 type SearchListeners = Pick<SearchInputProps, "onChange" | "onPendingChange">;
 
-function useDebouncedSearch(initialSearch: string, listeners: SearchListeners) {
+function useDebouncedSearch(initialSearch: string, minLength: number, listeners: SearchListeners) {
   const [value, setValue] = useState(initialSearch);
   const listenersRef = useRef(listeners);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -36,8 +35,8 @@ function useDebouncedSearch(initialSearch: string, listeners: SearchListeners) {
   }, []);
 
   useEffect(() => {
-    const isTooShort = value.length > 0 && value.length < MIN_LENGTH;
-    if (isTooShort && lastFiredRef.current.length < MIN_LENGTH) return;
+    const isTooShort = value.length > 0 && value.length < minLength;
+    if (isTooShort && lastFiredRef.current.length < minLength) return;
 
     const search = isTooShort ? "" : value;
     if (search === lastFiredRef.current) return;
@@ -48,7 +47,7 @@ function useDebouncedSearch(initialSearch: string, listeners: SearchListeners) {
       clearTimeout(timerRef.current);
       listenersRef.current.onPendingChange?.(false);
     };
-  }, [value, fire]);
+  }, [value, minLength, fire]);
 
   const clear = () => {
     clearTimeout(timerRef.current);
@@ -63,17 +62,18 @@ export function SearchInput({
   initialSearch = "",
   onChange,
   onPendingChange,
+  minLength = 3,
   placeholder,
   "aria-label": ariaLabel,
   className,
 }: SearchInputProps) {
-  const { value, setValue, clear } = useDebouncedSearch(initialSearch, {
+  const { value, setValue, clear } = useDebouncedSearch(initialSearch, minLength, {
     onChange,
     onPendingChange,
   });
   const inputRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
-  const showHint = value.length > 0 && value.length < MIN_LENGTH;
+  const showHint = value.length > 0 && value.length < minLength;
 
   return (
     <div className={cn("w-full min-w-0", className)}>
@@ -108,7 +108,7 @@ export function SearchInput({
       </div>
       {showHint && (
         <p id={hintId} className="text-muted-foreground mt-1 text-xs">
-          Type at least {MIN_LENGTH} characters
+          Type at least {minLength} characters
         </p>
       )}
     </div>

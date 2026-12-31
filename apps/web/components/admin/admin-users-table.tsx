@@ -47,7 +47,7 @@ export function AdminUsersTable({
             emptyStates={{
               filtered: {
                 title: "No matching users",
-                description: "Try another name or email, or invite someone new.",
+                description: "Change the filters, or invite someone new.",
                 action: invite,
               },
               empty: {
@@ -58,7 +58,6 @@ export function AdminUsersTable({
               },
             }}
             hasActiveFilters={hasActiveFilters}
-            onClearFilters={table.clearFilters}
             pageCount={data?.totalPages ?? 0}
             totalCount={data?.total}
             onPaginationChange={table.handlePaginationChange}

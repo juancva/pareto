@@ -9,7 +9,7 @@ const ACTIVE_FOR_MS = 2 * 60_000;
 export function TimestampCell({ iso, activeNow }: { iso: string | null; activeNow?: boolean }) {
   const now = useMinuteClock();
   if (!iso) {
-    return <span className="text-muted-foreground/60 text-sm">—</span>;
+    return <span className="text-muted-foreground text-sm">—</span>;
   }
   const isActiveNow = activeNow && now !== null && now - Date.parse(iso) < ACTIVE_FOR_MS;
   return (

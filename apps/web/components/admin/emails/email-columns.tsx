@@ -12,6 +12,8 @@ import { env } from "@/lib/env";
 
 type ListedEmail = EmailInUse & { id: string };
 
+export const LAST_EDITED_COLUMN = "last-edited";
+
 export const EMAIL_COLUMNS: ColumnDef<ListedEmail>[] = [
   {
     id: "email",
@@ -56,10 +58,10 @@ export const EMAIL_COLUMNS: ColumnDef<ListedEmail>[] = [
     cell: ({ row: { original } }) => emailTemplate(original.key).category,
   },
   {
-    id: "last-edited",
+    id: LAST_EDITED_COLUMN,
     header: "Last edited",
     accessorFn: ({ lastEdit }) => lastEdit?.at,
-    meta: { showsFrom: "wide-table" },
+    meta: { showsFrom: "table" },
     cell: ({ row: { original } }) => <EditedBy lastEdit={original.lastEdit} />,
   },
   {
