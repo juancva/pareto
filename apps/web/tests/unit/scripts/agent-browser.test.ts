@@ -8,6 +8,7 @@ import { fakeCommand } from "../../utils/script-sandbox";
 
 const SECRET = "sentinel-secret";
 const LINK = `http://localhost:3000/confirm?token_hash=${SECRET}`;
+const HAS_THE_FORM_READY = 'case "$*" in *"eval "*) echo __reactProps; exit 0;; esac; ';
 const ECHOES_EVERYTHING = 'echo "$*"; echo "$*" >&2; exit 3';
 
 let sandbox: string;
@@ -46,7 +47,7 @@ it.each([
   ["fails", ECHOES_EVERYTHING, undefined, /exited 3/],
   ["hangs", "exec sleep 5", 200, /timed out/],
 ])("names the operation and shows no secret when the browser %s", async (_, script, ms, says) => {
-  const browser = await browserThat(script);
+  const browser = await browserThat(HAS_THE_FORM_READY + script);
   const opts = { timeoutMs: ms };
   const failures = {
     open: failureOf(browser.open(withASecret.open, opts)),
