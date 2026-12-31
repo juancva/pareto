@@ -114,7 +114,6 @@ BEGIN
   RETURN json_build_object('file_id', v_file_id);
 END;
 $$;
-COMMENT ON FUNCTION public.create_user_file(uuid, text, text, bigint, text) IS 'Registers a file as pending before its upload URL exists. Only the storage-create-upload-url function calls it, after it validates the type, size, name and path.';
 GRANT EXECUTE ON FUNCTION public.create_user_file(uuid, text, text, bigint, text) TO service_role;
 
 CREATE FUNCTION public.confirm_user_file(p_file_id uuid)
@@ -168,7 +167,6 @@ BEGIN
   RETURN json_build_object('confirmed', true);
 END;
 $$;
-COMMENT ON FUNCTION public.confirm_user_file(uuid) IS 'Turns a pending file of the caller into a ready one. Raises 55000 while storage does not hold an object of the announced size and type. The row lock makes two calls at once wait for each other.';
 GRANT EXECUTE ON FUNCTION public.confirm_user_file(uuid) TO authenticated;
 
 CREATE FUNCTION public.soft_delete_user_file(p_file_id uuid)
@@ -209,7 +207,6 @@ BEGIN
   );
 END;
 $$;
-COMMENT ON FUNCTION public.soft_delete_user_file(uuid) IS 'Returns the bucket and the path so that the caller can remove the object from Storage.';
 GRANT EXECUTE ON FUNCTION public.soft_delete_user_file(uuid) TO authenticated;
 
 CREATE FUNCTION public.get_leftover_uploads()
@@ -242,7 +239,6 @@ BEGIN
   LIMIT 1000;
 END;
 $$;
-COMMENT ON FUNCTION public.get_leftover_uploads() IS 'Finds expired orphan uploads and avatars no longer referenced by their app profile. Removing a login does not unreference an avatar.';
 GRANT EXECUTE ON FUNCTION public.get_leftover_uploads() TO service_role;
 
 CREATE FUNCTION public.cleanup_orphan_user_files()
@@ -292,5 +288,4 @@ BEGIN
   RETURN QUERY SELECT v_count;
 END;
 $$;
-COMMENT ON FUNCTION public.cleanup_orphan_user_files() IS 'Daily job: marks as deleted the row of an upload that nobody confirmed in 24 hours, which keeps its metadata, then asks the storage-remove-leftovers function to remove what get_leftover_uploads finds, because SQL cannot remove objects from storage.';
 GRANT EXECUTE ON FUNCTION public.cleanup_orphan_user_files() TO service_role;

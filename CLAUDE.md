@@ -1,76 +1,51 @@
 # CLAUDE.md
 
-`AGENTS.md` is a symlink to this file.
-
 ## Purpose
 
-A Next.js (App Router) and Supabase template in a Turborepo monorepo, web only, for SaaS, marketplaces, internal tools, portals, booking, CRM and e-commerce. `scripts/create-project.sh` copies it into each new project, so a shortcut taken here is copied too: existing code that breaks a standard is debt to fix, never a pattern to copy.
+A template that `scripts/create-project.sh` copies into each new project.
 
-## Where things are
+## Read first
+
+Existing code that breaks a standard is debt to fix, never a pattern to copy.
 
 - [CODING_STANDARDS.md](CODING_STANDARDS.md) indexes `docs/standards/`: load the files that your work touches.
 - [GLOSSARY.md](GLOSSARY.md): the words of the domain, before you name anything.
-- [docs/fork-guide.md](docs/fork-guide.md), from new project to first deploy; `docs/operations-sop/`, for setup, release and secrets.
 - [.claude/rules/supabase-project.md](.claude/rules/supabase-project.md): which Supabase project a command may touch.
-
-Before you write a function, hook, component or RPC, search the code for one that does it: `packages/hooks/lib/`, `packages/utils/lib/`, `apps/web/components/`, `supabase/migrations/`.
+- [docs/fork-guide.md](docs/fork-guide.md): from a new project to its first deploy.
 
 Until the project has its first real user, prefer a deep refactor or a better tool over a patch when it leaves the code simpler, and replace the old way completely, with no compatibility layer.
-
-## Backend layers
-
-**RPC > Edge Function > Route Handler > Server Action**: the simplest that fits ([backend-layers.md](docs/standards/backend-layers.md)). Never:
-
-- a webhook in `apps/web/app/api/`; it goes in an Edge Function, so rolling back the web app does not stop it
-- logic that SQL can express in a Route Handler or Server Action
-- a Server Action, unless you are at least 95% sure only the web app will call it in the next 2 years
-
-Build in this order: migration, `pnpm supabase:gen:types`, validator, hook, UI. Validators, types and hooks live in `packages/`, with every read hook in `packages/hooks/lib/live-reads.ts`.
-
-An RPC returns flat snake_case, in the offset or cursor shape. An Edge Function returns `{data, error}` and an HTTP status. Exact keys: [supabase-rpc-rls.md](docs/standards/supabase-rpc-rls.md).
 
 ## Commands
 
 ```bash
-pnpm dev:start         # Supabase + Next.js, with the right ports and env
-pnpm typecheck && pnpm lint && pnpm test && pnpm test:functions
-pnpm depcruise:check   # import cycles, package and Edge Function boundaries
-pnpm knip              # unused files, exports and dependencies
+pnpm dev:start   # never `pnpm dev`: its port breaks login
+pnpm typecheck && pnpm lint && pnpm test && pnpm test:functions   # before you merge into dev
 ```
-
-Which suite gates what: [testing-tooling.md](docs/standards/testing-tooling.md). A test that passes only on retry is a failure.
 
 ## Branches
 
-`feat/*` merges into `dev`; `dev` reaches `main` only through a pull request, squash-merged when Web CI is green on that commit; then merge `main` back into `dev`. Never commit to `main`. There is no staging branch.
+`feat/*` merges into `dev`; only `dev` goes to `main`, through a pull request. After it, merge `main` back into `dev`. There is no staging branch. Never commit to `main`.
 
-A branch is ready for `dev` when typecheck, lint and both test commands pass and the review findings that matter are fixed. One commit per task of the plan.
+One commit per task of the plan. Fix the review findings that matter before you merge into `dev`.
 
 ## Conventions
 
-- **Imports:** `@/` inside the app, `@repo/*` across packages, never into a folder of a package. Packages are deep modules: read [packages/README.md](packages/README.md) before you add or import one.
-- **UI:** semantic tokens only. Named exports. `components/ui/` comes from the shadcn CLI: change it from outside, and never overwrite a file there without reading the diff ([DESIGN.md](DESIGN.md#component-rules)). Run every shadcn command from `apps/web`: from the root, `docs` returns the Base UI pages with no warning, and this project uses Radix. Where the shadcn skill differs from `DESIGN.md` or `docs/standards/`, the project wins.
-- **Comments:** none, enforced by lint, except tool directives and the cases of [testing-tooling.md](docs/standards/testing-tooling.md#lint). A reason goes in a name, a type or a test that fails without it.
-- **Realtime:** any screen that shows data that changes is live, through Supabase Realtime. Lint rejects a read by another path. Skipping it needs the owner's approval, recorded in `packages/hooks/exceptions.ts`.
-- **Logging:** `logError()` from `apps/web/lib/logging/` in every server `catch` that handles an error. A `catch` that rethrows keeps `cause` and does not log. PostHog only through `apps/web/lib/observability/`; it is off on localhost.
-- **Names:** kebab-case files, snake_case data.
+- **Backend:** the first that fits: RPC > Edge Function > Route Handler > Server Action. A webhook always goes in an Edge Function.
+- **Prose:** no comments and no `COMMENT ON`. A reason goes in a name, a type or a test that fails without it. Only a vendor or platform fact that none of them can carry stays, approved by the owner in the list of its check.
+- **Realtime:** a screen that shows data that changes is live. Only the owner approves an exception, in `packages/hooks/exceptions.ts`.
+- **Logging:** every server `catch` that handles an error calls `logError()`; one that rethrows keeps `cause` and does not log.
 
 ## Security
 
-- Nothing the browser says is trusted. RPCs, Edge Functions and RLS validate; hiding a button is only courtesy.
-- A rule on `UPDATE` must also be on `INSERT`. Without that parity a user escalates privileges.
-- One Supabase client per request on the server, never a global one, or sessions leak between users. `proxy.ts` refreshes the session; there is no `middleware.ts`.
-- Every page needs a session, and a route handler answers 401 by itself, unless it is public: [Public paths](docs/standards/supabase-rpc-rls.md#public-paths).
-- Redirect targets go through `validateRedirectUrl()` (`apps/web/lib/auth/redirect.ts`). The parameter is `return-url`.
+- Every permission is checked in the RPC, the Edge Function or RLS; hiding a button is only courtesy.
+- A rule on `UPDATE` must also be on `INSERT`, or a user escalates privileges.
+- Redirect targets go through `validateRedirectUrl()` (`apps/web/lib/auth/redirect.ts`).
 - Webhooks verify the signature and reject replays.
-- Secrets never reach git.
 
 ## Issues
 
-Specs and tickets are GitHub Issues of the `origin` repo; a ticket is a sub-issue of its spec. Triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`.
+Specs and tickets are GitHub Issues of `origin`; a ticket is a sub-issue of its spec.
 
-## Keeping docs true
+## Docs
 
-Code explains itself: do not write docs that restate it, history or index files. A rule for building goes in the matching file of `docs/standards/`, with its reason in the same line; a domain term goes in `GLOSSARY.md`. If your change makes a doc false, fix that line in the same commit.
-
-Sub-agents do not inherit this context: give them the standards they need by path.
+Write only what the code, a test or a check cannot say. A building rule goes in `docs/standards/` with its reason, a term in `GLOSSARY.md`. A decision goes in `docs/adr/` only when it is hard to reverse, surprising without context and a real trade-off. If your change makes a doc false, fix it in the same commit. `scripts/check-prose.mjs` limits the words of all docs together: to add, cut something else first.

@@ -26,7 +26,6 @@ BEGIN
   );
 END;
 $$;
-COMMENT ON FUNCTION identity_private.call_edge_function(text, jsonb) IS 'Calls an Edge Function with the secret key, once the transaction is saved, and returns the id that its answer will have in net._http_response. It raises an error when it cannot ask, so its caller catches and reports it apart from the change that it follows. No role of the API may run it, or a person could call any function as the server.';
 
 -- replaces cleanup_orphan_user_files from 20260101000800_files.sql
 CREATE OR REPLACE FUNCTION public.cleanup_orphan_user_files()

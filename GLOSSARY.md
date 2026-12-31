@@ -1,19 +1,19 @@
 # Glossary
 
-A starting template for web apps: accounts, roles, organizations, administration and legal pages. It has no business domain of its own; a project made from it adds its own terms.
+A template with no business domain of its own: a project made from it adds its own terms.
 
 ## People and roles
 
 **User**:
-A person represented by a permanent app UUID. Their sign-in can change independently.
+A person, who stays the same when their way of signing in changes.
 _Avoid_: Customer, client
 
 **Public ID**:
-The text that names a User or an Organization outside the database: `user_` or `org_` and 16 random characters. It never changes and is never given to another one.
+The text that names a User or an Organization outside the database. It never changes and is never given to another one.
 _Avoid_: Short ID, external ID, alias, slug
 
 **Login**:
-A verified identity from one issuer, identified by the issuer and subject together. A login may be retired while the User and their Memberships remain.
+A verified identity with which a User signs in. It can be retired while the User and their Memberships remain.
 
 **Profile**:
 The product's information about one User: name, avatar and App Role. Every User has exactly one.
@@ -24,7 +24,7 @@ What a Profile may do across the whole platform: admin or standard.
 _Avoid_: Global role, user type
 
 **App Admin**:
-A Profile whose App Role is admin. Manages users, App Settings, Email Templates, Legal Pages and the Audit Log.
+A Profile whose App Role is admin: it manages the platform.
 _Avoid_: Admin on its own, superuser
 
 **Standard User**:
@@ -32,7 +32,7 @@ A Profile whose App Role is standard: it has no access to platform administratio
 _Avoid_: Regular user, Member
 
 **App Invitation**:
-An offer, sent by email from an App Admin, to open an account with one App Role. Only the person with that confirmed address can accept it, once, within seven days. Sending it again replaces its link and its role. It joins no Organization and never lowers the App Role of who accepts.
+An offer, sent by email from an App Admin, to open an account with one App Role. It joins no Organization.
 _Avoid_: Invitation on its own, sign-up link
 
 **Deactivated User**:
@@ -40,21 +40,20 @@ A User an App Admin has blocked from the platform. The Profile and its history s
 _Avoid_: Deleted user, banned user
 
 **Password Pause**:
-The time in which a Login refuses every password, the right one too, after too many wrong ones. It ends by itself or with a new password. The other ways to log in and the open sessions keep working.
+The time in which a Login refuses every password after too many wrong ones. Other ways to log in and open sessions keep working.
 _Avoid_: Lockout, blocked user, ban, Deactivated User
 
 ## Organizations
 
 **Organization**:
-A group of Profiles that share a space. A Profile can belong to several.
+A group of Profiles that share a space.
 _Avoid_: Tenant, workspace, team
 
 **Membership**:
 The link between one Profile and one Organization, with one Org Role. Closing it removes access and keeps the record; coming back creates another.
-_Avoid_: Seat, assignment
 
 **Invitation**:
-An offer, sent by email, of a Membership with one Org Role: only for Organizations. Only the person with that confirmed address can accept it, once, within seven days. Sending it again replaces its link.
+An offer, sent by email, of a Membership with one Org Role: only for Organizations.
 _Avoid_: App Invitation, invite link, sign-up link
 
 **Org Role**:
@@ -71,7 +70,7 @@ _Avoid_: Admin on its own, App Admin
 
 **Member**:
 A Profile whose Org Role is member: it belongs to the Organization and does not manage it.
-_Avoid_: Standard User, or Member for anyone who belongs to the Organization, except as the heading of the list of its people
+_Avoid_: Standard User, or Member for anyone who belongs to the Organization
 
 ## Records and settings
 
@@ -84,27 +83,22 @@ A record of a technical error or event, kept for a limited time to diagnose prob
 _Avoid_: Audit Log, error log
 
 **App Settings**:
-Platform-wide values an App Admin can change without a release, such as whether the login page offers a sign-in link. The name, logo and contact of the app are not among them: they live in code.
-_Avoid_: Configuration, preferences
+Platform-wide values an App Admin can change without a release. The name, logo and contact of the app are not among them: they live in code.
 
 **Email Template**:
-An email that the platform sends, with a fixed trigger and an original text that lives in code. An App Admin changes its text, not when it goes out.
+An email that the platform sends by itself. An App Admin changes its text, not when it goes out.
 _Avoid_: Notification, campaign
 
 **Email Version**:
-One saved text of an Email Template, with its date and author. It never changes: the newest one is in use, and it can stand for the original.
+One saved text of an Email Template, with its date and author. It never changes.
 _Avoid_: Draft, revision
 
-**Email Variable**:
-A name in double braces, such as `{{app_name}}`, that becomes its value when the email goes out. Each Email Template has its own list.
-_Avoid_: Placeholder, merge tag
-
 **Notice**:
-A message that tells an open screen which table changed, and nothing else. It goes to each person who sees that row or whose access depends on it.
+A message that tells an open screen which table changed, and nothing else.
 _Avoid_: Notification, which a person reads
 
 **Security Notice**:
-An email that tells the owner of a Login about its security, such as a changed password or a Password Pause. It is always on. A Notice is for a screen and this one is for a person.
+An email that tells the owner of a Login about its security. A Notice is for a screen and this one is for a person.
 _Avoid_: Notice on its own, alert
 
 ## Legal
@@ -114,8 +108,7 @@ A legal text the platform publishes: the terms or the privacy policy.
 _Avoid_: Policy, document
 
 **Legal Version**:
-The exact text of a Legal Page that was published at one moment, with a number that grows each time the title or the text changes.
-_Avoid_: Revision, draft
+The exact text of a Legal Page that was published at one moment.
 
 **Legal Consent**:
 Proof that a User accepted a specific Legal Version.

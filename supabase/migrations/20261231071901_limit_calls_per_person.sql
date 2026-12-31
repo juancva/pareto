@@ -8,7 +8,7 @@ CREATE UNLOGGED TABLE api_gate.write_counts (
   hour_started_at   timestamptz NOT NULL,
   writes_in_hour    integer     NOT NULL
 );
-COMMENT ON TABLE api_gate.write_counts IS 'The writes of each person in their current minute and hour. The subject is the sub of the token, as text and without a reference, because another login provider may not use uuids. No role of the API can read it: only limit_calls uses it. It is unlogged because losing the counts only gives everyone a new minute and a new hour.';
+COMMENT ON TABLE api_gate.write_counts IS 'No foreign key on purpose: subject is the sub of the token, and another login provider may not use uuids.';
 
 ALTER TABLE api_gate.write_counts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE api_gate.write_counts FORCE ROW LEVEL SECURITY;
@@ -68,7 +68,7 @@ BEGIN
     )::text;
 END;
 $$;
-COMMENT ON FUNCTION api_gate.limit_calls() IS 'PostgREST runs it before every call to the Data API, through pgrst.db_pre_request. The slot comes before the count because the writes of one person wait for each other on their row, each with a connection taken. A refused write undoes its own count, so the count stays at the limit.';
+COMMENT ON FUNCTION api_gate.limit_calls() IS 'Take the slot before the count: writes of one person wait on their row, each holding a connection.';
 GRANT EXECUTE ON FUNCTION api_gate.limit_calls() TO anon, authenticated, service_role;
 
 ALTER ROLE authenticator SET pgrst.db_pre_request = 'api_gate.limit_calls';

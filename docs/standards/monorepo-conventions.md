@@ -1,32 +1,19 @@
 # Monorepo conventions
 
-Turborepo and pnpm workspaces: the app in `apps/web`, shared code in `packages/`, the backend in `supabase/`.
-
 ## Workspace
 
-- The package scope is `@repo/*` and stays that way in every project: it carries no brand, so there is nothing to rename. Depend on a package with `"workspace:*"`.
 - Every `tsconfig.json` extends `packages/config/typescript/*`. `supabase/functions/deno.json` repeats the same strict options, because Deno does not read that base: change both.
-- `exactOptionalPropertyTypes` stays off: it only rejects an `undefined` that the code passes on purpose, also in `components/ui/`.
-- The root `package.json` has only development tools.
-- `patches/next@<version>.patch` stops a blank page: Next replaces what the server already sent with a link prefetch that is still pending, and shows nothing when that prefetch fails. An upgrade of `next` stops the install until the patch moves to the new version. Drop it only when `live-refresh.spec.ts` passes without it on `next start`.
+- `patches/next@<version>.patch` stops a blank page after a failed prefetch. On an upgrade move it; drop it only when `live-refresh.spec.ts` passes without it on `next start`.
 
 ## What a package may import
 
-Dependencies point inward: the app uses the packages, never the reverse.
-
+- Packages are deep modules: read [packages/README.md](../../packages/README.md) before you add or import one.
 - Never add `next`, `next-themes`, `react-dom`, `nuqs`, a Radix package or PostHog to the code of a package: they tie it to one app. Move that code to `apps/web` or receive the dependency as an argument. The one exception is `packages/hooks/lib/live/live-updates.ts`, which takes `useRouter` from `next/navigation` to refresh the server parts of a page.
 - The app reads its environment variables and passes the values. The exceptions read only public ones: `packages/db/client.ts` and `packages/hooks/lib/live/server-page.ts`.
-- Use `window`, `document` or browser storage only behind `typeof window !== "undefined"`, because a package also runs on the server. No check catches this.
-- What a package shows, where its tests live and the rules that CI checks: [packages/README.md](../../packages/README.md).
 
 ## Environment variables
 
 - `apps/web/lib/env.ts` validates every variable at build. Read them from there, because a missing one in `process.env` fails only when the code runs. Only `next.config.ts` and the modules it imports, and the two package files named above, read `process.env` directly, besides what Next.js and Vercel set, such as `NODE_ENV`.
-- A new variable goes in `env.ts` and in `apps/web/.env.example` in the same change, with a safe example value. If the server reads it during the build, it also goes in `passThroughEnv` of `build` in `turbo.json`, because Turborepo hides the rest. No task keeps a cache: tests and builds read files outside their package, and a forgotten one would replay an old green result.
-- `NEXT_PUBLIC_` makes a value public. `SUPABASE_SERVICE_ROLE_KEY` skips row security: it never gets that prefix.
-- `supabase/config.toml` configures the local stack. The values of production go in its `[remotes.production]` block ([fork guide](../fork-guide.md#production)). `enable_confirmations = false` is on purpose, so that a local sign-up enters at once; production turns it on.
-
-## New package
-
-1. Check that no existing package fits.
-2. Copy `packages/example`, change its name in `package.json` and run `pnpm install`.
+- A new variable goes in `env.ts` and `apps/web/.env.example`; if the server reads it during the build, also in `passThroughEnv` in `turbo.json`, or Turborepo hides it.
+- `SUPABASE_SERVICE_ROLE_KEY` skips row security: it never gets the `NEXT_PUBLIC_` prefix.
+- `enable_confirmations = false` in `supabase/config.toml` is for local only; production turns it on ([fork guide](../fork-guide.md#production)).

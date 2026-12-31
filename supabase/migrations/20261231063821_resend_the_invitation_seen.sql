@@ -52,5 +52,4 @@ EXCEPTION WHEN check_violation OR not_null_violation THEN
   RAISE EXCEPTION 'Invalid email or role' USING ERRCODE = '22023';
 END;
 $$;
-COMMENT ON FUNCTION public.invite_to_app(text, text, uuid) IS 'Creates the invitation of an address without an account and returns the code of its link, once. It never replaces an invitation that still works, unless p_replaces names the one that the caller saw, whether that one still works or not. When another App Admin replaced it meanwhile, it refuses with INV10, or their role would be lost without anyone seeing it. A newer one of the same caller is no surprise: it is also what stays when an email did not go out. It waits for an answer or a withdrawal in progress before it looks, so it never follows an invitation that was already closed, and checks the App Admin again after that wait. The caller may see the code without harm, because accepting needs a session whose confirmed address is the invited one.';
 GRANT EXECUTE ON FUNCTION public.invite_to_app(text, text, uuid) TO authenticated;

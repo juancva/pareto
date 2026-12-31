@@ -6,7 +6,7 @@
     "dev:start": "./scripts/dev-start.sh",
     "build": "turbo run build",
     "start": "turbo run start --filter=@repo/web",
-    "lint": "oxlint --disable-nested-config",
+    "lint": "oxlint --disable-nested-config && node scripts/check-prose.mjs",
     "test": "turbo run test",
     "test:functions": "deno test --config supabase/functions/deno.json --frozen --allow-env --allow-net --allow-read --node-modules-dir=none supabase/functions/",
     "email:status": "bash scripts/email-mode.sh status",
@@ -76,6 +76,7 @@
     ],
     "*.{json,md,css}": [
       "prettier --write"
-    ]
+    ],
+    "*.{md,sql}": "node scripts/check-prose.mjs"
   }
 }

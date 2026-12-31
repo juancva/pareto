@@ -3,7 +3,6 @@ CREATE TABLE identity_private.password_tries (
   wrong_tries   integer     NOT NULL,
   pause_ends_at timestamptz
 );
-COMMENT ON TABLE identity_private.password_tries IS 'The wrong passwords of a Login since its last right one or its last new password, and the end of its Password Pause. It references auth.users and not profiles because it counts for one Login and leaves with it. No role of the API can read it: only password_verification_attempt_hook and clear_password_tries use it.';
 
 ALTER TABLE identity_private.password_tries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity_private.password_tries FORCE ROW LEVEL SECURITY;
@@ -27,7 +26,6 @@ BEGIN
     AND p.deleted_at IS NULL;
 END;
 $$;
-COMMENT ON FUNCTION public.get_security_notice_recipient(uuid) IS 'Who hears about the security of a Login: its confirmed address, only while the Login exists and its User is active. No row means nobody.';
 GRANT EXECUTE ON FUNCTION public.get_security_notice_recipient(uuid) TO service_role;
 
 CREATE FUNCTION identity_private.report_password_pause_failure(p_message text, p_auth_user_id uuid, p_error text)
@@ -63,7 +61,6 @@ BEGIN
   END;
 END;
 $$;
-COMMENT ON FUNCTION identity_private.report_password_pause_failure(text, uuid, text) IS 'The only reporter of the Password Pause: the count, its Audit Log row, its notice and its end by a new password. It writes a System Log row for each failure and asks for an alert at most once a minute, except while the System Log cannot be written, because the mark of the last alert is lost with the row. The row that asked says so, and only the holder of the lock looks for it, so failures that arrive together ask once. The lock and the look are two statements, or the look would not see the row of the holder before. The alert and the row have a block each, so a System Log that fails does not cancel the alert.';
 
 CREATE FUNCTION public.password_verification_attempt_hook(event jsonb)
 RETURNS jsonb
@@ -146,7 +143,7 @@ EXCEPTION WHEN OTHERS THEN
   RETURN c_go_on;
 END;
 $$;
-COMMENT ON FUNCTION public.password_verification_attempt_hook(jsonb) IS 'Supabase Auth alone may call this hook, on every login with a password of an account that has one. A wrong password goes on, because Supabase Auth itself then refuses it. A right one in a Password Pause is refused with the exact text that Supabase Auth gives to a wrong one, or the answer would say that the account exists. A right one that finds no row deletes nothing, or it would erase a wrong try that arrived in between. Each pause leaves an Audit Log row and the first one of a count asks for a notice; an error in either is reported and the pause stays. An error in the count lets the login go on and is reported. A lock_timeout must not be added: it is an error, so a burst of tries would let a guess in during a pause. The timeout of Supabase Auth cancels the statement, which no function can catch, and that login fails.';
+COMMENT ON FUNCTION public.password_verification_attempt_hook(jsonb) IS 'Add no lock_timeout: it is an error, an error lets the login go on, and a burst of tries would get a guess in during a pause.';
 GRANT EXECUTE ON FUNCTION public.password_verification_attempt_hook(jsonb) TO supabase_auth_admin;
 
 CREATE FUNCTION identity_private.clear_password_tries()
@@ -163,7 +160,6 @@ EXCEPTION WHEN OTHERS THEN
   RETURN NEW;
 END;
 $$;
-COMMENT ON FUNCTION identity_private.clear_password_tries() IS 'Ends the Password Pause and the count when a password is set: by reset, account page or an admin, the first one too. The trigger names recovery_token because Supabase Auth writes it when a password changes, and not when it stores the same password with another encryption at a login.';
 
 CREATE TRIGGER on_auth_user_password_set AFTER UPDATE OF recovery_token ON auth.users
   FOR EACH ROW WHEN (OLD.encrypted_password IS DISTINCT FROM NEW.encrypted_password)

@@ -28,8 +28,6 @@ CREATE TABLE public.profiles (
   deleted_by       uuid        CONSTRAINT profiles_deleted_by_fkey REFERENCES public.profiles(id) ON DELETE SET NULL,
   CONSTRAINT profiles_active_state_agrees CHECK (is_active = (deactivated_at IS NULL))
 );
-COMMENT ON TABLE public.profiles IS 'Only auto_create_profile() inserts here. To close an account use deactivate_user(): a fork that must erase one adds its own function.';
-COMMENT ON COLUMN public.profiles.welcomed_at IS 'When the welcome email was first sent. Kept here because email_logs is purged after 180 days. Setting it does not move updated_at, which is the version that an open form holds.';
 
 CREATE FUNCTION public.person_search_text(p_first_name text, p_last_name text, p_email text)
 RETURNS text
@@ -66,7 +64,6 @@ CREATE TABLE identity_private.logins (
   PRIMARY KEY (issuer_key, subject),
   CHECK (user_id IS NOT NULL OR retired_at IS NOT NULL)
 );
-COMMENT ON TABLE identity_private.logins IS 'Provider login bindings for the permanent profile UUID. A retired pair remains reserved even after erasure of its app account. Migration evidence is an opaque reference to an externally reviewed correspondence.';
 
 CREATE UNIQUE INDEX logins_one_active_per_issuer ON identity_private.logins (user_id, issuer_key) WHERE retired_at IS NULL;
 CREATE INDEX logins_user_idx ON identity_private.logins (user_id);
@@ -245,7 +242,7 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-COMMENT ON FUNCTION public.protect_profile_fields() IS 'Refuses to change a protected column, except for service_role. A function that owns one names it in app.bypass_columns just for its update. A new protected column goes in the list here, or any function can change it by mistake, and its name in app.bypass_columns in each function that writes it, or that function fails with 42501.';
+COMMENT ON FUNCTION public.protect_profile_fields() IS 'Add each new protected column to this list, or any function can change it.';
 GRANT EXECUTE ON FUNCTION public.protect_profile_fields() TO service_role;
 
 CREATE FUNCTION identity_private.retire_account_logins()
@@ -299,7 +296,6 @@ EXCEPTION WHEN OTHERS THEN
   RAISE EXCEPTION 'Could not create the profile' USING ERRCODE = SQLSTATE;
 END;
 $$;
-COMMENT ON FUNCTION public.auto_create_profile() IS 'Creates the Profile and the login of a new account. The Organization comes later, from open_my_organization() on the first visit, so a person who was invited does not get an extra one.';
 GRANT EXECUTE ON FUNCTION public.auto_create_profile() TO service_role;
 
 CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users
@@ -348,7 +344,6 @@ CREATE TRIGGER on_auth_user_email_changed AFTER UPDATE OF email, email_confirmed
   ) EXECUTE FUNCTION public.sync_profile_email();
 CREATE TRIGGER on_auth_user_replaced_login AFTER INSERT ON auth.users
   FOR EACH ROW WHEN (NEW.email IS NOT NULL AND NEW.email_confirmed_at IS NOT NULL) EXECUTE FUNCTION public.sync_profile_email();
-COMMENT ON FUNCTION public.sync_profile_email() IS 'Copies the address of the login to its Profile: when it changes, and when a login that replaced another becomes confirmed.';
 
 CREATE FUNCTION public.clear_unproved_password()
 RETURNS trigger
@@ -359,7 +354,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-COMMENT ON FUNCTION public.clear_unproved_password() IS 'Clears the stored password in the statement that proves the email, when a confirmation or an invitation was sent before: only the person who proved the address chooses the password. Supabase Auth accepts a first password without asking for a current one. An account created already confirmed keeps its password.';
 
 CREATE TRIGGER on_auth_user_email_proved BEFORE UPDATE OF email_confirmed_at ON auth.users
   FOR EACH ROW WHEN (
@@ -413,7 +407,6 @@ BEGIN
   RETURN jsonb_set(event, '{claims,app_role}', to_jsonb(coalesce(v_role, 'standard')));
 END;
 $$;
-COMMENT ON FUNCTION public.custom_access_token_hook(jsonb) IS 'Supabase Auth alone may call this hook. It can register its exact issuer once for fresh local installs. The role claim remains a navigation hint.';
 GRANT EXECUTE ON FUNCTION public.custom_access_token_hook(jsonb) TO supabase_auth_admin;
 
 CREATE FUNCTION identity_private.bind_verified_login(
@@ -462,7 +455,6 @@ BEGIN
   RETURN v_bound_user;
 END;
 $$;
-COMMENT ON FUNCTION identity_private.bind_verified_login(text, text, uuid, text) IS 'Database operator only. The caller must establish the migration authorization and verify the exact issuer, subject and account before calling. Retries are scoped to the same approved pair and target.';
 
 CREATE FUNCTION public.get_supabase_login_subject(p_user_id uuid)
 RETURNS uuid
@@ -511,7 +503,6 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-COMMENT ON FUNCTION public.get_my_profile() IS 'A session that is still valid can read its own deactivated Profile, so that the sign-in screen can say why it stops there.';
 GRANT EXECUTE ON FUNCTION public.get_my_profile() TO authenticated;
 
 CREATE FUNCTION public.assert_profile_fields(p_user_id uuid, p_first_name text, p_last_name text, p_avatar_url text)
@@ -533,7 +524,6 @@ BEGIN
   END IF;
 END;
 $$;
-COMMENT ON FUNCTION public.assert_profile_fields(uuid, text, text, text) IS 'The rules for the name and photo of a Profile, for the functions that edit one. NULL means the field was not sent.';
 
 CREATE FUNCTION public.update_my_profile(
   p_expected_updated_at timestamptz,
@@ -592,14 +582,13 @@ BEGIN
   RETURN public.get_my_profile();
 END;
 $$;
-COMMENT ON FUNCTION public.update_my_profile(timestamptz, text, text, text, text, boolean) IS 'Updates the caller''s own profile. It raises 40001 when the profile changed after the caller loaded it.';
 GRANT EXECUTE ON FUNCTION public.update_my_profile(timestamptz, text, text, text, text, boolean) TO authenticated;
 
 CREATE TABLE public.user_activity (
   user_id        uuid        PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
   last_active_at timestamptz NOT NULL DEFAULT now()
 ) WITH (fillfactor = 80);
-COMMENT ON TABLE public.user_activity IS 'No audit fields and no secondary index on purpose: with a fillfactor of 80 each update stays in its page, and an index on last_active_at would prevent that.';
+COMMENT ON TABLE public.user_activity IS 'No secondary index on purpose: an index on last_active_at would stop in-place updates.';
 
 ALTER TABLE public.user_activity ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_activity FORCE ROW LEVEL SECURITY;

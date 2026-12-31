@@ -32,7 +32,7 @@ BEGIN
     );
 END;
 $$;
-COMMENT ON FUNCTION public.find_matching_users(text, text, text) IS 'Internal: the only rule of which Users match the search and filters of the Users page. The list and the export both read it, and both check the caller first. With the default estimate of 1,000 rows, a narrow search reads the whole table to join it.';
+COMMENT ON FUNCTION public.find_matching_users(text, text, text) IS 'ROWS 50: with the default estimate of 1,000, a narrow search reads the whole table to join it.';
 
 -- replaces get_admin_users from 20260101000900_user_administration.sql
 CREATE OR REPLACE FUNCTION public.get_admin_users(
@@ -174,5 +174,4 @@ BEGIN
   RETURN v_users;
 END;
 $$;
-COMMENT ON FUNCTION public.export_admin_users(text, text, text) IS 'SECURITY: last_sign_in_at is the only column of auth.users that may be returned; any other needs a security review. Every User that matches, as one JSON value, because the API cuts rows at 1,000. It writes its audit row itself, without the search text, which can hold a name or an address. Above either limit it raises EXP01 and writes nothing.';
 GRANT EXECUTE ON FUNCTION public.export_admin_users(text, text, text) TO authenticated;

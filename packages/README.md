@@ -13,15 +13,7 @@ packages/<name>/
 
 Copy `packages/example`, which nothing uses, to start a package, or delete it.
 
-## Rules
-
-`pnpm depcruise:check` runs them, also in CI, on the packages, the app, `scripts/` and the Edge Functions. Each one fails with its name.
-
-- **Only entry points from outside** (`entrypoint-boundary-from-app`, `entrypoint-boundary-across-packages`). The app, a script or another package imports the root files of a package, never a file in its folders. The app and the packages write `@repo/<name>`, never a relative path (`packages-by-name`).
-- **Free inside.** The files of one package import each other as they like.
-- **Tests use the entry points** (`tests-through-entrypoints`). A test imports root files and its own `tests/` folder, so a change inside `lib/` does not break it.
-- **Tests stay private** (`tests-folder-is-private`). Only a test imports from a `tests/` folder.
-- **No cycles** (`no-circular`), not even of types only.
+`pnpm depcruise:check` rejects an import that breaks this, and names the rule. The files of one package import each other as they like.
 
 ## Several small entry points, not a barrel
 

@@ -40,7 +40,6 @@ BEGIN
   FROM offset_page);
 END;
 $$;
-COMMENT ON FUNCTION public.get_app_invitations(integer, integer, text) IS 'The pending invitations to the app, also the expired ones. is_usable leaves out whether the login of the inviter was blocked, because that table sends no notice and the list is live; can_app_invitation_be_used() checks it when the person opens or accepts.';
 GRANT EXECUTE ON FUNCTION public.get_app_invitations(integer, integer, text) TO authenticated;
 
 CREATE FUNCTION public.withdraw_app_invitation(p_invitation_id uuid)
@@ -65,7 +64,6 @@ BEGIN
   VALUES (v_caller_id, 'app_invitation.withdrawn', 'app_invitation', p_invitation_id::text, jsonb_build_object('app_role', v_app_role));
 END;
 $$;
-COMMENT ON FUNCTION public.withdraw_app_invitation(uuid) IS 'It locks only the invitation, so it cannot deadlock with an answer or a send. The App Admin is checked again after that wait.';
 GRANT EXECUTE ON FUNCTION public.withdraw_app_invitation(uuid) TO authenticated;
 
 CREATE FUNCTION public.purge_app_invitations()
@@ -82,7 +80,6 @@ BEGIN
   RETURN v_deleted;
 END;
 $$;
-COMMENT ON FUNCTION public.purge_app_invitations() IS 'Each invitation keeps the address of someone who may have no account. The 90 days start when it stops working, so a late withdrawal does not extend them. The Audit Log keeps the evidence, without the address.';
 GRANT EXECUTE ON FUNCTION public.purge_app_invitations() TO service_role;
 
 SELECT cron.schedule('purge-app-invitations', '10 4 * * *', 'SELECT public.purge_app_invitations()');

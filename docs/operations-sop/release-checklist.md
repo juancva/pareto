@@ -1,12 +1,9 @@
 # Release checklist
 
-Run it in every production deploy. Before the first one, do [first-deploy-checklist.md](first-deploy-checklist.md) too.
-
 ## Before
 
 - [ ] CI is green on the commit of `dev` that you release, and the pull request to `main` is open but not merged
-- [ ] Every variable in `apps/web/.env.example` that you use is set in Vercel for production (`vercel env ls production`), with no local URL and no test key. A new Edge Function secret is set too
-- [ ] No page you want indexed has `robots: { index: false }`, and `/sitemap.xml` lists it
+- [ ] Every variable that you use is set in Vercel for production (`vercel env ls production`), and every new Edge Function secret too
 - [ ] The main journey works on a real phone
 
 ## Deploy
@@ -33,18 +30,17 @@ Keep the `app-assets` bucket and its old logo: the emails already delivered show
 
 ## Smoke test
 
-In a private window, with a test account, never a real customer's:
+In a private window, with a test account:
 
-1. Sign up with a new address. The email with the code arrives from your domain, and the code opens the account. Log out and sign up with it again: the code screen opens the same way and no email arrives. If sign-up is closed, use an account created in the Supabase dashboard instead.
-2. Log in as a standard user. You land on `/portal/o/<id>`, inside an organization.
-3. Log in as an admin. You land on `/admin/dashboard`, and `/admin/users` lists users.
-4. Reset the password from `/forgot-password`.
-5. Complete the main journey of the product.
-6. Prove again that the captcha is on, because a change in the dashboard can turn it off: the command and its answers are in step 4 of [Turnstile](first-deploy-checklist.md#turnstile). If it is off, repeat step 3 there; rolling back the web app does not fix it.
-7. Look at `system_logs` for new errors.
+1. Sign up with a new address. The email with the code arrives from your domain, and the code opens the account. Log out and sign up with it again: the same screen opens and no email arrives. If sign-up is closed, use an account created in the Supabase dashboard instead.
+2. Log in as an admin: `/admin/users` lists users.
+3. Reset the password from `/forgot-password`.
+4. Complete the main journey of the product.
+5. Prove again that the captcha is on, with step 4 of [Turnstile](first-deploy-checklist.md#turnstile): a change in the dashboard can turn it off, and rolling back the web app does not fix it.
+6. Look at `system_logs` for new errors.
 
-Delete the test account when you finish: first its row in `profiles`, then its login in the Supabase dashboard, because the login alone leaves the person in the data. If a step fails, roll back the web app in Vercel; the migrations stay applied, so fix the database with a new one.
+Delete the test account when you finish, as [Erasing the account](portable-identity.md#what-happens-to-an-account) says. If a step fails, roll back the web app in Vercel; the migrations stay applied, so fix the database with a new one.
 
 ## First day
 
-Watch `system_logs`, failed email deliveries in Resend, and 429 responses in the Vercel logs and in the API logs of Supabase. There is no health endpoint or uptime check: add the ones your product needs.
+Watch `system_logs`, failed deliveries in Resend and 429 responses. There is no health endpoint or uptime check: add the ones your product needs.

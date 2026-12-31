@@ -69,7 +69,6 @@ AS $$
   WHERE a.deleted_at IS NULL
   ORDER BY a.key;
 $$;
-COMMENT ON FUNCTION public.get_app_settings() IS 'updated_at is the version to send back to update_app_setting.';
 GRANT EXECUTE ON FUNCTION public.get_app_settings() TO authenticated;
 
 CREATE FUNCTION public.update_app_setting(p_key text, p_value jsonb, p_expected_updated_at timestamptz)
@@ -105,7 +104,6 @@ EXCEPTION WHEN check_violation OR not_null_violation THEN
   RAISE EXCEPTION 'Invalid value for the setting %', p_key USING ERRCODE = '22023';
 END;
 $$;
-COMMENT ON FUNCTION public.update_app_setting(text, jsonb, timestamptz) IS 'Changes the value of a setting that a migration created, and writes the audit row itself, because an admin can call it from the browser. Its type and who can read it never change here. App admin only. It returns the saved setting, and raises 40001 when the setting changed after the admin loaded it.';
 GRANT EXECUTE ON FUNCTION public.update_app_setting(text, jsonb, timestamptz) TO authenticated;
 
 CREATE FUNCTION public.get_notification_flag(p_key text)
@@ -117,5 +115,4 @@ AS $$
     true
   )
 $$;
-COMMENT ON FUNCTION public.get_notification_flag(text) IS 'A setting that does not exist or is not a boolean returns true, so it does not stop the emails.';
 GRANT EXECUTE ON FUNCTION public.get_notification_flag(text) TO service_role;
