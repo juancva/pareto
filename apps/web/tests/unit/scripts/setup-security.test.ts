@@ -192,7 +192,11 @@ const REQUIRED = [
   "Integration tests (local Supabase)",
   "E2E tests (agent-browser)",
 ];
-const PULL_REQUEST = { type: "pull_request" };
+const pullRequest = (required_review_thread_resolution: boolean) => ({
+  type: "pull_request",
+  parameters: { required_review_thread_resolution },
+});
+const PULL_REQUEST = pullRequest(true);
 const checks = (...contexts: string[]) => ({
   type: "required_status_checks",
   parameters: { required_status_checks: contexts.map((context) => ({ context })) },
@@ -204,6 +208,11 @@ it.each([
   ["another check", [PULL_REQUEST, checks("Vercel")], REQUIRED],
   ["one of the three", [PULL_REQUEST, checks(...REQUIRED.slice(0, 1))], REQUIRED.slice(1)],
   ["the checks without a pull request", [checks(...REQUIRED)], ["a pull request"]],
+  [
+    "everything except resolved threads",
+    [pullRequest(false), checks(...REQUIRED)],
+    ["resolved review threads"],
+  ],
 ])("names what is missing when main requires %s, and protects it", (_what, rules, missing) => {
   const { output, writes } = setup({ rules, yesTo: PROTECT });
   for (const name of missing) expect(output).toContain(`main does not require: ${name}`);

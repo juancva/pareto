@@ -40,7 +40,7 @@ gh api -X "$METHOD" "$ENDPOINT" --silent --input - <<JSON
         "require_code_owner_review": false,
         "require_last_push_approval": false,
         "required_approving_review_count": 0,
-        "required_review_thread_resolution": false
+        "required_review_thread_resolution": true
       }
     },
     {
@@ -57,4 +57,4 @@ gh api -X "$METHOD" "$ENDPOINT" --silent --input - <<JSON
   ]
 }
 JSON
-echo "main of $REPO only takes a squash merge with green Web CI."
+echo "main of $REPO only takes a squash merge with green Web CI and no open review thread."

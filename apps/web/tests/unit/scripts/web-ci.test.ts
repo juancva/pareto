@@ -66,6 +66,13 @@ describe("Web CI", () => {
     ).toEqual(REQUIRED.map((id) => jobs[id]?.name));
   });
 
+  it("holds a merge to main while a review thread is open", () => {
+    expect(protectMain().ruleset.rules).toContainEqual({
+      type: "pull_request",
+      parameters: expect.objectContaining({ required_review_thread_resolution: true }),
+    });
+  });
+
   it("audits the Edge Functions with the Deno version that tests them", () => {
     const { env } = parse(read(".github/workflows/web-ci.yml"));
     expect(read(".github/workflows/security.yml")).toContain(`deno-version: "${env.DENO}"`);
