@@ -43,11 +43,6 @@ export const READ_EXCEPTIONS: ReadExceptions = {
       ...APPROVED,
     },
     {
-      function: "is_org_admin",
-      reason: "Tells functions if the caller manages an Organization.",
-      ...APPROVED,
-    },
-    {
       function: "my_memberships",
       reason: "Tells policies and functions which Organizations the caller belongs to.",
       ...APPROVED,

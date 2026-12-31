@@ -20,7 +20,6 @@ CREATE TRIGGER append_only_email_template_versions BEFORE DELETE OR UPDATE ON pu
   FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
 
 ALTER TABLE public.email_template_versions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.email_template_versions FORCE ROW LEVEL SECURITY;
 GRANT SELECT ON public.email_template_versions TO service_role;
 
 CREATE FUNCTION public.get_email_templates()

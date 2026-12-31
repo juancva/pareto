@@ -11,6 +11,10 @@ const FAILED_JOB = `insert into cron.job_run_details (runid, status, command, re
     (-2, 'failed', 'select restarted()', 'server restarted', null)`;
 
 function reportAfter(...failures: string[]) {
+  return reportedBy("report_background_failures", failures);
+}
+
+function reportedBy(first: string, failures: string[]) {
   const answer = runSqlLocally(`
     \\set QUIET on
     begin;
@@ -22,7 +26,7 @@ function reportAfter(...failures: string[]) {
     end $$;
     ${failures.join(";\n")};
     \\o /dev/null
-    select private.report_background_failures();
+    select private.${first}();
     select private.report_background_failures();
     \\o
     select json_build_object(
@@ -53,6 +57,11 @@ describe.skipIf(!RUN)("work that fails in the background (integration)", () => {
       ],
       calls: ["send-security-notice"],
     });
+  });
+
+  it("logs the job that a restart cut before the purge deletes its record", () => {
+    const { logged } = reportedBy("purge_expired_rows", [FAILED_JOB]);
+    expect(logged).toContainEqual({ command: "select restarted()", error: "server restarted" });
   });
 
   it("waits for a call that may still be answered", () => {

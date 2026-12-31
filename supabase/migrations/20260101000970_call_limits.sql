@@ -11,7 +11,6 @@ CREATE UNLOGGED TABLE api_gate.write_counts (
 COMMENT ON TABLE api_gate.write_counts IS 'No foreign key on purpose: subject is the sub of the token, and another login provider may not use uuids.';
 
 ALTER TABLE api_gate.write_counts ENABLE ROW LEVEL SECURITY;
-ALTER TABLE api_gate.write_counts FORCE ROW LEVEL SECURITY;
 
 CREATE FUNCTION api_gate.limit_calls()
 RETURNS void

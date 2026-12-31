@@ -67,6 +67,12 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
     const { data } = await service.from("organizations").select("name").eq("id", own).single();
     expect(data?.name).toBe("Ada's organization");
     expect(await land()).toBe(await publicId(own));
+    const { data: audited } = await service
+      .from("audit_logs")
+      .select("action, entity_id")
+      .eq("user_id", userId)
+      .eq("entity_type", "organization");
+    expect(audited).toEqual([{ action: "organization.created", entity_id: await publicId(own) }]);
   });
 
   it("creates only one when two first visits happen at once", async () => {

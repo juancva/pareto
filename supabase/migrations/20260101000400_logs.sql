@@ -34,7 +34,6 @@ CREATE TRIGGER append_only_system_logs BEFORE DELETE OR UPDATE ON public.system_
   FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
 
 ALTER TABLE public.system_logs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.system_logs FORCE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT ON public.system_logs TO service_role;
 
 CREATE FUNCTION public.log_event(p_level text, p_source text, p_message text, p_context jsonb DEFAULT '{}')
@@ -42,7 +41,7 @@ RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM private.assert_internal_role(p_allow_direct => true);
+  PERFORM private.assert_internal_role();
 
   IF p_level NOT IN ('info', 'warn', 'error', 'debug') THEN
     RAISE EXCEPTION 'Invalid log level: %', p_level
@@ -132,7 +131,6 @@ CREATE TRIGGER set_public_ids BEFORE INSERT ON public.audit_logs
   FOR EACH ROW EXECUTE FUNCTION private.set_audit_public_ids();
 
 ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.audit_logs FORCE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT ON public.audit_logs TO service_role;
 
 CREATE FUNCTION public.log_audit_event(
@@ -148,7 +146,7 @@ RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM private.assert_internal_role(p_allow_direct => true);
+  PERFORM private.assert_internal_role();
 
   INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data, ip_address)
   VALUES (p_user_id, p_action, p_entity_type, p_entity_id, p_before_data, p_after_data, p_ip_address);
@@ -169,6 +167,7 @@ RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
+  c_max_counted constant int := 10000;
   v_page_size   int := GREATEST(LEAST(p_page_size, 100), 1);
   v_pattern     text := private.search_pattern(p_search);
   v_people      uuid[];
@@ -255,7 +254,10 @@ BEGIN
       SELECT encode(convert_to(json_build_object('created_at', created_at, 'id', id)::text, 'UTF8'), 'base64')
       FROM page ORDER BY created_at, id LIMIT 1
     ),
-    CASE WHEN p_cursor IS NULL THEN COALESCE(v_total_count, (SELECT count(*) FROM matching)) END
+    CASE WHEN p_cursor IS NULL THEN COALESCE(v_total_count, (
+      SELECT CASE WHEN count(*) <= c_max_counted THEN count(*) END
+      FROM (SELECT 1 FROM matching LIMIT c_max_counted + 1) counted
+    )) END
   INTO v_logs, v_has_more, v_next_cursor, v_total_count;
 
   RETURN json_build_object(

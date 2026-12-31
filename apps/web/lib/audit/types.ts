@@ -11,6 +11,7 @@ const AUDIT_ACTION_LABELS = {
   "user.reactivated": "User reactivated",
   "user.role_changed": "App role changed",
   "user.list_exported": "Users exported",
+  "organization.created": "Organization created",
   "organization.renamed": "Organization renamed",
   "organization.member_role_changed": "Organization role changed",
   "organization.member_removed": "Member removed",

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
+import { runSqlLocally } from "@/tests/utils/run-sql";
 import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -113,6 +114,25 @@ describe.skipIf(!RUN)("search in the Audit Log (integration)", () => {
   it("says there are no more when the last page is full", async () => {
     const page = await search({ p_search: `${TAG}-`, p_page_size: 5 });
     expect(page).toMatchObject({ has_more: false, next_cursor: null, total_count: 5 });
+  });
+
+  it("stops counting at 10,000 matches, so a wide search stays fast", async () => {
+    const { data } = await admin.client.auth.getSession();
+    const claims = Buffer.from(data.session!.access_token.split(".")[1]!, "base64url").toString();
+    const count = `select public.get_admin_audit_logs(p_action => '${TAG}.many')->>'total_count'`;
+    const counts = runSqlLocally(`
+      \\set QUIET on
+      begin;
+      \\o /dev/null
+      select set_config('request.jwt.claims', $claims$${claims}$claims$, true);
+      insert into public.audit_logs (action) select '${TAG}.many' from generate_series(1, 10000);
+      \\o
+      select coalesce((${count}), 'none');
+      insert into public.audit_logs (action) values ('${TAG}.many');
+      select coalesce((${count}), 'none');
+      rollback;
+    `);
+    expect(counts.split("\n")).toEqual(["10000", "none"]);
   });
 
   it("refuses a cursor it did not write", async () => {

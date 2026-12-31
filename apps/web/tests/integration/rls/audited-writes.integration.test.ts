@@ -7,7 +7,6 @@ const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
 const LEAVES_NO_AUDIT_ROW: Partial<Record<WriteName, string>> = {
   confirm_user_file: "a person's own file",
-  open_my_organization: "it only remembers the last visit",
   soft_delete_user_file: "a person's own file, and the row stays with who deleted it",
   touch_user_activity: "it only records that the person is active",
   update_my_profile: "a person's change to their own profile",
