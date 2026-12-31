@@ -94,7 +94,7 @@ describe("access to admin pages", () => {
   });
 
   it("finds the pages that build their metadata", () => {
-    expect([...metadata.keys()]).toContain("emails/[key]/page.tsx");
+    expect([...metadata.keys()]).toContain("settings/[[...tab]]/page.tsx");
   });
 
   it.each([...metadata])(

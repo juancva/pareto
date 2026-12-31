@@ -588,15 +588,33 @@ describe("managing the people of an organization", () => {
     expect(screen.getByText("other-admin@example.test")).toBeInTheDocument();
   });
 
-  it("keeps the pending invitations when a refresh fails", async () => {
+  it("keeps the pending invitations and an open question when a refresh fails", async () => {
     const answers: Answers = {};
     await openPageAs("admin", answers);
     openPendingInvitations();
     await screen.findByText("late@example.test");
+    await openMenuOf("late@example.test");
+    chooseInMenu("Withdraw invitation");
+    await screen.findByRole("alertdialog");
     answers.get_organization_invitations = refused("PGRST000");
     await readAgain();
     expect(await screen.findByText(/^Could not refresh the invitations/)).toBeVisible();
-    expect(screen.getByText("late@example.test")).toBeVisible();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("late@example.test");
+    expect(screen.getByText("late@example.test", { selector: "td *" })).toBeVisible();
+  });
+
+  it("stops asking to withdraw an invitation that someone else withdrew", async () => {
+    const answers: Answers = {};
+    await openPageAs("admin", answers);
+    openPendingInvitations();
+    await screen.findByText("late@example.test");
+    await openMenuOf("late@example.test");
+    chooseInMenu("Withdraw invitation");
+    await screen.findByRole("alertdialog");
+    answers.get_organization_invitations = { data: [], error: null };
+    await readAgain();
+    expect(await screen.findByText("No pending invitations.")).toBeVisible();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("says when the people cannot be read, and tries again", async () => {

@@ -1,8 +1,7 @@
 import { errorDetail } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import type { DbClient } from "@repo/db/types";
-import { profileSchema } from "@repo/hooks";
-import type { UserProfile } from "@repo/types/auth";
+import { profileSchema, type UserProfile } from "@repo/hooks";
 
 export type LoadMyProfileResult =
   { ok: true; profile: UserProfile } | { ok: false; error: { message: string; code?: string } };

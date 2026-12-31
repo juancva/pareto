@@ -68,11 +68,15 @@ function openTableOf(row: ReturnType<typeof user>) {
   );
 }
 
-async function askTo(verb: "Deactivate" | "Reactivate") {
+async function choose(action: string) {
   const [menu] = await screen.findAllByRole("button", { name: /^Actions for/ });
   if (!menu) throw new Error("the table has no row actions");
   fireEvent.keyDown(menu, { key: "Enter" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: verb }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: action }));
+}
+
+async function askTo(verb: "Deactivate" | "Reactivate") {
+  await choose(verb);
   await screen.findByRole("button", { name: verb });
 }
 const askToDeactivate = () => askTo("Deactivate");
@@ -124,6 +128,16 @@ describe("deactivating a user from the table", () => {
       expect(screen.getByRole("alertdialog")).toHaveTextContent(
         "Deactivate maria.new@example.test?",
       ),
+    );
+  });
+
+  it("resets the password of the address that the person has now", async () => {
+    openTableOf(user("u2", "maria@example.test"));
+    await choose("Reset password");
+    await screen.findByRole("alertdialog");
+    await anotherAdminChanges({ email: "maria.new@example.test" });
+    await waitFor(() =>
+      expect(screen.getByRole("alertdialog")).toHaveTextContent("(maria.new@example.test)"),
     );
   });
 

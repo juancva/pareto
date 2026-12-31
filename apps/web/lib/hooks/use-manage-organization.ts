@@ -2,8 +2,7 @@
 
 import { useMutation, useQueryClient, type MutationFunction } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
-import { callFunction } from "@repo/db/call-function";
-import { toAppError } from "@repo/db/errors";
+import { callFunction, succeed } from "@repo/db/call-function";
 import { parseReply } from "@repo/db/parse-reply";
 import {
   organizationKeys,
@@ -16,14 +15,6 @@ import type { OrgRole } from "@repo/types/auth";
 import type { InvitePersonValues } from "@repo/validators";
 
 import { reportFailure } from "@/lib/errors/report-failure";
-
-async function succeed<Reply>(
-  request: PromiseLike<{ data: Reply; error: unknown }>,
-): Promise<Reply> {
-  const { data, error } = await request;
-  if (error) throw toAppError(error);
-  return data;
-}
 
 type OnDone<Input> = (input: Input) => void;
 

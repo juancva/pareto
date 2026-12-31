@@ -91,7 +91,7 @@ Never await a Supabase call inside an `onAuthStateChange` callback: it can deadl
 
 Mutable data, such as a name or a role from a guard, never travels as a prop from a Server Component to a client component: the prop freezes while the cache moves on.
 
-An action that changes data of a server-only page calls `updateTag()`: `revalidateTag()` serves the old page to the live refresh.
+An action that changes data of a server-only page calls `clear()` of its `serverCache()`: `revalidateTag()` serves the old page to the live refresh.
 
 Add a new static page with live data to `STATIC_PAGES_WITH_LIVE_DATA` in `next.config.ts`, or Chrome shows each change one version late. Never add a dynamic page: it would lose its `no-store`.
 

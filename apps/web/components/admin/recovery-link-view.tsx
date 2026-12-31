@@ -19,10 +19,10 @@ import {
 type Props = {
   link: string;
   email: string;
-  emailOnRow: string;
+  emailAtOpening: string;
 };
 
-export function RecoveryLinkView({ link, email, emailOnRow }: Props) {
+export function RecoveryLinkView({ link, email, emailAtOpening }: Props) {
   const [copied, setCopied] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -53,11 +53,11 @@ export function RecoveryLinkView({ link, email, emailOnRow }: Props) {
           <span className="text-foreground font-medium">{email}</span>. It expires in 60 minutes.
         </AlertDialogDescription>
       </AlertDialogHeader>
-      {!isSameEmail(email, emailOnRow) && (
+      {!isSameEmail(email, emailAtOpening) && (
         <Alert variant="destructive">
           <AlertDescription>
-            This user&apos;s email changed from {emailOnRow} to {email}. Do not send the link to the
-            old address.
+            This user&apos;s email changed from {emailAtOpening} to {email}. Do not send the link to
+            the old address.
           </AlertDescription>
         </Alert>
       )}

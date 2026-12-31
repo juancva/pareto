@@ -1,9 +1,8 @@
 "use server";
 
 import { z } from "zod/v4";
-import { updateTag } from "next/cache";
 import { toAppSetting } from "@repo/hooks";
-import { PUBLIC_APP_SETTINGS_TAG } from "@/lib/settings/get-public-app-settings";
+import { publicAppSettingsCache } from "@/lib/settings/get-public-app-settings";
 import { EMAIL_SEND_SETTINGS } from "@/lib/emails/email-templates";
 import { AUTH_MAGIC_LINK_KEY } from "@/lib/settings/flags";
 import { requireAdminAction } from "@/lib/auth/action-guards";
@@ -33,7 +32,7 @@ export async function updateAppSettingAction(raw: unknown) {
       .single();
     if (error) throw error;
 
-    updateTag(PUBLIC_APP_SETTINGS_TAG);
+    publicAppSettingsCache.clear();
     return toAppSetting(data);
   });
 }

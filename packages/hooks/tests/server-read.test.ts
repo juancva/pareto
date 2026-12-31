@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, it, vi } from "vitest";
 import type { DbClient } from "@repo/db/types";
 
-import { readForServerPage } from "../index";
+import { readForServerPage } from "../server-read";
 
 it("reads a public setting or a legal page, and refuses any other function by type", async () => {
   const rpc = vi.fn().mockResolvedValue({ data: "reply", error: null });

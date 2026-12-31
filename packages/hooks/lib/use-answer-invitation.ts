@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
-import { toAppError } from "@repo/db/errors";
+import { succeed } from "@repo/db/call-function";
 
 import { organizationKeys } from "./queries/organizations";
 
@@ -18,14 +18,8 @@ export function useAnswerInvitation() {
     mutationKey: [...organizationKeys.all, "answer-invitation"],
     onMutate: ({ code }) =>
       queryClient.cancelQueries({ queryKey: organizationKeys.myInvitation(code) }),
-    mutationFn: async ({ code, accept }: Answer): Promise<string | null> => {
-      const { data, error } = await createClient().rpc("answer_my_invitation", {
-        p_code: code,
-        p_accept: accept,
-      });
-      if (error) throw toAppError(error);
-      return data;
-    },
+    mutationFn: ({ code, accept }: Answer): Promise<string | null> =>
+      succeed(createClient().rpc("answer_my_invitation", { p_code: code, p_accept: accept })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: organizationKeys.all }),
     onSettled: (_publicId, error, { code }) => {
       if (error)

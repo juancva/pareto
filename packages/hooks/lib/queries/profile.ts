@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
-import { APP_ROLES, type UserProfile } from "@repo/types/auth";
+import { APP_ROLES, THEME_PREFERENCES } from "@repo/types/auth";
 
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
@@ -12,11 +12,13 @@ export const profileKeys = {
   change: (change: "update" | "theme") => [...profileKeys.mine(), change] as const,
 };
 
-export const profileSchema: z.ZodType<UserProfile> = personSchema.extend({
-  theme_preference: z.enum(["light", "dark", "system"]).catch("light"),
+export const profileSchema = personSchema.extend({
+  theme_preference: z.enum(THEME_PREFERENCES).catch("light"),
   app_role: z.enum(APP_ROLES),
   updated_at: z.string(),
 });
+
+export type UserProfile = z.infer<typeof profileSchema>;
 
 export function toProfile(raw: UserProfile, supabase: DbClient) {
   return {

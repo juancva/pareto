@@ -1,3 +1,5 @@
+"use client";
+
 import { focusManager, onlineManager, type QueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { SESSION_ENDED, toAppError } from "@repo/db/errors";

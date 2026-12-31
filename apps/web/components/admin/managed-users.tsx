@@ -119,7 +119,7 @@ function UserDialogs({ target, params, ...dialog }: UserDialogsProps) {
     case "edit":
       return <EditUserDialog user={latest} currentUserId={currentUserId} onClose={onClose} />;
     case "reset-password":
-      return <ResetPasswordDialog user={target.user} onClose={onClose} />;
+      return <ResetPasswordDialog user={latest} onClose={onClose} />;
     case "status":
       return <UserStatusDialog user={latest} onClose={onClose} />;
   }

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { errorText } from "@repo/db/errors";
 import {
   useOrganizationInvitations,
@@ -24,13 +23,14 @@ import {
 } from "@/components/ui/table";
 import { WithdrawInvitationDialog } from "@/components/withdraw-invitation-dialog";
 import { useSendInvitation, useWithdrawInvitation } from "@/lib/hooks/use-manage-organization";
+import { useOpenRow } from "@/lib/hooks/use-open-row";
 import { rolesManagedBy } from "@/lib/organizations/org-roles";
 
 export function PendingInvitations({ organization }: { organization: MyOrganization }) {
   const query = useOrganizationInvitations(organization.id);
   const invitations = query.data ?? [];
-  const [withdrawing, setWithdrawing] = useState<PendingInvitation | null>(null);
   const withdrawal = useWithdrawInvitation(organization.id);
+  const [withdrawing, setWithdrawing] = useOpenRow(withdrawal.isIdle ? query.data : undefined);
 
   return (
     <LoadedContent name="the invitations" query={query}>

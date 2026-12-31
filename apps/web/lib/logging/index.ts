@@ -1,6 +1,7 @@
 import "server-only";
 
 import { errorDetail } from "@repo/db/errors";
+import type { Database } from "@repo/types";
 import type { AuditAction, AuditEntityType } from "@/lib/audit/types";
 import { createServiceClient } from "@/lib/supabase/service";
 import { reportError } from "@/lib/observability";
@@ -9,10 +10,25 @@ import { checkRateLimit } from "../../../../supabase/functions/_shared/rate-limi
 import { sanitize, scrubMessage } from "@/lib/logging/sanitizer";
 
 type LoggingRpcName = "log_event" | "log_audit_event";
+type Functions = Database["public"]["Functions"];
+type EventArgs = Functions["log_event"]["Args"];
+type GeneratedAuditArgs = Functions["log_audit_event"]["Args"];
+type AuditArgs = {
+  [Name in keyof GeneratedAuditArgs]: Name extends "p_action"
+    ? GeneratedAuditArgs[Name]
+    : GeneratedAuditArgs[Name] | null;
+};
+interface LoggingArgs {
+  log_event: EventArgs;
+  log_audit_event: AuditArgs;
+}
+interface LoggingClient {
+  rpc(name: LoggingRpcName, params?: EventArgs | AuditArgs): PromiseLike<{ error: unknown }>;
+}
 
-function callRpc(
-  fnName: LoggingRpcName,
-  buildParams: () => Record<string, unknown>,
+function callRpc<Name extends LoggingRpcName>(
+  fnName: Name,
+  buildParams: () => LoggingArgs[Name],
   alert?: Promise<void>,
 ): Promise<void> {
   const write = writeRow(fnName, buildParams, alert);
@@ -22,15 +38,15 @@ function callRpc(
 
 async function writeRow(
   fnName: LoggingRpcName,
-  buildParams: () => Record<string, unknown>,
+  buildParams: () => EventArgs | AuditArgs,
   alert?: Promise<void>,
 ): Promise<void> {
-  let params: Record<string, unknown> = {};
+  let params: Partial<EventArgs & AuditArgs> = {};
   try {
-    params = buildParams();
-    const supabase = createServiceClient();
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the generated argument types reject null, which these functions accept
-    const { error } = await supabase.rpc(fnName, params as never);
+    const built = buildParams();
+    params = built;
+    const supabase: LoggingClient = createServiceClient();
+    const { error } = await supabase.rpc(fnName, built);
     if (error) throw new Error(`RPC ${fnName} failed`, { cause: error });
   } catch (err) {
     if (!alert) {
@@ -60,7 +76,7 @@ function logEventParams(source: string, message: string, context?: Record<string
     p_source: source,
     p_message: scrubMessage(message),
     p_context: context ? sanitize(context) : {},
-  };
+  } satisfies EventArgs;
 }
 
 function logEvent(...event: Parameters<typeof logEventParams>): Promise<void> {
@@ -103,7 +119,7 @@ type AuditEventPayload = {
 };
 
 export function logAudit(payload: AuditEventPayload): Promise<void> {
-  return callRpc("log_audit_event", () => ({
+  return callRpc("log_audit_event", (): AuditArgs => ({
     p_user_id: payload.userId,
     p_action: payload.action,
     p_entity_type: payload.entityType ?? null,
