@@ -41,6 +41,5 @@ export const FIT = "fit";
 export type Zoom = number | typeof FIT;
 
 export function scaleToFit(page: PageSize, room: PageSize): number {
-  const scale = Math.min(1, room.width / page.width, room.height / page.height);
-  return Math.max(ZOOM_LIMITS.min / 100, scale);
+  return Math.max(0, Math.min(1, room.width / page.width, room.height / page.height));
 }

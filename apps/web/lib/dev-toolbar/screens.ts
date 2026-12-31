@@ -41,7 +41,7 @@ export interface Screen {
 interface ScreenRow extends Pick<Screen, "route" | "area" | "label"> {
   pathFor: (choice: TestUserChoice) => string | null;
   inside?: (root: string) => ScreenInside[];
-  hidesInsideFrom?: (choice: TestUserChoice) => boolean;
+  insideIsForManagers?: true;
 }
 
 const hasSession = (choice: TestUserChoice): choice is TestUser =>
@@ -49,6 +49,14 @@ const hasSession = (choice: TestUserChoice): choice is TestUser =>
 
 const firstMembership = (choice: TestUserChoice) =>
   hasSession(choice) ? choice.memberships[0] : undefined;
+
+function membershipAt(choice: TestUserChoice, pathname: string) {
+  if (!hasSession(choice)) return undefined;
+  const publicId = openOrganization(pathname)?.publicId;
+  return choice.memberships.find(
+    ({ organization }) => TEST_ORGANIZATIONS[organization].publicId === publicId,
+  );
+}
 
 const forEveryone = (path: string) => () => path;
 const withoutSession = (path: string) => (choice: TestUserChoice) =>
@@ -153,10 +161,7 @@ const SCREENS: readonly ScreenRow[] = [
       ORGANIZATION_PEOPLE_TAB_LABELS,
       DEFAULT_ORGANIZATION_PEOPLE_TAB,
     ),
-    hidesInsideFrom: (choice) => {
-      const membership = firstMembership(choice);
-      return !membership || !managesOrganization(membership.orgRole);
-    },
+    insideIsForManagers: true,
   },
   {
     route: "/portal/account/[[...tab]]",
@@ -214,12 +219,21 @@ function onlyWhatMatches(screen: Screen, search: string): Screen[] {
   return inside.length > 0 ? [{ ...screen, inside }] : [];
 }
 
+function insideFor(choice: TestUserChoice, row: ScreenRow, root: string): ScreenInside[] {
+  const membership = membershipAt(choice, root);
+  const isManager = membership !== undefined && managesOrganization(membership.orgRole);
+  return row.insideIsForManagers && !isManager ? [] : (row.inside?.(root) ?? []);
+}
+
 export function screensFor(choice: TestUserChoice, search = ""): Screen[] {
-  return SCREENS.flatMap(({ route, area, label, pathFor, inside, hidesInsideFrom }) => {
-    const path = pathFor(choice);
+  return SCREENS.flatMap((row) => {
+    const { route, area, label } = row;
+    const path = row.pathFor(choice);
     if (path === null) return [];
-    const shown = hidesInsideFrom?.(choice) ? [] : (inside?.(path) ?? []);
-    return onlyWhatMatches({ route, area, label, path, inside: shown }, search);
+    return onlyWhatMatches(
+      { route, area, label, path, inside: insideFor(choice, row, path) },
+      search,
+    );
   });
 }
 
@@ -266,16 +280,14 @@ export function screenAt(address: string): OpenScreen | undefined {
 }
 
 export function mayOpen(choice: TestUserChoice, address: string): boolean | undefined {
-  const { pathname } = parse(address);
-  const found = rowAt(pathname);
+  const url = parse(address);
+  const found = rowAt(url.pathname);
   if (!found) return undefined;
-  const organization = openOrganization(pathname);
-  if (!organization) return found.row.pathFor(choice) !== null;
+  const { row, root } = found;
+  if (!openOrganization(url.pathname)) return row.pathFor(choice) !== null;
+  const isInside = insideAt(url, row.inside?.(root) ?? []) !== undefined;
   return (
-    hasSession(choice) &&
-    choice.memberships.some(
-      (membership) =>
-        TEST_ORGANIZATIONS[membership.organization].publicId === organization.publicId,
-    )
+    membershipAt(choice, url.pathname) !== undefined &&
+    (!isInside || insideFor(choice, row, root).length > 0)
   );
 }

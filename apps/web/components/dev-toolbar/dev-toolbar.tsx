@@ -24,14 +24,10 @@ function NameOfCurrentUser({ email }: { email: string }) {
   return profile?.firstName || email;
 }
 
-function useAddress(): string {
+export function DevToolbar() {
   const pathname = usePathname();
   const query = useSearchParams().toString();
-  return query ? `${pathname}?${query}` : pathname;
-}
-
-export function DevToolbar() {
-  const address = useAddress();
+  const address = query ? `${pathname}?${query}` : pathname;
   const email = useSessionEmail();
   const { openAs, isChanging, problem } = useChangeUser();
   const button = useRef<HTMLButtonElement>(null);
@@ -72,7 +68,7 @@ export function DevToolbar() {
               {email === null ? SIGNED_OUT : <NameOfCurrentUser email={email} />}
             </span>
             <span className="text-muted-foreground hidden truncate font-normal sm:inline-block">
-              {screenAt(address)?.label ?? address}
+              {screenAt(address)?.label ?? pathname}
             </span>
             <ChevronsUpDownIcon className="text-muted-foreground" />
           </Button>
@@ -97,7 +93,7 @@ export function DevToolbar() {
               <FormAlert message={problem} />
             </div>
           )}
-          <ToolbarFooter onDevices={openDevices} />
+          <ToolbarFooter isChanging={isChanging} onDevices={openDevices} />
         </PopoverContent>
       </Popover>
     </>

@@ -126,6 +126,7 @@ describe.skipIf(!RUN || onDevServer)("dev toolbar on a production build", () => 
 
 const BAR = '[role=dialog][aria-label="Device view"]';
 const FRAME = `${BAR} iframe`;
+const LOADED_WITH_THE_TOOLBAR = ".tsqd-parent-container button";
 
 const inFrame = (expression: string) =>
   evalJs(
@@ -177,10 +178,10 @@ describe.skipIf(!onDevServer)("devices of the dev toolbar on a local copy", () =
         .poll(() => inFrame("document.querySelector('main')?.innerText ?? ''"), { timeout: 20_000 })
         .toContain("Current address: member@example.test");
       expect(await inFrame("location.pathname")).toBe(PAGE);
-      const toolbarAppearsInFrame = expect
-        .poll(() => inFrame(`document.querySelectorAll('${TOOLBAR}').length`), { timeout: 5_000 })
-        .toBe("1");
-      await expect(toolbarAppearsInFrame).rejects.toThrow();
+      await expect
+        .poll(() => inFrame(`document.querySelector('${LOADED_WITH_THE_TOOLBAR}') !== null`))
+        .toBe("true");
+      expect(await inFrame(`document.querySelectorAll('${TOOLBAR}').length`)).toBe("0");
       expect(await evalJs("document.activeElement.ariaLabel")).toBe("Phone");
 
       await press("Escape");
@@ -322,9 +323,8 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
 
       await stayAs(MAYA);
       await waitForSelector(`${PANEL}[aria-busy=true]`);
-      expect(
-        await evalJs(`document.querySelectorAll('${PANEL} section button:enabled').length`),
-      ).toBe("0");
+      expect(await evalJs(`document.querySelectorAll('${PANEL} button:enabled').length`)).toBe("0");
+      expect(await evalJs(`document.querySelectorAll('${PANEL} [role=status]').length`)).toBe("1");
       await evalJs("window.loseTheConnection()");
       await waitForSelector(`${PANEL} [role=alert]`);
       expect(await evalJs(`document.querySelector('${PANEL} [role=alert]').innerText`)).toBe(
@@ -334,6 +334,44 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
 
       await open(`${APP_URL}${PAGE}`);
       await expectPageOf("owner@example.test");
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "changes nothing while the page has unsaved changes, and says what to do first",
+    async () => {
+      const legalPage = '[contenteditable="true"][aria-label="Terms of service"]';
+      const unsaved = "A sentence that nobody saved.";
+      await openAs(RACHEL, "/admin/settings");
+      await waitForUrlContains("/admin/settings");
+      await open(`${APP_URL}/admin/settings/legal`);
+      await waitForSelector(legalPage);
+      await evalJs(
+        `document.querySelector('${legalPage}').editor.commands.insertContentAt(0, "${unsaved}")`,
+      );
+
+      await stayAs(MAYA);
+      await waitForSelector(`${PANEL} [role=alert]`);
+      expect(await evalJs(`document.querySelector('${PANEL} [role=alert]').innerText`)).toBe(
+        "This page has unsaved changes. Save or discard them first.",
+      );
+      expect(await evalJs(`document.querySelector('${RACHEL}').ariaCurrent`)).toBe("true");
+      expect(await evalJs(`document.querySelector('${legalPage}').textContent`)).toContain(unsaved);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "names a page that is not in the list by its path alone",
+    async () => {
+      await stayAs(ANDREW);
+      await expectPageOf("owner@example.test");
+      await open(`${APP_URL}/portal/nothing-here?private=1`);
+      await waitForSelector(TOOLBAR);
+      expect(await evalJs(`document.querySelector('${TOOLBAR}').innerText`)).toMatch(
+        /\/portal\/nothing-here$/,
+      );
     },
     TEST_TIMEOUT_MS,
   );
