@@ -30,7 +30,8 @@ const REFRESH_WHILE_EVERY_PREFETCH_FAILS = `(() => {
     }
     const response = await send(input, init);
     if (headers.has("rsc")) {
-      response.clone().text().then(() => requestIdleCallback(refreshed));
+      const onceShown = () => requestAnimationFrame(() => requestIdleCallback(refreshed));
+      response.clone().text().then(onceShown);
     }
     return response;
   };
