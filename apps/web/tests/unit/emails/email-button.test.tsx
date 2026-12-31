@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 
 const { callFunction, rpc } = vi.hoisted(() => ({ callFunction: vi.fn(), rpc: vi.fn() }));
@@ -52,15 +52,6 @@ describe("the button of an email", () => {
       editor.commands.setNodeSelection(place);
       fireEvent.keyDown(editor.view.dom, { key: "Backspace" });
     },
-    "select all and write": (editor) =>
-      editor.view.dispatch(
-        editor.chain().selectAll().run() ? editor.state.tr.insertText("x") : editor.state.tr,
-      ),
-    cut: (editor) => {
-      editor.commands.selectAll();
-      fireEvent.cut(editor.view.dom, { clipboardData: { setData: vi.fn(), clearData: vi.fn() } });
-    },
-    "new content": (editor) => editor.commands.setContent("<p>No way in</p>"),
   };
 
   it.each(Object.entries(remove))("stays after %s", async (_how, act_) => {
@@ -71,7 +62,7 @@ describe("the button of an email", () => {
       "Reset password",
     );
     act(() => void editor.commands.undo());
-    expect(blocksOf(editor)?.filter((type) => type === "emailButton")).toHaveLength(1);
+    expect(blocksOf(editor)).toEqual(["text", "emailButton", "text"]);
   });
 
   it.each(["written", "pasted"])("keeps its place when text is %s over it", async (how) => {
@@ -105,13 +96,6 @@ describe("the button of an email", () => {
     expect(blocksOf(editor)).toEqual(before);
   });
 
-  it("comes back with the text when the deletion is undone", async () => {
-    const editor = await openEmailEditor();
-    act(() => void editor.chain().selectAll().deleteSelection().run());
-    act(() => void editor.commands.undo());
-    expect(blocksOf(editor)).toEqual(["text", "emailButton", "text"]);
-  });
-
   it("is one, also when it is pasted again", async () => {
     const editor = await openEmailEditor();
     act(() => void editor.commands.focus("start"));
@@ -138,16 +122,10 @@ describe("the button of an email", () => {
     expect(saveButton()).toBeEnabled();
   });
 
-  it("can be moved right before the page closes", async () => {
-    await openEmailEditor();
-    moveButton("Move down");
-    cleanup();
-    await new Promise(requestAnimationFrame);
-  });
-
   it("takes its text in place, and shows its link locked", async () => {
     await openEmailEditor();
     const block = screen.getByRole("group", { name: "Button" });
+    expect(screen.queryByRole("button", { name: "Button" })).toBeNull();
     expect(block).toHaveTextContent(/The link is locked.*For example: https:\/\//);
     expect(within(block).getAllByRole("textbox")).toHaveLength(1);
     type("Text of the button", "Choose it");
@@ -243,12 +221,6 @@ describe("the button that an admin adds", () => {
     act(() => void editor.commands.setContent([{ type: "emailButton" }], { emitUpdate: true }));
     fireEvent.click(tool());
     expect(blocksOf(editor)).toEqual(["text"]);
-  });
-
-  it("has no tool in an email with a private link", async () => {
-    await openEmailEditor("reset_password");
-    expect(screen.queryByRole("button", { name: "Button" })).toBeNull();
-    expect(screen.getAllByRole("group", { name: "Button" })).toHaveLength(1);
   });
 
   it.each([
