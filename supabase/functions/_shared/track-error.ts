@@ -1,8 +1,9 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.121.0";
 import type { Database, Json } from "./database.types.ts";
 import { alertInBackground } from "./alert-in-background.ts";
-import { logger, withoutAddresses } from "./logger.ts";
+import { logger } from "./logger.ts";
 import { checkRateLimit } from "./rate-limit.ts";
+import { redacted } from "./redact.ts";
 import { writeInBackground } from "./write-in-background.ts";
 
 export type LogContext = { [key: string]: Json | undefined };
@@ -18,13 +19,13 @@ export function makeTrackError(source: string, admin: SupabaseClient<Database>):
           .rpc("log_event", {
             p_level: "error",
             p_source: source,
-            p_message: withoutAddresses(message),
-            p_context: withoutAddresses(context),
+            p_message: redacted(message),
+            p_context: redacted(context),
           })
           .abortSignal(signal),
       (error) => logger.error(source, "log_event RPC failed", { err: error.message }),
     );
-    alertInBackground(source, withoutAddresses(message), (error) =>
+    alertInBackground(source, redacted(message), (error) =>
       logger.error(source, "PostHog alert failed", { err: error.message }),
     );
   };

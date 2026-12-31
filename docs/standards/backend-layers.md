@@ -8,7 +8,6 @@
 
 Server code logs a change with `logAudit()` after it. If the server fails in between, the row is lost: accepted. A person's change to their own profile is not logged: a project that needs full coverage, such as SOC 2, adds it.
 
-- An RPC that a browser can call and that changes a role, an account status, a setting or money inserts its own row in `public.audit_logs`: a direct call skips any other logging.
 - Never write an audit row from what a browser reports.
 - A `login` audit row means a new session, not a visit: entering the current password again also creates one.
 

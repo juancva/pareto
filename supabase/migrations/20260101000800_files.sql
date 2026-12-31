@@ -57,7 +57,8 @@ CREATE POLICY user_files_select ON public.user_files FOR SELECT TO authenticated
     user_id = (SELECT public.get_my_actor_id())
     AND deleted_at IS NULL
   );
-GRANT SELECT ON public.user_files TO authenticated;
+GRANT SELECT (id, user_id, bucket, storage_path, file_name, file_size, mime_type, confirmed_at, created_at, updated_at, deleted_at)
+  ON public.user_files TO authenticated;
 GRANT ALL ON public.user_files TO service_role;
 
 CREATE POLICY files_select ON storage.objects FOR SELECT TO authenticated

@@ -443,3 +443,21 @@ it.skipIf(!run)(
     }
   },
 );
+
+it.skipIf(!run)(
+  "a row belongs to a profile, and only what leaves with one login to a login",
+  () => {
+    const LEAVES_WITH_ONE_LOGIN = ["private.password_tries"];
+    const tables = runSqlLocally(`
+    select distinct conrelid::regclass from pg_constraint
+    join pg_class on pg_class.oid = conrelid
+    join pg_namespace on pg_namespace.oid = relnamespace
+    where contype = 'f' and confrelid = 'auth.users'::regclass
+      and nspname not in ('auth', 'storage')
+  `);
+    expect(
+      tables.split("\n"),
+      "Reference profiles.id, not auth.users: a person can replace their login, and the row stays with the old one.",
+    ).toEqual(LEAVES_WITH_ONE_LOGIN);
+  },
+);

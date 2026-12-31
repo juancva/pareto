@@ -79,7 +79,7 @@ Run these four steps in order: in another order nobody can log in. An agent can 
 
 Run the SQL in the SQL editor of the project.
 
-During an attack, find in the API logs the person who gets the most 429 and deactivate them in `/admin/users`. If many new accounts do it, turn off sign-up in the Supabase dashboard. If the attack is on the web app, turn on Attack Mode in Vercel, Firewall.
+During an attack, find in the API logs the person who gets the most 429 (`request.sb.auth_user`, the User UID) and deactivate them in `/admin/users`. If many new accounts do it, turn off sign-up in the Supabase dashboard. If the attack is on the web app, turn on Attack Mode in Vercel, Firewall.
 
 Turn it off, for example if it stops real people:
 

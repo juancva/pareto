@@ -111,7 +111,7 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      - name: Migrations that redefine a function name their source
+      - name: Migrations name their source and never change after a deploy
         run: node scripts/check-migration-markers.mjs
 
       - name: Import cycles and package boundaries

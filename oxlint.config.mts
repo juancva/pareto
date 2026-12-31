@@ -48,6 +48,11 @@ const openChannel = {
   message:
     "Only subscribeToBroadcast opens a channel. LiveUpdates already listens for each query built with liveQueryOptions and for the server pages.",
 };
+const lostCause = {
+  selector:
+    "CatchClause ThrowStatement > NewExpression[callee.name='AppError']:not(:has(Property[key.name='cause']))",
+  message: "Pass { cause: error }: without it nobody can see why it failed.",
+};
 const localDateText = {
   selector: "CallExpression[callee.property.name=/^toLocale(Date|Time)String$/]",
   message:
@@ -120,6 +125,7 @@ export default defineConfig({
       { argsIgnorePattern: "^_", varsIgnorePattern: "^_", ignoreRestSiblings: true },
     ],
     "no-var": "error",
+    "preserve-caught-error": ["error", { requireCatchParameter: true }],
     "prefer-const": "error",
     "prefer-rest-params": "error",
     "prefer-spread": "error",
@@ -162,6 +168,7 @@ export default defineConfig({
     "react/jsx-no-duplicate-props": "error",
     "react/jsx-no-undef": "error",
     "react/no-children-prop": "error",
+    "react/no-danger": "error",
     "react/no-danger-with-children": "error",
     "react/no-direct-mutation-state": "error",
     "react/no-find-dom-node": "error",
@@ -235,6 +242,7 @@ export default defineConfig({
         onlyThroughOurToast,
       ]),
     },
+    { files: ["apps/web/components/html-renderer.tsx"], rules: { "react/no-danger": "off" } },
     { files: vendoredUi, rules: { "local/no-comments": ["error", { onlyDisables: true }] } },
     { files: appScripts, excludeFiles: tests, rules: { "local/live-reads": "error" } },
     { files: testSuites, rules: { "max-lines-per-function": "off" } },
@@ -247,7 +255,13 @@ export default defineConfig({
       files: appCode,
       excludeFiles: [...vendoredUi, ...tests],
       rules: {
-        "eslint-js/no-restricted-syntax": ["error", ...hardCodedColors, openChannel, localDateText],
+        "eslint-js/no-restricted-syntax": [
+          "error",
+          ...hardCodedColors,
+          openChannel,
+          localDateText,
+          lostCause,
+        ],
         "typescript/no-unsafe-type-assertion": "error",
         "typescript/no-non-null-assertion": "error",
       },
