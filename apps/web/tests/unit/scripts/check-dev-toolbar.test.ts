@@ -1,54 +1,70 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
-import { filesWithToolbar } from "../../../../../scripts/check-dev-toolbar.mjs";
-import { readCheckout } from "../../utils/checkout-addresses";
+import { REPO_ROOT } from "../../utils/checkout-addresses";
+import { writeFile } from "../../utils/script-sandbox";
 
-const PANEL = "components/dev-toolbar/dev-toolbar.tsx";
-const DEVICE_FRAME = "components/dev-toolbar/device-frame.tsx";
-const BROWSER_FILE = ".next/static/chunks/app.js";
-const SERVER_FILE = ".next/server/app/page.js";
+const SCRIPT = "scripts/check-dev-toolbar.mjs";
+const PANEL = "apps/web/components/dev-toolbar/dev-toolbar.tsx";
+const DEVICE_FRAME = "apps/web/components/dev-toolbar/device-frame.tsx";
+const BROWSER_FILE = "apps/web/.next/static/chunks/app.js";
+const SERVER_FILE = "apps/web/.next/server/app/page.js";
 
-let web: string;
-const write = (file: string, text: string) => {
-  mkdirSync(dirname(join(web, file)), { recursive: true });
-  writeFileSync(join(web, file), text);
-};
+let checkout: string;
+const write = (file: string, text: string) => writeFile(join(checkout, file), text);
+
+function check() {
+  const { status, stdout, stderr } = spawnSync("node", [join(checkout, SCRIPT)], {
+    encoding: "utf8",
+  });
+  return { status, output: stdout + stderr };
+}
 
 beforeEach(() => {
-  web = mkdtempSync(join(tmpdir(), "toolbar-build-"));
-  for (const file of [PANEL, DEVICE_FRAME]) write(file, readCheckout(`apps/web/${file}`));
+  checkout = mkdtempSync(join(tmpdir(), "toolbar-build-"));
+  for (const file of [SCRIPT, PANEL, DEVICE_FRAME]) {
+    cpSync(join(REPO_ROOT, file), join(checkout, file));
+  }
   write(BROWSER_FILE, "login()");
   write(SERVER_FILE, "login()");
 });
-afterEach(() => rmSync(web, { recursive: true }));
+afterEach(() => rmSync(checkout, { recursive: true }));
 
-it("accepts a build without the panel", () => {
-  expect(filesWithToolbar(web)).toEqual([]);
+it("accepts a build without the toolbar", () => {
+  expect(check()).toEqual({
+    status: 0,
+    output: "The production build does not have the dev toolbar.\n",
+  });
 });
 
-it.each([BROWSER_FILE, SERVER_FILE])("finds the panel in %s", (file) => {
-  write(file, 'jsx("div",{"aria-label":"Dev toolbar"})');
-  expect(filesWithToolbar(web)).toEqual([file]);
-});
-
-it("finds the device frame without the panel", () => {
-  write(BROWSER_FILE, 'jsx(Dialog,{"aria-label":"Device view"})');
-  expect(filesWithToolbar(web)).toEqual([BROWSER_FILE]);
+it.each([
+  ["the panel", BROWSER_FILE, 'jsx("div",{"aria-label":"Dev toolbar"})'],
+  ["the panel", SERVER_FILE, 'jsx("div",{"aria-label":"Dev toolbar"})'],
+  ["the device frame", BROWSER_FILE, 'jsx(Dialog,{"aria-label":"Device view"})'],
+])("rejects a build with %s in %s", (_part, file, text) => {
+  write(file, text);
+  const { status, output } = check();
+  expect(status).toBe(1);
+  expect(output).toContain(file.replace("apps/web/", ""));
 });
 
 it.each([".next/static", ".next/server"])("rejects a build without %s", (folder) => {
-  rmSync(join(web, folder), { recursive: true });
-  expect(() => filesWithToolbar(web)).toThrow(folder);
+  rmSync(join(checkout, "apps/web", folder), { recursive: true });
+  const { status, output } = check();
+  expect(status).toBe(1);
+  expect(output).toContain(folder);
 });
 
 it.each([PANEL, DEVICE_FRAME])(
   "rejects a %s that no longer has the text it searches, because it would find nothing",
   (file) => {
     write(file, "<PopoverContent />");
-    expect(() => filesWithToolbar(web)).toThrow(file);
+    const { status, output } = check();
+    expect(status).toBe(1);
+    expect(output).toContain(file.replace("apps/web/", ""));
   },
 );
