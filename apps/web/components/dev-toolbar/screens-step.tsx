@@ -34,7 +34,7 @@ function Refusal({ choice, path, onOpen }: RefusalProps) {
         <Button size="sm" variant="outline" data-toolbar-row onClick={() => onOpen(choice, path)}>
           {choice === SIGNED_OUT ? "Try signed out" : `Try as ${choice.firstName}`}
         </Button>
-        {other && other !== choice && (
+        {other && (
           <Button size="sm" variant="outline" data-toolbar-row onClick={() => onOpen(other, path)}>
             {other === SIGNED_OUT
               ? "Open signed out"
@@ -148,7 +148,7 @@ interface AreaProps {
 function Area({ name, screens, isSearching, startsOpen, rowOf }: AreaProps) {
   const [isUnfolded, setIsUnfolded] = useState(startsOpen);
   const isOpen = isSearching || isUnfolded;
-  const refuses = screens.every(({ isLocked }) => isLocked);
+  const refuses = !isSearching && screens.every(({ isLocked }) => isLocked);
 
   return (
     <li className="flex shrink-0 flex-col gap-1 border-b pb-1 last:border-b-0">

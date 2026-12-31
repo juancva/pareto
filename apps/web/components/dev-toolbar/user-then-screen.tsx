@@ -8,20 +8,27 @@ interface UserThenScreenProps {
   address: string;
   isChanging: boolean;
   onOpen: (choice: TestUserChoice, address: string) => void;
+  onBack: () => void;
 }
 
-export function UserThenScreen({ current, address, isChanging, onOpen }: UserThenScreenProps) {
+export function UserThenScreen({
+  current,
+  address,
+  isChanging,
+  onOpen,
+  onBack,
+}: UserThenScreenProps) {
   const [chosen, setChosen] = useState<TestUserChoice | null>(null);
+
+  const backToUsers = () => {
+    setChosen(null);
+    onBack();
+  };
 
   return (
     <fieldset disabled={isChanging} className="min-w-0">
       {chosen ? (
-        <ScreensStep
-          choice={chosen}
-          address={address}
-          onBack={() => setChosen(null)}
-          onOpen={onOpen}
-        />
+        <ScreensStep choice={chosen} address={address} onBack={backToUsers} onOpen={onOpen} />
       ) : (
         <UsersStep current={current} onChoose={setChosen} />
       )}

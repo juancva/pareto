@@ -29,7 +29,7 @@ export function DevToolbar() {
   const query = useSearchParams().toString();
   const address = query ? `${pathname}?${query}` : pathname;
   const email = useSessionEmail();
-  const { openAs, isChanging, problem } = useChangeUser();
+  const { openAs, isChanging, problem, forgetProblem } = useChangeUser();
   const button = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [showsDevices, setShowsDevices] = useState(false);
@@ -88,6 +88,7 @@ export function DevToolbar() {
             address={address}
             isChanging={isChanging}
             onOpen={openScreen}
+            onBack={forgetProblem}
           />
           {problem && (
             <div className="p-4">

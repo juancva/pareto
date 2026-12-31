@@ -12,6 +12,7 @@ import {
   DEFAULT_APP_PEOPLE_TAB,
   DEFAULT_ORGANIZATION_PEOPLE_TAB,
   emailEditorPath,
+  INVITATION_ROUTE,
   invitationPath,
   LEGAL_SUBTAB_PARAM,
   openOrganization,
@@ -33,7 +34,6 @@ export interface ScreenInside {
   kind: "Tab" | "Dialog" | "State";
   label: string;
   path: string;
-  isForEveryone?: true;
 }
 
 export interface Place {
@@ -194,7 +194,6 @@ const SCREENS: readonly ScreenRow[] = [
         kind: "State",
         label: "Account deactivated",
         path: authPageHref(LOGIN, null, "deactivated"),
-        isForEveryone: true,
       },
     ],
   },
@@ -205,7 +204,7 @@ const SCREENS: readonly ScreenRow[] = [
     label: "Forgot password",
     pathFor: forEveryone("/forgot-password"),
   },
-  { route: "/invitation", area: "Public", label: "Invitation", pathFor: throughInvitation },
+  { route: INVITATION_ROUTE, area: "Public", label: "Invitation", pathFor: throughInvitation },
   {
     route: "/legal/[slug]",
     area: "Public",
@@ -224,8 +223,8 @@ function hasWords(text: string, search: string): boolean {
     .every((word) => written.includes(word));
 }
 
-function onlyWhatMatches(screen: Screen, search: string): Screen[] {
-  const page = `${screen.area} ${screen.label} ${screen.path}`;
+function onlyWhatMatches(screen: Screen, root: string, search: string): Screen[] {
+  const page = `${screen.area} ${screen.label} ${root}`;
   if (hasWords(page, search)) return [screen];
   const inside = screen.inside.filter(({ kind, label }) =>
     hasWords(`${page} ${kind} ${label}`, search),
@@ -278,7 +277,11 @@ export function mayOpen(choice: TestUserChoice, address: string): boolean | unde
   const place = placeAt(address);
   if (!place) return undefined;
   const { row, root, item } = place;
-  if (item?.isForEveryone) return true;
+  const { searchParams } = parse(address);
+  if (row.route === LOGIN && searchParams.has("reason")) return true;
+  if (row.route === INVITATION_ROUTE && searchParams.get("token") !== PENDING_INVITATION_CODE) {
+    return undefined;
+  }
   if (!openOrganization(root)) return row.pathFor(choice) !== null;
   const membership = membershipAt(choice, root);
   if (!membership) return false;
@@ -339,7 +342,7 @@ export function screensFor(
         kind: item.kind,
       }));
       const page = placeOf(label, root, isInRow && !here.item);
-      return onlyWhatMatches({ ...page, route, area, inside }, search);
+      return onlyWhatMatches({ ...page, route, area, inside }, root, search);
     }),
   );
 }

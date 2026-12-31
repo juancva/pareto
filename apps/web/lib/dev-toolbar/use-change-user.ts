@@ -25,5 +25,10 @@ export function useChangeUser() {
     onMutate: () => setProblem(null),
     onError: (error) => setProblem(errorText(reportFailure("dev-toolbar", error))),
   });
-  return { openAs: mutate, isChanging: isPending || isSuccess, problem };
+  return {
+    openAs: mutate,
+    isChanging: isPending || isSuccess,
+    problem,
+    forgetProblem: () => setProblem(null),
+  };
 }

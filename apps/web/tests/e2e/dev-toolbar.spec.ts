@@ -331,6 +331,8 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       expect(await inPanel("ul[aria-label^=Inside]")).toBe("");
       expect(oneLine(await inPanel("[aria-current=page]"))).toBe("Users You are here");
 
+      await fill(SEARCH, "login");
+      expect(oneLine(await inPanel("section > div > ul > li > button"))).toBe("Public");
       await fill(SEARCH, "privacy");
       expect(await screensShown()).toContain("Settings Privacy policy Tab");
       expect(await screensShown()).toContain("Legal page Privacy policy Tab");
@@ -448,6 +450,7 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       await clickButton("Try as Ethan");
       await waitForText("Your account is deactivated.");
       await clickButton("Back to users");
+      expect(await inPanel("[role=alert]")).toBe("");
       expect(await evalJs(`document.querySelector('${MARCUS}').ariaCurrent`)).toBe("true");
 
       await open(`${APP_URL}${PAGE}`);

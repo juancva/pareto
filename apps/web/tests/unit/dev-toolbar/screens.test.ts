@@ -200,6 +200,12 @@ describe("search", () => {
     expect(namesFor(RACHEL, "nothing like this")).toEqual([]);
   });
 
+  it("does not look in the query of the page where the person is", () => {
+    const address = "/login?return-url=%2Fportal%2Faccount%2Fsecurity";
+    const found = screensFor(MARCUS, { search: "security", address });
+    expect(found.map(({ label }) => label)).toEqual(["Account", "Account"]);
+  });
+
   it("finds a screen that the user may not open, with its lock", () => {
     expect(screensFor(MAYA, { search: "audit" })).toMatchObject([
       { label: "Audit logs", isLocked: true },
@@ -287,6 +293,8 @@ describe("whether a user may open an address", () => {
     [RACHEL, `/invitation?token=${PENDING_INVITATION_CODE}`, false],
     [RACHEL, "/login", false],
     [RACHEL, "/login?reason=deactivated", true],
+    [RACHEL, "/login?reason=session-ended&return-url=%2Fportal", true],
+    [MAYA, "/invitation?token=another", undefined],
     [ETHAN, "/portal/account/security", false],
     [SIGNED_OUT, "/portal/account/security", false],
     [SIGNED_OUT, "/legal/terms", true],
