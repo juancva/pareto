@@ -12,11 +12,13 @@ const RUN_ID = randomUUID().slice(0, 8);
 const MAX_ROWS = 20_000;
 const MAX_BYTES = 10_000_000;
 const TOO_LARGE = "EXP01";
+const OVER_ONE_PAGE = 1_201;
+const DEACTIVATED = 7;
 
 const crowd = {
   overOnePage: `over-one-page-${RUN_ID}`,
   atTheRowLimit: `at-the-row-limit-${RUN_ID}`,
-  overTheByteLimit: `over-the-byte-limit-${RUN_ID}`,
+  atTheByteLimit: `at-the-byte-limit-${RUN_ID}`,
 };
 
 function insertCrowd(name: string, count: number, columns = "null, null") {
@@ -41,9 +43,16 @@ describe.skipIf(!RUN)("export_admin_users (integration)", () => {
     await setProfile(service, admin.id, { app_role: "admin" });
     person = await createSignedInPerson(service, `export-person-${RUN_ID}`);
     await setProfile(service, person.id, { first_name: "Zoë", last_name: `Peña ${RUN_ID}` });
-    insertCrowd(crowd.overOnePage, 1_201);
+    insertCrowd(crowd.overOnePage, OVER_ONE_PAGE);
     insertCrowd(crowd.atTheRowLimit, MAX_ROWS);
-    insertCrowd(crowd.overTheByteLimit, 10_000, "repeat('😀', 100), repeat('😀', 100)");
+    runSqlLocally(`
+      begin;
+      set local session_replication_role = replica;
+      update public.profiles set is_active = false, deactivated_at = now()
+      where email = '${crowd.overOnePage}-${DEACTIVATED}@example.test';
+      commit;
+    `);
+    insertCrowd(crowd.atTheByteLimit, 10_000, "repeat('😀', 100), repeat('😀', 50)");
   });
 
   afterAll(async () => {
@@ -102,17 +111,24 @@ describe.skipIf(!RUN)("export_admin_users (integration)", () => {
     ]);
   });
 
-  it.each([{}, { p_role: "admin" }, { p_status: "active" }, { p_status: "deactivated" }])(
-    "matches every page of the list, in its order, with the filters %j",
-    async (filters) => {
+  it.each([
+    { filters: {}, isMatch: () => true },
+    { filters: { p_role: "admin" }, isMatch: (n: number) => n % 4 === 0 },
+    { filters: { p_status: "active" }, isMatch: (n: number) => n !== DEACTIVATED },
+    { filters: { p_status: "deactivated" }, isMatch: (n: number) => n === DEACTIVATED },
+  ])(
+    "returns the Users of the filters $filters, newest first, as every page of the list",
+    async ({ filters, isMatch }) => {
       const args = { p_search: crowd.overOnePage, ...filters };
       const { data, error } = await exportUsers(args);
       expect(error).toBeNull();
       const emails = data.map(({ email }: { email: string }) => email);
+      expect(emails).toEqual(
+        Array.from({ length: OVER_ONE_PAGE }, (_, index) => index + 1)
+          .filter(isMatch)
+          .map((n) => `${crowd.overOnePage}-${n}@example.test`),
+      );
       expect(emails).toEqual(await everyPageOfTheList(args));
-      if (!("p_role" in filters) && filters.p_status !== "deactivated") {
-        expect(emails).toHaveLength(1_201);
-      }
     },
   );
 
@@ -160,18 +176,47 @@ describe.skipIf(!RUN)("export_admin_users (integration)", () => {
     expect(await auditRows()).toEqual(before);
   });
 
-  it("refuses few rows that take too many bytes, with no Audit Log row", async () => {
+  async function bytesOfTheExport(search: string): Promise<number> {
+    const { data } = await admin.client.auth.getSession();
+    const claims = Buffer.from(data.session!.access_token.split(".")[1]!, "base64url").toString();
+    const answer = runSqlLocally(`
+      begin;
+      set local request.jwt.claims = '${claims}';
+      select octet_length(public.export_admin_users('${search}')::text);
+      rollback;
+    `);
+    return Number(/^\d+$/m.exec(answer)?.[0]);
+  }
+
+  function addBytesToTheNames(search: string, bytes: number) {
+    runSqlLocally(`
+      begin;
+      set local session_replication_role = replica;
+      with crowd as (
+        select id, ${bytes} / count(*) over () as each,
+               (row_number() over (order by id) <= ${bytes} % count(*) over ())::int as one_more
+        from public.profiles where email like '${search}-%'
+      )
+      update public.profiles p
+      set last_name = p.last_name || repeat('😀', (each / 4)::int) || repeat('x', (each % 4)::int + one_more)
+      from crowd where crowd.id = p.id;
+      commit;
+    `);
+  }
+
+  it("returns as many bytes as the limit, and refuses one more with no Audit Log row", async () => {
+    const search = crowd.atTheByteLimit;
+    addBytesToTheNames(search, MAX_BYTES - (await bytesOfTheExport(search)));
+    expect(await bytesOfTheExport(search)).toBe(MAX_BYTES);
+    const atTheLimit = await exportUsers({ p_search: search });
+    expect(atTheLimit.error).toBeNull();
+    expect(atTheLimit.data).toHaveLength(10_000);
+
     const before = await auditRows();
-    const { data, error } = await exportUsers({ p_search: crowd.overTheByteLimit });
+    addBytesToTheNames(search, 1);
+    const { data, error } = await exportUsers({ p_search: search });
     expect(error?.code).toBe(TOO_LARGE);
     expect(data).toBeNull();
     expect(await auditRows()).toEqual(before);
-
-    const { data: some } = await exportUsers({
-      p_search: crowd.overTheByteLimit,
-      p_role: "standard",
-    });
-    expect(some).toHaveLength(7_500);
-    expect(Buffer.byteLength(JSON.stringify(some))).toBeLessThan(MAX_BYTES);
   });
 });

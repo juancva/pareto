@@ -138,15 +138,10 @@ DECLARE
   c_max_rows  CONSTANT integer := 20000;
   c_max_bytes CONSTANT integer := 10000000;
   v_actor_id  uuid := public.require_admin();
-  v_user_ids  uuid[];
+  v_row_count integer;
   v_users     json;
 BEGIN
-  v_user_ids := ARRAY(SELECT user_id FROM public.find_matching_users(p_search, p_role, p_status));
-  IF cardinality(v_user_ids) > c_max_rows THEN
-    RAISE EXCEPTION 'More than % users match', c_max_rows USING ERRCODE = 'EXP01';
-  END IF;
-
-  SELECT COALESCE(json_agg(json_build_object(
+  SELECT count(*), COALESCE(json_agg(json_build_object(
     'first_name',      p.first_name,
     'last_name',       p.last_name,
     'email',           p.email,
@@ -157,10 +152,15 @@ BEGIN
                          WHERE au.id = identity_private.supabase_subject(p.id)),
     'created_at',      p.created_at
   ) ORDER BY p.created_at DESC, p.id), '[]'::json)
-  INTO v_users
-  FROM public.profiles p
-  WHERE p.id = ANY (v_user_ids);
+  INTO v_row_count, v_users
+  FROM (
+    SELECT user_id FROM public.find_matching_users(p_search, p_role, p_status) LIMIT c_max_rows + 1
+  ) matching
+  JOIN public.profiles p ON p.id = matching.user_id;
 
+  IF v_row_count > c_max_rows THEN
+    RAISE EXCEPTION 'More than % users match', c_max_rows USING ERRCODE = 'EXP01';
+  END IF;
   IF octet_length(v_users::text) > c_max_bytes THEN
     RAISE EXCEPTION 'The matching users take more than % bytes', c_max_bytes USING ERRCODE = 'EXP01';
   END IF;
@@ -169,7 +169,7 @@ BEGIN
   VALUES (v_actor_id, 'user.list_exported', 'user', jsonb_build_object(
     'app_role',  p_role,
     'status',    p_status,
-    'row_count', json_array_length(v_users)
+    'row_count', v_row_count
   ));
   RETURN v_users;
 END;
