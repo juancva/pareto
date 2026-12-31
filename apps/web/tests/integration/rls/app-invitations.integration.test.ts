@@ -256,7 +256,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       await invited(orphan, "standard", inviter);
       await setProfile(service, inviter.id, { app_role: "standard" });
       runSqlLocally(
-        `update public.app_invitations set created_at = created_at - interval '2 minutes';
+        `update public.app_invitations set created_at = created_at - interval '2 minutes' where ${OF_A_TEST};
          update public.app_invitations set expires_at = now() where id = '${first.id}'`,
       );
       expect((await invite(admin, expired)).error).toBeNull();
