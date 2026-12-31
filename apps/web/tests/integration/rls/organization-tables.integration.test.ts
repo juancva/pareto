@@ -33,51 +33,40 @@ const OPEN_WITHOUT_A_MEMBERSHIP = `
   order by c.relname
 `;
 
-const withTable = (policy: string) =>
-  runSqlLocally(`
-    begin;
-    create table public.forgotten (organization_id uuid);
-    ${policy}
-    ${OPEN_WITHOUT_A_MEMBERSHIP};
-    rollback;
-  `);
-
-const ENABLE = "alter table public.forgotten enable row level security, force row level security;";
-const policyUsing = (rule: string) =>
-  `${ENABLE} create policy p on public.forgotten for select using (${rule});`;
-
 describe.skipIf(!RUN)("tables that belong to an organization (integration)", () => {
   it("force RLS, and each policy asks for a membership with no other way in", () => {
     expect(runSqlLocally(OPEN_WITHOUT_A_MEMBERSHIP)).toBe("");
   });
 
-  it.each([
-    ["without row level security", ""],
-    ["open to any session", policyUsing("auth.uid() is not null")],
-    ["open to platform admins", policyUsing("public.is_admin()")],
-    [
-      "open to members and to platform admins",
-      policyUsing(
-        "public.is_admin() or organization_id in (select organization_id from public.my_memberships())",
-      ),
-    ],
-  ])("would be reported when one is %s", (_mistake, policy) => {
-    expect(withTable(policy)).toContain("forgotten");
-  });
-
-  it("include the organizations themselves", () => {
-    const opened = runSqlLocally(`
+  it("are reported when one is open without a membership, and accepted otherwise", () => {
+    const member = "organization_id in (select organization_id from public.my_memberships())";
+    const enable = (table: string) =>
+      `alter table public.${table} enable row level security, force row level security`;
+    const policyUsing = (rule: string) => (table: string) =>
+      `${enable(table)}; create policy p on public.${table} for select using (${rule})`;
+    const tables = {
+      accepted_for_members: policyUsing(member),
+      accepted_without_policy: enable,
+      open_to_any_session: policyUsing("auth.uid() is not null"),
+      open_to_members_and_app_admins: policyUsing(`public.is_admin() or ${member}`),
+      open_to_app_admins: policyUsing("public.is_admin()"),
+      open_without_row_level_security: () => "",
+    };
+    const reported = runSqlLocally(`
+      \\set QUIET on
       begin;
+      ${Object.entries(tables)
+        .map(
+          ([name, secure]) =>
+            `create table public.${name} (organization_id uuid); ${secure(name)};`,
+        )
+        .join("\n")}
       create policy p on public.organizations for select using (auth.uid() is not null);
       ${OPEN_WITHOUT_A_MEMBERSHIP};
       rollback;
-    `);
-    expect(opened).toContain("organizations");
-  });
-
-  it("are accepted with no policy, or with one that asks for the memberships", () => {
-    const member = "organization_id in (select organization_id from public.my_memberships())";
-    expect(withTable(ENABLE)).not.toContain("forgotten");
-    expect(withTable(policyUsing(member))).not.toContain("forgotten");
+    `).split("\n");
+    expect(new Set(reported)).toEqual(
+      new Set(["organizations", ...Object.keys(tables).filter((name) => name.startsWith("open"))]),
+    );
   });
 });
