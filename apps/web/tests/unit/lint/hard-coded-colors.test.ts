@@ -67,7 +67,7 @@ const PACKAGE = "packages/utils/lib/sample.ts";
 const exemptPaths = [
   "apps/web/components/ui/sample.tsx",
   "apps/web/tests/unit/sample.test.ts",
-  "packages/utils/tests/sample.test.ts",
+  "packages/utils/tests/sample.ts",
 ];
 
 const snippets = [

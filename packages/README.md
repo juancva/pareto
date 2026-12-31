@@ -1,6 +1,6 @@
 # Packages
 
-Each package is a deep module: a lot of behaviour behind few entry points. Only the files at its root are public. Everything in a folder is private, so it can change without a search for callers.
+Each package of code is a deep module: a lot of behaviour behind few entry points. Only the files at its root are public. Everything in a folder is private, so it can change without a search for callers.
 
 ```text
 packages/<name>/

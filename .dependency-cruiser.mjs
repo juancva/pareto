@@ -12,10 +12,11 @@ const config = {
       to: { circular: true },
     },
     {
-      name: "packages-no-apps",
+      name: "nothing-imports-an-app",
       severity: "error",
-      comment: "packages/* must not import from apps/*: dependencies point inward.",
-      from: { path: "^packages/" },
+      comment:
+        "Move the code to a package, or to supabase/functions/_shared if an Edge Function needs it: neither depends on an app.",
+      from: { path: "^(packages|supabase/functions)/" },
       to: { path: "^apps/" },
     },
     {
@@ -54,7 +55,7 @@ const config = {
       name: "tests-through-entrypoints",
       severity: "error",
       comment: "Test a package through the files at its root, never its inner files.",
-      from: { path: "^packages/([^/]+)/tests/" },
+      from: { path: "^packages/([^/]+)/(?:tests/|.*\\.(?:test|spec)\\.tsx?$)" },
       to: { path: PACKAGE_INTERNALS, pathNot: "^packages/$1/tests/" },
     },
     {
@@ -106,15 +107,8 @@ const config = {
   options: {
     tsConfig: { fileName: "tsconfig.depcruise.json" },
     tsPreCompilationDeps: true,
-    exclude: {
-      path: [
-        "\\.next",
-        "\\.turbo",
-        "packages/types/database\\.types\\.ts",
-        "supabase/functions/_shared/database\\.types\\.ts",
-      ],
-    },
-    doNotFollow: { path: "node_modules" },
+    exclude: { path: "(^|/)\\.(next|turbo)/" },
+    doNotFollow: { path: ["node_modules", "/database\\.types\\.ts$"] },
     enhancedResolveOptions: {
       exportsFields: ["exports"],
       conditionNames: ["import", "require", "node", "default", "types"],

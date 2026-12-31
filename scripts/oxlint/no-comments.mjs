@@ -46,7 +46,7 @@ export const noComments = {
         "Only a vendor or platform fact may stay, as a new count in approvedComments (oxlint.config.mts) that the owner approves. " +
         "A tool directive needs its full format, such as 'oxlint-disable-next-line <rule> -- <reason>'.",
       noSelfDisable:
-        "A disable names its rules, separated by commas, and ends in ' -- reason'. It cannot name local/no-comments or local/live-reads: ask the owner to approve a new count in approvedComments (oxlint.config.mts), or an entry in packages/hooks/lib/reads.",
+        "A disable names its rules, separated by commas, and ends in ' -- reason'. It cannot name local/no-comments or local/live-reads: ask the owner to approve a new count in approvedComments (oxlint.config.mts), or an entry in packages/hooks/exceptions.ts or packages/hooks/authorization-callers.ts.",
     },
   },
   create(context) {
