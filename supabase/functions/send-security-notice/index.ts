@@ -56,34 +56,37 @@ export async function handler(req: Request): Promise<Response> {
     return envelopeError("method_not_allowed", "Method not allowed", 405);
   }
   if (!hasSecretKey(req)) {
-    trackOncePerMinute(
-      `${SOURCE}:unauthorized`,
-      trackError,
-      "a call without a valid secret key was refused: check secret_key in the Vault",
-      {},
-    );
+    if (req.headers.has("apikey")) {
+      trackOncePerMinute(
+        `${SOURCE}:unauthorized`,
+        trackError,
+        "a call with a wrong key was refused: if the database sent it, check secret_key in the Vault",
+        {},
+      );
+    }
     return envelopeError("unauthorized", "Unauthorized", 401);
   }
 
-  const { notice, alert: failure, auth_user_id: authUserId } = parseObject(await req.text()) ?? {};
-  if (failure === "password_pause_failed") {
-    trackError("a part of the password pause failed, and the System Log says which", {
-      auth_user_id: String(authUserId),
-    });
-    return envelopeOk({ alerted: true });
-  }
-  const emailNotice = EMAIL_NOTICES.find((known) => known === notice);
-  if (!emailNotice || typeof authUserId !== "string") {
-    trackError("a security notice was requested with a wrong body", { notice: String(notice) });
-    return envelopeError("invalid_body", "Unknown notice or missing Login.", 400);
-  }
-
+  let request: Record<string, unknown> = {};
   try {
+    request = parseObject(await req.text()) ?? {};
+    const { notice, alert: failure, auth_user_id: authUserId } = request;
+    if (failure === "password_pause_failed") {
+      trackError("a part of the password pause failed, and the System Log says which", {
+        auth_user_id: String(authUserId),
+      });
+      return envelopeOk({ alerted: true });
+    }
+    const emailNotice = EMAIL_NOTICES.find((known) => known === notice);
+    if (!emailNotice || typeof authUserId !== "string") {
+      trackError("a security notice was requested with a wrong body", { notice: String(notice) });
+      return envelopeError("invalid_body", "Unknown notice or missing Login.", 400);
+    }
     return await sendNotice(emailNotice, authUserId);
   } catch (err) {
     trackError("a security notice was not sent", {
-      notice: emailNotice,
-      auth_user_id: authUserId,
+      notice: String(request.notice),
+      auth_user_id: String(request.auth_user_id),
       error: err instanceof Error ? err.message : String(err),
     });
     return failUnexpectedly();

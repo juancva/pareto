@@ -29,6 +29,11 @@ interface Call {
   routes?: FetchRoutes;
 }
 
+function bodyToSend(method: string, body: unknown): BodyInit | undefined {
+  if (method !== "POST") return undefined;
+  return body instanceof ReadableStream ? body : JSON.stringify(body);
+}
+
 async function call({
   body = PAUSED,
   headers = { apikey: "test-secret-key" },
@@ -53,7 +58,7 @@ async function call({
         new Request("http://localhost/send-security-notice", {
           method,
           headers,
-          body: method === "POST" ? JSON.stringify(body) : undefined,
+          body: bodyToSend(method, body),
         }),
       );
       await backgroundWork();
@@ -79,7 +84,6 @@ const SENT = JSON.stringify({ data: { sent: true }, error: null });
 const NOT_SENT = JSON.stringify({ data: { sent: false }, error: null });
 
 const refused = {
-  "no key": {},
   "the publishable key": { apikey: "test-publishable-key" },
   "the secret key as a session": { authorization: "Bearer test-secret-key" },
 };
@@ -90,12 +94,21 @@ for (const [what, headers] of Object.entries(refused)) {
   });
 }
 
+Deno.test(
+  "refuses in silence a call without a key, which cannot come from the database",
+  async () => {
+    using _aMinuteLater = new FakeTime(Date.now() + 61_000);
+    const { status, requests, logged } = await call({ headers: {} });
+    assertEquals([status, requests, logged], [401, [], ""]);
+  },
+);
+
 Deno.test("alerts once a minute, without the key, when it refuses a secret key", async () => {
   using _aMinuteLater = new FakeTime(Date.now() + 61_000);
   const oldKey = { headers: { apikey: "sb_secret_revoked" } };
   const [first, second] = [await call(oldKey), await call(oldKey)];
   assertEquals([first.alerts.length, second.alerts.length], [1, 0]);
-  assertStringIncludes(first.alerts[0]!, "check secret_key in the Vault");
+  assertStringIncludes(first.alerts[0]!, "if the database sent it, check secret_key in the Vault");
   assertEquals(JSON.stringify([first.systemLogs, first.alerts]).includes("revoked"), false);
 });
 
@@ -166,6 +179,13 @@ Deno.test("alerts when an error leaves the notice without an email", async () =>
   } finally {
     Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
   }
+});
+
+Deno.test("answers and alerts when the body of a request cannot be read", async () => {
+  const body = new ReadableStream({ pull: (stream) => stream.error(new Error("cut off")) });
+  const { status, answer, alerts } = await call({ body });
+  assertEquals([status, JSON.parse(answer).error.code], [500, "unexpected"]);
+  assertEquals(alerts.length, 1);
 });
 
 Deno.test("alerts when it cannot read who to tell", async () => {
