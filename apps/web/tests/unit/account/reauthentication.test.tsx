@@ -18,6 +18,7 @@ vi.mock("@/components/ui/sonner", () => ({ toast: { success: toastSuccess } }));
 
 import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
 import { ChangePasswordDialog } from "@/components/account/change-password-dialog";
+import { ERROR_TEXT } from "@repo/db/errors";
 
 const onClose = vi.fn();
 const type = (label: string, value: string) =>
@@ -80,7 +81,9 @@ describe.each([
     mockSignIn.mockResolvedValue({ error: new AuthApiError("raw", 400, code) });
     submit();
 
-    expect(await screen.findByText("Current password is incorrect.")).toBeInTheDocument();
+    expect(await screen.findByText(ERROR_TEXT.wrong_current_password)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.wrong_current_password);
+    expect(screen.getByRole("link", { name: "Reset it by email" })).toBeInTheDocument();
     expect(fieldIsWrong("Current password")).toBe(true);
     expect(screen.getByLabelText("Current password")).toHaveFocus();
     expect(mockUpdateUser).not.toHaveBeenCalled();
@@ -119,7 +122,7 @@ describe("after the current password is confirmed", () => {
       submitNewPassword();
       await waitFor(() => expect(fieldIsWrong("Current password")).toBe(true));
       expect(screen.getByLabelText("Current password")).toHaveFocus();
-      expect(screen.getByRole("alert")).toHaveTextContent("Current password is incorrect.");
+      expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.wrong_current_password);
       expect(onClose).not.toHaveBeenCalled();
     },
   );

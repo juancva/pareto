@@ -5,6 +5,7 @@ import { z } from "zod/v4";
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 
 import { AuthApiError } from "@supabase/supabase-js";
+import { ERROR_TEXT } from "@repo/db/errors";
 import { reportError } from "@/lib/observability";
 import { useSubmitForm } from "@/lib/forms/use-submit-form";
 
@@ -56,7 +57,7 @@ describe("useSubmitForm", () => {
       await result.current.submit();
     });
 
-    expect(result.current.form.formState.errors.root?.message).toBe("Invalid email or password.");
+    expect(result.current.form.formState.errors.root?.message).toBe(ERROR_TEXT.invalid_credentials);
   });
 
   it("does NOT call onSubmit when schema validation fails", async () => {

@@ -379,6 +379,20 @@ for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY SUPABA
 done
 echo -e "${GREEN}OK${NC}"
 
+echo -n "  Vault secrets .......... "
+if docker exec -i "supabase_db_${PROJECT_NAME}" psql -U postgres -d postgres -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=terse > /dev/null <<SQL
+begin;
+delete from vault.secrets where name in ('project_url', 'secret_key');
+select vault.create_secret('http://api.supabase.internal:8000', 'project_url');
+select vault.create_secret('${SUPABASE_SERVICE_ROLE_KEY}', 'secret_key');
+commit;
+SQL
+then
+  echo -e "${GREEN}OK${NC}"
+else
+  echo -e "${YELLOW}not saved: the database cannot call Edge Functions, so no one gets the notice of a Password Pause${NC}" >&2
+fi
+
 echo -n "  Port ${DEV_PORT} .............. "
 # Match listeners only, or this also returns the browsers connected to the port.
 PORT_PIDS=$(lsof -ti:"${DEV_PORT}" -sTCP:LISTEN 2>/dev/null || true)
