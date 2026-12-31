@@ -71,9 +71,10 @@ const SAVE_IS_ABOVE_THE_TOAST = `(() => {
   const toast = document.querySelector("[data-sonner-toast]");
   return save.getBoundingClientRect().bottom < toast.offsetParent.getBoundingClientRect().top;
 })()`;
-const IS_WHOLE_ON_SCREEN = `(target) => {
-  const { x, y, height, right, bottom } = target.getBoundingClientRect();
-  return height > 0 && x >= 0 && y >= 0 && right <= innerWidth && bottom <= innerHeight;
+const IS_WHOLE_AND_UNCOVERED = `(target) => {
+  const { x, y, width, height, right, bottom } = target.getBoundingClientRect();
+  const isInside = height > 0 && x >= 0 && y >= 0 && right <= innerWidth && bottom <= innerHeight;
+  return isInside && target.contains(document.elementFromPoint(x + width / 2, y + height / 2));
 }`;
 const NEW_SENTENCE = `Our new sentence for {{app_name}} ${RUN_ID}.`;
 
@@ -128,8 +129,8 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
   const writeSubject = (subject: string) =>
     command(SUBJECT, `setContent(${JSON.stringify(subject)}, { emitUpdate: true })`);
 
-  const isWholeOnScreen = (selector: string) => () =>
-    evalJs(`(${IS_WHOLE_ON_SCREEN})(document.querySelector(${JSON.stringify(selector)}))`);
+  const isWholeAndUncovered = (selector: string) => () =>
+    evalJs(`(${IS_WHOLE_AND_UNCOVERED})(document.querySelector(${JSON.stringify(selector)}))`);
 
   const previewedHtml = () =>
     evalJs(`document.querySelector('${PREVIEW}')?.contentDocument.documentElement.outerHTML ?? ""`);
@@ -197,16 +198,18 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
         const chooseTheOriginal = async () => {
           await waitForSelector(ORIGINAL_ROW);
           await evalJs(`document.querySelector('${ORIGINAL_ROW}').scrollIntoView()`);
-          await expect.poll(isWholeOnScreen(ORIGINAL_ROW)).toBe("true");
+          await expect.poll(isWholeAndUncovered(ORIGINAL_ROW)).toBe("true");
           await evalJs(`document.querySelector('${ORIGINAL_ROW}').click()`);
           await waitForSelector('iframe[title="Preview of this version"]');
         };
         await chooseTheOriginal();
         await click(BACK_TO_THE_VERSIONS);
         await chooseTheOriginal();
-        await expect.poll(isWholeOnScreen('[aria-label="Preview of the version"]')).toBe("true");
+        await expect
+          .poll(isWholeAndUncovered('[aria-label="Preview of the version"]'))
+          .toBe("true");
         const restore = `[...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent === "Restore this version")`;
-        await expect.poll(() => evalJs(`(${IS_WHOLE_ON_SCREEN})(${restore})`)).toBe("true");
+        await expect.poll(() => evalJs(`(${IS_WHOLE_AND_UNCOVERED})(${restore})`)).toBe("true");
         await clickButton("Restore this version");
         await expect
           .poll(() => evalJs('document.querySelector("[role=dialog]") === null'))

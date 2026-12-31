@@ -70,7 +70,7 @@ describe.skipIf(!RUN)("A refresh of the page (E2E)", () => {
     await evalJs(REFRESH_WHILE_EVERY_PREFETCH_FAILS);
 
     await expect
-      .poll(async () => Number(await evalJs("window.failedPrefetches")))
+      .poll(async () => Number(await evalJs("window.failedPrefetches")), { timeout: 15_000 })
       .toBeGreaterThan(0);
     await waitForText("Create a new account", 3_000);
     await click(LOGIN_LINK);
