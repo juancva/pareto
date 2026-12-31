@@ -215,7 +215,7 @@ export const EMAIL_CATALOG = {
   password_paused: {
     name: "Password paused",
     category: "Security notices",
-    trigger: "Someone types 10 wrong passwords for an account",
+    trigger: "Someone types too many wrong passwords for an account",
     preheader: "Nobody got in. You can wait, or reset it to get in now.",
     action: "own",
 
