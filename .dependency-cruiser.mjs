@@ -43,6 +43,24 @@ const config = {
       to: { path: "^apps/web/components/rich-text/" },
     },
     {
+      name: "dev-toolbar-by-its-entry",
+      severity: "error",
+      comment:
+        "Import dev-toolbar-slot.tsx: a direct import ships the toolbar or the list of test users in production.",
+      from: {
+        path: "^apps/web/",
+        pathNot: [
+          TESTS,
+          "^apps/web/(components|lib)/dev-toolbar/",
+          "^apps/web/(next\\.config\\.ts|app/api/test-user-sign-in/)",
+        ],
+      },
+      to: {
+        path: "^apps/web/(components|lib)/dev-toolbar/",
+        pathNot: "/dev-toolbar-slot\\.tsx$",
+      },
+    },
+    {
       name: "tests-by-entry",
       severity: "error",
       comment:
