@@ -8,7 +8,7 @@ A write about an organization starts with `lock_organization_as_member()` or `lo
 
 An audit row names the changed fields, not their values, when the values are personal data: audit rows are never deleted. It keeps a role or a status.
 
-Never grant a function that counts tries to `anon` or `authenticated`: the caller can make the request fail afterwards and undo the count. For the same reason it answers with a status, never an error.
+Never grant a function that counts tries to `anon` or `authenticated`: the caller can make the request fail afterwards and undo the count. For the same reason it answers with a status, never an error. `api_gate.limit_calls()` is the exception: it limits saved rows, and a call that fails saves none.
 
 **A bulk action is a single call with a cap of rows**, such as an import or an edit of many records. One call for each row reaches the limit, and stops halfway.
 
@@ -52,9 +52,9 @@ Offset pages: count the matching rows first and pass the count to `public.offset
 
 `getClaims()` trusts the token, so for up to an hour it misses a ban, a deactivation or a logout. Use it only in `proxy.ts` and to choose what to show, never to grant access.
 
-A protected page calls `requireActiveUser()` or `requireRole()`, which read the profile from the database: no test finds a page without a guard.
+A protected page calls `requireActiveUser()` or `requireRole()`, which read the profile from the database: no test finds a page outside `/admin` without a guard.
 
-A call with the service role skips every check of our functions, so the guard before it is the only one.
+The service role skips row security and has no signed-in user: check the person before the call, and pass their id to a function that asks for the actor.
 
 ## Session and proxy.ts
 

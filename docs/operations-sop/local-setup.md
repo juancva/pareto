@@ -26,7 +26,7 @@ The script hides its change to `supabase/config.toml` from git, so edit and comm
 Before you remove a worktree, look at the first line of its `supabase/config.toml`:
 
 - **With the marker:** run `pnpm supabase stop --no-backup --project-id <project_id>`, with the `project_id` of that file, which ends in `-N`. It deletes the local data of that worktree.
-- **Without it:** run nothing, because the worktree has no database of its own.
+- **Without it:** run nothing, because the worktree has no database of its own. If you just undid the change, start it on its slot again and follow the first case.
 
 ## When something does not start
 

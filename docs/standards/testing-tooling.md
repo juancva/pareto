@@ -8,7 +8,7 @@ Do not add Playwright, pgTAP or MSW. An async Server Component cannot render in 
 SUPABASE_INTEGRATION=1 pnpm turbo test:integration --filter=@repo/web
 ```
 
-Without that flag every integration test is skipped and the run passes. Run E2E before the integration suite, which publishes new terms: for five minutes the sign-up page keeps the old ones, and then asks to accept them again.
+Without that flag, on your machine, every integration test is skipped and the run passes. Run E2E before the integration suite, which publishes new terms: for five minutes the sign-up page keeps the old ones, and then asks to accept them again.
 
 ## What earns a test
 

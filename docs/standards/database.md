@@ -49,7 +49,7 @@ Return `TABLE(...)` and not `SETOF`, so a new column does not leak.
 
 ### New object grants
 
-Add `FORCE ROW LEVEL SECURITY` to a new table. No test asks for it.
+Add `FORCE ROW LEVEL SECURITY` to a new table. A test asks for it only when the table has an `organization_id`.
 
 When a client must read a table, grant `SELECT` by column, so that a column added later stays private.
 

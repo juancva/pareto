@@ -44,7 +44,7 @@ export const noComments = {
       noComment:
         "Delete this comment. Put the reason in a name, a type or a test that fails without it. " +
         "Only a vendor or platform fact may stay, as a new count in approvedComments (oxlint.config.mts) that the owner approves. " +
-        "Tool directives need their full format: docs/standards/testing-tooling.md.",
+        "A tool directive needs its full format, such as 'oxlint-disable-next-line <rule> -- <reason>'.",
       noSelfDisable:
         "A disable names its rules, separated by commas, and ends in ' -- reason'. It cannot name local/no-comments or local/live-reads: ask the owner to approve a new count in approvedComments (oxlint.config.mts), or an entry in packages/hooks/lib/reads.",
     },

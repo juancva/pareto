@@ -32,7 +32,7 @@ Keep the `app-assets` bucket and its old logo: the emails already delivered show
 
 In a private window, with a test account:
 
-1. Sign up with a new address. The email with the code arrives from your domain, and the code opens the account. Log out and sign up with it again: the same screen opens and no email arrives.
+1. Sign up with a new address. The email with the code arrives from your domain, and the code opens the account. Log out and sign up with it again: the same screen opens and no email arrives. If sign-up is closed, use an account created in the Supabase dashboard instead.
 2. Log in as an admin: `/admin/users` lists users.
 3. Reset the password from `/forgot-password`.
 4. Complete the main journey of the product.

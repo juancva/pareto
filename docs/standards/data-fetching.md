@@ -32,3 +32,5 @@ Optimistic updates are only for what can be undone at once, such as a switch. Ne
 ## Exceptions
 
 Lint does not see a live value copied into local state, nor the result of a write shown as live data: review checks those.
+
+Never read `cookies()`, `headers()` or the client bound to cookies inside `unstable_cache` or `"use cache"`: Next.js throws only when the page runs.

@@ -15,6 +15,8 @@ describe("findSqlComments", () => {
     ["COMMENT ON in any case", "comment on table public.a is 'why';", [1]],
     ["a comment inside a function body", "AS $$\nBEGIN\n  -- why\nEND;\n$$;", [3]],
     ["a comment after an escaped quote", "SELECT 'it''s', E'it\\'s'; -- why", [1]],
+    ["a comment in a DO block", "DO $$ BEGIN\n-- why\nEND $$;", [2]],
+    ["a comment after text between $ tags", "SELECT $a$it's$a$; -- why\nSELECT 'x';", [1]],
     ["a marker with extra words", "-- replaces greet from 20260101000000_a.sql because", [1]],
   ])("finds %s", (_, sql, lines) => {
     expect(findSqlComments(sql)).toEqual(lines);
@@ -27,6 +29,8 @@ describe("findSqlComments", () => {
       "a regular expression between $re$ tags",
       "SELECT regexp_replace(a, $re$'|--[^\\n]*|/\\*$re$, '');",
     ],
+    ["dashes in text between $ tags", "INSERT INTO a VALUES ($terms$<p>a -- b</p>$terms$);"],
+    ["a table named comment", "SELECT 1 FROM a JOIN public.comment ON comment.a_id = a.id;"],
     ["COMMENT ON inside a string", "SELECT 'COMMENT ON TABLE a';"],
   ])("ignores %s", (_, sql) => {
     expect(findSqlComments(sql)).toEqual([]);
@@ -49,7 +53,7 @@ describe("checkSqlComments", () => {
 
 describe("checkDocWords", () => {
   const docs = [
-    { name: "a.md", text: "| one | two |\n| --- | --- |" },
+    { name: "a.md", text: "|one|two|\n|---|---|" },
     { name: "b.md", text: "- three" },
   ];
 

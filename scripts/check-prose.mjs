@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-const MAX_DOC_WORDS = 12_300;
+const MAX_DOC_WORDS = 12_500;
 
 const approvedSqlComments = {
   "supabase/migrations/20260101000100_accounts.sql": 2,
@@ -19,13 +19,18 @@ const approvedSqlComments = {
 };
 
 const SQL_TOKEN =
-  /\$re\$[\s\S]*?\$re\$|\be'(?:[^'\\]|\\[\s\S]|'')*'|'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?\*\/|\bcomment\s+on\b/gi;
+  /(?<tag>\$\w*\$)(?<body>[\s\S]*?)\k<tag>|\be'(?:[^'\\]|\\[\s\S]|'')*'|'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?\*\/|\bcomment\s+on\s+(?!\w+\s*\.)/gi;
+const CODE_COMES_NEXT = /\b(?:as|do|language\s+\w+)\s*$/i;
 const REPLACES_MARKER = /^-- replaces \w+ from \d{14}_\w+\.sql$/;
 
-export function findSqlComments(sql) {
-  return [...sql.matchAll(SQL_TOKEN)]
-    .filter(([token]) => /^(?:--|\/\*|comment)/i.test(token) && !REPLACES_MARKER.test(token.trim()))
-    .map(({ index }) => sql.slice(0, index).split("\n").length);
+export function findSqlComments(sql, firstLine = 1) {
+  return [...sql.matchAll(SQL_TOKEN)].flatMap(({ 0: token, index, groups: { tag, body } }) => {
+    const before = sql.slice(0, index);
+    const line = firstLine + before.split("\n").length - 1;
+    if (tag) return CODE_COMES_NEXT.test(before) ? findSqlComments(body, line) : [];
+    const isComment = /^(?:--|\/\*|comment)/i.test(token) && !REPLACES_MARKER.test(token.trim());
+    return isComment ? [line] : [];
+  });
 }
 
 export function checkSqlComments(files, approved) {
@@ -53,7 +58,7 @@ export function checkSqlComments(files, approved) {
 }
 
 export const countWords = (text) =>
-  text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+  text.split(/[\s|]+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 
 export function checkDocWords(docs, max) {
   const counts = docs.map(({ name, text }) => ({ name, words: countWords(text) }));

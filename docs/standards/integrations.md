@@ -20,7 +20,7 @@ The database starts an email only for a Security Notice. Its caller catches the 
 
 ### Text that a stranger chose
 
-Never print text that a user wrote in an email to an unconfirmed address: anyone can sign up with another person's address and send their own message.
+An email to an address that nobody confirmed prints no text that a user wrote: anyone can sign up with another person's address and send their own message. An invitation may name the organization, in its text only.
 
 ### Add an email
 

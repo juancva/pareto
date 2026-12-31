@@ -13,7 +13,7 @@ If your customers must not create organizations, restrict `open_my_organization`
 
 ## Make it yours
 
-1. If you copied the repo by hand, give `package.json` a name of its own: under `pareto` the production build does not look for what is left of the template. Fill the `<FILL_IN>` in `CLAUDE.md` and in `.github/SECURITY.md`.
+1. If you copied the repo by hand, give `package.json` a name of its own: under `pareto` the production build does not look for what is left of the template. Write the purpose of the app in `CLAUDE.md`, and fill the `<FILL_IN>` in `.github/SECURITY.md`.
 2. Apply your brand with the table in [DESIGN.md](../DESIGN.md#rebrand).
 3. Replace the landing page. If the product starts at login, make the home page redirect to `/login` and remove it from the sitemap.
 

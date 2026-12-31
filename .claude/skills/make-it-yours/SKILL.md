@@ -13,7 +13,7 @@ The steps are in `docs/fork-guide.md`. Open each section when you reach it and f
 
 ## Order
 
-1. Follow the sections of the guide in order, for Production. In "Make it yours", show the owner the login page in light and dark, and one email, before you go on.
+1. Follow the sections of the guide in order, for Production, up to "Open it to people". In "Make it yours", show the owner the login page in light and dark, and one email, before you go on.
 2. **Preview**: Supabase, its variables in Vercel, its addresses and its emails again, with a second project without real data.
 3. **Open it to people** only once the owner has seen the app working in its production address.
 
