@@ -4,7 +4,6 @@
 
 - A browser failure goes only to PostHog. Never grant the log functions to the browser: anyone could flood the tables with a public key.
 - A mutation hook with its own `onError` calls `reportFailure()` there, or nobody hears of the failure.
-- Never import `posthog-js` or `posthog-node` outside `apps/web/lib/observability/`. In an Edge Function, use `trackError`.
 
 ## Logging on the server
 
