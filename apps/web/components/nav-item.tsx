@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { useState, type ComponentType } from "react";
 import Link from "next/link";
 
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
@@ -15,6 +15,9 @@ interface NavItemProps extends NavLink {
 }
 
 export function NavItem({ title, url, icon: Icon, isActive, onNavigate }: NavItemProps) {
+  const [isLikelyNext, setIsLikelyNext] = useState(false);
+  const loadAhead = () => setIsLikelyNext(true);
+
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
@@ -23,7 +26,13 @@ export function NavItem({ title, url, icon: Icon, isActive, onNavigate }: NavIte
         aria-current={isActive ? "page" : undefined}
         tooltip={title}
       >
-        <Link href={url} onClick={onNavigate}>
+        <Link
+          href={url}
+          prefetch={isLikelyNext || null}
+          onPointerEnter={loadAhead}
+          onFocus={loadAhead}
+          onClick={onNavigate}
+        >
           <Icon />
           <span>{title}</span>
         </Link>

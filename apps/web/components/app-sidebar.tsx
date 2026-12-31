@@ -24,6 +24,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -69,9 +70,11 @@ export function AppSidebar({ peek }: { peek: SidebarPeek }) {
     });
   }
 
-  const closeMobileSidebar = useCallback(() => {
+  const { close: closePeek } = peek;
+  const closeAfterNavigating = useCallback(() => {
     setOpenMobile(false);
-  }, [setOpenMobile]);
+    closePeek();
+  }, [setOpenMobile, closePeek]);
 
   return (
     <Sidebar
@@ -82,14 +85,17 @@ export function AppSidebar({ peek }: { peek: SidebarPeek }) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarTop onNavigate={closeMobileSidebar} onMenuOpenChange={peek.onMenuOpenChange} />
+            <SidebarTop
+              onNavigate={closeAfterNavigating}
+              onMenuOpenChange={peek.onMenuOpenChange}
+            />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
         <NavSection label="Main">
           {mainItems.map((item) => (
-            <NavItem key={item.title} {...item} onNavigate={closeMobileSidebar} />
+            <NavItem key={item.title} {...item} onNavigate={closeAfterNavigating} />
           ))}
         </NavSection>
         {showAdminSection && (
@@ -99,7 +105,7 @@ export function AppSidebar({ peek }: { peek: SidebarPeek }) {
                 key={item.title}
                 {...item}
                 isActive={pathname.startsWith(item.url)}
-                onNavigate={closeMobileSidebar}
+                onNavigate={closeAfterNavigating}
               />
             ))}
           </NavSection>
@@ -115,7 +121,8 @@ export function AppSidebar({ peek }: { peek: SidebarPeek }) {
 function NavSection({ label, children }: { label: string; children: ReactNode }) {
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+      <SidebarGroupLabel className="group-data-[collapsible=icon]:mt-0">{label}</SidebarGroupLabel>
+      <SidebarSeparator className="absolute top-6 left-4 mx-0 w-4! opacity-0 group-data-[collapsible=icon]:opacity-100" />
       <SidebarGroupContent>
         <SidebarMenu>{children}</SidebarMenu>
       </SidebarGroupContent>

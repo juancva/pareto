@@ -28,6 +28,9 @@ const PANEL = "[data-slot=sidebar-container]";
 const PERSON = "[data-sidebar=footer] button";
 const ORGANIZATION = "[data-sidebar=header] button";
 const FIRST_LINK = "[data-sidebar=content] a";
+const LINK_TO_THE_EMAILS = `${PANEL} a[href="/admin/emails"]`;
+const HEIGHT_OF_EVERY_ICON = `[...document.querySelectorAll("${PANEL} a svg")]
+  .map((icon) => icon.getBoundingClientRect().y).join()`;
 const WAIT = { timeout: 20_000, interval: 100 };
 const RAIL_WIDTH = "48";
 const FULL_WIDTH = "256";
@@ -131,12 +134,29 @@ describe.skipIf(!RUN)("The rail of the sidebar (E2E)", () => {
           bounds: [...seen.bounds],
         })`),
       );
-      expect(opened).toBeGreaterThanOrEqual(199);
-      expect(opened).toBeLessThan(450);
-      expect(closed).toBeGreaterThanOrEqual(499);
-      expect(closed).toBeLessThan(750);
+      expect(opened).toBeGreaterThanOrEqual(99);
+      expect(opened).toBeLessThan(350);
+      expect(closed).toBeGreaterThanOrEqual(299);
+      expect(closed).toBeLessThan(550);
       expect(bounds).toHaveLength(1);
       expect(await savedChoice()).toBeUndefined();
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "keeps every icon in its place while it opens, and closes at once when a page is chosen",
+    async () => {
+      const heights = () => evalJs(HEIGHT_OF_EVERY_ICON);
+      const before = await heights();
+      await hover(FIRST_LINK);
+      await panelIsWide(FULL_WIDTH);
+      expect(await heights()).toBe(before);
+
+      await click(LINK_TO_THE_EMAILS);
+      await panelIsWide(RAIL_WIDTH);
+      expect(await evalJs(`document.querySelector("${PANEL}").matches(":hover")`)).toBe("true");
+      await expect.poll(() => evalJs("location.pathname"), WAIT).toBe("/admin/emails");
     },
     E2E_TEST_TIMEOUT_MS,
   );

@@ -5,7 +5,7 @@ export function PageSkeleton() {
   return (
     <div
       role="status"
-      className="flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-6 px-4 py-6 lg:px-8 lg:py-8"
+      className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-6 px-4 py-6 lg:px-8 lg:py-8"
     >
       <span className="sr-only">Loading page</span>
       <div>

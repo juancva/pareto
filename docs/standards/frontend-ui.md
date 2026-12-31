@@ -27,7 +27,7 @@ The theme comes from CSS variables and `next-themes`, and follows the system by 
 
 ## 4. Layout
 
-- Page content goes inside `PageShell` (`apps/web/components/page-shell.tsx`), which owns width and padding. A form is limited to `max-w-2xl` inside it.
+- Page content goes inside `PageShell` (`apps/web/components/page-shell.tsx`), which owns width and padding and centers the content, so a wide screen leaves the same space on both sides. A form is limited to `max-w-2xl` inside it.
 - Only `main#main-content` scrolls in the app. The sidebar wrapper has `h-svh overflow-hidden`; `min-h-svh` would make the page scroll instead. To go back to the top, scroll `#main-content`, not the window.
 - A screen that needs the whole window, such as the email editor, is listed in `fillsTheScreen()` (`apps/web/lib/routes.ts`). There `AppFrame` leaves out the sidebar and the header of the app, and the screen brings its own header with a way back.
 - A row of filters and buttons wraps by the width of its content, with `@container` and `@min-[44rem]:`, not by the width of the window: the sidebar takes its part, and opens and closes. Copy `apps/web/components/admin/users-toolbar.tsx`.
@@ -86,6 +86,7 @@ A form whose text takes effort to write renders `UnsavedChangesGuard` (`apps/web
 
 - Pages that exist in both areas (`/admin/account`, `/portal/account`) render one shared component, and `apps/web/lib/hooks/use-nav-state.ts` resolves their links: the area the person is in wins. The menu of an app admin links to the portal too, because an admin can belong to organizations.
 - Never redirect between areas with `permanent: true`: browsers keep it for good, and the route may need a page later.
+- A link of the sidebar loads its page when the pointer or the focus reaches it. A click before the page is ready shows `loading.tsx`, and React then holds that skeleton for at least 300 ms, even when the server answers sooner. Do not load every page at once: the database refuses more than 8 calls of one person at the same time.
 - Breadcrumbs leave out the area root, because the person did not choose it.
 - On a phone, close the sidebar on navigation with `useSidebar().setOpenMobile(false)`.
 - A menu inside the sidebar is a `SidebarDropdown` (`apps/web/components/sidebar-dropdown.tsx`) that gets `onMenuOpenChange` of `useSidebarPeek`: with a plain `DropdownMenu`, the rail closes under the open menu.

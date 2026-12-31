@@ -65,6 +65,8 @@ function SidebarFrame({ isOpen, onOpenChange, children }: SidebarFrameProps) {
       onOpenChange={toggle}
       className={cn(
         "h-svh !min-h-0 overflow-hidden",
+        "[&_[data-slot=sidebar-container]]:duration-100 [&_[data-slot=sidebar-container]]:ease-out",
+        "[&_[data-slot=sidebar-gap]]:duration-100 [&_[data-slot=sidebar-gap]]:ease-out",
         !isOpen && "[&_[data-slot=sidebar-gap]]:w-(--sidebar-width-icon)!",
       )}
     >

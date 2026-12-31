@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type RefCallback } from "react";
 
-const OPEN_DELAY_MS = 200;
-const CLOSE_DELAY_MS = 500;
+const OPEN_DELAY_MS = 100;
+const CLOSE_DELAY_MS = 300;
 
 export interface SidebarPeek {
   isPeeking: boolean;
   panelRef: RefCallback<HTMLDivElement>;
   onMenuOpenChange: (isOpen: boolean) => void;
+  close: () => void;
 }
 
 export function useSidebarPeek(isRail: boolean): SidebarPeek {
@@ -68,5 +69,5 @@ export function useSidebarPeek(isRail: boolean): SidebarPeek {
     return () => window.removeEventListener("keydown", closeOnEscape, { capture: true });
   }, [isPeeking, close]);
 
-  return { isPeeking, panelRef, onMenuOpenChange };
+  return { isPeeking, panelRef, onMenuOpenChange, close };
 }

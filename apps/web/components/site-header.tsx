@@ -13,7 +13,7 @@ export function SiteHeader() {
   const { isMobile } = useSidebar();
 
   return (
-    <header aria-label="Page header" className="flex h-14 shrink-0 items-center gap-2 border-b">
+    <header aria-label="Page header" className="flex h-12 shrink-0 items-center gap-2 border-b">
       <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
         <SidebarTrigger className="-ml-1" />
         <AppBreadcrumbs pathname={pathname} />
