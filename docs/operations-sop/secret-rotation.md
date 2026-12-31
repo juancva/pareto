@@ -35,7 +35,7 @@ Add a row when you add a secret.
 
    ```sql
    select name, updated_at from vault.secrets where name = 'secret_key';
-   select identity_private.call_edge_function('storage-remove-leftovers');
+   select private.call_edge_function('storage-remove-leftovers');
    select status_code, error_msg from net._http_response where id = <id>;
    ```
 

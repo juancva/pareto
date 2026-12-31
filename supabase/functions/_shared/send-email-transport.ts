@@ -1,8 +1,11 @@
+import { buildFrom } from "./build-from.ts";
 import { sendEmail as sendViaResend, type SendEmailParams, type SendEmailResult } from "./email.ts";
 import { logger } from "./logger.ts";
 import { recordSentEmail } from "./record-sent-email.ts";
 
-export type TransportPayload = SendEmailParams & { template: string; userId?: string };
+type AddressedEmail = SendEmailParams & { template: string; userId?: string };
+
+export type TransportPayload = Omit<AddressedEmail, "from">;
 
 function resolveMailpitHost(): string {
   return Deno.env.get("MAILPIT_HOST") ?? "host.docker.internal";
@@ -16,7 +19,7 @@ function captureFailed(message: string): SendEmailResult {
   return { data: null, error: { code: "EMAIL_TRANSPORT_LOCAL", message } };
 }
 
-function alternativeParts({ html, text }: TransportPayload): string {
+function alternativeParts({ html, text }: AddressedEmail): string {
   const boundary = `part_${crypto.randomUUID()}`;
   const part = (type: string, content: string) =>
     `--${boundary}\n` +
@@ -31,7 +34,7 @@ function alternativeParts({ html, text }: TransportPayload): string {
   );
 }
 
-async function rawSmtpSend(host: string, port: number, payload: TransportPayload): Promise<void> {
+async function rawSmtpSend(host: string, port: number, payload: AddressedEmail): Promise<void> {
   const stripCRLF = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
   const safeFrom = stripCRLF(payload.from);
   const safeTo = stripCRLF(payload.to);
@@ -84,7 +87,7 @@ async function rawSmtpSend(host: string, port: number, payload: TransportPayload
   }
 }
 
-async function sendViaMailpit(payload: TransportPayload): Promise<SendEmailResult> {
+async function sendViaMailpit(payload: AddressedEmail): Promise<SendEmailResult> {
   const host = resolveMailpitHost();
   const port = Number(Deno.env.get("MAILPIT_PORT"));
   if (!port) {
@@ -135,7 +138,7 @@ function allowedRecipient(intended: string): string | null {
   return Deno.env.get("EMAIL_REDIRECT_TO")?.trim() || null;
 }
 
-async function deliver(payload: TransportPayload): Promise<Delivery> {
+async function deliver(payload: AddressedEmail): Promise<Delivery> {
   if (Deno.env.get("LOCAL_EMAIL_CAPTURE") === "true") {
     return { to: payload.to, result: await sendViaMailpit(payload) };
   }
@@ -164,7 +167,7 @@ async function deliver(payload: TransportPayload): Promise<Delivery> {
 }
 
 export async function sendViaTransport(payload: TransportPayload): Promise<SendEmailResult> {
-  const { to, result } = await deliver(payload);
+  const { to, result } = await deliver({ ...payload, from: buildFrom() });
   if (result.data) {
     const { subject, template, userId } = payload;
     recordSentEmail({ to, subject, template, userId, providerId: result.data.id });

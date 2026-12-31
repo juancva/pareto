@@ -10,7 +10,10 @@ const { rpc, callFunction, success } = vi.hoisted(() => ({
 }));
 
 vi.mock("@repo/db", () => ({ createClient: () => ({ rpc }) }));
-vi.mock("@repo/db/call-function", () => ({ callFunction }));
+vi.mock("@repo/db/call-function", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  callFunction,
+}));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/admin/server-actions", () => ({}));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success, error: vi.fn() } }));
@@ -587,22 +590,49 @@ describe("Pending invitations", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  it("never withdraws the invitation that replaced the chosen one meanwhile", async () => {
+  it("stops asking to withdraw an invitation that another admin replaced, and does not ask about the new one", async () => {
     arePending(invitationOf(GUEST));
-    withdraw.mockReturnValue({ data: null, error: { code: "INV10", message: "x" } });
     open(PENDING_TAB);
     await choose(GUEST, "Withdraw invitation");
-    const question = within(await screen.findByRole("alertdialog"));
+    await screen.findByRole("alertdialog");
     arePending(invitationOf(GUEST, { id: "sent again by another admin", app_role: "admin" }));
     await readAgain();
     await screen.findAllByText("Admin", { selector: "[data-slot=badge]" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    arePending(invitationOf(GUEST));
+    await readAgain();
+    await screen.findAllByText("Standard", { selector: "[data-slot=badge]" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(withdraw).not.toHaveBeenCalled();
+  });
+
+  it("keeps asking when the invitations cannot be read again", async () => {
+    arePending(invitationOf(GUEST));
+    open(PENDING_TAB);
+    await choose(GUEST, "Withdraw invitation");
+    await screen.findByRole("alertdialog");
+    pending = () => REFUSED;
+    await readAgain();
+    expect(await screen.findByText(/^Could not refresh the invitations/)).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(GUEST);
+  });
+
+  it("says why it could not withdraw an invitation that was answered meanwhile", async () => {
+    arePending(invitationOf(GUEST));
+    withdraw.mockImplementation(() => {
+      arePending();
+      return { data: null, error: { code: "INV10", message: "x" } };
+    });
+    open(PENDING_TAB);
+    await choose(GUEST, "Withdraw invitation");
+    const question = within(await screen.findByRole("alertdialog"));
     fireEvent.click(question.getByRole("button", { name: "Withdraw" }));
     expect(await question.findByRole("alert")).toHaveTextContent(
       "This invitation changed meanwhile: it was answered, withdrawn or sent again.",
     );
-    expect(withdraw).toHaveBeenCalledExactlyOnceWith({
-      p_invitation_id: `invitation of ${GUEST}`,
-    });
+    await waitFor(() => expect(screen.queryByText(GUEST, { selector: "td *" })).toBeNull());
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("This invitation changed meanwhile");
     expect(success).not.toHaveBeenCalled();
   });
 

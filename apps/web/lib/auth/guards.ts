@@ -10,7 +10,8 @@ import { isOutage } from "../../../../supabase/functions/_shared/is-outage.ts";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { DEFAULT_AUTHENTICATED_ROUTE, validateRedirectUrl } from "@/lib/auth/redirect";
 import { REQUESTED_PAGE_HEADER } from "@/lib/auth/routes";
-import type { AppRole, UserProfile } from "@repo/types/auth";
+import type { UserProfile } from "@repo/hooks";
+import type { AppRole } from "@repo/types/auth";
 
 interface AuthGuardResult {
   profile: UserProfile;

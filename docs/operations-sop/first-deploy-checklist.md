@@ -31,7 +31,7 @@
 Every sign-up is `standard` and only an admin can change a role, so the first one is made by hand, once. Sign up in the app with your own address and confirm it; with sign-up closed, create the account in the Supabase dashboard instead. Then run this in the SQL editor of the production project, and log out and in again. It answers with the id of the account, or with an error when the address has no confirmed `standard` account. Name every later admin in `/admin/users`.
 
 ```sql
-SELECT identity_private.promote_to_admin('<your email>');
+SELECT private.promote_to_admin('<your email>');
 ```
 
 ## Turnstile
@@ -79,7 +79,7 @@ Run these four steps in order: in another order nobody can log in. An agent can 
 
 Run the SQL in the SQL editor of the project.
 
-During an attack, find in the API logs the person who gets the most 429 and deactivate them in `/admin/users`. If many new accounts do it, turn off sign-up in the Supabase dashboard. If the attack is on the web app, turn on Attack Mode in Vercel, Firewall.
+During an attack, find in the API logs the person who gets the most 429 (`request.sb.auth_user`, the User UID) and deactivate them in `/admin/users`. If many new accounts do it, turn off sign-up in the Supabase dashboard. If the attack is on the web app, turn on Attack Mode in Vercel, Firewall.
 
 Turn it off, for example if it stops real people:
 

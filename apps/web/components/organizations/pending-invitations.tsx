@@ -22,6 +22,7 @@ import { WithdrawInvitationDialog } from "@/components/withdraw-invitation-dialo
 import { localPage } from "@/lib/data-table/local-page";
 import { PAGE_SIZE_OPTIONS } from "@/lib/data-table/page-size";
 import { useSendInvitation, useWithdrawInvitation } from "@/lib/hooks/use-manage-organization";
+import { useOpenRow } from "@/lib/hooks/use-open-row";
 import { rolesManagedBy } from "@/lib/organizations/org-roles";
 
 const FIRST_PAGE: PaginationState = { pageIndex: 0, pageSize: PAGE_SIZE_OPTIONS[0] };
@@ -34,9 +35,12 @@ interface PendingInvitationsProps {
 export function PendingInvitations({ organization, onInvite }: PendingInvitationsProps) {
   const query = useOrganizationInvitations(organization.id);
   const [pagination, setPagination] = useState(FIRST_PAGE);
-  const [withdrawing, setWithdrawing] = useState<PendingInvitation | null>(null);
   const withdrawal = useWithdrawInvitation(organization.id);
-  const columns = useMemo(() => columnsFor(organization, setWithdrawing), [organization]);
+  const [withdrawing, setWithdrawing] = useOpenRow(withdrawal.isIdle ? query.data : undefined);
+  const columns = useMemo(
+    () => columnsFor(organization, setWithdrawing),
+    [organization, setWithdrawing],
+  );
 
   return (
     <LoadedContent name="the invitations" query={query}>

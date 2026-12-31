@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -30,4 +31,22 @@ it("names every secret that the Edge Functions read, or a project deploys withou
   expect(names).toContain("ALLOWED_ORIGINS");
   const shown = new Set([...example.matchAll(/^(?:# )?(\w+)=\S*$/gm)].map(([, name]) => name));
   expect(names.filter((name) => !setWithoutTheFile.test(name) && !shown.has(name))).toEqual([]);
+});
+
+it("gives no secret the prefix that publishes it in the browser", () => {
+  const search = (names: string) => {
+    const { status, stdout, stderr } = spawnSync(
+      "git",
+      ["grep", "--untracked", "-nE", `NEXT_PUBLIC_[A-Z0-9_]*(${names})`],
+      { cwd: REPO_ROOT, encoding: "utf8" },
+    );
+    expect([0, 1], stderr).toContain(status);
+    return stdout;
+  };
+
+  expect(search("PUBLISHABLE")).toContain("apps/web/lib/env.ts");
+  expect(
+    search("SECRET|SERVICE_ROLE|PRIVATE|PASSWORD"),
+    "NEXT_PUBLIC_ puts the value in the JavaScript of every visitor: remove the prefix, read it on the server, and rotate it if it was deployed.",
+  ).toBe("");
 });

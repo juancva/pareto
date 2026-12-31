@@ -3,7 +3,7 @@ import { createServiceClient } from "../_shared/supabase-client.ts";
 import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { makeTrackError, trackUnverifiedWebhook } from "../_shared/track-error.ts";
-import { verifySvixRequest } from "./verify-svix-request.ts";
+import { verifyWebhook } from "../_shared/verify-webhook.ts";
 import type { Database, Json } from "../_shared/database.types.ts";
 
 const SOURCE = "resend-webhook";
@@ -21,6 +21,8 @@ const EVENT_TYPE_MAP: Record<string, string> = {
   "email.bounced": "bounced",
   "email.complained": "complained",
 };
+
+const NEEDS_ATTENTION = new Set(["bounced", "complained"]);
 
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
@@ -78,18 +80,13 @@ export async function handler(req: Request): Promise<Response> {
   }
   const rawBody = cap.raw;
 
-  const secret = Deno.env.get("RESEND_WEBHOOK_SECRET");
-  if (!secret) {
-    trackUnverifiedWebhook(SOURCE, trackError, "RESEND_WEBHOOK_SECRET is not set");
-    return envelopeError("webhook_secret_missing", "Webhook secret not configured", 500);
+  const secret = Deno.env.get("RESEND_WEBHOOK_SECRET") ?? "";
+  const verification = await verifyWebhook(req.headers, "svix", rawBody, secret);
+  if (!verification.valid) {
+    trackUnverifiedWebhook(SOURCE, trackError, verification.reason);
+    return envelopeError("invalid_signature", "Invalid signature", 401);
   }
-
-  const check = await verifySvixRequest(req.headers, rawBody, secret);
-  if (!check.ok) {
-    trackUnverifiedWebhook(SOURCE, trackError, check.message);
-    return envelopeError("invalid_signature", check.message, 401);
-  }
-  const { svixId, sentAtSeconds } = check;
+  const { id: svixId, sentAtSeconds } = verification;
 
   let event: Json;
   try {
@@ -111,6 +108,9 @@ export async function handler(req: Request): Promise<Response> {
   const outcome = await recordEmailEvent({ ...email, p_svix_id: svixId });
   if (!outcome.ok) {
     return envelopeError("event_not_recorded", "Failed to record event", 500);
+  }
+  if (outcome.recorded && NEEDS_ATTENTION.has(email.p_event_type)) {
+    trackError(`an email ${email.p_event_type}`, { email_id: email.p_email_id });
   }
   return envelopeOk({ recorded: outcome.recorded });
 }

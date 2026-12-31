@@ -11,13 +11,13 @@ Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://app.example.com");
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { brand } from "../_shared/brand.ts";
-import { captureConsole } from "../_shared/capture-console.ts";
+import { captureConsole } from "../_shared/tests/capture-console.ts";
 import {
   type CapturedRequest,
   fakeUserJwt,
   type FetchRoutes,
   withStubbedFetch,
-} from "../_shared/stub-fetch.ts";
+} from "../_shared/tests/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
 

@@ -4,14 +4,13 @@ CREATE TABLE public.email_logs (
   to_email      text        NOT NULL,
   subject       text        NOT NULL,
   template      text        NOT NULL,
-  provider_id   text,
+  provider_id   text        UNIQUE,
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE INDEX idx_email_logs_user_id ON public.email_logs (user_id);
-
 CREATE TRIGGER append_only_email_logs BEFORE DELETE OR UPDATE ON public.email_logs
-  FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
+  FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
 
 ALTER TABLE public.email_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.email_logs FORCE ROW LEVEL SECURITY;
@@ -28,10 +27,11 @@ RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM public.assert_internal_role(p_allow_direct => true);
+  PERFORM private.assert_internal_role(p_allow_direct => true);
 
   INSERT INTO public.email_logs (to_email, subject, template, provider_id, user_id)
-  VALUES (p_to_email, p_subject, p_template, p_provider_id, p_user_id);
+  VALUES (p_to_email, p_subject, p_template, p_provider_id, p_user_id)
+  ON CONFLICT (provider_id) DO NOTHING;
 
   IF p_template = 'welcome' THEN
     UPDATE public.profiles SET welcomed_at = pg_catalog.now() WHERE id = p_user_id AND welcomed_at IS NULL;
@@ -45,7 +45,7 @@ RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM public.assert_internal_role(p_allow_direct => true);
+  PERFORM private.assert_internal_role(p_allow_direct => true);
 
   RETURN EXISTS (
     SELECT 1
@@ -55,22 +55,6 @@ BEGIN
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.has_welcome_email(uuid) TO service_role;
-
-CREATE FUNCTION public.purge_email_logs()
-RETURNS integer
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-DECLARE
-  v_deleted integer;
-BEGIN
-  PERFORM public.assert_internal_role(true);
-  PERFORM set_config('app.purge_context', 'true', true);
-  DELETE FROM public.email_logs WHERE created_at < now() - interval '180 days';
-  GET DIAGNOSTICS v_deleted = ROW_COUNT;
-  RETURN v_deleted;
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.purge_email_logs() TO service_role;
 
 CREATE TABLE public.email_events (
   id          bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -83,7 +67,7 @@ CREATE TABLE public.email_events (
 );
 
 CREATE TRIGGER append_only_email_events BEFORE DELETE OR UPDATE ON public.email_events
-  FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
+  FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
 
 ALTER TABLE public.email_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.email_events FORCE ROW LEVEL SECURITY;
@@ -99,7 +83,7 @@ RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM public.assert_internal_role(p_allow_direct => true);
+  PERFORM private.assert_internal_role(p_allow_direct => true);
 
   INSERT INTO public.email_events (svix_id, email_id, event_type, occurred_at)
   VALUES (p_svix_id, p_email_id, p_event_type, p_occurred_at)
@@ -109,19 +93,3 @@ BEGIN
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.record_email_event(text, text, text, timestamptz) TO service_role;
-
-CREATE FUNCTION public.purge_email_events()
-RETURNS integer
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-DECLARE
-  v_deleted integer;
-BEGIN
-  PERFORM public.assert_internal_role(true);
-  PERFORM set_config('app.purge_context', 'true', true);
-  DELETE FROM public.email_events WHERE created_at < now() - interval '180 days';
-  GET DIAGNOSTICS v_deleted = ROW_COUNT;
-  RETURN v_deleted;
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.purge_email_events() TO service_role;

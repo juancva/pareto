@@ -5,16 +5,17 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA extensions;
 DROP EXTENSION IF EXISTS pg_graphql;
 
-CREATE SCHEMA identity_private;
+CREATE SCHEMA private;
+GRANT USAGE ON SCHEMA private TO service_role;
 
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
-CREATE FUNCTION public.assert_internal_role(p_allow_direct boolean DEFAULT false)
+CREATE FUNCTION private.assert_internal_role(p_allow_direct boolean DEFAULT false)
 RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   v_role text;
@@ -32,9 +33,8 @@ BEGIN
   END IF;
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.assert_internal_role(boolean) TO service_role;
 
-CREATE FUNCTION public.new_public_id(p_type text)
+CREATE FUNCTION private.new_public_id(p_type text)
 RETURNS text
 LANGUAGE sql SET search_path = ''
 AS $$
@@ -48,9 +48,9 @@ AS $$
   )
   FROM generate_series(1, 16);
 $$;
-GRANT EXECUTE ON FUNCTION public.new_public_id(text) TO service_role;
+GRANT EXECUTE ON FUNCTION private.new_public_id(text) TO service_role;
 
-CREATE FUNCTION identity_private.enforce_public_id()
+CREATE FUNCTION private.enforce_public_id()
 RETURNS trigger
 LANGUAGE plpgsql SET search_path = ''
 AS $$
@@ -59,23 +59,29 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.immutable_unaccent(text)
+CREATE FUNCTION private.immutable_unaccent(text)
 RETURNS text
 LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE SET search_path = ''
 AS $$
   SELECT extensions.unaccent($1)
 $$;
-GRANT EXECUTE ON FUNCTION public.immutable_unaccent(text) TO service_role;
+GRANT EXECUTE ON FUNCTION private.immutable_unaccent(text) TO service_role;
 
-CREATE FUNCTION public.search_pattern(p_search text)
+CREATE FUNCTION private.search_pattern(p_search text)
 RETURNS text
-LANGUAGE sql IMMUTABLE SET search_path = ''
+LANGUAGE plpgsql IMMUTABLE SET search_path = ''
 AS $$
-  SELECT '%' || replace(replace(replace(
-    NULLIF(public.immutable_unaccent(TRIM(p_search)), ''), '\', '\\'), '%', '\%'), '_', '\_') || '%'
+BEGIN
+  IF length(p_search) > 200 THEN
+    RAISE EXCEPTION 'A search takes at most 200 characters' USING ERRCODE = '22023';
+  END IF;
+
+  RETURN '%' || replace(replace(replace(
+    NULLIF(private.immutable_unaccent(TRIM(p_search)), ''), '\', '\\'), '%', '\%'), '_', '\_') || '%';
+END;
 $$;
 
-CREATE FUNCTION public.set_updated_at()
+CREATE FUNCTION private.set_updated_at()
 RETURNS trigger
 LANGUAGE plpgsql SET search_path = ''
 AS $$
@@ -84,9 +90,8 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.set_updated_at() TO service_role;
 
-CREATE FUNCTION public.set_audit_user()
+CREATE FUNCTION private.set_audit_user()
 RETURNS trigger
 LANGUAGE plpgsql SET search_path = ''
 AS $$
@@ -100,4 +105,3 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.set_audit_user() TO service_role;

@@ -83,6 +83,7 @@ export function SearchInput({
           ref={inputRef}
           placeholder={placeholder}
           value={value}
+          maxLength={200}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Escape") clear();

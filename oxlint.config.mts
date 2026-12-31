@@ -60,12 +60,17 @@ const ownersOfKeyListeners = [
   "apps/web/lib/shortcuts.ts",
   "apps/web/components/unsaved-changes-guard.tsx",
 ];
+const lostCause = {
+  selector:
+    "CatchClause ThrowStatement > NewExpression[callee.name='AppError']:not(:has(Property[key.name='cause']))",
+  message: "Pass { cause: error }: without it nobody can see why it failed.",
+};
 const localDateText = {
   selector: "CallExpression[callee.property.name=/^toLocale(Date|Time)String$/]",
   message:
     "Server and browser can print different days. Use formatDate* from @repo/utils with the zone from useViewerTimeZone().",
 };
-const restrictedInApp = [...hardCodedColors, openChannel, localDateText];
+const restrictedInApp = [...hardCodedColors, openChannel, localDateText, lostCause];
 const onlyThroughTheEntriesOfEmails = (
   group: string[],
   message: string,
@@ -133,6 +138,7 @@ export default defineConfig({
       { argsIgnorePattern: "^_", varsIgnorePattern: "^_", ignoreRestSiblings: true },
     ],
     "no-var": "error",
+    "preserve-caught-error": ["error", { requireCatchParameter: true }],
     "prefer-const": "error",
     "prefer-rest-params": "error",
     "prefer-spread": "error",
@@ -175,6 +181,7 @@ export default defineConfig({
     "react/jsx-no-duplicate-props": "error",
     "react/jsx-no-undef": "error",
     "react/no-children-prop": "error",
+    "react/no-danger": "error",
     "react/no-danger-with-children": "error",
     "react/no-direct-mutation-state": "error",
     "react/no-find-dom-node": "error",
@@ -248,6 +255,7 @@ export default defineConfig({
         onlyThroughOurToast,
       ]),
     },
+    { files: ["apps/web/components/html-renderer.tsx"], rules: { "react/no-danger": "off" } },
     { files: vendoredUi, rules: { "local/no-comments": ["error", { onlyDisables: true }] } },
     { files: appScripts, excludeFiles: tests, rules: { "local/live-reads": "error" } },
     { files: testSuites, rules: { "max-lines-per-function": "off" } },

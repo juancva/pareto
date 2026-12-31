@@ -12,13 +12,12 @@ Never grant a function that counts tries to `anon` or `authenticated`: the calle
 
 **A bulk action is a single call with a cap of rows**, such as an import or an edit of many records. One call for each row reaches the limit, and stops halfway.
 
-In an Edge Function, pass the error of every call made with the person's session to `throwIfOverCallLimit()` first, or the person gets a 500 instead of a 429.
+In a `userEndpoint()`, when the person should see why the database said no, answer with `call.refuse()`, or a person over the limit gets a 500 instead of a 429.
 
 ## RLS policy rules
 
 - **A policy names its operation**, never `FOR ALL`, and an operation has one policy unless two groups of people need different rules. Postgres joins them with `OR`, so each one opens the table alone. Look at the existing ones first: `SELECT policyname, cmd, qual, with_check FROM pg_policies WHERE tablename = '<table>'`.
 - In a policy, wrap each helper call in a `SELECT`, such as `(SELECT public.get_my_actor_id())`, so it runs once for each statement and not for each row.
-- A rule on `UPDATE` must also be on `INSERT`, or a user escalates privileges.
 
 ### Organizations
 
@@ -46,19 +45,17 @@ In an Edge Function, pass the error of every call made with the person's session
 
 An RPC returns its data with no wrapper and raises an error to refuse. An Edge Function or HTTP handler returns `{data, error}` and an HTTP status.
 
-Offset pages: count the matching rows first and pass the count to `public.offset_page()`. Copy `get_admin_users`.
+Offset pages: count the matching rows first and pass the count to `private.offset_page()`. Copy `get_admin_users`.
 
 ## getUser() or getClaims()
 
 `getClaims()` trusts the token, so for up to an hour it misses a ban, a deactivation or a logout. Use it only in `proxy.ts` and to choose what to show, never to grant access.
 
-A protected page calls `requireActiveUser()` or `requireRole()`, which read the profile from the database: no test finds a page outside `/admin` without a guard.
+A protected page calls `requireActiveUser()` or `requireRole()`, which read the profile from the database. The scan of pages covers only the folder `(app)`: no test finds a protected page outside it.
 
 The service role skips row security and has no signed-in user: check the person before the call, and pass their id to a function that asks for the actor.
 
 ## Session and proxy.ts
-
-`apps/web/proxy.ts` is not the security boundary: every protected page and action checks the user again.
 
 - Never call `getUser()` or the database in `proxy.ts`: it runs on every request.
 - The session cookie cannot be `HttpOnly`: the browser client reads the session from it.
@@ -91,7 +88,7 @@ Never await a Supabase call inside an `onAuthStateChange` callback: it can deadl
 
 Mutable data, such as a name or a role from a guard, never travels as a prop from a Server Component to a client component: the prop freezes while the cache moves on.
 
-An action that changes data of a server-only page calls `updateTag()`: `revalidateTag()` serves the old page to the live refresh.
+An action that changes data of a server-only page calls `clear()` of its `serverCache()`: `revalidateTag()` serves the old page to the live refresh.
 
 Add a new static page with live data to `STATIC_PAGES_WITH_LIVE_DATA` in `next.config.ts`, or Chrome shows each change one version late. Never add a dynamic page: it would lose its `no-store`.
 
@@ -103,7 +100,3 @@ Do not add a topic for an organization: a former member could keep hearing it fo
 
 - One notice goes to each person who sees the row: before you announce a table that changes often, count people times changes against the realtime quota of the plan.
 - Emptying a table without deleting its rows one by one sends no notice.
-
-## Exceptions to live reads
-
-Only the owner approves an entry in `exceptions.ts` or `authorization-callers.ts` of `packages/hooks/`. With permission prompts off no hook asks: get the yes in the chat first.

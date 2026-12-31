@@ -8,10 +8,12 @@ import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
 
 const MIGRATIONS_DIR = join(__dirname, "../../../../../supabase/migrations");
 const FUNCTION_DEFINITION =
-  /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+"?(?:public|identity_private)"?\."?(\w+)"?([\s\S]*?)(?=CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION|$)/gi;
+  /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+"?(?:public|private)"?\."?(\w+)"?([\s\S]*?)(?=CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION|$)/gi;
 const AUDIT_INSERT =
   /INSERT INTO "?public"?\."?audit_logs"?[^;]*?('[a-z_.]+'|\bCASE\b[^;]*?\bEND)\s*,\s*'([a-z_]+)'/g;
 const ACTION_WRITTEN = /(?:^|\bTHEN\s+|\bELSE\s+)'([a-z_.]+)'/g;
+
+const AUTH_EVENT = /record_auth_event\('([a-z_]+)'/g;
 
 function newestFunctionBodies(): Map<string, string> {
   const bodies = new Map<string, string>();
@@ -24,11 +26,12 @@ function newestFunctionBodies(): Map<string, string> {
   return bodies;
 }
 
-const auditRowsWrittenBySql = [...newestFunctionBodies()].flatMap(([name, body]) =>
-  [...body.matchAll(AUDIT_INSERT)].flatMap(([, written = "", entityType]) =>
+const auditRowsWrittenBySql = [...newestFunctionBodies()].flatMap(([name, body]) => [
+  ...[...body.matchAll(AUDIT_INSERT)].flatMap(([, written = "", entityType]) =>
     [...written.matchAll(ACTION_WRITTEN)].map(([, action]) => ({ name, action, entityType })),
   ),
-);
+  ...[...body.matchAll(AUTH_EVENT)].map(([, action]) => ({ name, action, entityType: "auth" })),
+]);
 
 function renderAction(action: string) {
   const cell = columnsFor(() => undefined).find(({ id }) => id === "action")?.cell as (
@@ -49,6 +52,13 @@ describe("audit log filters", () => {
   it("finds the database functions that write audit rows", () => {
     expect(auditRowsWrittenBySql.map(({ name }) => name)).toEqual(
       expect.arrayContaining(["deactivate_user", "reactivate_user", "change_app_role"]),
+    );
+  });
+
+  it("finds the actions that the triggers of Auth record", () => {
+    const events = auditRowsWrittenBySql.filter(({ name }) => name === "record_auth_event");
+    expect(events.map(({ action }) => action)).toEqual(
+      expect.arrayContaining(["login", "signup", "password_changed", "email_changed"]),
     );
   });
 

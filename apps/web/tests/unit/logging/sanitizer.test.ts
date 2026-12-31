@@ -30,11 +30,6 @@ describe("sanitize: email", () => {
       email_address: REDACTED,
     });
   });
-
-  it("keeps it only when the caller asks for the whole email", () => {
-    const input = { email: "maria@example.test" };
-    expect(sanitize(input, { exemptEmail: true })).toEqual(input);
-  });
 });
 
 describe("sanitize: non-sensitive fields preserved", () => {

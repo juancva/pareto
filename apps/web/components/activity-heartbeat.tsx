@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { createClient } from "@repo/db";
+import { succeed } from "@repo/db/call-function";
 import { toAppError } from "@repo/db/errors";
 import { reportHiddenFailure } from "@/lib/errors/report-failure";
 
@@ -14,10 +15,10 @@ export function ActivityHeartbeat() {
 
     function ping() {
       if (document.visibilityState !== "visible") return;
-      void supabase.rpc("touch_user_activity").then((result) => {
-        if (!result.error || cancelled) return;
-        const failure = toAppError(result.error);
-        if (failure.code !== "rate_limited") reportHiddenFailure("activity-heartbeat", failure);
+      void succeed(supabase.rpc("touch_user_activity")).catch((error: unknown) => {
+        const failure = toAppError(error);
+        if (cancelled || failure.code === "rate_limited") return;
+        reportHiddenFailure("activity-heartbeat", failure);
       });
     }
 

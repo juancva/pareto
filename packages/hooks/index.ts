@@ -16,4 +16,3 @@ export * from "./lib/use-edit-version";
 export * from "./lib/use-profile";
 export * from "./lib/use-server-synced-field";
 export * from "./lib/live/live-updates";
-export { readForServerPage } from "./lib/reads/server-read";

@@ -20,13 +20,13 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
     const visitor = visitorClient();
     const checkVisible = async (expected: string[]) => {
       for (const client of [visitor, person.client]) {
-        const { data, error } = await client
-          .from("legal_pages")
-          .select("slug")
-          .in("slug", ["terms", "privacy"])
-          .order("slug");
-        expect(error).toBeNull();
-        expect(data).toEqual(expected.map((slug) => ({ slug })));
+        const visible = [];
+        for (const slug of ["privacy", "terms"]) {
+          const { data, error } = await client.rpc("get_legal_page", { p_slug: slug });
+          expect(error).toBeNull();
+          if (data) visible.push(data.slug);
+        }
+        expect(visible).toEqual(expected);
       }
     };
     await checkVisible(["privacy", "terms"]);

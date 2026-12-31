@@ -37,7 +37,7 @@ const QUESTIONS = {
                 and payload->>'table' in ('profiles', 'app_settings'))`,
   announced: `(select jsonb_object_agg(table_name, operations) from (
                  select tgrelid::regclass::text as table_name, jsonb_agg(tgname order by tgname) as operations
-                 from pg_trigger where tgfoid = 'public.announce_change()'::regprocedure group by 1) announced)`,
+                 from pg_trigger where tgfoid = 'private.announce_change()'::regprocedure group by 1) announced)`,
   recipientQueries: `(select jsonb_agg(replace(proname, 'who_hears_about_', '') order by proname) from pg_proc
                       where proname like 'who\\_hears\\_about\\_%')`,
   joins: "probe.who_can('join')",
@@ -102,12 +102,12 @@ describe.skipIf(!RUN)("how a change is announced (integration)", () => {
   });
 
   it("sends from one function only", () => {
-    expect(answers.senders).toEqual(["announce_change()"]);
+    expect(answers.senders).toEqual(["private.announce_change()"]);
     expect(sendersWithOthers).toEqual([
-      "announce_change()",
       "planted_call()",
       "planted_insert()",
       "planted_path()",
+      "private.announce_change()",
     ]);
   });
 

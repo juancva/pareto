@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { MailOpenIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useAppInvitations, type AppInvitation } from "@repo/hooks";
@@ -19,6 +19,7 @@ import { RowMenu } from "@/components/row-menu";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { WithdrawInvitationDialog } from "@/components/withdraw-invitation-dialog";
 import { useWithdrawAppInvitation } from "@/lib/hooks/use-admin-users";
+import { useOpenRow } from "@/lib/hooks/use-open-row";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 
 type OnInvitation = (invitation: AppInvitation) => void;
@@ -31,11 +32,16 @@ interface PendingAppInvitationsProps {
 export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvitationsProps) {
   const [filters, setFilters] = useQueryStates(appInvitationsSearchParams, { history: "replace" });
   const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
-  const [withdrawing, setWithdrawing] = useState<AppInvitation | null>(null);
   const withdrawal = useWithdrawAppInvitation();
   const query = useAppInvitations(toAppInvitationsParams(filters, search));
   const { data, isLoading, isPlaceholderData } = query;
-  const columns = useMemo(() => columnsFor(onSendAgain, setWithdrawing), [onSendAgain]);
+  const [withdrawing, setWithdrawing] = useOpenRow(
+    withdrawal.isIdle ? data?.invitations : undefined,
+  );
+  const columns = useMemo(
+    () => columnsFor(onSendAgain, setWithdrawing),
+    [onSendAgain, setWithdrawing],
+  );
 
   return (
     <>

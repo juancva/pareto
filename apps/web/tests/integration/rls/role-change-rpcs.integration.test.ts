@@ -301,8 +301,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   });
 
   describe("the first admin, made by who runs the database", () => {
-    const promote = (email: string) =>
-      runSqlLocally(`select identity_private.promote_to_admin('${email}')`);
+    const promote = (email: string) => runSqlLocally(`select private.promote_to_admin('${email}')`);
     const appRole = async (userId: string) => {
       const { data } = await admin.from("profiles").select("app_role").eq("id", userId).single();
       return data?.app_role;
@@ -349,7 +348,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     it("cannot be called by the server or by a browser", () => {
       const callers = runSqlLocally(`
         select role from unnest(array['anon', 'authenticated', 'service_role']) role
-        where has_function_privilege(role, 'identity_private.promote_to_admin(text)', 'execute')
+        where has_function_privilege(role, 'private.promote_to_admin(text)', 'execute')
       `);
       expect(callers).toBe("");
     });

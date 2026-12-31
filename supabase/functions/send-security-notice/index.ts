@@ -1,43 +1,41 @@
-import { buildFrom } from "../_shared/build-from.ts";
+import { type DatabaseCall, databaseEndpoint } from "../_shared/database-endpoint.ts";
 import { composeEmail } from "../_shared/emails/compose.ts";
-import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
-import { parseObject } from "../_shared/parse-object.ts";
-import { refuseWithoutSecretKey } from "../_shared/refuse-without-secret-key.ts";
+import { envelopeError, envelopeOk, envelopeUnexpected } from "../_shared/envelope.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
-import { createServiceClient } from "../_shared/supabase-client.ts";
-import { makeTrackError } from "../_shared/track-error.ts";
 
-const SOURCE = "send-security-notice";
 const EMAIL_NOTICES = ["password_paused"] as const;
-const admin = createServiceClient();
-const trackError = makeTrackError(SOURCE, admin);
 
 type EmailNotice = (typeof EMAIL_NOTICES)[number];
 
-const failUnexpectedly = () => envelopeError("unexpected", "An unexpected error occurred.", 500);
+const ALERTS = new Map<unknown, string>([
+  ["password_pause_failed", "a part of the password pause failed, and the System Log says which"],
+  [
+    "background_work_failed",
+    "a scheduled job or a call to an Edge Function failed, and the System Log says which",
+  ],
+]);
 
-async function sendNotice(notice: EmailNotice, authUserId: string): Promise<Response> {
+async function sendNotice(
+  { admin, trackError, errorContext }: DatabaseCall,
+  notice: EmailNotice,
+  authUserId: string,
+): Promise<Response> {
   const { data, error } = await admin.rpc("get_security_notice_recipient", {
     p_auth_user_id: authUserId,
   });
   if (error) {
     trackError("could not read who receives a security notice", {
-      notice,
-      auth_user_id: authUserId,
+      ...errorContext,
       error: error.message,
     });
-    return failUnexpectedly();
+    return envelopeUnexpected();
   }
   const [recipient] = data;
   if (!recipient) return envelopeOk({ sent: false });
 
-  const { subject, html, text } = await composeEmail(notice, {}, { admin, trackError });
   const sent = await sendViaTransport({
     to: recipient.email,
-    subject,
-    html,
-    text,
-    from: buildFrom(),
+    ...(await composeEmail(notice, {}, { admin, trackError })),
     template: notice,
     userId: recipient.user_id,
   });
@@ -52,38 +50,26 @@ async function sendNotice(notice: EmailNotice, authUserId: string): Promise<Resp
   return envelopeOk({ sent: true });
 }
 
-export async function handler(req: Request): Promise<Response> {
-  if (req.method !== "POST") {
-    return envelopeError("method_not_allowed", "Method not allowed", 405);
-  }
-  const refusal = refuseWithoutSecretKey(req, trackError);
-  if (refusal) return refusal;
+async function answer(call: DatabaseCall): Promise<Response> {
+  const { body, trackError, errorContext } = call;
+  const { notice, alert, auth_user_id: authUserId } = body;
+  errorContext.notice = String(notice);
+  errorContext.auth_user_id = String(authUserId);
 
-  let request: Record<string, unknown> = {};
-  try {
-    request = parseObject(await req.text()) ?? {};
-    const { notice, alert: failure, auth_user_id: authUserId } = request;
-    if (failure === "password_pause_failed") {
-      trackError("a part of the password pause failed, and the System Log says which", {
-        auth_user_id: String(authUserId),
-      });
-      return envelopeOk({ alerted: true });
-    }
-    const emailNotice = EMAIL_NOTICES.find((known) => known === notice);
-    if (!emailNotice || typeof authUserId !== "string") {
-      trackError("a security notice was requested with a wrong body", { notice: String(notice) });
-      return envelopeError("invalid_body", "Unknown notice or missing Login.", 400);
-    }
-    return await sendNotice(emailNotice, authUserId);
-  } catch (err) {
-    trackError("a security notice was not sent", {
-      notice: String(request.notice),
-      auth_user_id: String(request.auth_user_id),
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return failUnexpectedly();
+  const failure = ALERTS.get(alert);
+  if (failure) {
+    trackError(failure, { auth_user_id: authUserId ? String(authUserId) : undefined });
+    return envelopeOk({ alerted: true });
   }
+  const emailNotice = EMAIL_NOTICES.find((known) => known === notice);
+  if (!emailNotice || typeof authUserId !== "string") {
+    trackError("a security notice was requested with a wrong body", { notice: String(notice) });
+    return envelopeError("invalid_body", "Unknown notice or missing Login.", 400);
+  }
+  return await sendNotice(call, emailNotice, authUserId);
 }
+
+export const handler = databaseEndpoint("send-security-notice", answer);
 
 if (!Deno.env.get("SEND_SECURITY_NOTICE_TEST")) {
   Deno.serve(handler);

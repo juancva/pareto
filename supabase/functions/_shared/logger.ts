@@ -1,3 +1,5 @@
+import { redacted } from "./redact.ts";
+
 type LogLevel = "info" | "warn" | "error";
 
 interface LogEntry {
@@ -8,15 +10,6 @@ interface LogEntry {
   timestamp: string;
 }
 
-const EMAIL_ADDRESS = /[^\s"<>]+@[^\s"<>]+/g;
-
-const hideAddresses = (_key: string, value: unknown) =>
-  typeof value === "string" ? value.replace(EMAIL_ADDRESS, "[REDACTED]") : value;
-
-export function withoutAddresses<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value, hideAddresses));
-}
-
 function log(level: LogLevel, source: string, message: string, context?: Record<string, unknown>) {
   const entry: LogEntry = {
     level,
@@ -25,7 +18,7 @@ function log(level: LogLevel, source: string, message: string, context?: Record<
     timestamp: new Date().toISOString(),
     ...(context && { context }),
   };
-  const output = JSON.stringify(entry, hideAddresses);
+  const output = JSON.stringify(redacted(entry));
   if (level === "error") console.error(output);
   else if (level === "warn") console.warn(output);
   else console.log(output);

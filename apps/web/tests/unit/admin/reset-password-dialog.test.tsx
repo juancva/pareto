@@ -23,13 +23,13 @@ const USER = { id: "u1", email: "maria@example.test", firstName: "Maria" } as Ad
 const onClose = vi.fn();
 const button = (name: string) => screen.getByRole("button", { name });
 
-function openDialog() {
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <ResetPasswordDialog user={USER} onClose={onClose} />
-    </QueryClientProvider>,
-  );
-}
+const queryClient = new QueryClient();
+const dialogOf = (user: AdminUser) => (
+  <QueryClientProvider client={queryClient}>
+    <ResetPasswordDialog user={user} onClose={onClose} />
+  </QueryClientProvider>
+);
+const openDialog = () => render(dialogOf(USER));
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -81,6 +81,17 @@ describe("ResetPasswordDialog", () => {
     const warning = screen.queryByRole("alert");
     expect(warning !== null).toBe(isWarned);
     if (warning) expect(warning).toHaveTextContent(`from ${USER.email} to ${email}`);
+  });
+
+  it("names the address that another admin saved, and still warns that it changed since it opened", async () => {
+    const email = "maria.new@example.test";
+    mockLink.mockResolvedValue(actionOk({ actionLink: "https://example.test/confirm", email }));
+    const { rerender } = openDialog();
+    rerender(dialogOf({ ...USER, email }));
+    expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(new RegExp(email));
+
+    fireEvent.click(button("Get reset link"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(`from ${USER.email} to ${email}`);
   });
 
   it("copies the link, and says so when the browser does not let it", async () => {

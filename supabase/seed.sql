@@ -175,7 +175,7 @@ SELECT
 FROM profiles p
 WHERE p.email LIKE 'bulk-%@example.test';
 
-INSERT INTO identity_private.logins (issuer_key, subject, user_id)
+INSERT INTO private.logins (issuer_key, subject, user_id)
 SELECT 'supabase', u.id::text, p.id
 FROM auth.users u JOIN public.profiles p ON p.id = u.id
 WHERE u.email IN ('admin@example.test', 'owner@example.test', 'member@example.test')

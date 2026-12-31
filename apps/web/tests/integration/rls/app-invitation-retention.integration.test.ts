@@ -14,12 +14,6 @@ describe.skipIf(!RUN)("how long invitations to the app are kept (integration)", 
   const addressOf = (name: string) => `${name}-${RUN_ID}@example.test`;
   const forgetSends = () =>
     runSqlLocally(`delete from public.app_invitations where email like '${addressOf("%")}'`);
-  const runScheduledPurge = () =>
-    runSqlLocally(
-      runSqlLocally(
-        "select command from cron.job where jobname = 'purge-app-invitations' and active",
-      ),
-    );
   let admin: TestPerson;
 
   beforeAll(async () => {
@@ -53,8 +47,7 @@ describe.skipIf(!RUN)("how long invitations to the app are kept (integration)", 
       expect(error).toBeNull();
     }
 
-    expect((await admin.client.rpc("purge_app_invitations")).error?.code).toBe("42501");
-    runScheduledPurge();
+    runSqlLocally("select private.purge_expired_rows()");
     const { data } = await service
       .from("app_invitations")
       .select("email")

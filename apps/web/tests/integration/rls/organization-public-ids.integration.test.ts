@@ -45,8 +45,11 @@ describe.skipIf(!RUN)("who can use the public ID of an organization (integration
     await service.from("organizations").delete().eq("id", organizationId);
   });
 
-  const find = async (client: SupabaseClient, p_public_id: string) =>
-    (await client.rpc("find_my_organization", { p_public_id })).data;
+  const find = async (client: SupabaseClient, p_public_id: string) => {
+    const { data, error } = await client.rpc("find_my_organization", { p_public_id });
+    expect(error).toBeNull();
+    return data;
+  };
 
   it("answers a member with the organization of the ID, and lists it with the same ID", async () => {
     expect(publicId).toMatch(PUBLIC_ID);

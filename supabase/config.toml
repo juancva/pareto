@@ -54,11 +54,6 @@ smtp_port = 54325
 enabled = true
 file_size_limit = "50MiB"
 
-[storage.buckets.app-assets]
-public = true
-file_size_limit = "5MiB"
-allowed_mime_types = ["image/png", "image/jpeg", "image/webp"]
-
 [storage.s3_protocol]
 enabled = true
 

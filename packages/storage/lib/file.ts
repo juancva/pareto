@@ -1,5 +1,5 @@
 import { createClient } from "@repo/db";
-import { callFunction } from "@repo/db/call-function";
+import { callFunction, succeed } from "@repo/db/call-function";
 import { AppError, toAppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import { STORAGE_BUCKETS } from "@repo/db/storage";
@@ -67,12 +67,11 @@ const callStorageFunction = (name: string, body: Record<string, unknown>, timeou
   withUploadTimeout((signal) => callFunction(name, body, signal), timeoutMs);
 
 async function confirmUpload(fileId: string): Promise<void> {
-  const { error } = await withUploadTimeout(
-    async (signal) =>
-      createClient().rpc("confirm_user_file", { p_file_id: fileId }).abortSignal(signal),
+  await withUploadTimeout(
+    (signal) =>
+      succeed(createClient().rpc("confirm_user_file", { p_file_id: fileId }).abortSignal(signal)),
     UPLOAD_TIMEOUT_MIN_MS,
   );
-  if (error) throw toAppError(error);
 }
 
 export async function uploadFile(file: File): Promise<FileUploadResult> {

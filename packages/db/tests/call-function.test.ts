@@ -4,8 +4,14 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("../client", () => ({ createClient: () => ({ functions: { invoke } }) }));
 
-import { callFunction } from "../call-function";
+import { callFunction, succeed } from "../call-function";
 import { ERROR_TEXT } from "../errors";
+
+it("answers what a write returned, and throws the refusal that supabase-js only returns", async () => {
+  expect(await succeed(Promise.resolve({ data: "saved", error: null }))).toBe("saved");
+  const refused = Promise.resolve({ data: null, error: { code: "INV07", message: "refused" } });
+  await expect(succeed(refused)).rejects.toMatchObject({ code: "already_invited" });
+});
 
 function answersWith(body: unknown, status: number, headers: Record<string, string> = {}) {
   const response = Response.json(body, { status, headers });

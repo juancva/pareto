@@ -77,7 +77,12 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     expect(await confirm(fileId)).toBe("confirmed");
     expect(await confirm(fileId)).toBe("confirmed");
 
-    const row = await owner.from("user_files").select().eq("id", fileId).single();
+    const row = await owner
+      .from("user_files")
+      .select("file_name, storage_path, confirmed_at")
+      .eq("id", fileId)
+      .single();
+    if (row.error) throw row.error;
     expect(row.data).toMatchObject({
       file_name: UPLOAD.fileName,
       storage_path: path,
@@ -282,7 +287,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
   it("refuses a row that points outside its owner's folder", async () => {
     for (const target of [
       { bucket: "avatars", storage_path: `${userIds[1]}/photo.webp` },
-      { bucket: "app-assets", storage_path: "logo.png" },
+      { bucket: "other", storage_path: "logo.png" },
       { bucket: "files", storage_path: `${userIds[1]}/documents/a.pdf` },
     ]) {
       const { error } = await service.from("user_files").insert({

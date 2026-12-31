@@ -72,6 +72,35 @@ const config = {
       from: { path: "^(apps/|packages/|scripts/|supabase/functions/[^/]+/)" },
       to: { path: "^supabase/functions/[^/]+/", pathNot: ["^$1", "^supabase/functions/_shared/"] },
     },
+    {
+      name: "service-client-skips-row-security",
+      severity: "error",
+      comment:
+        "createServiceClient() skips row security. Use createClient() and an RPC that checks the caller; a new file here needs a review of who can reach it.",
+      from: {
+        pathNot: [
+          TESTS,
+          "^apps/web/lib/(admin|legal)/server-actions\\.ts$",
+          "^apps/web/lib/auth/record-consent\\.ts$",
+          "^apps/web/lib/logging/index\\.ts$",
+        ],
+      },
+      to: { path: "^apps/web/lib/supabase/service\\.ts$" },
+    },
+    {
+      name: "posthog-by-observability",
+      severity: "error",
+      comment:
+        "Use the functions of apps/web/lib/observability: a direct import sends events without cleaning them. In an Edge Function, use trackError.",
+      from: {
+        pathNot: [
+          TESTS,
+          "^apps/web/lib/observability/",
+          "^supabase/functions/_shared/alert-in-background\\.ts$",
+        ],
+      },
+      to: { path: "(^|/|^npm:)posthog-(js|node)(@|/|$)" },
+    },
   ],
 
   options: {
@@ -81,7 +110,6 @@ const config = {
       path: [
         "\\.next",
         "\\.turbo",
-        "node_modules",
         "packages/types/database\\.types\\.ts",
         "supabase/functions/_shared/database\\.types\\.ts",
       ],

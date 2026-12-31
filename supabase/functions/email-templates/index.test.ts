@@ -9,7 +9,7 @@ Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://app.example.com");
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { brand } from "../_shared/brand.ts";
-import { captureConsole } from "../_shared/capture-console.ts";
+import { captureConsole } from "../_shared/tests/capture-console.ts";
 import { EMAIL_CATALOG, type EmailKey, isEmailKey } from "../_shared/emails/catalog.ts";
 import { composeEmail } from "../_shared/emails/compose.ts";
 import { type EmailProblem, validateEmail } from "../_shared/emails/validate.ts";
@@ -19,8 +19,8 @@ import {
   type FetchRoutes,
   refusedByTheCallLimit,
   withStubbedFetch,
-} from "../_shared/stub-fetch.ts";
-import { withAppName } from "../_shared/with-app-name.ts";
+} from "../_shared/tests/stub-fetch.ts";
+import { withAppName } from "../_shared/tests/with-app-name.ts";
 import { withoutLinks } from "../_shared/without-links.ts";
 
 const { handler } = await import("./index.ts");

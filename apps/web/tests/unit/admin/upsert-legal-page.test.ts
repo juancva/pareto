@@ -2,10 +2,9 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockRequireAdmin, mockRpc, mockLogAudit, mockUpdateTag } = vi.hoisted(() => ({
+const { mockRequireAdmin, mockRpc, mockUpdateTag } = vi.hoisted(() => ({
   mockRequireAdmin: vi.fn(),
   mockRpc: vi.fn(),
-  mockLogAudit: vi.fn(),
   mockUpdateTag: vi.fn(),
 }));
 
@@ -20,17 +19,15 @@ vi.mock("@/lib/supabase/service", () => ({
 
 vi.mock("@/lib/logging", () => ({
   logError: vi.fn(),
-  logAudit: mockLogAudit,
 }));
+
+vi.mock("@/lib/supabase/anon", () => ({ createAnonServerClient: vi.fn() }));
 
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
+  unstable_cache: (load: unknown) => load,
   updateTag: mockUpdateTag,
-}));
-
-vi.mock("@/lib/legal/get-legal-page", () => ({
-  LEGAL_PAGES_TAG: "legal-pages",
 }));
 
 const FAKE_CTX = {
@@ -42,7 +39,6 @@ const FAKE_CTX = {
 beforeEach(() => {
   vi.clearAllMocks();
   mockRequireAdmin.mockResolvedValue(FAKE_CTX);
-  mockLogAudit.mockResolvedValue(undefined);
   mockRpc.mockImplementation(async (_fn: string, args: Record<string, unknown>) => ({
     data: {
       slug: args.p_slug,
@@ -98,7 +94,7 @@ describe("upsertLegalPageAction — server-side HTML sanitization", () => {
   });
 });
 
-describe("upsertLegalPageAction — audit trail", () => {
+describe("upsertLegalPageAction — the saved page", () => {
   it("saves over the version that was loaded, and records who did it", async () => {
     const expectedUpdatedAt = "2026-05-02T01:00:00Z";
     await upsertLegalPageAction({
@@ -116,19 +112,10 @@ describe("upsertLegalPageAction — audit trail", () => {
       }),
     );
     expect(mockRpc.mock.contexts[0]).toHaveProperty("rpc");
-    expect(mockLogAudit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: "u1",
-        action: "legal_page.updated",
-        entityType: "legal_page",
-        entityId: "terms",
-        afterData: { slug: "terms", title: "Terms of service" },
-      }),
-    );
     expect(mockUpdateTag).toHaveBeenCalledWith("legal-pages");
   });
 
-  it("audits and refreshes a saved page even when the reply is malformed", async () => {
+  it("refreshes a saved page even when the reply is malformed", async () => {
     mockRpc.mockResolvedValueOnce({ data: { slug: "terms" }, error: null });
 
     const result = await upsertLegalPageAction({
@@ -139,22 +126,5 @@ describe("upsertLegalPageAction — audit trail", () => {
 
     expect(result.error?.code).toBe("unexpected");
     expect(mockUpdateTag).toHaveBeenCalledWith("legal-pages");
-    expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        afterData: { slug: "terms", title: "Terms of service" },
-      }),
-    );
-  });
-
-  it("does not write an audit entry when the RPC fails", async () => {
-    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
-
-    await upsertLegalPageAction({
-      slug: "terms",
-      contentHtml: "<p>x</p>",
-      expectedUpdatedAt: null,
-    });
-
-    expect(mockLogAudit).not.toHaveBeenCalled();
   });
 });

@@ -22,7 +22,7 @@ const run = requireSuiteEnv("SUPABASE_INTEGRATION");
 const password = "Password123!";
 const supabaseUrl = suiteAddress("SUPABASE_URL");
 const publishable = process.env.SUPABASE_PUBLISHABLE_KEY ?? "unset";
-const issuer = "SELECT issuer FROM identity_private.issuers WHERE key = 'supabase'";
+const issuer = "SELECT issuer FROM private.issuers WHERE key = 'supabase'";
 const withToken = (accessToken: string) =>
   createClient(supabaseUrl, publishable, { accessToken: async () => accessToken });
 
@@ -178,8 +178,8 @@ it.skipIf(!run)(
     const evidence = `verified-mapping-${suffix}`;
     const raceIssuer = `https://race-${suffix}.example.com`;
     const bind = (issuerSql: string, subject: string, target: string, proof: string) =>
-      `SELECT identity_private.bind_verified_login((${issuerSql}), '${subject}', '${target}', '${proof}')`;
-    const retire = `UPDATE identity_private.logins SET retired_at = now()
+      `SELECT private.bind_verified_login((${issuerSql}), '${subject}', '${target}', '${proof}')`;
+    const retire = `UPDATE private.logins SET retired_at = now()
       WHERE issuer_key = 'supabase' AND subject = '${actorId}'`;
     const rename = (acting: SupabaseClient, name: string) =>
       renameOrganization(service, acting, orgId, name);
@@ -201,7 +201,7 @@ it.skipIf(!run)(
       expect(await joinProfile(original, actorId)).toMatchObject({ status: "SUBSCRIBED" });
       await setMembership(service, orgId, colleagueId, "owner");
 
-      runSqlLocally(`INSERT INTO identity_private.issuers VALUES ('${suffix}', '${foreignIssuer}'), ('race-${suffix}', '${raceIssuer}');
+      runSqlLocally(`INSERT INTO private.issuers VALUES ('${suffix}', '${foreignIssuer}'), ('race-${suffix}', '${raceIssuer}');
       UPDATE storage.objects SET created_at = now() - interval '2 days'
       WHERE bucket_id = 'avatars' AND name = '${path}';`);
       const foreignBind = bind(
@@ -441,5 +441,23 @@ it.skipIf(!run)(
       await service.from("profiles").delete().eq("id", userId);
       await service.auth.admin.deleteUser(userId);
     }
+  },
+);
+
+it.skipIf(!run)(
+  "a row belongs to a profile, and only what leaves with one login to a login",
+  () => {
+    const LEAVES_WITH_ONE_LOGIN = ["private.password_tries"];
+    const tables = runSqlLocally(`
+    select distinct conrelid::regclass from pg_constraint
+    join pg_class on pg_class.oid = conrelid
+    join pg_namespace on pg_namespace.oid = relnamespace
+    where contype = 'f' and confrelid = 'auth.users'::regclass
+      and nspname not in ('auth', 'storage')
+  `);
+    expect(
+      tables.split("\n"),
+      "Reference profiles.id, not auth.users: a person can replace their login, and the row stays with the old one.",
+    ).toEqual(LEAVES_WITH_ONE_LOGIN);
   },
 );

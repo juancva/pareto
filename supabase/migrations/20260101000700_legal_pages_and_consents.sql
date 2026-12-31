@@ -1,10 +1,10 @@
-CREATE FUNCTION public.has_visible_text(p_html text)
+CREATE FUNCTION private.has_visible_text(p_html text)
 RETURNS boolean
 LANGUAGE sql IMMUTABLE SET search_path = ''
 AS $$
   SELECT pg_catalog.regexp_replace(p_html, '<[^<>]*>|&nbsp;|\s|\u00A0', '', 'g') <> '';
 $$;
-GRANT EXECUTE ON FUNCTION public.has_visible_text(text) TO service_role;
+GRANT EXECUTE ON FUNCTION private.has_visible_text(text) TO service_role;
 
 CREATE TABLE public.legal_pages (
   id           uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -23,10 +23,6 @@ CREATE TABLE public.legal_pages (
 
 ALTER TABLE public.legal_pages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.legal_pages FORCE ROW LEVEL SECURITY;
-CREATE POLICY legal_pages_select_published ON public.legal_pages FOR SELECT TO anon, authenticated
-  USING (is_published = true AND deleted_at IS NULL);
-GRANT SELECT (id, slug, title, content_html, version, is_published, created_at, updated_at, deleted_at)
-  ON public.legal_pages TO anon, authenticated;
 GRANT ALL ON public.legal_pages TO service_role;
 
 CREATE TABLE public.legal_page_versions (
@@ -41,18 +37,18 @@ CREATE TABLE public.legal_page_versions (
 );
 
 CREATE TRIGGER append_only_legal_page_versions BEFORE DELETE OR UPDATE ON public.legal_page_versions
-  FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
+  FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
 
 ALTER TABLE public.legal_page_versions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.legal_page_versions FORCE ROW LEVEL SECURITY;
 GRANT SELECT ON public.legal_page_versions TO service_role;
 
-CREATE FUNCTION public.validate_legal_page_text()
+CREATE FUNCTION private.validate_legal_page_text()
 RETURNS trigger
 LANGUAGE plpgsql SET search_path = ''
 AS $$
 BEGIN
-  IF NOT public.has_visible_text(NEW.content_html) THEN
+  IF NOT private.has_visible_text(NEW.content_html) THEN
     RAISE EXCEPTION 'A legal page needs text before it is published'
       USING ERRCODE = '22023';
   END IF;
@@ -61,7 +57,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.record_legal_page_version()
+CREATE FUNCTION private.record_legal_page_version()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
@@ -90,15 +86,15 @@ END;
 $$;
 
 CREATE TRIGGER record_legal_pages_version AFTER INSERT OR UPDATE OF title, content_html, is_published, deleted_at ON public.legal_pages
-  FOR EACH ROW WHEN (NEW.is_published AND NEW.deleted_at IS NULL) EXECUTE FUNCTION public.record_legal_page_version();
+  FOR EACH ROW WHEN (NEW.is_published AND NEW.deleted_at IS NULL) EXECUTE FUNCTION private.record_legal_page_version();
 CREATE TRIGGER set_legal_pages_updated_at BEFORE UPDATE ON public.legal_pages
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+  FOR EACH ROW EXECUTE FUNCTION private.set_updated_at();
 CREATE TRIGGER validate_legal_pages_text BEFORE INSERT OR UPDATE OF content_html, is_published, deleted_at ON public.legal_pages
-  FOR EACH ROW WHEN (NEW.is_published AND NEW.deleted_at IS NULL) EXECUTE FUNCTION public.validate_legal_page_text();
+  FOR EACH ROW WHEN (NEW.is_published AND NEW.deleted_at IS NULL) EXECUTE FUNCTION private.validate_legal_page_text();
 
 CREATE FUNCTION public.get_legal_page(p_slug text)
 RETURNS json
-LANGUAGE plpgsql STABLE SET search_path = ''
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   v_result json;
@@ -125,7 +121,7 @@ RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM public.require_admin();
+  PERFORM private.require_admin();
 
   RETURN (
     SELECT COALESCE(json_agg(json_build_object(
@@ -156,12 +152,12 @@ DECLARE
   v_result             json;
   v_current_updated_at timestamptz;
 BEGIN
-  PERFORM public.assert_internal_role();
-  IF NOT public.is_active_admin(p_actor_id) THEN
-    RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
-  END IF;
+  PERFORM private.assert_internal_role();
 
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('legal_pages:' || p_slug, 0));
+  IF NOT private.is_active_admin(p_actor_id) THEN
+    RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
+  END IF;
 
   SELECT updated_at INTO v_current_updated_at
     FROM public.legal_pages
@@ -188,6 +184,12 @@ BEGIN
     'updated_at',   updated_at
   ) INTO v_result;
 
+  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+  VALUES (
+    p_actor_id, 'legal_page.updated', 'legal_page', p_slug,
+    jsonb_build_object('slug', p_slug, 'title', p_title)
+  );
+
   RETURN v_result;
 END;
 $$;
@@ -206,7 +208,7 @@ CREATE TABLE public.user_consents (
 );
 
 CREATE TRIGGER append_only_user_consents BEFORE DELETE OR UPDATE ON public.user_consents
-  FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
+  FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
 
 ALTER TABLE public.user_consents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_consents FORCE ROW LEVEL SECURITY;
@@ -223,7 +225,7 @@ RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM public.assert_internal_role();
+  PERFORM private.assert_internal_role();
 
   PERFORM 1
   FROM public.legal_pages
@@ -245,11 +247,13 @@ CREATE FUNCTION public.check_user_consent(p_slug text, p_version integer)
 RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
+DECLARE
+  v_uid uuid := private.require_active_user();
 BEGIN
   RETURN EXISTS (
     SELECT 1
     FROM public.user_consents
-    WHERE user_id = public.require_active_user() AND slug = p_slug AND version = p_version
+    WHERE user_id = v_uid AND slug = p_slug AND version = p_version
   );
 END;
 $$;

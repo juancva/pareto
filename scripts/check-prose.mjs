@@ -10,12 +10,10 @@ const MAX_DOC_WORDS = 12_500;
 const approvedSqlComments = {
   "supabase/migrations/20260101000100_accounts.sql": 2,
   "supabase/migrations/20260101000400_logs.sql": 1,
-  "supabase/migrations/20260101000900_user_administration.sql": 3,
+  "supabase/migrations/20260101000900_user_administration.sql": 5,
+  "supabase/migrations/20260101000950_password_pause.sql": 1,
+  "supabase/migrations/20260101000970_call_limits.sql": 2,
   "supabase/migrations/20260101001000_realtime.sql": 1,
-  "supabase/migrations/20261230225243_export_admin_users.sql": 1,
-  "supabase/migrations/20261230233549_share_app_role_change.sql": 1,
-  "supabase/migrations/20261231003641_pause_password_after_wrong_tries.sql": 1,
-  "supabase/migrations/20261231071901_limit_calls_per_person.sql": 2,
 };
 
 const SQL_TOKEN =
@@ -88,7 +86,7 @@ function readTracked(...patterns) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const problems = [
     ...checkSqlComments(readTracked("*.sql"), approvedSqlComments),
-    ...checkDocWords(readTracked("*.md", "*.mdx", ":!.agents/skills/shadcn"), MAX_DOC_WORDS),
+    ...checkDocWords(readTracked("*.md", "*.mdx", ":!.agents/skills"), MAX_DOC_WORDS),
   ];
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);

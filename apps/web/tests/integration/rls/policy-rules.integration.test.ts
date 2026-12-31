@@ -61,9 +61,9 @@ describe.skipIf(!RUN)("policies outside the tables of the app (integration)", ()
   it("would report every storage policy that leaks files", () => {
     const leaks = [
       "for all to authenticated using (bucket_id = 'files')",
-      "for select using (bucket_id in ('app-assets', 'files'))",
+      "for select using (bucket_id in ('avatars', 'files'))",
       "for select to authenticated using ((storage.foldername(name))[1] is not null)",
-      "for all to authenticated using (bucket_id <> 'app-assets' or (select public.is_admin()))",
+      "for all to authenticated using (bucket_id <> 'avatars' or (select public.is_admin()))",
       "for select to authenticated using ((storage.foldername(name))[1] = (select public.get_my_actor_id())::text or bucket_id = 'avatars')",
       "for select to authenticated using (bucket_id = 'avatars')",
       "for select to authenticated using (bucket_id = 'files' and (storage.foldername(name))[1] = (select public.get_my_actor_id())::text)",

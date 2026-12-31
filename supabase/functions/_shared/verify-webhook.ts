@@ -5,13 +5,7 @@ const TOLERANCE_SECONDS = 5 * 60;
 const SECRET_PREFIX = "whsec_";
 const ENCODER = new TextEncoder();
 
-export type WebhookHeaders = {
-  id: string | null;
-  timestamp: string | null;
-  signature: string | null;
-};
-
-export type WebhookRefusal =
+type WebhookRefusal =
   | "missing_secret"
   | "missing_headers"
   | "invalid_timestamp"
@@ -19,7 +13,8 @@ export type WebhookRefusal =
   | "secret_decode_failed"
   | "signature_mismatch";
 
-export type VerifyResult = { valid: true } | { valid: false; reason: WebhookRefusal };
+type VerifyResult =
+  { valid: true; id: string; sentAtSeconds: number } | { valid: false; reason: WebhookRefusal };
 
 function decodeSecret(secret: string): Uint8Array<ArrayBuffer> {
   const base64 = secret.startsWith(SECRET_PREFIX) ? secret.slice(SECRET_PREFIX.length) : secret;
@@ -27,14 +22,17 @@ function decodeSecret(secret: string): Uint8Array<ArrayBuffer> {
 }
 
 export async function verifyWebhook(
+  headers: Headers,
+  prefix: "svix" | "webhook",
   rawBody: string,
-  headers: WebhookHeaders,
   secret: string,
 ): Promise<VerifyResult> {
   if (!secret) {
     return { valid: false, reason: "missing_secret" };
   }
-  const { id, timestamp, signature } = headers;
+  const id = headers.get(`${prefix}-id`);
+  const timestamp = headers.get(`${prefix}-timestamp`);
+  const signature = headers.get(`${prefix}-signature`);
   if (!id || !timestamp || !signature) {
     return { valid: false, reason: "missing_headers" };
   }
@@ -75,7 +73,7 @@ export async function verifyWebhook(
     const provided = entry.slice(commaIdx + 1);
     if (version !== "v1") continue;
     if (timingSafeEqual(provided, expected)) {
-      return { valid: true };
+      return { valid: true, id, sentAtSeconds: ts };
     }
   }
 

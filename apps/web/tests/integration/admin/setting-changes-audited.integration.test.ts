@@ -132,7 +132,8 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
 
   it("turns an email off while its setting says so", async () => {
     const key = `${SETTING_KEY}_switch`;
-    const isOn = async () => (await service.rpc("get_notification_flag", { p_key: key })).data;
+    const readFlag = () => service.rpc("get_notification_flag", { p_key: key });
+    const isOn = async () => (await readFlag()).data;
     const setting = { key, value: true, value_type: "boolean" };
     expect((await service.from("app_settings").insert(setting)).error).toBeNull();
     try {
@@ -144,7 +145,7 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
     } finally {
       await service.from("app_settings").delete().eq("key", key);
     }
-    expect(await isOn()).toBe(true);
+    expect((await readFlag()).error?.code).toBe("P0002");
   });
 
   it("creates no setting that a migration did not create", async () => {

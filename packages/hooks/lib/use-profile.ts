@@ -2,7 +2,8 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
-import { AppError, toAppError } from "@repo/db/errors";
+import { succeed } from "@repo/db/call-function";
+import { AppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import type { ThemePreference } from "@repo/types/auth";
 
@@ -30,16 +31,17 @@ function useProfileChange<Input>(
       const { avatarUrl, expectedUpdatedAt, ...update } = await toUpdate(input);
       const save = async () => {
         const supabase = createClient();
-        const { data, error } = await supabase.rpc("update_my_profile", {
-          p_expected_updated_at: expectedUpdatedAt,
-          p_first_name: update.firstName,
-          p_last_name: update.lastName,
-          p_avatar_url: avatarUrl ?? undefined,
-          p_theme_preference: update.themePreference,
-          p_clear_avatar_url: avatarUrl === null,
-        });
-        if (error) throw toAppError(error);
-        return toProfile(parseReply(profileSchema, data, "update_my_profile"), supabase);
+        const reply = await succeed(
+          supabase.rpc("update_my_profile", {
+            p_expected_updated_at: expectedUpdatedAt,
+            p_first_name: update.firstName,
+            p_last_name: update.lastName,
+            p_avatar_url: avatarUrl ?? undefined,
+            p_theme_preference: update.themePreference,
+            p_clear_avatar_url: avatarUrl === null,
+          }),
+        );
+        return toProfile(parseReply(profileSchema, reply, "update_my_profile"), supabase);
       };
       const queryKey = profileKeys.mine();
       return saveVersioned(queryClient, { queryKey, idField: "id", expectedUpdatedAt, save });

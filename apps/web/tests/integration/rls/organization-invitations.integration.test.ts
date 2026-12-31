@@ -352,7 +352,11 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     pretendSent({ emails: strangers(20), ago: "61 minutes" });
     pretendSent({ emails: strangers(19) });
     await codeFrom(owner);
-    expect((await invite(owner)).error?.code).toBe("INV04");
+    const refusal = (await invite(owner)).error;
+    expect([refusal?.code, Number(refusal?.details) / 60]).toEqual([
+      "INV04",
+      expect.closeTo(60, 0),
+    ]);
     expect((await invite(admin, "member", "other@example.test")).error?.code).toBe("INV04");
   });
 
@@ -361,7 +365,11 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     pretendSent({ emails: guestTimes(10), from: elsewhere, ago: "25 hours" });
     pretendSent({ emails: guestTimes(9), from: elsewhere });
     await codeFrom(owner);
-    expect((await invite(owner)).error?.code).toBe("INV05");
+    const refusal = (await invite(owner)).error;
+    expect([refusal?.code, Number(refusal?.details) / 3600]).toEqual([
+      "INV05",
+      expect.closeTo(24, 0),
+    ]);
     expect((await invite(owner, "member", strangers(1)[0])).error).toBeNull();
   });
 
@@ -534,8 +542,8 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
     const kept = [
       { email: "recent-expiry@x.test", expires_at: daysAgo(89) },
-      { email: "recent-answer@x.test", expires_at: daysAgo(95), accepted_at: daysAgo(89) },
-      { email: "recent-withdrawal@x.test", expires_at: daysAgo(95), revoked_at: daysAgo(89) },
+      { email: "recent-answer@x.test", expires_at: daysAgo(85), accepted_at: daysAgo(89) },
+      { email: "recent-withdrawal@x.test", expires_at: daysAgo(85), revoked_at: daysAgo(89) },
     ];
     const forgotten = [
       { email: "old-expiry@x.test", expires_at: daysAgo(91) },
@@ -552,7 +560,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
       expect(error).toBeNull();
     }
 
-    expect((await service.rpc("purge_organization_invitations")).error).toBeNull();
+    runSqlLocally("select private.purge_expired_rows()");
 
     const { data } = await service
       .from("organization_invitations")

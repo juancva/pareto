@@ -13,6 +13,14 @@ async function answeredFailure(error: unknown): Promise<unknown> {
   return { ...refusal.data.error, retryAfter };
 }
 
+export async function succeed<Reply>(
+  request: PromiseLike<{ data: Reply; error: unknown }>,
+): Promise<Reply> {
+  const { data, error } = await request;
+  if (error) throw toAppError(error);
+  return data;
+}
+
 export async function callFunction(
   name: string,
   body: Record<string, unknown>,
