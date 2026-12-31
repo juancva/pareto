@@ -89,6 +89,17 @@ const config = {
       to: { path: "^apps/web/lib/supabase/service\\.ts$" },
     },
     {
+      name: "supabase-client-by-lib-supabase",
+      severity: "error",
+      comment:
+        "Use the clients of apps/web/lib/supabase: another one can carry a secret key that no rule watches.",
+      from: {
+        path: "^(apps|packages)/",
+        pathNot: [TESTS, "^apps/web/lib/supabase/(service|anon)\\.ts$"],
+      },
+      to: { path: "(^|/)@supabase/supabase-js(/|$)", dependencyTypesNot: ["type-only"] },
+    },
+    {
       name: "posthog-by-observability",
       severity: "error",
       comment:

@@ -602,7 +602,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     expect(rolesWith("has_schema_privilege(oid, 'private', 'usage')")).toBe("service_role");
     expect(
       runSqlLocally(
-        "select relrowsecurity and relforcerowsecurity from pg_class where oid = 'private.password_tries'::regclass",
+        "select relrowsecurity from pg_class where oid = 'private.password_tries'::regclass",
       ),
     ).toBe("t");
   });

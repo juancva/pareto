@@ -68,6 +68,4 @@ async function invite(call: UserCall): Promise<Response> {
 
 export const handler = userEndpoint(SOURCE, invite);
 
-if (!Deno.env.get("SEND_ORGANIZATION_INVITATION_TEST")) {
-  Deno.serve(handler);
-}
+if (import.meta.main) Deno.serve(handler);

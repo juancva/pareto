@@ -5,7 +5,6 @@ CREATE TABLE private.password_tries (
 );
 
 ALTER TABLE private.password_tries ENABLE ROW LEVEL SECURITY;
-ALTER TABLE private.password_tries FORCE ROW LEVEL SECURITY;
 
 CREATE FUNCTION public.get_security_notice_recipient(p_auth_user_id uuid)
 RETURNS TABLE(user_id uuid, email text)

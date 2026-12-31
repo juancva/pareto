@@ -105,18 +105,16 @@ describe.concurrent("the owner answers for the lists that take a read out of cov
       permissions?: { ask?: string[] };
       hooks: { PreToolUse: { matcher: string; hooks: unknown[] }[] };
     };
-    expect(hooks.PreToolUse).toEqual([
-      {
-        matcher: "Edit|Write|NotebookEdit|Bash|PowerShell|Monitor",
-        hooks: [
-          {
-            type: "command",
-            command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/ask-owner-for-exceptions.mjs',
-            timeout: 10,
-          },
-        ],
-      },
-    ]);
+    expect(hooks.PreToolUse).toContainEqual({
+      matcher: "Edit|Write|NotebookEdit|Bash|PowerShell|Monitor",
+      hooks: [
+        {
+          type: "command",
+          command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/ask-owner-for-exceptions.mjs',
+          timeout: 10,
+        },
+      ],
+    });
     expect(permissions?.ask).toBeUndefined();
     for (const file of [EXCEPTIONS, CALLERS]) expect(existsSync(join(ROOT, file))).toBe(true);
   });

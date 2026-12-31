@@ -3,6 +3,8 @@ RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
+  PERFORM private.report_background_failures();
+
   PERFORM set_config('app.purge_context', 'true', true);
   DELETE FROM public.system_logs WHERE created_at < now() - interval '90 days';
   DELETE FROM public.email_logs WHERE created_at < now() - interval '180 days';
@@ -18,6 +20,6 @@ BEGIN
 END;
 $$;
 
-SELECT cron.schedule('purge-expired-rows', '0 3 * * *', 'SELECT private.purge_expired_rows()');
+SELECT cron.schedule('purge-expired-rows', '5 3 * * *', 'SELECT private.purge_expired_rows()');
 SELECT cron.schedule('cleanup-orphan-user-files', '50 3 * * *', 'SELECT private.cleanup_orphan_user_files()');
 SELECT cron.schedule('report-background-failures', '*/10 * * * *', 'SELECT private.report_background_failures()');

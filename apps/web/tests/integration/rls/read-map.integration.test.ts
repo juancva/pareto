@@ -214,7 +214,6 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
         get_my_invitation: `'${invitation.data.code}'`,
         get_organization_invitations: organization,
         get_organization_members: organization,
-        is_org_admin: organization,
       };
     });
 

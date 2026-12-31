@@ -25,7 +25,6 @@ interface ReadMap {
   reads: Record<string, { tables: string[]; refetchMs: number }>;
   gates: string[];
   writes: string[];
-  withoutTables: string[];
 }
 
 const PUBLIC_SCHEMA = "public.";
@@ -109,19 +108,15 @@ export function buildReadMap(scan: ClientFunctionScan, exceptions: ReadException
     ),
     gates: namesOf(scan.functions.filter((fn) => gates.has(fn.name))),
     writes: namesOf(scan.functions.filter((fn) => fn.writes)),
-    withoutTables: namesOf(scan.functions.filter((fn) => !fn.writes && !fn.readsTables)),
   };
 }
 
-export function renderReadMap({ reads, gates, writes, withoutTables }: ReadMap): string {
+export function renderReadMap({ reads, gates, writes }: ReadMap): string {
   return `export const READS = ${JSON.stringify(reads)} as const;
 export type ReadName = keyof typeof READS;
 export const GATES = ${JSON.stringify(gates)} as const;
-export type GateName = (typeof GATES)[number];
 export const WRITES = ${JSON.stringify(writes)} as const;
 export type WriteName = (typeof WRITES)[number];
-export const NAMES_WITHOUT_TABLES = ${JSON.stringify(withoutTables)} as const;
-export type NameWithoutTables = (typeof NAMES_WITHOUT_TABLES)[number];
 `;
 }
 

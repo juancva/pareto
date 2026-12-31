@@ -24,7 +24,6 @@ CREATE INDEX app_invitations_sent ON public.app_invitations (created_at);
 CREATE INDEX app_invitations_sent_to_address ON public.app_invitations (email, created_at);
 
 ALTER TABLE public.app_invitations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.app_invitations FORCE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.app_invitations TO service_role;
 
 CREATE FUNCTION private.is_app_invitation_open(p_invitation public.app_invitations)
@@ -66,10 +65,7 @@ BEGIN
     RAISE EXCEPTION 'This invitation no longer works' USING ERRCODE = 'INV01';
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM auth.users
-    WHERE id = private.supabase_subject(v_uid) AND email_confirmed_at IS NOT NULL AND lower(email) = v_invitation.email
-  ) THEN
+  IF private.confirmed_email(v_uid) IS DISTINCT FROM v_invitation.email THEN
     RAISE EXCEPTION 'This invitation is for another address' USING ERRCODE = 'INV02';
   END IF;
 
@@ -105,10 +101,7 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('app_invitations', 0));
   v_caller_id := private.require_admin();
 
-  IF NOT EXISTS (
-    SELECT 1 FROM auth.users
-    WHERE id = private.usable_supabase_subject(v_caller_id) AND email_confirmed_at IS NOT NULL
-  ) THEN
+  IF private.usable_supabase_subject(v_caller_id) IS NULL OR private.confirmed_email(v_caller_id) IS NULL THEN
     RAISE EXCEPTION 'Your own email must be confirmed before you invite' USING ERRCODE = '42501';
   END IF;
 

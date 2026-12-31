@@ -112,7 +112,6 @@ const FUNCTIONS: Record<string, Row> = {
     args: () => ({ p_code: "unknown", p_accept: true }),
   },
   is_admin: { allowed: SIGNED_IN },
-  is_org_admin: { allowed: SIGNED_IN, args: ({ orgId }) => ({ p_org_id: orgId }) },
   my_memberships: { allowed: SIGNED_IN },
   open_my_organization: { allowed: ACTIVE },
   reactivate_user: { allowed: ADMIN, args: ({ ids }) => ({ p_user_id: ids.member }) },
@@ -295,18 +294,15 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     const { deactivated } = clients;
     expect((await deactivated.rpc("get_my_actor_id")).data).toBeNull();
     expect((await deactivated.rpc("is_admin")).data).toBe(false);
-    expect((await deactivated.rpc("is_org_admin", { p_org_id: fixture.orgId })).data).toBe(false);
     expect((await deactivated.rpc("my_memberships")).data).toEqual([]);
   });
 
   it.each(["otherOrgOwner", "admin"] as const)(
-    "answers false to %s about an organization without a membership",
+    "names to %s only the organization they belong to",
     async (persona) => {
       const { data } = await clients[persona].rpc("my_memberships");
       expect(data).toHaveLength(1);
       expect(data[0].organization_id).not.toBe(fixture.orgId);
-      const asked = await clients[persona].rpc("is_org_admin", { p_org_id: fixture.orgId });
-      expect(asked.data).toBe(false);
     },
   );
 

@@ -20,7 +20,7 @@ it.each(["apps/web/.env.example", "supabase/functions/.env.example"])(
 it("names every secret that the Edge Functions read, or a project deploys without it", () => {
   const folder = "supabase/functions";
   const example = readCheckout(`${folder}/.env.example`);
-  const setWithoutTheFile = /^(SUPABASE_.*|.*_TEST|MAILPIT_HOST|MAILPIT_PORT)$/;
+  const setWithoutTheFile = /^(SUPABASE_.*|MAILPIT_HOST|MAILPIT_PORT)$/;
   const names = readdirSync(join(REPO_ROOT, folder), { recursive: true, encoding: "utf8" })
     .filter((file) => /\.tsx?$/.test(file) && !/\btest\.tsx?$/.test(file))
     .flatMap((file) => [

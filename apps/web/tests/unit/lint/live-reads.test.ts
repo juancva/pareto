@@ -111,6 +111,7 @@ const drawnByTheServer = plant(
     "return queryClient.fetchQuery(mine);",
     "const [first] = await queryClient.ensureQueryData(mine);\n  return first?.name;",
     "await queryClient.prefetchQuery(mine);\n  return queryClient.getQueryData(mine.queryKey);",
+    "await queryClient.prefetchQuery(mine);\n  return queryClient.getQueriesData({ queryKey: mine.queryKey });",
     "const load = () => queryClient.fetchQuery(mine);\n  return load();",
     `const [first] = await queryClient.fetchQuery(mine);
   if (!first) return "You have no organization";`,
@@ -159,6 +160,14 @@ ${CLIENT}${CHECKED}export const useSave = () =>
     path: "apps/web/components/activity-heartbeat.tsx",
     code: `"use client";\n${CLIENT}export const beat = () => createClient().rpc("touch_user_activity");`,
   },
+  {
+    path: "apps/web/lib/save-action.ts",
+    code: `"use server";\n${CLIENT}export async function saveAction() {\n  await ${WRITE};\n}`,
+  },
+  {
+    path: "apps/web/app/save-form.tsx",
+    code: `${CLIENT}export async function save() {\n  "use server";\n  await ${WRITE};\n}`,
+  },
 ];
 const placedWrites: Planted[] = [
   {
@@ -173,12 +182,10 @@ ${CLIENT}${CHECKED}export const useSave = (signal: AbortSignal) =>
   useMutation({ mutationFn: () => succeed(${WRITE}.abortSignal(signal)) });`,
   },
   {
-    path: "apps/web/lib/save-action.ts",
-    code: `"use server";\n${CLIENT}export async function saveAction() {\n  await ${WRITE};\n}`,
-  },
-  {
-    path: "apps/web/app/save-form.tsx",
-    code: `${CLIENT}export async function save() {\n  "use server";\n  await ${WRITE};\n}`,
+    path: "apps/web/lib/checked-action.ts",
+    code: `"use server";\n${CLIENT}export async function saveAction() {
+  const { error } = await ${WRITE};
+  return error;\n}`,
   },
   {
     path: "apps/web/app/api/save/route.ts",

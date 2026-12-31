@@ -45,10 +45,6 @@ Return `TABLE(...)` and not `SETOF`, so a new column does not leak.
 - In Pareto, change an object in the migration that creates it. Then recreate the hosted test project, after the owner agrees, and do not commit the change to `deployed-migrations.json`: it freezes the migrations. A project made from Pareto commits it.
 - Test a migration that rewrites rows on rows in the old shape, inserted before it runs. CI migrates before it seeds, so a wrong rewrite can still pass there.
 
-### New object grants
-
-Add `FORCE ROW LEVEL SECURITY` to a new table. A test asks for it only when the table has an `organization_id`.
-
 ## Indexes
 
 Keep `ACTIVE_FOR_MS` (the "active now" dot) longer than the interval of `ActivityHeartbeat` and of `touch_user_activity()`, or the dot blinks.

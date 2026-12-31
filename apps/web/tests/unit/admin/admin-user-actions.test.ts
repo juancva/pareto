@@ -130,6 +130,21 @@ describe("generateRecoveryLinkAction", () => {
     expect(mockLogAudit).not.toHaveBeenCalled();
   });
 
+  it("withholds the link when the person became an App Admin while it was made", async () => {
+    mockGenerateLink.mockImplementation(async () => {
+      mockRpc.mockResolvedValue(refusedWith("ACC02"));
+      return {
+        data: { user: { id: SUPABASE_SUBJECT }, properties: { hashed_token: "hash" } },
+        error: null,
+      };
+    });
+
+    const res = await generateRecoveryLinkAction({ userId: STANDARD_TARGET });
+
+    expect(res.data).toBeNull();
+    expect(res.error?.code).toBe("cannot_modify_admin");
+  });
+
   describe("happy path", () => {
     it("returns a /confirm link that opening does not spend, and writes the audit row with the server-resolved entityId", async () => {
       const res = await generateRecoveryLinkAction({ userId: STANDARD_TARGET });

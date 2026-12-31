@@ -102,13 +102,12 @@ function InvitationMenu({
   invitation: { email, orgRole },
   onWithdraw,
 }: InvitationMenuProps) {
-  const { mutate, isPending } = useSendInvitation(organization, () =>
+  const { mutateAsync, isPending } = useSendInvitation(organization, () =>
     toast.success(`Invitation sent to ${email}`),
   );
   const sendAgain = () =>
-    mutate(
-      { email, orgRole },
-      { onError: (error) => toast.error(errorText(error), { id: "organization.invite" }) },
+    mutateAsync({ email, orgRole }).catch((error) =>
+      toast.error(errorText(error), { id: "organization.invite" }),
     );
 
   return (

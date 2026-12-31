@@ -77,7 +77,7 @@ export const saveDeployed = (deployed) =>
     `${JSON.stringify(deployed, Object.keys(deployed).toSorted(), 2)}\n`,
   );
 
-const withoutSeparators = (sql) => sql.replace(/[\s;]+/g, "");
+const withoutSeparators = (sql) => sql.replace(/\s*;[\s;]*/g, ";").replace(/^[\s;]+|[\s;]+$/g, "");
 
 export const explainHistory = (migrations, history) =>
   history.flatMap(({ version, sql }) => {

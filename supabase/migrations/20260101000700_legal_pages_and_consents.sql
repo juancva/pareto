@@ -22,7 +22,6 @@ CREATE TABLE public.legal_pages (
 );
 
 ALTER TABLE public.legal_pages ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.legal_pages FORCE ROW LEVEL SECURITY;
 GRANT ALL ON public.legal_pages TO service_role;
 
 CREATE TABLE public.legal_page_versions (
@@ -40,7 +39,6 @@ CREATE TRIGGER append_only_legal_page_versions BEFORE DELETE OR UPDATE ON public
   FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
 
 ALTER TABLE public.legal_page_versions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.legal_page_versions FORCE ROW LEVEL SECURITY;
 GRANT SELECT ON public.legal_page_versions TO service_role;
 
 CREATE FUNCTION private.validate_legal_page_text()
@@ -211,7 +209,6 @@ CREATE TRIGGER append_only_user_consents BEFORE DELETE OR UPDATE ON public.user_
   FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
 
 ALTER TABLE public.user_consents ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.user_consents FORCE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT ON public.user_consents TO service_role;
 
 CREATE FUNCTION public.record_consent(

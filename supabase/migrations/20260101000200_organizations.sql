@@ -52,7 +52,7 @@ AS $$
 $$;
 GRANT EXECUTE ON FUNCTION public.my_memberships() TO authenticated;
 
-CREATE FUNCTION public.is_org_admin(p_org_id uuid)
+CREATE FUNCTION private.is_org_admin(p_org_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
@@ -62,7 +62,6 @@ AS $$
     WHERE organization_id = p_org_id AND private.org_roles_managed_by(org_role) <> '{}'
   )
 $$;
-GRANT EXECUTE ON FUNCTION public.is_org_admin(uuid) TO authenticated;
 
 CREATE FUNCTION private.has_other_active_owner(p_org_id uuid, p_user_id uuid)
 RETURNS boolean
@@ -143,11 +142,9 @@ CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.organizations
   FOR EACH ROW EXECUTE FUNCTION private.set_updated_at();
 
 ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.organizations FORCE ROW LEVEL SECURITY;
 GRANT ALL ON public.organizations TO service_role;
 
 ALTER TABLE public.organization_members ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.organization_members FORCE ROW LEVEL SECURITY;
 GRANT ALL ON public.organization_members TO service_role;
 
 CREATE FUNCTION private.keep_organization_owner()
@@ -247,6 +244,9 @@ BEGIN
 
       INSERT INTO public.organization_members (organization_id, user_id, org_role)
       VALUES (v_org_id, v_uid, 'owner');
+
+      INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+      VALUES (v_uid, 'organization.created', 'organization', v_org_id::text, jsonb_build_object('org_role', 'owner'));
     END IF;
   END IF;
 
@@ -357,7 +357,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   v_pattern  text := private.search_pattern(p_search);
-  v_manages  boolean := public.is_org_admin(p_org_id);
+  v_manages  boolean := private.is_org_admin(p_org_id);
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.my_memberships() WHERE organization_id = p_org_id) THEN
     RAISE EXCEPTION 'Access denied'

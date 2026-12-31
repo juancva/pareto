@@ -60,6 +60,7 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
     const answers = runSqlLocally(`
       \\set QUIET on
       begin;
+      set local role service_role;
       ${record};
       ${record};
       select count(*) from public.email_events where svix_id = 'repeated';
