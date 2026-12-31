@@ -238,25 +238,13 @@ function planEmails(payload: SendEmailHookPayload, deliveryId: string): EmailPla
       return [planReauthenticationEmail(payload)];
     case "email_change":
       return planEmailChange(payload);
-    case "invite":
-      return [
-        planLinkEmail(
-          {
-            recipient: user.email,
-            tokenHash: email_data.token_hash,
-            redirectTo: email_data.redirect_to,
-          },
-          action,
-          composeDashboardInvitation,
-        ),
-      ];
     default: {
       const { token_hash: tokenHash, redirect_to: redirectTo } = email_data;
-      return [
-        planLinkEmail({ recipient: user.email, tokenHash, redirectTo }, action, (secret) =>
-          composeEmail(TEMPLATE_OF_LINK[action], { secret }, service),
-        ),
-      ];
+      const compose =
+        action === "invite"
+          ? composeDashboardInvitation
+          : (secret: string) => composeEmail(TEMPLATE_OF_LINK[action], { secret }, service);
+      return [planLinkEmail({ recipient: user.email, tokenHash, redirectTo }, action, compose)];
     }
   }
 }
