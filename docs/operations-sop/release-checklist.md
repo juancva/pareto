@@ -10,7 +10,7 @@
 
 Merging into `main` deploys the web app at once, so the database and the functions go first, from that commit of `dev`. The version that is online keeps using them until the new one is out: a migration or a function that breaks it is split into two releases.
 
-1. Migrations: `pnpm -w run supabase db push --remote=<ref>`. It does not run the seed.
+1. Migrations: `pnpm -w run supabase db push --remote=<ref>`. It does not run the seed. Commit the `supabase/deployed-migrations.json` that it writes.
 2. Edge Functions, all of them: `pnpm -w run supabase functions deploy --remote=<ref>`, with no function name.
 3. Merge the pull request, and wait until Vercel finishes the production deploy.
 

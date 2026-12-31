@@ -33,14 +33,13 @@ fi
 deploys_migrations() {
   case " $* " in
     *" --dry-run"* | *" --help "* | *" -h "*) return 1 ;;
-    *" db push "*) names_its_target "$@" ;;
+    *" db push "* | *" migration up "* | *" migrations up "*) names_its_target "$@" ;;
     *) return 1 ;;
   esac
 }
 
 if deploys_migrations "$@"; then
-  npx --yes --loglevel=error "supabase@$CLI_VERSION" "$@"
-  exec node "$ROOT/scripts/check-migration-markers.mjs" --deployed
+  exec node "$ROOT/scripts/deploy-migrations.mjs" "supabase@$CLI_VERSION" "$@"
 fi
 
 exec npx --yes --loglevel=error "supabase@$CLI_VERSION" "$@"
