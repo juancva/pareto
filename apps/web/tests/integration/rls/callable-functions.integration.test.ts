@@ -75,6 +75,7 @@ const FUNCTIONS: Record<string, Row> = {
     args: () => ({ p_template_key: SAVED_EMAIL, p_version: 1 }),
   },
   get_email_templates: { allowed: ADMIN, refusedWith: [NO_PERMISSION] },
+  get_app_invitations: { allowed: ADMIN },
   get_app_settings: { allowed: SIGNED_IN },
   get_legal_page: { allowed: EVERYONE, args: () => ({ p_slug: "terms" }) },
   get_my_actor_id: { allowed: SIGNED_IN },
@@ -106,6 +107,10 @@ const FUNCTIONS: Record<string, Row> = {
     allowed: ORG_OWNER,
     args: ({ orgId }) => ({ p_org_id: orgId, p_user_id: UNKNOWN_ID }),
   },
+  resend_app_invitation: {
+    allowed: ADMIN,
+    args: () => ({ p_email: "x", p_app_role: "standard" }),
+  },
   soft_delete_user_file: { allowed: ACTIVE, args: () => ({ p_file_id: UNKNOWN_ID }) },
   touch_user_activity: { allowed: SIGNED_IN },
   update_member_role: {
@@ -134,6 +139,7 @@ const FUNCTIONS: Record<string, Row> = {
     allowed: ADMIN,
     args: () => ({ p_key: "unknown", p_value: "x", p_expected_updated_at: LONG_AGO }),
   },
+  withdraw_app_invitation: { allowed: ADMIN, args: () => ({ p_invitation_id: UNKNOWN_ID }) },
 };
 
 describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)", () => {

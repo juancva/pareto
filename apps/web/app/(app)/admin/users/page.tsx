@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { AdminUsersTable } from "@/components/admin/admin-users-table";
+import { ManagedUsers } from "@/components/admin/managed-users";
 import { PageShell } from "@/components/page-shell";
 import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { getQueryClient } from "@/lib/get-query-client";
-import { adminUsersQueryOptions } from "@repo/hooks";
-import { loadAdminUsersSearchParams, toAdminUsersParams } from "./search-params";
+import { adminUsersQueryOptions, appInvitationsQueryOptions } from "@repo/hooks";
+import {
+  ALL_APP_INVITATIONS,
+  loadAdminUsersSearchParams,
+  toAdminUsersParams,
+  toAppInvitationsParams,
+} from "./search-params";
 
 export const metadata: Metadata = {
   title: "Users",
@@ -23,13 +28,19 @@ export default async function AdminUsersPage({
   const queryClient = getQueryClient();
   const supabase = await createClient();
 
-  const params = toAdminUsersParams(await loadAdminUsersSearchParams(searchParams), "");
-  await queryClient.prefetchQuery(adminUsersQueryOptions(supabase, params));
+  const state = await loadAdminUsersSearchParams(searchParams);
+  await Promise.all([
+    queryClient.prefetchQuery(adminUsersQueryOptions(supabase, toAdminUsersParams(state, ""))),
+    queryClient.prefetchQuery(
+      appInvitationsQueryOptions(supabase, toAppInvitationsParams(state, "")),
+    ),
+    queryClient.prefetchQuery(appInvitationsQueryOptions(supabase, ALL_APP_INVITATIONS)),
+  ]);
 
   return (
     <PageShell title="Users" description="Manage user accounts, roles, and access.">
       <HydrationBoundary state={dehydrate(queryClient)}>
-        <AdminUsersTable currentUserId={profile.id} />
+        <ManagedUsers currentUserId={profile.id} />
       </HydrationBoundary>
     </PageShell>
   );

@@ -7,6 +7,7 @@ import { AppError, toAppError, type AppErrorCode } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import {
   adminUsersKeys,
+  appInvitationsKeys,
   exportedUsersSchema,
   savedUserSchema,
   userStatusChangeSchema,
@@ -44,6 +45,7 @@ function useUserChange<Input, Reply>(
     onSuccess: (reply, input) => onDone?.(reply, input),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
+      queryClient.invalidateQueries({ queryKey: appInvitationsKeys.all });
     },
     onError: (error) => reportFailure(`admin.${source}`, error),
   });
@@ -104,8 +106,22 @@ export const useUpdateUserRole = () =>
 
 export const useInviteToApp = () =>
   useUserChange("invite", {
-    mutationFn: ({ email, appRole }: InviteToAppValues) =>
-      callFunction("send-app-invitation", { email, app_role: appRole }),
+    mutationFn: ({ email, appRole, sendAgain }: InviteToAppValues) =>
+      callFunction("send-app-invitation", {
+        email,
+        app_role: appRole,
+        ...(sendAgain && { send_again: true }),
+      }),
+  });
+
+export const useWithdrawAppInvitation = () =>
+  useUserChange("withdraw-invitation", {
+    mutationFn: async (invitationId: string) => {
+      const { error } = await createClient().rpc("withdraw_app_invitation", {
+        p_invitation_id: invitationId,
+      });
+      if (error) throw toAppError(error);
+    },
   });
 
 export const useDeactivateUser = () =>

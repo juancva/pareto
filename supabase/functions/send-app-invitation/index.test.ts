@@ -28,6 +28,7 @@ const INVITER = "ada@example.test";
 const INVITATION_ID = crypto.randomUUID();
 const VERSIONS = "/rest/v1/email_template_versions";
 const INVITE = "/rest/v1/rpc/invite_to_app";
+const SEND_AGAIN = "/rest/v1/rpc/resend_app_invitation";
 const VALID = { email: INVITED, app_role: "admin" };
 
 async function call(
@@ -80,7 +81,8 @@ async function call(
   };
 }
 
-const invitesIn = (requests: CapturedRequest[]) => requests.filter(({ path }) => path === INVITE);
+const invitesIn = (requests: CapturedRequest[], path = INVITE) =>
+  requests.filter((request) => request.path === path);
 
 Deno.test("invites as the caller and sends the link only to the invited address", async () => {
   const { status, body, text, requests, authorization, emails, logged } = await call();
@@ -144,6 +146,7 @@ for (const [code, status] of [
   ["42501", 403],
   ["INV06", 409],
   ["INV07", 409],
+  ["INV10", 409],
 ] as const) {
   Deno.test(`a refusal ${code} of the database sends nothing and says which`, async () => {
     const refused = await call(VALID, {
@@ -166,6 +169,18 @@ for (const code of ["INV08", "INV09"]) {
     assertEquals(refused.headers.get("access-control-expose-headers"), "Retry-After");
   });
 }
+
+Deno.test("sends again only when asked, with the role chosen now and the new link", async () => {
+  const body = { email: INVITED, app_role: "standard", send_again: true };
+  const { status, requests, emails } = await call(body, {
+    [SEND_AGAIN]: () => Response.json({ id: INVITATION_ID, email: INVITED, code: "0a1b2c" }),
+  });
+  assertEquals(status, 200);
+  assertEquals(invitesIn(requests), []);
+  const [again] = invitesIn(requests, SEND_AGAIN);
+  assertEquals(JSON.parse(again?.body ?? "{}"), { p_email: INVITED, p_app_role: "standard" });
+  assertStringIncludes(emails[0].html, "https://app.example.com/invitation?token=0a1b2c");
+});
 
 Deno.test("fifty invitations in a row pass", async () => {
   const userId = crypto.randomUUID();
@@ -193,6 +208,7 @@ Deno.test("an incomplete request or an unconfirmed caller invites nobody", async
   const attempts = [
     await call({ ...VALID, email: undefined }),
     await call({ ...VALID, app_role: 1 }),
+    await call({ ...VALID, send_again: "yes" }),
     await call(VALID, unconfirmed),
   ];
   for (const { status, requests } of attempts) {

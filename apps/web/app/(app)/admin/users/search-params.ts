@@ -1,5 +1,5 @@
 import { createLoader, parseAsStringLiteral, type inferParserType } from "nuqs/server";
-import type { AdminUsersParams } from "@repo/hooks";
+import type { AdminUsersParams, AppInvitationsParams } from "@repo/hooks";
 import { APP_ROLES } from "@repo/types/auth";
 import { parseAsPage, parseAsPageSize } from "@/lib/data-table/page-size";
 
@@ -21,7 +21,15 @@ export const adminUsersSearchParams = {
   "sort-dir": parseAsStringLiteral(["asc", "desc"]).withDefault("desc"),
 };
 
-export const loadAdminUsersSearchParams = createLoader(adminUsersSearchParams);
+export const appInvitationsSearchParams = {
+  "pending-page": parseAsPage,
+  "pending-page-size": parseAsPageSize,
+};
+
+export const loadAdminUsersSearchParams = createLoader({
+  ...adminUsersSearchParams,
+  ...appInvitationsSearchParams,
+});
 
 type AdminUsersUrlState = inferParserType<typeof adminUsersSearchParams>;
 
@@ -36,3 +44,12 @@ export function toAdminUsersParams(state: AdminUsersUrlState, search: string): A
     sortDir: state["sort-dir"],
   };
 }
+
+export function toAppInvitationsParams(
+  state: inferParserType<typeof appInvitationsSearchParams>,
+  search: string,
+): AppInvitationsParams {
+  return { page: state["pending-page"], pageSize: state["pending-page-size"], search };
+}
+
+export const ALL_APP_INVITATIONS: AppInvitationsParams = { page: 1, pageSize: 10, search: "" };

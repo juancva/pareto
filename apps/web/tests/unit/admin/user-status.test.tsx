@@ -10,7 +10,7 @@ const { mockRpc, ADMIN } = vi.hoisted(() => ({
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
-    rpc: mockRpc,
+    rpc: withOnePendingInvitation(mockRpc),
     channel: () => ({ on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() }),
     removeChannel: vi.fn(),
     auth: {
@@ -28,8 +28,8 @@ vi.mock("@/components/ui/sonner", () => ({
 
 import { toast } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AdminUsersTable } from "@/components/admin/admin-users-table";
-import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
+import { ManagedUsers } from "@/components/admin/managed-users";
+import { RAW_ADMIN_USER, rawUsersPage, withOnePendingInvitation } from "../../utils/raw-admin-user";
 
 class ResizeObserverStub {
   observe() {}
@@ -65,7 +65,7 @@ function openTableOf(row: ReturnType<typeof user>) {
     <NuqsTestingAdapter>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <AdminUsersTable currentUserId={ADMIN} />
+          <ManagedUsers currentUserId={ADMIN} />
         </TooltipProvider>
       </QueryClientProvider>
     </NuqsTestingAdapter>,

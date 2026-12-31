@@ -9,7 +9,7 @@ const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
-    rpc,
+    rpc: withOnePendingInvitation(rpc),
     channel: () => {
       const channel = { on: () => channel, subscribe: () => channel };
       return channel;
@@ -33,10 +33,10 @@ vi.mock("@/components/admin/reset-password-dialog", () => ({ ResetPasswordDialog
 vi.mock("@/components/admin/user-status-dialog", () => ({ UserStatusDialog: () => null }));
 
 import { adminUsersSearchParams } from "@/app/(app)/admin/users/search-params";
-import { AdminUsersTable } from "@/components/admin/admin-users-table";
+import { ManagedUsers } from "@/components/admin/managed-users";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ERROR_TEXT } from "@repo/db/errors";
-import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
+import { RAW_ADMIN_USER, rawUsersPage, withOnePendingInvitation } from "../../utils/raw-admin-user";
 
 vi.stubGlobal(
   "ResizeObserver",
@@ -77,7 +77,7 @@ function open(searchParams = "", beside: ReactNode = null) {
     <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate} hasMemory>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <AdminUsersTable currentUserId="me" />
+          <ManagedUsers currentUserId="me" />
           {beside}
         </TooltipProvider>
       </QueryClientProvider>

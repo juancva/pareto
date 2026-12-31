@@ -17,6 +17,7 @@ const HAS_ACCOUNT = "INV06";
 const PENDING = "INV07";
 const APP_LIMIT = "INV08";
 const ADDRESS_LIMIT = "INV09";
+const NOT_PENDING = "INV10";
 const DEACTIVATED = { is_active: false, deactivated_at: new Date().toISOString() };
 
 describe.skipIf(!RUN)("invitations to the app (integration)", () => {
@@ -64,6 +65,23 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
     const { data, error } = await invite(caller, email, appRole);
     if (error) throw new Error(`invite failed: ${error.message}`);
     return data as { id: string; code: string };
+  }
+
+  const sendAgain = (caller: TestPerson, email: string, appRole: string = "standard") =>
+    caller.client.rpc("resend_app_invitation", { p_email: email, p_app_role: appRole });
+  const withdraw = (caller: TestPerson, id: string) =>
+    caller.client.rpc("withdraw_app_invitation", { p_invitation_id: id });
+  const list = (caller: TestPerson, args: object = {}) =>
+    caller.client.rpc("get_app_invitations", args);
+  const forgetTheMinute = () =>
+    runSqlLocally(
+      "update public.app_invitations set created_at = created_at - interval '2 minutes'",
+    );
+
+  async function pendingOf(email: string) {
+    const { data, error } = await list(admin, { p_search: email });
+    if (error) throw error;
+    return data.data as { id: string; app_role: AppRole; is_usable: boolean }[];
   }
 
   const read = (person: TestPerson, code: string) =>
@@ -461,6 +479,199 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
     });
   });
 
+  describe("the pending ones", () => {
+    it("are read in pages, by address, without the answered and the withdrawn", async () => {
+      const [first, second, third] = ["a", "b", "c"].map(newAddress);
+      for (const email of [third, first, second]) await invited(email!, "admin");
+      const { guest, code } = await guestWith("standard");
+      await answer(guest, code);
+      const gone = await invited(newAddress("aa"));
+      await withdraw(admin, gone.id);
+
+      const { data } = await list(admin, { p_page_size: 2 });
+      expect(data).toEqual({
+        data: [first, second].map((email) => ({
+          id: expect.any(String),
+          email,
+          app_role: "admin",
+          expires_at: expect.any(String),
+          is_usable: true,
+        })),
+        total: 3,
+        page: 1,
+        page_size: 2,
+        total_pages: 2,
+      });
+      const last = await list(admin, { p_page: 9, p_page_size: 2 });
+      expect(last.data.data).toMatchObject([{ email: third }]);
+      const found = await list(admin, { p_search: second!.toUpperCase() });
+      expect(found.data).toMatchObject({ total: 1, data: [{ email: second }] });
+    });
+
+    it("stop working when they expire, and while their inviter is not an active App Admin", async () => {
+      const inviter = await createAdmin("inviter");
+      const email = newAddress();
+      const { id } = await invited(email, "standard", inviter);
+      const isUsable = async () => (await pendingOf(email))[0]?.is_usable;
+
+      await setProfile(service, inviter.id, { app_role: "standard" });
+      expect(await isUsable()).toBe(false);
+      await setProfile(service, inviter.id, { app_role: "admin" });
+      expect(await isUsable()).toBe(true);
+      await setProfile(service, inviter.id, DEACTIVATED);
+      expect(await isUsable()).toBe(false);
+      await setProfile(service, inviter.id, { is_active: true, deactivated_at: null });
+      expect(await isUsable()).toBe(true);
+      runSqlLocally(`update public.app_invitations set expires_at = now() where id = '${id}'`);
+      expect(await isUsable()).toBe(false);
+    });
+
+    it("say that one works when only the login of its inviter was blocked, and it can be replaced", async () => {
+      const inviter = await createAdmin("blocked-admin");
+      const { guest, code, email } = await guestWith("standard", inviter);
+      const blocked = await service.auth.admin.updateUserById(inviter.id, { ban_duration: "1h" });
+      expect(blocked.error).toBeNull();
+      expect(await pendingOf(email)).toMatchObject([{ is_usable: true }]);
+      expect((await read(guest, code)).error?.code).toBe(CLOSED);
+
+      const other = newAddress();
+      await service.auth.admin.updateUserById(inviter.id, { ban_duration: "none" });
+      await invited(other, "standard", inviter);
+      await service.auth.admin.updateUserById(inviter.id, { ban_duration: "1h" });
+      forgetTheMinute();
+      expect((await invite(admin, other, "admin")).error).toBeNull();
+      expect(await pendingOf(other)).toMatchObject([{ app_role: "admin", is_usable: true }]);
+    });
+
+    it("are refused, with both actions, to everyone who is not an active App Admin", async () => {
+      const former = await createAdmin("former-admin");
+      await setProfile(service, former.id, DEACTIVATED);
+      const visitor = { ...outsider, client: visitorClient() };
+      const email = newAddress();
+      const { id } = await invited(email);
+      forgetTheMinute();
+      for (const caller of [outsider, former, visitor]) {
+        expect((await list(caller)).error?.code).toBe(DENIED);
+        expect((await sendAgain(caller, email)).error?.code).toBe(DENIED);
+        expect((await withdraw(caller, id)).error?.code).toBe(DENIED);
+      }
+      expect(await pendingOf(email)).toMatchObject([{ id }]);
+    });
+  });
+
+  describe("sending again", () => {
+    it("gives a new link with the role chosen now, and closes the earlier one", async () => {
+      const email = newAddress();
+      const first = await invited(email, "standard");
+      forgetTheMinute();
+      const { data: second, error } = await sendAgain(
+        otherAdmin,
+        ` ${email.toUpperCase()} `,
+        "admin",
+      );
+      expect(error).toBeNull();
+      expect(await pendingOf(email)).toMatchObject([{ id: second.id, app_role: "admin" }]);
+      expect(await auditOf(second.id)).toEqual([
+        {
+          user_id: otherAdmin.id,
+          action: "app_invitation.created",
+          after_data: { app_role: "admin" },
+        },
+      ]);
+
+      const guest = await createPerson("guest", email);
+      expect((await read(guest, first.code)).error?.code).toBe(CLOSED);
+      expect((await answer(guest, second.code)).error).toBeNull();
+      expect(await roleOf(guest)).toBe("admin");
+    });
+
+    it("also replaces one that no longer works", async () => {
+      const email = newAddress();
+      const { id } = await invited(email);
+      runSqlLocally(`update public.app_invitations set expires_at = now() where id = '${id}'`);
+      forgetTheMinute();
+      expect((await sendAgain(admin, email)).error).toBeNull();
+      expect(await pendingOf(email)).toMatchObject([{ is_usable: true }]);
+    });
+
+    it("has the same limits, and a refusal keeps the earlier link", async () => {
+      const email = newAddress();
+      const { id } = await invited(email);
+      const tooSoon = await sendAgain(admin, email);
+      expect(tooSoon.error?.code).toBe(ADDRESS_LIMIT);
+      expect(Number(tooSoon.error?.details)).toBeGreaterThan(0);
+      forgetTheMinute();
+      pretendSent(strangers(499), "1 hour");
+      expect((await sendAgain(admin, email)).error?.code).toBe(APP_LIMIT);
+      expect((await sendAgain(admin, email, "owner")).error).not.toBeNull();
+      expect(await pendingOf(email)).toMatchObject([{ id }]);
+    });
+
+    it("is refused for an address that got an account, and for one with nothing pending", async () => {
+      const { email } = await guestWith("standard");
+      forgetTheMinute();
+      expect((await sendAgain(admin, email)).error?.code).toBe(HAS_ACCOUNT);
+      expect((await sendAgain(admin, newAddress())).error?.code).toBe(NOT_PENDING);
+      const withdrawn = newAddress();
+      await withdraw(admin, (await invited(withdrawn)).id);
+      forgetTheMinute();
+      expect((await sendAgain(admin, withdrawn)).error?.code).toBe(NOT_PENDING);
+    });
+  });
+
+  describe("withdrawing", () => {
+    it("closes the link for good, with one Audit Log row without the address", async () => {
+      const { guest, id, code, email } = await guestWith("admin");
+      expect((await withdraw(otherAdmin, id)).error).toBeNull();
+      expect((await answer(guest, code)).error?.code).toBe(CLOSED);
+      expect((await withdraw(admin, id)).error?.code).toBe(NOT_PENDING);
+      expect((await withdraw(admin, randomUUID())).error?.code).toBe(NOT_PENDING);
+      const { data: rows } = await service.from("audit_logs").select("*").eq("entity_id", id);
+      const withdrawals = rows!.filter(({ action }) => action === "app_invitation.withdrawn");
+      expect(withdrawals).toMatchObject([
+        { user_id: otherAdmin.id, before_data: { app_role: "admin" }, after_data: null },
+      ]);
+      expect(JSON.stringify(rows)).not.toContain(email);
+    });
+
+    it("is refused after an acceptance, which keeps the role", async () => {
+      const { guest, id, code } = await guestWith("admin");
+      await answer(guest, code);
+      expect((await withdraw(admin, id)).error?.code).toBe(NOT_PENDING);
+      expect(await roleOf(guest)).toBe("admin");
+    });
+  });
+
+  it("are forgotten 90 days after they were answered, withdrawn or expired", async () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const invitations = {
+      "recent-expiry": { expires_at: daysAgo(89) },
+      "recent-answer": { expires_at: daysAgo(95), accepted_at: daysAgo(89) },
+      "recent-withdrawal": { expires_at: daysAgo(95), revoked_at: daysAgo(89) },
+      "old-expiry": { expires_at: daysAgo(91) },
+      "old-answer": { expires_at: daysAgo(91), accepted_at: daysAgo(91) },
+      "old-withdrawal": { expires_at: daysAgo(80), revoked_at: daysAgo(91) },
+    };
+    for (const [name, dates] of Object.entries(invitations)) {
+      const { error } = await service.from("app_invitations").insert({
+        ...dates,
+        email: `${name}@example.test`,
+        app_role: "standard",
+        code_hash: `\\x${randomUUID().replaceAll("-", "")}`,
+      });
+      expect(error).toBeNull();
+    }
+
+    expect((await admin.client.rpc("purge_app_invitations")).error?.code).toBe(DENIED);
+    expect((await service.rpc("purge_app_invitations")).data).toBe(3);
+    const { data } = await service.from("app_invitations").select("email").order("email");
+    expect(data?.map(({ email }) => email)).toEqual([
+      "recent-answer@example.test",
+      "recent-expiry@example.test",
+      "recent-withdrawal@example.test",
+    ]);
+  });
+
   describe("two connections at once", () => {
     const afterItsLocks = <Result>(act: () => PromiseLike<Result>) =>
       vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(act);
@@ -527,6 +738,86 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       const [accepted] = await Promise.all([afterItsLocks(() => answer(guest, code)), demotion]);
       expect(accepted.error?.code).toBe(CLOSED);
       expect(await roleOf(guest)).toBe("admin");
+    });
+
+    const acceptance = ({ guest, id }: { guest: TestPerson; id: string }) => `
+      select 1 from public.app_invitations where id = '${id}' for update;
+      select 1 from public.profiles where id = '${guest.id}' for update;
+      update public.app_invitations set accepted_at = now() where id = '${id}'`;
+
+    it.each([
+      ["withdrawing", NOT_PENDING, ({ id }: { id: string }) => withdraw(admin, id)],
+      ["sending again", HAS_ACCOUNT, ({ email }: { email: string }) => sendAgain(admin, email)],
+    ])(
+      "refuses %s after waiting for an acceptance, and leaves no row",
+      async (_what, code, act) => {
+        const invitation = await guestWith("standard");
+        forgetTheMinute();
+        const [refused] = await Promise.all([
+          afterItsLocks(() => act(invitation)),
+          commitOnceSomeoneWaits(acceptance(invitation)),
+        ]);
+        expect(refused.error?.code).toBe(code);
+        expect((await auditOf(invitation.id)).map(({ action }) => action)).toEqual([
+          "app_invitation.created",
+        ]);
+        expect(await pendingOf(invitation.email)).toEqual([]);
+      },
+    );
+
+    it("does not send again after waiting for whoever withdrew the invitation", async () => {
+      const email = newAddress();
+      const { id } = await invited(email);
+      forgetTheMinute();
+      const [refused] = await Promise.all([
+        afterItsLocks(() => sendAgain(admin, email)),
+        commitOnceSomeoneWaits(
+          `update public.app_invitations set revoked_at = now() where id = '${id}'`,
+        ),
+      ]);
+      expect(refused.error?.code).toBe(NOT_PENDING);
+      expect(await pendingOf(email)).toEqual([]);
+    });
+
+    it("does not withdraw for an App Admin who was demoted during the wait", async () => {
+      const demoted = await createAdmin("demoted-admin");
+      const email = newAddress();
+      const { id } = await invited(email);
+      const [refused] = await Promise.all([
+        afterItsLocks(() => withdraw(demoted, id)),
+        commitOnceSomeoneWaits(
+          `select 1 from public.app_invitations where id = '${id}' for update;
+           set local app.bypass_columns = 'app_role';
+           update public.profiles set app_role = 'standard' where id = '${demoted.id}'`,
+        ),
+      ]);
+      expect(refused.error?.code).toBe(DENIED);
+      expect(await pendingOf(email)).toMatchObject([{ id }]);
+    });
+
+    it("leaves one pending when two App Admins send again", async () => {
+      const email = newAddress();
+      await invited(email);
+      forgetTheMinute();
+      const both = await Promise.all([sendAgain(admin, email), sendAgain(otherAdmin, email)]);
+      expect(both.map(({ error }) => error?.code).sort()).toEqual([ADDRESS_LIMIT, undefined]);
+      const sent = both.find(({ error }) => !error)!.data;
+      expect(await pendingOf(email)).toMatchObject([{ id: sent.id }]);
+    });
+
+    it("ends an acceptance and a withdrawal with one winner, never a deadlock", async () => {
+      for (let round = 0; round < 5; round++) {
+        const { guest, id, code } = await guestWith("admin");
+        const [accepted, withdrawn] = await Promise.all([answer(guest, code), withdraw(admin, id)]);
+        expect([
+          [undefined, NOT_PENDING],
+          [CLOSED, undefined],
+        ]).toContainEqual([accepted.error?.code, withdrawn.error?.code]);
+        const actions = (await auditOf(id)).map(({ action }) => action);
+        expect(actions.includes("app_invitation.withdrawn")).toBe(!withdrawn.error);
+        expect(actions.includes("app_invitation.accepted")).toBe(!accepted.error);
+        expect(await roleOf(guest)).toBe(accepted.error ? "standard" : "admin");
+      }
     });
   });
 });

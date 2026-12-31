@@ -15,6 +15,7 @@ const STATUS_OF_REFUSAL: Record<string, number> = {
   INV07: 409,
   INV08: 429,
   INV09: 429,
+  INV10: 409,
 };
 
 type Invitation = Record<"id" | "email" | "code", string>;
@@ -26,9 +27,13 @@ function isInvitation(data: unknown): data is Invitation {
 
 async function invite(call: UserCall): Promise<Response> {
   const { userId, confirmedEmail, body, supabase, trackError, ok, fail, failUnexpectedly } = call;
-  const { email, app_role } = body;
-  if (typeof email !== "string" || typeof app_role !== "string") {
-    return fail("22023", "email and app_role are required.", 400);
+  const { email, app_role, send_again = false } = body;
+  if (
+    typeof email !== "string" ||
+    typeof app_role !== "string" ||
+    typeof send_again !== "boolean"
+  ) {
+    return fail("22023", "email and app_role are required, and send_again is a boolean.", 400);
   }
   if (!confirmedEmail) {
     return fail("no_confirmed_email", "Confirm your email address before you invite.", 400);
@@ -36,7 +41,8 @@ async function invite(call: UserCall): Promise<Response> {
 
   const send = prepareInvitationSender("app_invitation");
   const fill = await prepareEmail("app_invitation", call);
-  const { data, error } = await supabase.rpc("invite_to_app", {
+  const issue = send_again ? "resend_app_invitation" : "invite_to_app";
+  const { data, error } = await supabase.rpc(issue, {
     p_email: email,
     p_app_role: app_role,
   });
@@ -51,7 +57,7 @@ async function invite(call: UserCall): Promise<Response> {
     return refusal;
   }
 
-  if (!isInvitation(data)) throw new Error("invite_to_app answered without an invitation");
+  if (!isInvitation(data)) throw new Error(`${issue} answered without an invitation`);
 
   const sent = await send({
     email: data.email,
