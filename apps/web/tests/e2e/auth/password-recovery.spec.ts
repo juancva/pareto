@@ -15,6 +15,7 @@ import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 import { letTheDatabaseCallEdgeFunctions } from "@/tests/utils/vault";
+import { ERROR_TEXT } from "@repo/db/errors";
 
 const RUN = requireSuiteEnv("E2E");
 const APP_URL = suiteAddress("APP_URL");
@@ -25,8 +26,6 @@ const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 const FIXTURE_PASSWORD = "Password123!";
 const NEW_PASSWORD = "RecoveryNewPass!2026";
-const FAILED_LOGIN =
-  "That email and password didn't work. Try again, or reset your password to get in now.";
 
 describe.skipIf(!RUN)("Password recovery E2E", () => {
   let createdUserId: string | null = null;
@@ -82,7 +81,9 @@ describe.skipIf(!RUN)("Password recovery E2E", () => {
     await fill("input[name=password]", password);
     await click("button[type=submit]");
     await waitForSelector("[role=alert]:not([data-seen])");
-    expect(await evalJs(`document.querySelector("[role=alert]").innerText`)).toBe(FAILED_LOGIN);
+    expect(await evalJs(`document.querySelector("[role=alert]").innerText`)).toBe(
+      ERROR_TEXT.invalid_credentials,
+    );
   }
 
   it(
