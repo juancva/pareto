@@ -4,6 +4,32 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { unstable_getResponseFromNextConfig as responseFor } from "next/experimental/testing/server";
 import nextConfig from "@/next.config";
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.doUnmock("node:fs");
+  vi.resetModules();
+});
+
+const PRODUCTION = '[remotes.production]\nproject_id = "prodref"\n';
+
+async function build(
+  environment: string,
+  supabaseUrl: string,
+  remotes = PRODUCTION,
+  packageName = "pareto",
+) {
+  vi.stubEnv("VERCEL_ENV", environment);
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", supabaseUrl);
+  const readFileSync = (path: string) =>
+    path.endsWith("package.json")
+      ? JSON.stringify({ name: packageName })
+      : `project_id = "app"\n\n${remotes}`;
+  const fs = { readFileSync, existsSync: () => true };
+  vi.doMock("node:fs", () => ({ ...fs, default: fs }));
+  vi.resetModules();
+  return import("@/next.config");
+}
+
 describe("next.config redirects", () => {
   it("sends the short address of each legal page to its page", async () => {
     expect(await nextConfig.redirects!()).toEqual(
@@ -163,32 +189,6 @@ describe("the Turnstile permission in the Content-Security-Policy", () => {
 });
 
 describe("the setup that a hosted build needs", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.doUnmock("node:fs");
-    vi.resetModules();
-  });
-
-  const PRODUCTION = '[remotes.production]\nproject_id = "prodref"\n';
-
-  async function build(
-    environment: string,
-    supabaseUrl: string,
-    remotes = PRODUCTION,
-    packageName = "pareto",
-  ) {
-    vi.stubEnv("VERCEL_ENV", environment);
-    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", supabaseUrl);
-    const readFileSync = (path: string) =>
-      path.endsWith("package.json")
-        ? JSON.stringify({ name: packageName })
-        : `project_id = "app"\n\n${remotes}`;
-    const fs = { readFileSync, existsSync: () => true };
-    vi.doMock("node:fs", () => ({ ...fs, default: fs }));
-    vi.resetModules();
-    return import("@/next.config");
-  }
-
   it("cannot be the production one", async () => {
     await expect(build("preview", "https://prodref.supabase.co")).rejects.toThrow("prodref");
   });
@@ -253,6 +253,43 @@ describe("the setup that a hosted build needs", () => {
   it("writes the Vercel environment in the browser code, which cannot read it otherwise", async () => {
     const { default: config } = await build("production", "https://prodref.supabase.co");
     expect(config.env?.VERCEL_ENV).toBe("production");
+  });
+});
+
+describe("next.config dev toolbar", () => {
+  const LOCAL_TOOLS = "[studio]\nport = 54373\n\n[local_smtp]\nport = 54374\nsmtp_port = 54375\n";
+  const load = (settings: Record<string, string>) => {
+    for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
+    return build("", "http://127.0.0.1:54371", LOCAL_TOOLS);
+  };
+
+  it("is on in a local copy, with the Mailpit and the Studio of its own ports", async () => {
+    const { default: config } = await load({ NODE_ENV: "development" });
+    expect(config.env).toMatchObject({
+      DEV_TOOLBAR_PLACE: "local",
+      DEV_TOOLBAR_EMAILS_URL: "http://127.0.0.1:54374",
+      DEV_TOOLBAR_DATABASE_URL: "http://127.0.0.1:54373",
+    });
+  });
+
+  it("is off in a production build, and a variable of the shell does not turn it on", async () => {
+    const { default: config } = await load({ NODE_ENV: "production", DEV_TOOLBAR_PLACE: "local" });
+    expect(config.env?.DEV_TOOLBAR_PLACE).toBe("");
+  });
+
+  it.each([
+    ["production", "production"],
+    ["", "production"],
+  ])("stops a production build that may sign in test users, on Vercel %j", async (vercel, node) => {
+    vi.stubEnv("NODE_ENV", node);
+    vi.stubEnv("TEST_USER_SIGN_IN", "false");
+    await expect(build(vercel, "https://prodref.supabase.co")).rejects.toThrow("TEST_USER_SIGN_IN");
+  });
+
+  it("lets a preview build with that variable", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("TEST_USER_SIGN_IN", "true");
+    await expect(build("preview", "https://testref.supabase.co")).resolves.toBeDefined();
   });
 });
 

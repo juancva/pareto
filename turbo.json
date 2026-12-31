@@ -8,7 +8,8 @@
         "VERCEL_ENV",
         "POSTHOG_API_KEY",
         "POSTHOG_PROJECT_ID",
-        "SUPABASE_SERVICE_ROLE_KEY"
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "TEST_USER_SIGN_IN"
       ]
     },
     "dev": {

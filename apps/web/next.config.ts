@@ -5,6 +5,8 @@ import type { NextConfig } from "next";
 import { withPostHogConfig } from "@posthog/nextjs-config";
 import { brand } from "./lib/brand";
 import { readTurnstileSiteKey, TURNSTILE_ORIGIN } from "./lib/auth/turnstile";
+import { readLocalTools } from "./lib/dev-toolbar/local-tools";
+import { toolbarPlace } from "./lib/dev-toolbar/place";
 import { LEGAL_SLUGS, legalPath } from "./lib/legal/legal-pages";
 import { readPostHogConfig } from "./lib/observability/posthog-config";
 import { INVITATION_ROUTE } from "./lib/routes";
@@ -18,6 +20,16 @@ if (process.env.VERCEL_ENV === "preview") {
       `This preview uses the production database (${production}). In Vercel, give NEXT_PUBLIC_SUPABASE_URL and the keys of another Supabase project to Preview.`,
     );
   }
+}
+
+if (
+  process.env.TEST_USER_SIGN_IN &&
+  process.env.NODE_ENV !== "development" &&
+  process.env.VERCEL_ENV !== "preview"
+) {
+  throw new Error(
+    "TEST_USER_SIGN_IN opens the session of a test user without a password, so a production build stops. In Vercel, keep it in Preview only.",
+  );
 }
 
 if (process.env.VERCEL_ENV === "production") {
@@ -97,12 +109,18 @@ const askTheServerEachTime = {
   value: "private, no-cache",
 };
 
+const toolbar = toolbarPlace();
+const toolbarEnv = {
+  DEV_TOOLBAR_PLACE: toolbar ?? "",
+  ...(toolbar && readLocalTools(readFileSync("../../supabase/config.toml", "utf8"))),
+};
+
 const buildId = process.env.NEXT_PUBLIC_BUILD_ID ?? randomUUID();
 
 const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false, useOffline: true },
-  env: { NEXT_PUBLIC_BUILD_ID: buildId, VERCEL_ENV: process.env.VERCEL_ENV },
+  env: { NEXT_PUBLIC_BUILD_ID: buildId, VERCEL_ENV: process.env.VERCEL_ENV, ...toolbarEnv },
   allowedDevOrigins: ["127.0.0.1"],
   turbopack: {
     root: resolve("../.."),

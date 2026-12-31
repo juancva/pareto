@@ -147,6 +147,9 @@ jobs:
       - name: JavaScript that each page loads
         run: node scripts/check-page-weight.mjs
 
+      - name: The build does not have the dev toolbar
+        run: node scripts/check-dev-toolbar.mjs
+
   unit:
     name: Unit tests (${{ matrix.shard }})
     needs: proof

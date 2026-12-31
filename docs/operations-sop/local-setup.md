@@ -13,7 +13,7 @@ pnpm dev:start
 
 ## Test users
 
-The seed creates them. The password of all three is `Password123!`.
+The seed creates them. The Dev Toolbar, the button at the bottom right, changes from one to another without a password, and opens Mailpit and Studio of this copy. It works at the address that `dev:start` prints, not at `127.0.0.1`. The list is `apps/web/lib/dev-toolbar/test-users.ts`. The password of all three is `Password123!`.
 
 | Email               | Name            | App role | Org role      | Organization    |
 | ------------------- | --------------- | -------- | ------------- | --------------- |

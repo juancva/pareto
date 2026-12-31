@@ -40,7 +40,11 @@ function QueryProvider({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <LiveUpdates />
       {children}
-      {ReactQueryDevtools && <ReactQueryDevtools initialIsOpen={false} />}
+      {ReactQueryDevtools && (
+        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto w-fit">
+          <ReactQueryDevtools initialIsOpen={false} buttonPosition="relative" />
+        </div>
+      )}
     </QueryClientProvider>
   );
 }
