@@ -48,6 +48,7 @@ CREATE TABLE identity_private.issuers (
   issuer text UNIQUE,
   CHECK (issuer IS NOT NULL OR key = 'supabase')
 );
+
 ALTER TABLE identity_private.issuers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity_private.issuers FORCE ROW LEVEL SECURITY;
 

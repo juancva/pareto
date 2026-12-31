@@ -48,7 +48,6 @@ CREATE TABLE public.user_files (
 
 CREATE INDEX idx_user_files_user_active ON public.user_files (user_id, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX idx_user_files_unconfirmed ON public.user_files (created_at) WHERE confirmed_at IS NULL;
-
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.user_files
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
@@ -246,9 +245,7 @@ RETURNS TABLE(deleted_count integer)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_count       int;
-  v_project_url text;
-  v_key         text;
+  v_count int;
 BEGIN
   WITH deleted AS (
     UPDATE public.user_files uf
@@ -262,27 +259,16 @@ BEGIN
   SELECT pg_catalog.count(*) INTO v_count FROM deleted;
 
   IF EXISTS (SELECT 1 FROM public.get_leftover_uploads()) THEN
-    SELECT decrypted_secret INTO v_project_url
-      FROM vault.decrypted_secrets WHERE name = 'project_url';
-    SELECT decrypted_secret INTO v_key
-      FROM vault.decrypted_secrets WHERE name = 'secret_key';
-
-    IF v_project_url IS NULL OR v_key IS NULL THEN
+    BEGIN
+      PERFORM identity_private.call_edge_function('storage-remove-leftovers');
+    EXCEPTION WHEN OTHERS THEN
       PERFORM public.log_event(
         'error',
         'cleanup_orphan_user_files',
-        'Leftover uploads stay in storage: the Vault secrets project_url and secret_key are missing'
+        'Leftover uploads stay in storage',
+        pg_catalog.jsonb_build_object('error', SQLSTATE || ' ' || SQLERRM)
       );
-    ELSE
-      PERFORM net.http_post(
-        url := v_project_url || '/functions/v1/storage-remove-leftovers',
-        headers := pg_catalog.jsonb_build_object(
-          'Content-Type', 'application/json',
-          'apikey', v_key
-        ),
-        timeout_milliseconds := 60000
-      );
-    END IF;
+    END;
   END IF;
 
   RETURN QUERY SELECT v_count;

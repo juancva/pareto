@@ -9,7 +9,6 @@ CREATE TABLE public.email_logs (
 );
 
 CREATE INDEX idx_email_logs_user_id ON public.email_logs (user_id);
-
 CREATE TRIGGER append_only_email_logs BEFORE DELETE OR UPDATE ON public.email_logs
   FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
 
@@ -30,8 +29,13 @@ AS $$
 BEGIN
   PERFORM public.assert_internal_role(p_allow_direct => true);
 
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('email_logs:' || p_provider_id, 0));
+
   INSERT INTO public.email_logs (to_email, subject, template, provider_id, user_id)
-  VALUES (p_to_email, p_subject, p_template, p_provider_id, p_user_id);
+  SELECT p_to_email, p_subject, p_template, p_provider_id, p_user_id
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.email_logs AS sent WHERE sent.provider_id = p_provider_id
+  );
 
   IF p_template = 'welcome' THEN
     UPDATE public.profiles SET welcomed_at = pg_catalog.now() WHERE id = p_user_id AND welcomed_at IS NULL;
@@ -125,3 +129,5 @@ BEGIN
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.purge_email_events() TO service_role;
+
+CREATE INDEX idx_email_logs_provider_id ON public.email_logs (provider_id);

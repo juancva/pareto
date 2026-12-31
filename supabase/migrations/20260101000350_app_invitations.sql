@@ -5,6 +5,8 @@ CREATE TABLE public.app_invitations (
                             AND length(email) <= 254
                             AND email ~ '^[^@[:space:]<>,;"]+@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$'
                           ),
+  first_name  text        CHECK (char_length(first_name) BETWEEN 2 AND 100),
+  last_name   text        CHECK (char_length(last_name) BETWEEN 2 AND 100),
   app_role    text        NOT NULL CHECK (app_role = ANY (public.app_roles())),
   invited_by  uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
   code_hash   bytea       NOT NULL UNIQUE,
@@ -151,17 +153,27 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.invite_to_app(p_email text, p_app_role text, p_send_again boolean DEFAULT false)
+CREATE FUNCTION public.invite_to_app(
+  p_email text,
+  p_app_role text,
+  p_replaces uuid DEFAULT NULL,
+  p_first_name text DEFAULT NULL,
+  p_last_name text DEFAULT NULL
+)
 RETURNS json
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   v_caller_id  uuid := public.lock_app_invitations_as_admin();
   v_email      text := lower(trim(p_email));
+  v_first_name text := NULLIF(trim(p_first_name), '');
+  v_last_name  text := NULLIF(trim(p_last_name), '');
   v_code       text := encode(extensions.gen_random_bytes(32), 'hex');
   v_pending    public.app_invitations;
   v_invitation public.app_invitations;
 BEGIN
+  PERFORM public.assert_profile_fields(NULL, v_first_name, v_last_name, NULL);
+
   SELECT * INTO v_pending
   FROM public.app_invitations
   WHERE email = v_email AND accepted_at IS NULL AND revoked_at IS NULL
@@ -172,8 +184,9 @@ BEGIN
     RAISE EXCEPTION 'This address already has an account' USING ERRCODE = 'INV06';
   END IF;
 
-  IF p_send_again THEN
-    IF v_pending.id IS NULL THEN
+  IF p_replaces IS NOT NULL THEN
+    IF v_pending.id IS NULL
+       OR (v_pending.id <> p_replaces AND v_pending.invited_by IS DISTINCT FROM v_caller_id) THEN
       RAISE EXCEPTION 'This invitation is no longer pending' USING ERRCODE = 'INV10';
     END IF;
   ELSIF public.can_app_invitation_be_used(v_pending) THEN
@@ -184,8 +197,8 @@ BEGIN
 
   UPDATE public.app_invitations SET revoked_at = now() WHERE id = v_pending.id;
 
-  INSERT INTO public.app_invitations (email, app_role, invited_by, code_hash, expires_at, created_at)
-  VALUES (v_email, p_app_role, v_caller_id, sha256(convert_to(v_code, 'UTF8')), now() + interval '7 days', clock_timestamp())
+  INSERT INTO public.app_invitations (email, first_name, last_name, app_role, invited_by, code_hash, expires_at, created_at)
+  VALUES (v_email, v_first_name, v_last_name, p_app_role, v_caller_id, sha256(convert_to(v_code, 'UTF8')), now() + interval '7 days', clock_timestamp())
   RETURNING * INTO v_invitation;
 
   INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
@@ -201,7 +214,7 @@ EXCEPTION WHEN check_violation OR not_null_violation THEN
   RAISE EXCEPTION 'Invalid email or role' USING ERRCODE = '22023';
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.invite_to_app(text, text, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.invite_to_app(text, text, uuid, text, text) TO authenticated;
 
 CREATE FUNCTION public.answer_my_app_invitation(p_code text, p_accept boolean)
 RETURNS void
@@ -239,14 +252,104 @@ BEGIN
     jsonb_build_object('app_role', v_invitation.app_role)
   );
 
+  IF p_accept THEN
+    UPDATE public.profiles
+    SET first_name = v_invitation.first_name, last_name = v_invitation.last_name, updated_by = v_uid
+    WHERE id = v_uid AND first_name IS NULL AND last_name IS NULL
+      AND COALESCE(v_invitation.first_name, v_invitation.last_name) IS NOT NULL;
+  END IF;
+
   IF p_accept AND v_app_role = 'standard' THEN
     PERFORM identity_private.change_app_role(v_uid, v_uid, v_invitation.app_role, v_invitation.id);
   END IF;
 END;
 $$;
 
--- replaces get_my_invitation from 20260101000300_invitations.sql
-CREATE OR REPLACE FUNCTION public.get_my_invitation(p_code text)
+CREATE FUNCTION public.get_app_invitations(
+  p_page integer DEFAULT 1,
+  p_page_size integer DEFAULT 20,
+  p_search text DEFAULT ''
+)
+RETURNS json
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  v_pattern text := public.search_pattern(p_search);
+  v_address text := lower(trim(p_search));
+BEGIN
+  PERFORM public.require_admin();
+
+  RETURN (WITH matching AS (
+    SELECT id, email
+    FROM public.app_invitations
+    WHERE accepted_at IS NULL AND revoked_at IS NULL
+      AND (v_pattern IS NULL OR public.person_search_text(first_name, last_name, email) ILIKE v_pattern)
+  ),
+  offset_page AS (
+    SELECT * FROM public.offset_page((SELECT count(*) FROM matching), p_page, p_page_size)
+  ),
+  page_ids AS (
+    SELECT id
+    FROM matching
+    ORDER BY email = v_address DESC, email
+    LIMIT (SELECT page_size FROM offset_page)
+    OFFSET (SELECT row_offset FROM offset_page)
+  ),
+  page_rows AS (
+    SELECT i.id, i.email, i.first_name, i.last_name, i.app_role, i.created_at, i.expires_at,
+      public.is_app_invitation_open(i) AND public.is_active_admin(i.invited_by) AS is_usable
+    FROM page_ids
+    JOIN public.app_invitations i ON i.id = page_ids.id
+  )
+  SELECT reply || jsonb_build_object(
+    'data', (SELECT COALESCE(jsonb_agg(to_jsonb(page_rows) ORDER BY page_rows.email = v_address DESC, page_rows.email), '[]'::jsonb) FROM page_rows)
+  )
+  FROM offset_page);
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.get_app_invitations(integer, integer, text) TO authenticated;
+
+CREATE FUNCTION public.withdraw_app_invitation(p_invitation_id uuid)
+RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  v_caller_id uuid := public.require_admin();
+  v_app_role  text;
+BEGIN
+  UPDATE public.app_invitations SET revoked_at = now()
+  WHERE id = p_invitation_id AND accepted_at IS NULL AND revoked_at IS NULL
+  RETURNING app_role INTO v_app_role;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'This invitation is no longer pending' USING ERRCODE = 'INV10';
+  END IF;
+
+  v_caller_id := public.require_admin();
+
+  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data)
+  VALUES (v_caller_id, 'app_invitation.withdrawn', 'app_invitation', p_invitation_id::text, jsonb_build_object('app_role', v_app_role));
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.withdraw_app_invitation(uuid) TO authenticated;
+
+CREATE FUNCTION public.purge_app_invitations()
+RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  v_deleted integer;
+BEGIN
+  PERFORM public.assert_internal_role(true);
+  DELETE FROM public.app_invitations
+  WHERE LEAST(accepted_at, revoked_at, expires_at) < now() - interval '90 days';
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  RETURN v_deleted;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.purge_app_invitations() TO service_role;
+
+CREATE FUNCTION public.get_my_invitation(p_code text)
 RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
@@ -271,9 +374,9 @@ BEGIN
   );
 END;
 $$;
+GRANT EXECUTE ON FUNCTION public.get_my_invitation(text) TO authenticated;
 
--- replaces answer_my_invitation from 20260101000300_invitations.sql
-CREATE OR REPLACE FUNCTION public.answer_my_invitation(p_code text, p_accept boolean)
+CREATE FUNCTION public.answer_my_invitation(p_code text, p_accept boolean)
 RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
@@ -325,64 +428,4 @@ BEGIN
   END;
 END;
 $$;
-
-CREATE FUNCTION public.who_hears_about_app_invitations(p_changed public.app_invitations[])
-RETURNS TABLE(person_id uuid, is_public boolean)
-LANGUAGE sql STABLE SET search_path = ''
-AS $$
-  WITH changed AS (
-    SELECT email FROM unnest(p_changed) WHERE accepted_at IS NULL AND revoked_at IS NULL
-  )
-  SELECT admin_id, false FROM public.active_admin_ids() admin_id WHERE EXISTS (SELECT 1 FROM changed)
-  UNION
-  SELECT invited.id, false
-  FROM changed
-  JOIN public.profiles invited ON invited.email = changed.email AND invited.is_active AND invited.deleted_at IS NULL;
-$$;
-
-CREATE TRIGGER announce_insert AFTER INSERT ON public.app_invitations
-  REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
-CREATE TRIGGER announce_update AFTER UPDATE ON public.app_invitations
-  REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
-CREATE TRIGGER announce_delete AFTER DELETE ON public.app_invitations
-  REFERENCING OLD TABLE AS before_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
-
--- replaces who_hears_about_profiles from 20260101001000_realtime.sql
-CREATE OR REPLACE FUNCTION public.who_hears_about_profiles(p_changed public.profiles[])
-RETURNS TABLE(person_id uuid, is_public boolean)
-LANGUAGE sql STABLE SET search_path = ''
-AS $$
-  SELECT changed.id, false FROM unnest(p_changed) changed
-  UNION
-  SELECT person.id, false
-  FROM (
-    SELECT id FROM public.active_admin_ids() id
-    UNION
-    SELECT colleague.user_id
-    FROM unnest(p_changed) changed
-    JOIN public.organization_members mine ON mine.user_id = changed.id AND mine.deleted_at IS NULL
-    JOIN public.organizations o ON o.id = mine.organization_id AND o.deleted_at IS NULL
-    JOIN public.organization_members colleague ON colleague.organization_id = o.id AND colleague.deleted_at IS NULL
-    UNION
-    SELECT invited.id
-    FROM unnest(p_changed) changed
-    JOIN public.organization_invitations i ON i.invited_by = changed.id
-    JOIN public.profiles invited ON invited.email = i.email
-    WHERE public.is_open(i)
-    UNION
-    SELECT invited.id
-    FROM unnest(p_changed) changed
-    JOIN public.organization_members owner
-      ON owner.user_id = changed.id AND owner.org_role = 'owner' AND owner.deleted_at IS NULL
-    JOIN public.organization_invitations i ON i.organization_id = owner.organization_id
-    JOIN public.profiles invited ON invited.email = i.email
-    WHERE public.is_open(i)
-    UNION
-    SELECT invited.id
-    FROM unnest(p_changed) changed
-    JOIN public.app_invitations i ON i.invited_by = changed.id
-    JOIN public.profiles invited ON invited.email = i.email
-    WHERE public.is_app_invitation_open(i)
-  ) recipient
-  JOIN public.profiles person ON person.id = recipient.id AND person.is_active AND person.deleted_at IS NULL;
-$$;
+GRANT EXECUTE ON FUNCTION public.answer_my_invitation(text, boolean) TO authenticated;

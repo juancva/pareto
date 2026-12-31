@@ -17,8 +17,7 @@ CREATE TABLE public.app_settings (
       WHEN 'integer' THEN value::text ~ '^-?[0-9]+$'
       ELSE jsonb_typeof(value) = value_type
     END
-  ),
-  CONSTRAINT app_settings_app_name_length CHECK (key <> 'app_name' OR length(btrim(value #>> '{}')) BETWEEN 1 AND 100)
+  )
 );
 
 CREATE TRIGGER set_audit_user BEFORE INSERT OR UPDATE ON public.app_settings
@@ -38,8 +37,6 @@ GRANT ALL ON public.app_settings TO service_role;
 
 INSERT INTO public.app_settings (key, value, description, value_type, is_public)
 VALUES
-  ('app_name', '"Pareto"', 'Application display name', 'string', true),
-  ('postal_address', '""', 'Physical mailing address for email footers (CAN-SPAM compliance). Empty = omit footer address.', 'string', true),
   ('auth_magic_link_enabled', 'true', 'Whether the login page offers magic-link (passwordless) sign-in.', 'boolean', true),
   ('email_welcome_enabled', 'true', 'Whether new users receive the welcome email.', 'boolean', false);
 

@@ -31,7 +31,6 @@ CREATE TABLE public.system_logs (
 );
 
 CREATE INDEX idx_system_logs_created_at ON public.system_logs (created_at);
-
 CREATE TRIGGER append_only_system_logs BEFORE DELETE OR UPDATE ON public.system_logs
   FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
 

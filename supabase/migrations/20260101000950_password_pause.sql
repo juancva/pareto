@@ -68,8 +68,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   c_tries_per_pause constant integer  := 10;
-  c_first_pause     constant interval := interval '15 minutes';
-  c_next_pause      constant interval := interval '1 hour';
+  c_pause           constant interval := interval '1 hour';
   c_go_on           constant jsonb    := '{"decision": "continue"}';
   c_refuse          constant jsonb    := '{"decision": "reject", "message": "Invalid login credentials", "should_logout_user": false}';
   v_auth_user_id    uuid;
@@ -84,8 +83,7 @@ BEGIN
     ON CONFLICT (auth_user_id) DO UPDATE
     SET wrong_tries   = earlier.wrong_tries + 1,
         pause_ends_at = CASE
-          WHEN earlier.wrong_tries + 1 = c_tries_per_pause THEN now() + c_first_pause
-          WHEN (earlier.wrong_tries + 1) % c_tries_per_pause = 0 THEN now() + c_next_pause
+          WHEN (earlier.wrong_tries + 1) % c_tries_per_pause = 0 THEN now() + c_pause
         END
     WHERE earlier.pause_ends_at IS NULL OR earlier.pause_ends_at <= now()
     RETURNING wrong_tries, pause_ends_at INTO v_wrong_tries, v_pause_ends_at;

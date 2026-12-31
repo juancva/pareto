@@ -92,6 +92,12 @@ AS $$
     JOIN public.organization_invitations i ON i.organization_id = owner.organization_id
     JOIN public.profiles invited ON invited.email = i.email
     WHERE public.is_open(i)
+    UNION
+    SELECT invited.id
+    FROM unnest(p_changed) changed
+    JOIN public.app_invitations i ON i.invited_by = changed.id
+    JOIN public.profiles invited ON invited.email = i.email
+    WHERE public.is_app_invitation_open(i)
   ) recipient
   JOIN public.profiles person ON person.id = recipient.id AND person.is_active AND person.deleted_at IS NULL;
 $$;
@@ -232,4 +238,39 @@ CREATE TRIGGER announce_insert AFTER INSERT ON public.audit_logs
 CREATE TRIGGER announce_update AFTER UPDATE ON public.audit_logs
   REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
 CREATE TRIGGER announce_delete AFTER DELETE ON public.audit_logs
+  REFERENCING OLD TABLE AS before_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
+
+CREATE FUNCTION public.who_hears_about_email_template_versions(p_changed public.email_template_versions[])
+RETURNS TABLE(person_id uuid, is_public boolean)
+LANGUAGE sql STABLE SET search_path = ''
+AS $$
+  SELECT id, false FROM public.active_admin_ids() id;
+$$;
+
+CREATE TRIGGER announce_insert AFTER INSERT ON public.email_template_versions
+  REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
+CREATE TRIGGER announce_update AFTER UPDATE ON public.email_template_versions
+  REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
+CREATE TRIGGER announce_delete AFTER DELETE ON public.email_template_versions
+  REFERENCING OLD TABLE AS before_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
+
+CREATE FUNCTION public.who_hears_about_app_invitations(p_changed public.app_invitations[])
+RETURNS TABLE(person_id uuid, is_public boolean)
+LANGUAGE sql STABLE SET search_path = ''
+AS $$
+  WITH changed AS (
+    SELECT email FROM unnest(p_changed) WHERE accepted_at IS NULL AND revoked_at IS NULL
+  )
+  SELECT admin_id, false FROM public.active_admin_ids() admin_id WHERE EXISTS (SELECT 1 FROM changed)
+  UNION
+  SELECT invited.id, false
+  FROM changed
+  JOIN public.profiles invited ON invited.email = changed.email AND invited.is_active AND invited.deleted_at IS NULL;
+$$;
+
+CREATE TRIGGER announce_insert AFTER INSERT ON public.app_invitations
+  REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
+CREATE TRIGGER announce_update AFTER UPDATE ON public.app_invitations
+  REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
+CREATE TRIGGER announce_delete AFTER DELETE ON public.app_invitations
   REFERENCING OLD TABLE AS before_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
