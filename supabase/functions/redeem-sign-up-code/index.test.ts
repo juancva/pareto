@@ -26,8 +26,9 @@ Deno.test(
       assertEquals(res.status, 200);
       assertEquals(await res.json(), { data: answer, error: null });
       assertEquals(
-        requests.map(({ path, authorization, headers, body }) => ({
+        requests.map(({ path, query, authorization, headers, body }) => ({
           path,
+          query: String(query),
           authorization,
           prefer: headers.get("prefer"),
           body: JSON.parse(body),
@@ -35,6 +36,7 @@ Deno.test(
         [
           {
             path: REDEEM,
+            query: "",
             authorization: "Bearer test-secret-key",
             prefer: null,
             body: { p_email: ATTEMPT.email, p_code: ATTEMPT.code },

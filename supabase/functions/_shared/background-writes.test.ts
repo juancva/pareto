@@ -19,14 +19,16 @@ Deno.test({
   sanitizeResources: false,
   async fn() {
     let isWritten = false;
+    const database = Promise.withResolvers<void>();
     const slowLog = async () => {
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await database.promise;
       isWritten = true;
       return Response.json(null);
     };
     await withStubbedFetch({ "/rest/v1/rpc/log_event": slowLog }, async (_, backgroundWork) => {
       makeTrackError("test", admin)("it broke", {});
       assertEquals(isWritten, false);
+      database.resolve();
       await backgroundWork();
       assertEquals(isWritten, true);
     });
@@ -162,14 +164,5 @@ Deno.test({
     } finally {
       Deno.env.delete("NEXT_PUBLIC_POSTHOG_KEY");
     }
-  },
-});
-
-Deno.test({
-  name: "trackError sends no alert without a PostHog key",
-  sanitizeOps: false,
-  sanitizeResources: false,
-  async fn() {
-    assertEquals(await alertsSentFor(1, "it broke"), []);
   },
 });

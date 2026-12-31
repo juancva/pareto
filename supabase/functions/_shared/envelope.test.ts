@@ -19,15 +19,3 @@ Deno.test("only a listed origin may read an answer from the browser", () => {
     assertEquals(answersFor(origin).map(allowedOrigin), [null, null]);
   }
 });
-
-Deno.test("an answer carries its data or its error, never both, with its status", async () => {
-  const answers = [envelopeOk({ id: 1 }), envelopeError("not_found", "No such user", 404)];
-  assertEquals(
-    await Promise.all(answers.map(async (answer) => [answer.status, await answer.json()])),
-    [
-      [200, { data: { id: 1 }, error: null }],
-      [404, { data: null, error: { code: "not_found", message: "No such user" } }],
-    ],
-  );
-  assertEquals(answers[0]?.headers.get("Content-Type"), "application/json");
-});

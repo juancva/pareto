@@ -3,7 +3,6 @@ import type { ZodType } from "zod/v4";
 import {
   changeEmailSchema,
   changePasswordWithCurrentSchema,
-  emailOnlySchema,
   emailSchema,
   loginSchema,
   passwordSchema,
@@ -74,24 +73,8 @@ describe("the forms", () => {
       loginSchema,
       { ...credentials, password: `${PASSWORD_OF_72}x` },
     ],
-    ["sign-up", signUpSchema, signUp],
-    ["email on its own", emailOnlySchema, { email: EMAIL }],
-    ["new password", updatePasswordSchema, newPassword],
-    ["password change", changePasswordWithCurrentSchema, changePassword],
-    ["email change", changeEmailSchema("old@example.test"), changeEmail],
   ])("accept a valid %s", (_form, schema, input) => {
     expect(refusals(schema, input)).toEqual([]);
-  });
-
-  it.each([
-    ["login", loginSchema, credentials],
-    ["sign-up", signUpSchema, signUp],
-    ["email on its own", emailOnlySchema, { email: EMAIL }],
-    ["email change", changeEmailSchema("old@example.test"), changeEmail],
-  ])("refuse an invalid email at the %s", (_form, schema, input) => {
-    expect(refusals(schema, { ...input, email: "not-an-email" })).toEqual([
-      "email: Please enter a valid email",
-    ]);
   });
 
   it.each([

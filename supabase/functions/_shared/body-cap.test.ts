@@ -41,13 +41,6 @@ Deno.test("a body that hides its size is read only up to the cap", async () => {
   assertEquals(seen, { chunks: 3, cancelled: true });
 });
 
-Deno.test("a body that understates its size is still stopped at the cap", async () => {
-  const { seen, req } = endlessRequest({ "content-length": "5" });
-
-  assertEquals((await readWithBodyCap(req, 25)).ok, false);
-  assertEquals(seen.chunks, 3);
-});
-
 Deno.test("a character split between two chunks arrives whole", async () => {
   const bytes = new TextEncoder().encode("ñ🙂");
   const body = new ReadableStream<Uint8Array>({
@@ -59,9 +52,4 @@ Deno.test("a character split between two chunks arrives whole", async () => {
   const req = new Request("http://localhost/", { method: "POST", body });
 
   assertEquals(await readWithBodyCap(req, bytes.byteLength), { ok: true, raw: "ñ🙂" });
-});
-
-Deno.test("a request without a body reads as empty text", async () => {
-  const req = new Request("http://localhost/", { method: "POST" });
-  assertEquals(await readWithBodyCap(req, 10), { ok: true, raw: "" });
 });

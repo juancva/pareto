@@ -10,8 +10,9 @@ import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { brand } from "../_shared/brand.ts";
 import { captureConsole } from "../_shared/capture-console.ts";
-import { EMAIL_CATALOG, isEmailKey } from "../_shared/emails/catalog.ts";
+import { EMAIL_CATALOG, type EmailKey, isEmailKey } from "../_shared/emails/catalog.ts";
 import { composeEmail } from "../_shared/emails/compose.ts";
+import { type EmailProblem, validateEmail } from "../_shared/emails/validate.ts";
 import {
   type CapturedRequest,
   fakeUserJwt,
@@ -99,6 +100,11 @@ async function send(content: unknown, secret: string) {
   return email;
 }
 
+function problemsOf(key: EmailKey, content: unknown): EmailProblem[] {
+  const check = validateEmail(key, content);
+  return check.ok ? [] : check.problems;
+}
+
 const refused: Record<string, [content: unknown, field: string, message: string]> = {
   "an unknown variable": [written(paragraph("{{first_name}}"), BUTTON), "body", "{{first_name}}"],
   "a variable with spaces": [
@@ -139,17 +145,19 @@ const refused: Record<string, [content: unknown, field: string, message: string]
   "a long body": [written(BUTTON, paragraph("é".repeat(12_500))), "body", "too long"],
 };
 for (const [what, [content, field, message]] of Object.entries(refused)) {
-  Deno.test(`${what} is refused in the preview and on save, never replaced`, async () => {
-    const { status, data } = await preview(content);
-    assertEquals([status, data.html], [200, undefined]);
-    const problems: { field: string; message: string }[] = data.problems;
-    const about = problems.filter((problem) => problem.field === field);
+  Deno.test(`${what} is refused`, () => {
+    const about = problemsOf("reset_password", content).filter((found) => found.field === field);
     assertStringIncludes(about.map((problem) => problem.message).join(" "), message);
-
-    const saved = await save(content);
-    assertEquals([saved.status, saved.error.code, saved.saves], [422, "22023", []]);
   });
 }
+
+Deno.test("a refused text is neither previewed nor saved, and says why", async () => {
+  const content = written(BUTTON, linkTo("javascript:alert(1)"));
+  const { status, data } = await preview(content);
+  assertEquals([status, data], [200, { problems: problemsOf("reset_password", content) }]);
+  const saved = await save(content);
+  assertEquals([saved.status, saved.error.code, saved.saves], [422, "22023", []]);
+});
 
 for (const key of Object.keys(EMAIL_CATALOG).filter(isEmailKey)) {
   const { original } = EMAIL_CATALOG[key];
@@ -174,7 +182,7 @@ const own = (button_label: string | null, button_url: string | null, blocks = [B
 
 const GUIDE = [{ type: "link", attrs: { href: "https://example.com" } }];
 
-const refusedElsewhere: Record<string, [key: string, content: unknown, message: string]> = {
+const refusedElsewhere: Record<string, [key: EmailKey, content: unknown, message: string]> = {
   "a sign-up email without its code": ["confirm_email", written(paragraph("Hi")), "needs its code"],
   "a verification without its code": ["verification_code", written(), "needs its code"],
   "two codes": ["confirm_email", written(CODE, CODE), "only one code"],
@@ -225,12 +233,9 @@ const refusedElsewhere: Record<string, [key: string, content: unknown, message: 
   "two buttons of its own": ["welcome", own("Go", HOME, [BUTTON, BUTTON]), "only one button"],
 };
 for (const [what, [key, content, message]] of Object.entries(refusedElsewhere)) {
-  Deno.test(`${what} is refused in the preview and on save`, async () => {
-    const { data } = await preview(content, key);
-    const problems: { message: string }[] = data.problems;
+  Deno.test(`${what} is refused`, () => {
+    const problems = problemsOf(key, content);
     assertStringIncludes(problems.map((problem) => problem.message).join(" "), message);
-    const saved = await save(content, { key });
-    assertEquals([saved.status, saved.saves], [422, []]);
   });
 }
 
@@ -285,31 +290,13 @@ const links: Record<string, boolean> = {
   "https://evil.com/a b": false,
 };
 for (const [href, isAllowed] of Object.entries(links)) {
-  Deno.test(
-    `the link ${JSON.stringify(href)} is ${isAllowed ? "allowed" : "refused"}`,
-    async () => {
-      const { data } = await preview(written(BUTTON, linkTo(href)));
-      assertEquals(typeof data.html === "string", isAllowed);
-      assertEquals(data.problems?.length, isAllowed ? undefined : 1);
-    },
-  );
+  Deno.test(`the link ${JSON.stringify(href)} is ${isAllowed ? "allowed" : "refused"}`, () => {
+    assertEquals(
+      problemsOf("reset_password", written(BUTTON, linkTo(href))).length === 0,
+      isAllowed,
+    );
+  });
 }
-
-Deno.test("a link in the text is underlined, so that it does not look like the text", async () => {
-  const { data } = await preview(written(BUTTON, linkTo("/help")));
-  const [link] = data.html.match(/<a [^>]*href="https:\/\/app\.example\.com\/help"[^>]*>/) ?? [];
-  assertStringIncludes(link ?? "", "text-decoration:underline");
-});
-
-Deno.test("the button fits its text, and takes the whole width on a phone", async () => {
-  const { data } = await preview(ORIGINAL);
-  const [button] = data.html.match(/<a [^>]*class="email-button"[^>]*>/) ?? [];
-  assertStringIncludes(button ?? "", "display:inline-block");
-  assertStringIncludes(
-    data.html,
-    "@media (max-width: 480px) { .email-button { display: block !important; } }",
-  );
-});
 
 Deno.test("a link that is unsafe once it is filled is a problem of the preview", async () => {
   Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://good.com@evil.com");

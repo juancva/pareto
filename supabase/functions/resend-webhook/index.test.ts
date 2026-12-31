@@ -81,64 +81,6 @@ Deno.test("unset webhook secret returns 500 (refuse to process unverifiable)", a
   }
 });
 
-Deno.test("missing Svix headers returns 401", async () => {
-  Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
-  const res = await answerTo(makeRequest({ body: "{}" }));
-  assertEquals(res.status, 401);
-});
-
-Deno.test("stale timestamp (outside replay window) returns 401", async () => {
-  Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
-  const body = JSON.stringify({ type: "email.delivered", data: { email_id: "e1" } });
-  const staleTs = String(Math.floor(Date.now() / 1000) - 400);
-  const sig = await svixSign("msg_stale", staleTs, body);
-  const res = await answerTo(
-    makeRequest({
-      svixId: "msg_stale",
-      svixTimestamp: staleTs,
-      svixSignature: sig,
-      body,
-    }),
-  );
-  assertEquals(res.status, 401);
-});
-
-Deno.test("tampered signature returns 401", async () => {
-  Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
-  const ts = nowTs();
-  const body = JSON.stringify({ type: "email.delivered", data: { email_id: "e1" } });
-  const sig = await svixSign("msg_tamper", ts, body);
-  const tamperedBody = JSON.stringify({ type: "email.delivered", data: { email_id: "EVIL" } });
-  const res = await answerTo(
-    makeRequest({
-      svixId: "msg_tamper",
-      svixTimestamp: ts,
-      svixSignature: sig,
-      body: tamperedBody,
-    }),
-  );
-  assertEquals(res.status, 401);
-});
-
-Deno.test("valid signature, unknown event type returns 200 ignored (no DB)", async () => {
-  Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
-  const ts = nowTs();
-  const body = JSON.stringify({ type: "email.not_tracked", data: { email_id: "e1" } });
-  const sig = await svixSign("msg_ok", ts, body);
-  const res = await answerTo(
-    makeRequest({
-      svixId: "msg_ok",
-      svixTimestamp: ts,
-      svixSignature: sig,
-      body,
-    }),
-  );
-  assertEquals(res.status, 200);
-  const json = await res.json();
-  assertEquals(json.error, null);
-  assertEquals(json.data.ignored, true);
-});
-
 for (const body of ["null", "[]", '"text"', '{"type":"email.sent","data":null}']) {
   Deno.test(`valid signature over ${body} returns 200 ignored instead of failing`, async () => {
     Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);

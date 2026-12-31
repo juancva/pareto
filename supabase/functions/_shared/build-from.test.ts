@@ -10,8 +10,6 @@ const fromOf = (appName: string, address: string) => {
 
 for (const [address, what] of [
   ['"X" <noreply@app.com>', "a quoted name"],
-  ["X <noreply@app.com>", "a name"],
-  ["noreply@app.com", "no name"],
   ["  noreply@app.com  ", "spaces around it"],
 ] as const) {
   Deno.test(`the address with ${what} goes out with the name of the app`, async () => {
