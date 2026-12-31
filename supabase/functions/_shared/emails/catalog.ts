@@ -251,7 +251,7 @@ export const EMAIL_CATALOG = {
       body: {
         type: "doc",
         content: [
-          paragraph("{{inviter_email}} invited you to {{app_name}}."),
+          paragraph("{{inviter_email}} invited you to open an account."),
           BUTTON,
           paragraph(
             "This invitation expires in {{expires_in}} and only works for this email address. If you weren't expecting it, you can ignore this email. Nothing happens until you accept.",

@@ -113,6 +113,8 @@ Deno.test(
       assertStringIncludes(part, "7 days");
       assertStringIncludes(part, "only works for this email address");
       assertEquals(part.includes("Your bank"), false);
+      assertStringIncludes(part, "invited you to open an account.");
+      assertEquals(part.includes(`invited you to ${brand.appName}`), false);
       assertEquals(/\{\{|\}\}/.test(part), false);
     }
   },
