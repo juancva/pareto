@@ -61,7 +61,7 @@ BEGIN
   RETURN NULL;
 END;
 $$;
-COMMENT ON FUNCTION public.announce_change() IS 'The only sender of change notices. Asks who_hears_about_<table>() over the rows before and after a statement and sends each person, or the topic public, one notice with the table name. It has no list of columns, so a new one is announced too. A failure is written to system_logs and never cancels the save; it writes there directly because log_event() refuses a signed-in user, also from a trigger. realtime.send() hides its own errors, so the messages are counted: by the id of this announcement, and from the start of the transaction because a version of Realtime may stamp them with it. extension and private make the count use the index of realtime.messages. Topic ACL: "Profile topic owner only" and "Public topic everyone".';
+COMMENT ON FUNCTION public.announce_change() IS 'Keep extension and private in the count: without them it cannot use the partial index of realtime.messages.';
 
 CREATE FUNCTION public.who_hears_about_profiles(p_changed public.profiles[])
 RETURNS TABLE(person_id uuid, is_public boolean)
@@ -95,7 +95,6 @@ AS $$
   ) recipient
   JOIN public.profiles person ON person.id = recipient.id AND person.is_active AND person.deleted_at IS NULL;
 $$;
-COMMENT ON FUNCTION public.who_hears_about_profiles(public.profiles[]) IS 'The person, even when deactivated, their colleagues, App Admins, and the people whose open invitation depends on them as its sender or as an Owner.';
 
 CREATE TRIGGER announce_insert AFTER INSERT ON public.profiles
   REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
@@ -122,7 +121,6 @@ AS $$
   ) recipient
   JOIN public.profiles person ON person.id = recipient.id AND person.is_active AND person.deleted_at IS NULL;
 $$;
-COMMENT ON FUNCTION public.who_hears_about_organizations(public.organizations[]) IS 'Its Members and the people with an open invitation to it. When it is deleted for good, its Memberships and invitations announce instead.';
 
 CREATE TRIGGER announce_insert AFTER INSERT ON public.organizations
   REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
@@ -156,7 +154,6 @@ AS $$
   ) recipient
   JOIN public.profiles person ON person.id = recipient.id AND person.is_active AND person.deleted_at IS NULL;
 $$;
-COMMENT ON FUNCTION public.who_hears_about_organization_members(public.organization_members[]) IS 'The Members, whoever joins or leaves, and the people whose open invitation depends on this Member as its sender or as an Owner. A Membership that had already ended reaches nobody.';
 
 CREATE TRIGGER announce_insert AFTER INSERT ON public.organization_members
   REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
@@ -183,7 +180,6 @@ AS $$
   ) recipient
   JOIN public.profiles person ON person.id = recipient.id AND person.is_active AND person.deleted_at IS NULL;
 $$;
-COMMENT ON FUNCTION public.who_hears_about_organization_invitations(public.organization_invitations[]) IS 'The Owners and Org Admins, who manage invitations, and the invited person. No other Member. An invitation that was already answered or revoked reaches nobody.';
 
 CREATE TRIGGER announce_insert AFTER INSERT ON public.organization_invitations
   REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
@@ -200,7 +196,6 @@ AS $$
   UNION
   SELECT NULL, true FROM unnest(p_changed) changed WHERE changed.is_public AND changed.deleted_at IS NULL;
 $$;
-COMMENT ON FUNCTION public.who_hears_about_app_settings(public.app_settings[]) IS 'App Admins, and everyone when the setting was or becomes public.';
 
 CREATE TRIGGER announce_insert AFTER INSERT ON public.app_settings
   REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
@@ -217,7 +212,6 @@ AS $$
   UNION
   SELECT NULL, true FROM unnest(p_changed) changed WHERE changed.is_published AND changed.deleted_at IS NULL;
 $$;
-COMMENT ON FUNCTION public.who_hears_about_legal_pages(public.legal_pages[]) IS 'App Admins, and everyone when the page was or becomes published.';
 
 CREATE TRIGGER announce_insert AFTER INSERT ON public.legal_pages
   REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();
@@ -232,7 +226,6 @@ LANGUAGE sql STABLE SET search_path = ''
 AS $$
   SELECT id, false FROM public.active_admin_ids() id;
 $$;
-COMMENT ON FUNCTION public.who_hears_about_audit_logs(public.audit_logs[]) IS 'App Admins.';
 
 CREATE TRIGGER announce_insert AFTER INSERT ON public.audit_logs
   REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();

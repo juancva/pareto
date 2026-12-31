@@ -53,7 +53,6 @@ BEGIN
   );
 END;
 $$;
-COMMENT ON FUNCTION public.get_email_template_history(text, text, integer) IS 'The versions of an email, newest first, without their text: get_email_template_version() returns the text of one. The original is not a row, because it lives in code. is_original marks a version that was saved with the original text.';
 GRANT EXECUTE ON FUNCTION public.get_email_template_history(text, text, integer) TO authenticated;
 
 CREATE FUNCTION public.get_email_template_version(p_template_key text, p_version integer)
@@ -80,5 +79,4 @@ BEGIN
   RETURN v_content;
 END;
 $$;
-COMMENT ON FUNCTION public.get_email_template_version(text, integer) IS 'The text of one version. Every field is null when it stands for the original.';
 GRANT EXECUTE ON FUNCTION public.get_email_template_version(text, integer) TO authenticated;

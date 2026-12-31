@@ -30,8 +30,7 @@
       "ignoreDependencies": ["tailwindcss", "tw-animate-css", "@tailwindcss/typography", "shadcn"]
     },
     "packages/*": {
-      "entry": ["src/index.ts"],
-      "project": ["src/**/*.{ts,tsx}!"]
+      "project": ["**/*.{ts,tsx}!"]
     }
   },
   "ignoreExportsUsedInFile": true

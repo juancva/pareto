@@ -1,11 +1,5 @@
-import { globSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path/posix";
-
-const PACKAGE_ENTRIES = globSync("packages/*/package.json").flatMap((manifest) => {
-  const { exports = {} } = JSON.parse(readFileSync(manifest, "utf8"));
-  return Object.values(exports).map((file) => `^${RegExp.escape(join(dirname(manifest), file))}$`);
-});
-const TESTS = "(^|/)(__tests__|tests)/|\\.(test|spec)\\.tsx?$";
+const PACKAGE_INTERNALS = "^packages/[^/]+/[^/]+/";
+const TESTS = "(^|/)tests/|\\.(test|spec)\\.tsx?$";
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 const config = {
@@ -43,19 +37,40 @@ const config = {
       to: { path: "^apps/web/components/rich-text/" },
     },
     {
-      name: "tests-by-entry",
+      name: "entrypoint-boundary-from-app",
       severity: "error",
-      comment:
-        "Test a package through the entry points of its package.json, never its inner files.",
-      from: { path: TESTS },
-      to: { path: "^packages/[^/]+/src/", pathNot: PACKAGE_ENTRIES },
+      comment: "Import only the files at the root of a package: its folders are private.",
+      from: { pathNot: "^packages/" },
+      to: { path: PACKAGE_INTERNALS },
     },
     {
-      name: "tests-stay-private",
+      name: "entrypoint-boundary-across-packages",
+      severity: "error",
+      comment: "A package reaches another one only through the files at its root.",
+      from: { path: "^packages/([^/]+)/", pathNot: "^packages/[^/]+/tests/" },
+      to: { path: PACKAGE_INTERNALS, pathNot: "^packages/$1/" },
+    },
+    {
+      name: "tests-through-entrypoints",
+      severity: "error",
+      comment: "Test a package through the files at its root, never its inner files.",
+      from: { path: "^packages/([^/]+)/tests/" },
+      to: { path: PACKAGE_INTERNALS, pathNot: "^packages/$1/tests/" },
+    },
+    {
+      name: "tests-folder-is-private",
       severity: "error",
       comment: "Only a test imports from a tests folder.",
-      from: { pathNot: [TESTS, "vitest\\.(config|setup)\\.ts$"] },
+      from: { pathNot: [TESTS, "vitest\\.config\\.ts$"] },
       to: { path: TESTS },
+    },
+    {
+      name: "edge-functions-stay-apart",
+      severity: "error",
+      comment:
+        "Each Edge Function is deployed by itself: what two of them need goes in supabase/functions/_shared.",
+      from: { path: "^(apps/|packages/|scripts/|supabase/functions/[^/]+/)" },
+      to: { path: "^supabase/functions/[^/]+/", pathNot: ["^$1", "^supabase/functions/_shared/"] },
     },
   ],
 
@@ -67,8 +82,8 @@ const config = {
         "\\.next",
         "\\.turbo",
         "node_modules",
-        "supabase/functions",
-        "packages/types/src/database\\.types\\.ts",
+        "packages/types/database\\.types\\.ts",
+        "supabase/functions/_shared/database\\.types\\.ts",
       ],
     },
     doNotFollow: { path: "node_modules" },

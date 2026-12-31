@@ -111,7 +111,7 @@ ${CLIENT}export const useSave = () => useMutation({ mutationFn: async () => ${WR
     code: `${CLIENT}export const POST = () => ${WRITE};`,
   },
   {
-    path: "packages/storage/src/file.ts",
+    path: "packages/storage/lib/file.ts",
     code: `${CLIENT}export const uploadFile = () => ${WRITE};`,
   },
 ];
@@ -140,7 +140,7 @@ export const write = (name: Any) => createClient().rpc(name);`,
     code: `"use server";\n${CLIENT}export const load = async () => createClient().from("profiles");`,
   },
   anotherTable: {
-    path: "packages/storage/src/_internal/log-storage-operation.ts",
+    path: "packages/storage/lib/log-storage-operation.ts",
     code: `${CLIENT}export const load = () => createClient().from("profiles");`,
   },
 };
@@ -149,7 +149,7 @@ const elsewhere: Planted[] = [
   ...[
     "apps/second/app/users.tsx",
     "apps/web/components/ui/users.tsx",
-    "packages/utils/src/a.ts",
+    "packages/utils/lib/a.ts",
   ].map((path) => ({
     path,
     code: 'export const load = (c: { rpc: (name: string) => void }) => c.rpc("get_admin_users");',

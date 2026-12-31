@@ -19,7 +19,6 @@ BEGIN
     USING ERRCODE = '42501';
 END;
 $$;
-COMMENT ON FUNCTION public.enforce_append_only() IS 'Raises on UPDATE and DELETE, so rows of logs and evidence never change. Two exceptions: a purge function sets app.purge_context for its transaction and deletes expired rows of the tables listed here, and the deletion of a user clears the columns that reference it.';
 GRANT EXECUTE ON FUNCTION public.enforce_append_only() TO service_role;
 
 CREATE TABLE public.system_logs (
@@ -105,8 +104,6 @@ CREATE TABLE public.audit_logs (
   ip_address     text,
   created_at     timestamptz NOT NULL DEFAULT now()
 );
-COMMENT ON COLUMN public.audit_logs.user_id IS 'Who acted. No foreign key on purpose: the id stays after that user is deleted.';
-COMMENT ON COLUMN public.audit_logs.user_public_id IS 'The public ID of who acted. It is copied here because it must stay after that user is deleted.';
 
 CREATE INDEX idx_audit_logs_created_at_id ON public.audit_logs (created_at DESC, id DESC);
 CREATE INDEX idx_audit_logs_entity ON public.audit_logs (entity_type, entity_id);
@@ -134,7 +131,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-COMMENT ON FUNCTION public.set_audit_public_ids() IS 'Writes who acted, and the user or organization acted on, with their public IDs. Every writer passes the internal ID.';
 
 CREATE TRIGGER append_only_audit_logs BEFORE DELETE OR UPDATE ON public.audit_logs
   FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
@@ -292,7 +288,6 @@ EXCEPTION WHEN OTHERS THEN
   RETURN NEW;
 END;
 $$;
-COMMENT ON FUNCTION public.record_sign_in() IS 'Writes the login audit row for every new auth session. Entering the current password again to change an email or a password also creates a session, so it leaves a login row too, as do a sign-up and an email link. Its own failure goes to the Postgres log and never blocks the sign-in.';
 
 CREATE TRIGGER on_auth_session_created AFTER INSERT ON auth.sessions
   FOR EACH ROW EXECUTE FUNCTION public.record_sign_in();
@@ -318,7 +313,6 @@ EXCEPTION WHEN OTHERS THEN
   RETURN NEW;
 END;
 $$;
-COMMENT ON FUNCTION public.record_signup() IS 'Writes the signup audit row once per user, when the email becomes confirmed: at creation where no confirmation is asked, or later through the emailed code, an accepted invitation or an admin. Its own failure goes to the Postgres log and never blocks the sign-up.';
 
 CREATE TRIGGER on_auth_user_created_confirmed AFTER INSERT ON auth.users
   FOR EACH ROW WHEN (NEW.email_confirmed_at IS NOT NULL) EXECUTE FUNCTION public.record_signup();
@@ -342,7 +336,6 @@ EXCEPTION WHEN OTHERS THEN
   RETURN NEW;
 END;
 $$;
-COMMENT ON FUNCTION public.record_auth_change() IS 'Writes the audit row of a changed password, a requested email change or a changed email, without its value. Its own failure goes to the Postgres log and never blocks the change. The triggers name a column that Supabase Auth writes only in the real operation: a password change clears recovery_token, while re-encrypting the same password at sign-in does not; a request for a new email fills email_change; a person confirming a new email clears email_change in the same statement, while an admin change does not and is recorded by the admin action with its actor. The row names the person whose password changed and no actor, so a password set by an admin looks like one the person set. Clearing a password when the email is proved writes no row, and neither does the first password in the hour after it; later it does, because an open session can add one without a current password. A NULL password with a confirmation or an invitation sent tells that case apart from an account that never had one. Accepting an invite stores a random password before it confirms the email, so a first password on an unconfirmed invite writes no row either. Asking again for the address that is already pending writes no second row.';
 
 CREATE TRIGGER on_auth_user_password_changed AFTER UPDATE OF recovery_token ON auth.users
   FOR EACH ROW WHEN (
@@ -376,5 +369,5 @@ BEGIN
   );
 END;
 $$;
-COMMENT ON FUNCTION public.is_awaiting_first_password(uuid) IS 'Supabase Auth also announces the first password of a sign-up as a change, and calls send-email-hook before it commits. So the hook, on its own connection, still reads here the login as it was before that password.';
+COMMENT ON FUNCTION public.is_awaiting_first_password(uuid) IS 'Supabase Auth calls send-email-hook before it commits a first password, so encrypted_password is still NULL here.';
 GRANT EXECUTE ON FUNCTION public.is_awaiting_first_password(uuid) TO service_role;

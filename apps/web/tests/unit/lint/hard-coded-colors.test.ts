@@ -63,11 +63,11 @@ const acceptedCode = [
 ];
 
 const LITERAL_COLOR = 'export const color = "#1f2937";';
-const PACKAGE = "packages/utils/src/sample.ts";
+const PACKAGE = "packages/utils/lib/sample.ts";
 const exemptPaths = [
   "apps/web/components/ui/sample.tsx",
   "apps/web/tests/unit/sample.test.ts",
-  "packages/utils/__tests__/sample.test.ts",
+  "packages/utils/tests/sample.test.ts",
 ];
 
 const snippets = [

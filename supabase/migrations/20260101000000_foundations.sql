@@ -32,7 +32,6 @@ BEGIN
   END IF;
 END;
 $$;
-COMMENT ON FUNCTION public.assert_internal_role(boolean) IS 'Accepts service_role, supabase_admin and postgres, and refuses NULL and any other role. With p_allow_direct it also accepts ''none'', the role of a direct database connection: seeds, migrations and scheduled jobs.';
 GRANT EXECUTE ON FUNCTION public.assert_internal_role(boolean) TO service_role;
 
 CREATE FUNCTION public.new_public_id(p_type text)
@@ -49,7 +48,6 @@ AS $$
   )
   FROM generate_series(1, 16);
 $$;
-COMMENT ON FUNCTION public.new_public_id(text) IS 'The default of public_id. Sixteen characters carry more than 90 random bits, so, as with a UUID, the same ID is never given twice, not even after its owner is erased. The unique index is the last guard.';
 GRANT EXECUTE ON FUNCTION public.new_public_id(text) TO service_role;
 
 CREATE FUNCTION identity_private.enforce_public_id()
@@ -67,7 +65,6 @@ LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE SET search_path = ''
 AS $$
   SELECT extensions.unaccent($1)
 $$;
-COMMENT ON FUNCTION public.immutable_unaccent(text) IS 'An index needs an immutable function, and extensions.unaccent() is only stable because its dictionary could change.';
 GRANT EXECUTE ON FUNCTION public.immutable_unaccent(text) TO service_role;
 
 CREATE FUNCTION public.search_pattern(p_search text)
@@ -77,7 +74,6 @@ AS $$
   SELECT '%' || replace(replace(replace(
     NULLIF(public.immutable_unaccent(TRIM(p_search)), ''), '\', '\\'), '%', '\%'), '_', '\_') || '%'
 $$;
-COMMENT ON FUNCTION public.search_pattern(text) IS 'What a person typed, as the pattern of an ILIKE against public.immutable_unaccent(column), or NULL when there is nothing to search. It escapes after it removes the accents, because unaccent turns a full-width percent sign into a wildcard.';
 
 CREATE FUNCTION public.set_updated_at()
 RETURNS trigger

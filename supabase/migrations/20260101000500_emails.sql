@@ -38,7 +38,6 @@ BEGIN
   END IF;
 END;
 $$;
-COMMENT ON FUNCTION public.log_email(text, text, text, text, uuid) IS 'The first welcome email of a user also sets profiles.welcomed_at.';
 GRANT EXECUTE ON FUNCTION public.log_email(text, text, text, text, uuid) TO service_role;
 
 CREATE FUNCTION public.has_welcome_email(p_user_id uuid)
@@ -55,7 +54,6 @@ BEGIN
   );
 END;
 $$;
-COMMENT ON FUNCTION public.has_welcome_email(uuid) IS 'True if the welcome email was already sent to this user. send-welcome-email asks before sending, and the idempotency key of Resend handles two requests at once.';
 GRANT EXECUTE ON FUNCTION public.has_welcome_email(uuid) TO service_role;
 
 CREATE FUNCTION public.purge_email_logs()
@@ -83,7 +81,6 @@ CREATE TABLE public.email_events (
   occurred_at timestamptz NOT NULL,
   created_at  timestamptz NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE public.email_events IS 'Delivery events from the Resend webhook. What happened to an email after it was sent is here and not in email_logs, which is append-only. The rest of an event is not kept, because it can carry links and personal data.';
 
 CREATE TRIGGER append_only_email_events BEFORE DELETE OR UPDATE ON public.email_events
   FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
@@ -111,7 +108,6 @@ BEGIN
   RETURN FOUND;
 END;
 $$;
-COMMENT ON FUNCTION public.record_email_event(text, text, text, timestamptz) IS 'Returns false for an event that is already recorded, because Resend can send the same webhook more than once.';
 GRANT EXECUTE ON FUNCTION public.record_email_event(text, text, text, timestamptz) TO service_role;
 
 CREATE FUNCTION public.purge_email_events()

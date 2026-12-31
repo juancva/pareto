@@ -231,6 +231,6 @@ describe("Web CI", () => {
       }),
     ) as { modules: { source: string; dependencies: { resolved: string }[] }[] };
     const imports = modules.find(({ source }) => source === checked)?.dependencies;
-    expect(imports?.map(({ resolved }) => resolved)).toContain("packages/hooks/src/index.ts");
+    expect(imports?.map(({ resolved }) => resolved)).toContain("packages/hooks/index.ts");
   });
 });

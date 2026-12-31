@@ -15,7 +15,6 @@ CREATE TABLE public.email_template_versions (
     OR (subject IS NULL AND body IS NULL AND button_label IS NULL AND button_url IS NULL)
   )
 );
-COMMENT ON TABLE public.email_template_versions IS 'Every save of an email, append-only. The highest version of a template_key is in use. No row, or a version without content, means the original text, which lives in supabase/functions/_shared/emails/catalog.ts. Only save_email_template_version() writes here, and no browser role reads it.';
 
 CREATE TRIGGER append_only_email_template_versions BEFORE DELETE OR UPDATE ON public.email_template_versions
   FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
@@ -52,7 +51,6 @@ BEGIN
   );
 END;
 $$;
-COMMENT ON FUNCTION public.get_email_templates() IS 'The version in use of each email that was ever saved. An email without a row uses its original.';
 GRANT EXECUTE ON FUNCTION public.get_email_templates() TO authenticated;
 
 CREATE FUNCTION public.save_email_template_version(
@@ -100,7 +98,6 @@ BEGIN
   RETURN json_build_object('version', v_current + 1);
 END;
 $$;
-COMMENT ON FUNCTION public.save_email_template_version(text, integer, text, jsonb, uuid) IS 'Only the Edge Function email-templates calls it, because it validates the content first and passes the verified id of the admin. p_expected_version is the version that the admin opened, 0 when it was the original; any other raises 40001. p_content is NULL when the text equals the original, so a later fix in code reaches that email.';
 GRANT EXECUTE ON FUNCTION public.save_email_template_version(text, integer, text, jsonb, uuid) TO service_role;
 
 CREATE FUNCTION public.who_hears_about_email_template_versions(p_changed public.email_template_versions[])
@@ -109,7 +106,6 @@ LANGUAGE sql STABLE SET search_path = ''
 AS $$
   SELECT id, false FROM public.active_admin_ids() id;
 $$;
-COMMENT ON FUNCTION public.who_hears_about_email_template_versions(public.email_template_versions[]) IS 'App Admins.';
 
 CREATE TRIGGER announce_insert AFTER INSERT ON public.email_template_versions
   REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION public.announce_change();

@@ -27,4 +27,3 @@ BEGIN
   END IF;
 END;
 $$;
-COMMENT ON FUNCTION public.log_email(text, text, text, text, uuid) IS 'The first welcome email of a user also sets profiles.welcomed_at. A provider id that is already logged adds no row, because the provider answers a repeated send with the id of the first.';
