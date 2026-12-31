@@ -17,6 +17,7 @@ import { withUploadTimeout } from "./_internal/timeout";
 
 const BYTES_PER_MB = 1_048_576;
 const IMAGE_MAX_DIMENSION = 1920;
+const SLOWEST_BYTES_PER_MS = 100;
 
 const uploadTargetSchema = z.object({
   data: z.object({
@@ -27,7 +28,10 @@ const uploadTargetSchema = z.object({
 });
 
 function uploadTimeoutMs(fileSizeBytes: number): number {
-  return Math.min(UPLOAD_TIMEOUT_MAX_MS, Math.max(UPLOAD_TIMEOUT_MIN_MS, fileSizeBytes / 1_000));
+  return Math.min(
+    UPLOAD_TIMEOUT_MAX_MS,
+    Math.max(UPLOAD_TIMEOUT_MIN_MS, fileSizeBytes / SLOWEST_BYTES_PER_MS),
+  );
 }
 
 export interface FileUploadResult {
@@ -84,7 +88,7 @@ export async function uploadFile(file: File): Promise<FileUploadResult> {
       mimeType: fileToUpload.type,
       fileSize: fileToUpload.size,
     },
-    uploadTimeoutMs(fileToUpload.size),
+    UPLOAD_TIMEOUT_MIN_MS,
   );
   const { data: target } = parseReply(uploadTargetSchema, answer, "storage-create-upload-url");
 
