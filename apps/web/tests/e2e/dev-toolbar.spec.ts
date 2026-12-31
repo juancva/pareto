@@ -51,6 +51,15 @@ const HOLD_THE_REDEMPTION = `{
       : realFetch(address, options);
 }`;
 
+const LIST_THE_REQUESTS = `{
+  const realFetch = window.fetch;
+  window.requested = [];
+  window.fetch = (address, options) => {
+    window.requested.push(String(address));
+    return realFetch(address, options);
+  };
+}`;
+
 async function isDevServer(): Promise<boolean> {
   const { headers } = await fetch(`${APP_URL}/login`);
   return headers.get("content-security-policy")?.includes("'unsafe-eval'") ?? false;
@@ -350,6 +359,7 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       await evalJs(
         `document.querySelector('${legalPage}').editor.commands.insertContentAt(0, "${unsaved}")`,
       );
+      await evalJs(LIST_THE_REQUESTS);
 
       await stayAs(MAYA);
       await waitForSelector(`${PANEL} [role=alert]`);
@@ -358,6 +368,7 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       );
       expect(await evalJs(`document.querySelector('${RACHEL}').ariaCurrent`)).toBe("true");
       expect(await evalJs(`document.querySelector('${legalPage}').textContent`)).toContain(unsaved);
+      expect(await evalJs("window.requested.join()")).not.toContain("/api/test-user-sign-in");
     },
     TEST_TIMEOUT_MS,
   );
@@ -410,7 +421,7 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       await expectPageOf("owner-empty@example.test");
 
       await openAs(ETHAN, "/legal/terms");
-      await waitForText("Your account has been deactivated.");
+      await waitForText("Your account is deactivated.");
       expect(await evalJs(`document.querySelector('${MARCUS}').ariaCurrent`)).toBe("true");
 
       await open(`${APP_URL}${PAGE}`);

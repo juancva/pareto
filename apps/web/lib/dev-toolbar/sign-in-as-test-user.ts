@@ -1,14 +1,12 @@
 import { createClient as createIsolatedClient, type Session } from "@supabase/supabase-js";
 import { createClient } from "@repo/db";
+import { AppError } from "@repo/db/errors";
 import type { Database } from "@repo/types";
 import { type ActionResult, unwrapAction } from "@/lib/actions/types";
-import { leaveAsAnotherUser } from "@/lib/auth/leave-as-another-user";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { env } from "@/lib/env";
 import { reportHiddenFailure } from "@/lib/errors/report-failure";
 import type { TestUser } from "./test-users";
-
-type SignInOutcome = "signed-in" | "deactivated";
 
 async function requestOneTimeToken({ id }: TestUser): Promise<string> {
   const response = await fetch("/api/test-user-sign-in", {
@@ -41,7 +39,7 @@ async function handOver(session: Session): Promise<void> {
   if (error) throw error;
 }
 
-export async function signInAsTestUser(user: TestUser, address: string): Promise<SignInOutcome> {
+export async function signInAsTestUser(user: TestUser): Promise<void> {
   const token_hash = await requestOneTimeToken(user);
   const apart = createClientApartFromTheOpenSession();
   const { data, error } = await apart.auth.verifyOtp({ type: "recovery", token_hash });
@@ -49,14 +47,9 @@ export async function signInAsTestUser(user: TestUser, address: string): Promise
   if (!data.session) throw new Error("Supabase redeemed the token without a session");
 
   const result = await loadMyProfile(apart);
-  if (result.ok && result.profile.is_active) {
-    const { session } = data;
-    await leaveAsAnotherUser(() => handOver(session), address);
-    return "signed-in";
-  }
+  if (result.ok && result.profile.is_active) return handOver(data.session);
 
   const { error: stayedOpen } = await apart.auth.signOut({ scope: "local" });
   if (stayedOpen) reportHiddenFailure("dev-toolbar.refused-session", stayedOpen);
-  if (!result.ok) throw result.error;
-  return "deactivated";
+  throw result.ok ? new AppError("deactivated") : result.error;
 }
