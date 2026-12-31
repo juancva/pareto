@@ -43,6 +43,12 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     return count ?? 0;
   }
 
+  async function newLink(email: string) {
+    const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
+    if (error) throw new Error(`recovery link failed: ${error.message}`);
+    return data.properties;
+  }
+
   beforeAll(async () => {
     [owner, member, otherOwner] = await Promise.all([
       createSignedInPerson(admin, "role-owner"),
@@ -108,10 +114,16 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     const before = await auditCount();
     const profile = () => admin.from("profiles").select("updated_at").eq("id", member.id);
     const { data } = await profile();
+    const link = await newLink(member.email);
     const { error } = await changeAppRole(admin, owner.client, member.id, "admin");
     expect(error).toBeNull();
     expect((await profile()).data).toEqual(data);
     expect(await auditCount()).toBe(before);
+    const opened = await visitorClient().auth.verifyOtp({
+      type: "recovery",
+      token_hash: link.hashed_token,
+    });
+    expect(opened.error).toBeNull();
   });
 
   it("refuses the change of an admin who lost the role while waiting", async () => {
@@ -133,13 +145,8 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
   it("cancels the links and codes sent to a user before they became an admin", async () => {
     const { email } = otherOwner;
-    const newLink = async () => {
-      const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
-      if (error) throw new Error(`recovery link failed: ${error.message}`);
-      return data.properties;
-    };
     const visitor = () => visitorClient().auth;
-    const before = await newLink();
+    const before = await newLink(email);
 
     const { error } = await changeAppRole(admin, owner.client, otherOwner.id, "admin");
     expect(error).toBeNull();
@@ -149,7 +156,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     const byCode = await visitor().verifyOtp({ type: "recovery", email, token: before.email_otp });
     expect(byCode.error?.code).toBe("otp_expired");
 
-    const after = await newLink();
+    const after = await newLink(email);
     const fresh = await visitor().verifyOtp({ type: "recovery", token_hash: after.hashed_token });
     expect(fresh.error).toBeNull();
   });
@@ -214,8 +221,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
     it("promotes one confirmed login, cancels its pending link and leaves an audit row", async () => {
       const { email } = member;
-      const link = await admin.auth.admin.generateLink({ type: "recovery", email });
-      if (link.error) throw link.error;
+      const link = await newLink(email);
       const before = await auditCount();
 
       expect(promote(` ${email.toUpperCase()} `)).toBe(member.id);
@@ -229,7 +235,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       });
       const opened = await visitorClient().auth.verifyOtp({
         type: "recovery",
-        token_hash: link.data.properties.hashed_token,
+        token_hash: link.hashed_token,
       });
       expect(opened.error?.code).toBe("otp_expired");
       expect(() => promote(email)).toThrow("query returned no rows");

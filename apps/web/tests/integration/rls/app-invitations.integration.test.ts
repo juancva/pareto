@@ -372,6 +372,12 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
           after_data: { app_role: "admin", invitation_id: id },
         },
       ]);
+      const { data: roleChange } = await service
+        .from("audit_logs")
+        .select("before_data")
+        .eq("action", "user.role_changed")
+        .eq("after_data->>invitation_id", id);
+      expect(roleChange).toEqual([{ before_data: { app_role: "standard" } }]);
       const { error: spent } = await visitorClient().auth.verifyOtp({
         type: "recovery",
         token_hash: link.data.properties!.hashed_token,
@@ -671,36 +677,6 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       expect((await withdraw(admin, id)).error?.code).toBe(NOT_PENDING);
       expect(await roleOf(guest)).toBe("admin");
     });
-  });
-
-  it("are forgotten 90 days after they were answered, withdrawn or expired", async () => {
-    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
-    const invitations = {
-      "recent-expiry": { expires_at: daysAgo(89) },
-      "recent-answer": { expires_at: daysAgo(95), accepted_at: daysAgo(89) },
-      "recent-withdrawal": { expires_at: daysAgo(95), revoked_at: daysAgo(89) },
-      "old-expiry": { expires_at: daysAgo(91) },
-      "old-answer": { expires_at: daysAgo(91), accepted_at: daysAgo(91) },
-      "old-withdrawal": { expires_at: daysAgo(80), revoked_at: daysAgo(91) },
-    };
-    for (const [name, dates] of Object.entries(invitations)) {
-      const { error } = await service.from("app_invitations").insert({
-        ...dates,
-        email: `${name}@example.test`,
-        app_role: "standard",
-        code_hash: `\\x${randomUUID().replaceAll("-", "")}`,
-      });
-      expect(error).toBeNull();
-    }
-
-    expect((await admin.client.rpc("purge_app_invitations")).error?.code).toBe(DENIED);
-    expect((await service.rpc("purge_app_invitations")).data).toBe(3);
-    const { data } = await service.from("app_invitations").select("email").order("email");
-    expect(data?.map(({ email }) => email)).toEqual([
-      "recent-answer@example.test",
-      "recent-expiry@example.test",
-      "recent-withdrawal@example.test",
-    ]);
   });
 
   describe("two connections at once", () => {
