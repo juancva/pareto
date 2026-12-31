@@ -103,33 +103,37 @@ $$;
 
 CREATE FUNCTION private.session_actor(p_include_inactive boolean)
 RETURNS uuid
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
-  WITH token AS (SELECT auth.jwt() AS claims),
-  verified_context AS (
-    SELECT i.key, token.claims->>'sub' AS subject,
-           CASE WHEN pg_input_is_valid(token.claims->>'session_id', 'uuid')
-                THEN (token.claims->>'session_id')::uuid END AS session_id
-    FROM token
-    JOIN private.issuers i ON i.issuer = token.claims->>'iss' AND i.key = 'supabase'
-    WHERE token.claims->'aud' IN ('"authenticated"'::jsonb, '["authenticated"]'::jsonb)
-      AND token.claims->>'role' = 'authenticated'
-      AND coalesce(token.claims->>'is_anonymous', 'false') = 'false'
-      AND CASE WHEN jsonb_typeof(token.claims->'exp') = 'number'
-               THEN (token.claims->>'exp')::numeric > extract(epoch FROM now())
-               ELSE false END
-  )
-  SELECT p.id
-  FROM verified_context vc
-  JOIN auth.sessions s ON s.id = vc.session_id AND s.user_id::text = vc.subject
-  JOIN auth.users u ON u.id = s.user_id
-  JOIN private.logins l ON l.issuer_key = vc.key AND l.subject = vc.subject
-  JOIN public.profiles p ON p.id = l.user_id
-  WHERE s.oauth_client_id IS NULL
-    AND (s.not_after IS NULL OR s.not_after > now())
-    AND u.deleted_at IS NULL AND (u.banned_until IS NULL OR u.banned_until <= now())
-    AND l.retired_at IS NULL AND p.deleted_at IS NULL
-    AND (p_include_inactive OR p.is_active)
+BEGIN
+  RETURN (
+    WITH token AS (SELECT auth.jwt() AS claims),
+    verified_context AS (
+      SELECT i.key, token.claims->>'sub' AS subject,
+             CASE WHEN pg_input_is_valid(token.claims->>'session_id', 'uuid')
+                  THEN (token.claims->>'session_id')::uuid END AS session_id
+      FROM token
+      JOIN private.issuers i ON i.issuer = token.claims->>'iss' AND i.key = 'supabase'
+      WHERE token.claims->'aud' IN ('"authenticated"'::jsonb, '["authenticated"]'::jsonb)
+        AND token.claims->>'role' = 'authenticated'
+        AND coalesce(token.claims->>'is_anonymous', 'false') = 'false'
+        AND CASE WHEN jsonb_typeof(token.claims->'exp') = 'number'
+                 THEN (token.claims->>'exp')::numeric > extract(epoch FROM now())
+                 ELSE false END
+    )
+    SELECT p.id
+    FROM verified_context vc
+    JOIN auth.sessions s ON s.id = vc.session_id AND s.user_id::text = vc.subject
+    JOIN auth.users u ON u.id = s.user_id
+    JOIN private.logins l ON l.issuer_key = vc.key AND l.subject = vc.subject
+    JOIN public.profiles p ON p.id = l.user_id
+    WHERE s.oauth_client_id IS NULL
+      AND (s.not_after IS NULL OR s.not_after > now())
+      AND u.deleted_at IS NULL AND (u.banned_until IS NULL OR u.banned_until <= now())
+      AND l.retired_at IS NULL AND p.deleted_at IS NULL
+      AND (p_include_inactive OR p.is_active)
+  );
+END;
 $$;
 
 CREATE FUNCTION public.get_my_actor_id()
