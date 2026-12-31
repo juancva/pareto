@@ -37,7 +37,7 @@ In this order, because each step needs values of the one before. Do it twice: on
 
 1. Create the project, and fill its row in `.claude/rules/supabase-project.md`: ref, URL and publishable key.
 2. Decide the final address of Supabase Auth: `https://<ref>.supabase.co`, or a custom domain, which is a paid add-on. Turn the custom domain on now: the first login [registers the address](operations-sop/portable-identity.md#the-issuer-of-a-new-project), and after a later change every login is refused.
-3. Check that `pnpm -w run supabase migration list --remote=<ref>` shows nothing applied, then `pnpm -w run supabase db push --remote=<ref>`, and commit the `supabase/deployed-migrations.json` that it writes.
+3. Check that `pnpm -w run supabase migration list --remote=<ref>` shows nothing applied, then `pnpm -w run supabase db push --remote=<ref>`, and commit the change that it writes in `supabase/deployed-migrations.json`.
 4. In the dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and enable `public.custom_access_token_hook`. Until it is on, people log in and every request they make is refused. `config.toml` enables hooks only for local.
 5. In Settings, API Keys, create a publishable key and a secret key named `default` if there are none.
 
