@@ -129,6 +129,7 @@ export function EmailList() {
             <ResultsTable
               header={<EmailColumns />}
               cellClasses={CELL_CLASSES}
+              pageIndex={pageIndex}
               isShowingPreviousRows={false}
               emptyStates={EMPTY_STATES}
               hasActiveFilters

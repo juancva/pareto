@@ -2,8 +2,11 @@
 
 import { useEffect, useRef, type FocusEvent, type ReactNode } from "react";
 
+import { cn } from "@repo/utils";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SidebarMenuButton, useSidebar } from "@/components/ui/sidebar";
+
+export const AS_HIGH_AS_IN_THE_RAIL = "md:h-8 md:p-0 md:pr-2";
 
 interface SidebarDropdownProps {
   tooltip: string;
@@ -20,10 +23,17 @@ export function SidebarDropdown({
 }: SidebarDropdownProps) {
   const { isMobile } = useSidebar();
   const isFocusReturning = useRef(false);
+  const isMenuOpen = useRef(false);
 
-  useEffect(() => () => onOpenChange(false), [onOpenChange]);
+  useEffect(
+    () => () => {
+      if (isMenuOpen.current) onOpenChange(false);
+    },
+    [onOpenChange],
+  );
 
   const changeOpen = (isOpen: boolean) => {
+    isMenuOpen.current = isOpen;
     isFocusReturning.current = !isOpen;
     onOpenChange(isOpen);
   };
@@ -40,7 +50,10 @@ export function SidebarDropdown({
           size="lg"
           tooltip={isMobile ? undefined : tooltip}
           onFocus={keepTooltipClosedWhenFocusReturns}
-          className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+          className={cn(
+            AS_HIGH_AS_IN_THE_RAIL,
+            "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground",
+          )}
         >
           {trigger}
         </SidebarMenuButton>

@@ -28,6 +28,7 @@ type OnRowOpen = (entry: AuditLogEntry, openedFrom: HTMLElement) => void;
 
 interface AuditLogRowsTableProps {
   entries: AuditLogEntry[];
+  pageIndex: number;
   isShowingPreviousRows: boolean;
   hasActiveFilters: boolean;
   onClearFilters: () => void;
@@ -36,6 +37,7 @@ interface AuditLogRowsTableProps {
 
 export function AuditLogRowsTable({
   entries,
+  pageIndex,
   isShowingPreviousRows,
   hasActiveFilters,
   onClearFilters,
@@ -50,6 +52,7 @@ export function AuditLogRowsTable({
   });
   return (
     <ResultsTable
+      pageIndex={pageIndex}
       isShowingPreviousRows={isShowingPreviousRows}
       header={<SortableHeader table={table} />}
       cellClasses={AUDIT_LOG_CELL_CLASSES}

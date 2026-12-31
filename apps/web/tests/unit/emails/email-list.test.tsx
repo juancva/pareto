@@ -118,6 +118,8 @@ describe("the list of emails", () => {
     vi.useFakeTimers();
     searchFor("welcome");
     expect(listedNames()).toEqual(["Welcome"]);
+    searchFor("");
+    expect(listedNames()).toEqual(CATALOG_NAMES.slice(0, 10));
   });
 
   it("shows a subject as it is sent, with the name of the app", async () => {

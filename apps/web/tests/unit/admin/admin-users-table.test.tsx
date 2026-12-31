@@ -327,7 +327,7 @@ describe("AdminUsersTable", () => {
 
     await act(async () => reply.resolve(rawUsersPage([user("Eve")], 42)));
     expect(await screen.findByText("Eve Nolan")).toBeInTheDocument();
-    expect(rowsOf("Eve")).not.toHaveAttribute("inert");
+    await waitFor(() => expect(rowsOf("Eve")).not.toHaveAttribute("inert"));
     expect(screen.queryByText("Loading results")).toBeNull();
   });
 

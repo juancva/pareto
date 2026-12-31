@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { runSqlLocally } from "@/tests/utils/run-sql";
 import { serviceClient } from "@/tests/utils/suite-clients";
 import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 
@@ -23,7 +24,10 @@ describe.skipIf(!RUN)("the name in an invitation to the app (integration)", () =
     await setProfile(service, admin.id, { app_role: "admin" });
   });
 
-  afterAll(() => deleteTestColleagues(service, userIds));
+  afterAll(async () => {
+    runSqlLocally(`delete from public.app_invitations where invited_by = '${admin.id}'`);
+    await deleteTestColleagues(service, userIds);
+  });
 
   const inviteNamed = (email: string, first: string, last: string) =>
     admin.client.rpc("invite_to_app", {
@@ -33,26 +37,28 @@ describe.skipIf(!RUN)("the name in an invitation to the app (integration)", () =
       p_last_name: last,
     });
   const list = (search: string) => admin.client.rpc("get_app_invitations", { p_search: search });
-  const answer = (guest: TestPerson, code: string) =>
-    guest.client.rpc("answer_my_invitation", { p_code: code, p_accept: true });
+  const answer = (guest: TestPerson, code: string, accepts = true) =>
+    guest.client.rpc("answer_my_invitation", { p_code: code, p_accept: accepts });
 
-  it("gives its name to a Profile without one, and never replaces a name", async () => {
-    const nameOf = async ({ id }: TestPerson) =>
-      (await service.from("profiles").select("first_name, last_name").eq("id", id).single()).data;
-    const accept = async (names: { first_name: string | null; last_name: string | null }) => {
+  it("gives its name on acceptance to a Profile without one, and never replaces a name", async () => {
+    type Names = { first_name: string | null; last_name: string | null };
+    const nameAfter = async (names: Names, accepts: boolean) => {
       const email = `guest-${randomUUID()}@example.test`;
       const { data } = await inviteNamed(email, "Ana", "Ruiz");
       const guest = await createPerson("guest", email);
       await setProfile(service, guest.id, names);
-      expect((await answer(guest, (data as { code: string }).code)).error).toBeNull();
-      return nameOf(guest);
+      expect((await answer(guest, (data as { code: string }).code, accepts)).error).toBeNull();
+      return (await guest.client.rpc("get_my_profile")).data;
     };
-    expect(await accept({ first_name: null, last_name: null })).toEqual({
-      first_name: "Ana",
-      last_name: "Ruiz",
-    });
-    const named = { first_name: "Grace", last_name: null };
-    expect(await accept(named)).toEqual(named);
+    const unnamed = { first_name: null, last_name: null };
+    expect(await nameAfter(unnamed, true)).toMatchObject({ first_name: "Ana", last_name: "Ruiz" });
+    expect(await nameAfter(unnamed, false)).toMatchObject(unnamed);
+    for (const named of [
+      { first_name: "Grace", last_name: null },
+      { first_name: null, last_name: "Hopper" },
+    ]) {
+      expect(await nameAfter(named, true)).toMatchObject(named);
+    }
   });
 
   it("are found by the name that the App Admin wrote, without accents or capitals", async () => {

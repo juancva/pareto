@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { Building2Icon, CheckIcon, ChevronsUpDownIcon } from "lucide-react";
 import type { MyOrganization } from "@repo/hooks";
 
@@ -10,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
+import { EagerLink } from "@/components/eager-link";
 import { SidebarDropdown } from "@/components/sidebar-dropdown";
 import { ORG_ROLE_LABEL } from "@/lib/organizations/org-roles";
 import { organizationRoot } from "@/lib/routes";
@@ -57,14 +57,14 @@ export function OrganizationSwitcher({
         </DropdownMenuLabel>
         {organizations.map((organization) => (
           <DropdownMenuItem key={organization.id} asChild className="gap-3">
-            <Link
+            <EagerLink
               href={organizationRoot(organization.publicId)}
               aria-current={organization === current ? "true" : undefined}
               onClick={onSwitch}
             >
               <OrganizationSummary organization={organization} />
               {organization === current && <CheckIcon className="ml-auto" aria-hidden="true" />}
-            </Link>
+            </EagerLink>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

@@ -306,6 +306,22 @@ describe("Invite a user who already has a pending invitation", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("keeps the name of the earlier invitation when the admin wrote none", async () => {
+    refusedWith("INV07");
+    openDialog();
+    arePending(invitationOf(GUEST, { first_name: "Ana", last_name: "Ruiz" }));
+    invite();
+    await screen.findByRole("button", { name: "Send again" });
+    sendAgain();
+    await waitFor(() =>
+      expect(callFunction).toHaveBeenLastCalledWith("send-app-invitation", {
+        ...SENT_AGAIN,
+        first_name: "Ana",
+        last_name: "Ruiz",
+      }),
+    );
+  });
+
   it("asks to repeat the address before it sends one again as Admin", async () => {
     refusedWith("INV07");
     openDialog();

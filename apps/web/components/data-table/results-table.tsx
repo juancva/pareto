@@ -6,8 +6,10 @@ import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableRow, TableWithOverflowHint } from "@/components/ui/table";
 import { useHasLasted } from "@/lib/hooks/use-has-lasted";
+import { useJustChanged } from "@/lib/hooks/use-just-changed";
 
 const SHOW_SKELETON_AFTER_MS = 300;
+const DOUBLE_TAP_MS = 500;
 
 interface EmptyText {
   title: string;
@@ -16,12 +18,13 @@ interface EmptyText {
 
 export interface TableEmptyStates {
   filtered: EmptyText;
-  empty: EmptyText & { icon: LucideIcon; action?: ReactNode };
+  empty: EmptyText & { icon: LucideIcon };
 }
 
 interface ResultsTableProps {
   header: ReactNode;
   cellClasses: CellClasses;
+  pageIndex: number;
   isShowingPreviousRows: boolean;
   emptyStates: TableEmptyStates;
   hasActiveFilters: boolean;
@@ -32,6 +35,7 @@ interface ResultsTableProps {
 export function ResultsTable({
   header,
   cellClasses,
+  pageIndex,
   isShowingPreviousRows,
   emptyStates: { filtered, empty },
   hasActiveFilters,
@@ -39,6 +43,7 @@ export function ResultsTable({
   children,
 }: ResultsTableProps) {
   const showsSkeleton = useHasLasted(isShowingPreviousRows, SHOW_SKELETON_AFTER_MS);
+  const couldBeADoubleTap = useJustChanged(pageIndex, DOUBLE_TAP_MS);
   const rowCount = Children.count(children);
   const { title, description } = hasActiveFilters ? filtered : empty;
   const announcement = rowCount === 0 ? `${title}. ${description}` : "";
@@ -50,7 +55,7 @@ export function ResultsTable({
       </p>
       <TableWithOverflowHint>
         {header}
-        <TableBody inert={isShowingPreviousRows}>
+        <TableBody inert={isShowingPreviousRows || couldBeADoubleTap}>
           {showsSkeleton && (
             <SkeletonRows cellClasses={cellClasses} rowCount={rowCount || undefined} />
           )}
@@ -63,12 +68,10 @@ export function ResultsTable({
                   title={title}
                   description={description}
                 >
-                  {hasActiveFilters ? (
+                  {hasActiveFilters && (
                     <Button variant="outline" size="sm" onClick={onClearFilters}>
                       Clear filters
                     </Button>
-                  ) : (
-                    empty.action
                   )}
                 </EmptyState>
               </TableCell>

@@ -102,6 +102,7 @@ export function DataTable<TData extends { id: string }, TValue>({
     <div className="flex min-w-0 flex-col gap-4">
       <ResultsTable
         header={<SortableHeader table={table} />}
+        pageIndex={pageIndex}
         isShowingPreviousRows={isShowingPreviousRows}
         cellClasses={cellClasses}
         emptyStates={emptyStates}

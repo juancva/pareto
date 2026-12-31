@@ -148,9 +148,10 @@ describe("AdminAuditLogTable paging", () => {
     fireEvent.click(next());
     expect(entries(/page\.one/)).toHaveAttribute("inert");
     expect(screen.getByText("Loading results")).toHaveAttribute("role", "status");
+    expect(screen.queryByText(/^Showing/)).toBeNull();
     await answerAll();
     await screen.findByRole("row", { name: /page\.two/ });
-    expect(entries(/page\.two/)).not.toHaveAttribute("inert");
+    await vi.waitFor(() => expect(entries(/page\.two/)).not.toHaveAttribute("inert"));
   });
 
   it("advances one page when Next is clicked twice before the page arrives", async () => {
@@ -168,20 +169,13 @@ describe("AdminAuditLogTable paging", () => {
   });
 
   it("does not open the entry that lands under the second tap of a double tap", async () => {
-    const clock = vi.spyOn(performance, "now").mockReturnValue(10_000);
     await renderFirstPage();
-    const row = () => screen.getByRole("row", { name: /page\.two/ });
+    const rows = () => screen.getByRole("row", { name: /page\.two/ }).closest("tbody");
     fireEvent.click(next());
     await answerAll();
     await screen.findByRole("row", { name: /page\.two/ });
-    clock.mockReturnValue(10_250);
-    openEntryOf(row());
-    expect(screen.queryByRole("dialog")).toBeNull();
-
-    clock.mockReturnValue(10_600);
-    openEntryOf(row());
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    clock.mockRestore();
+    expect(rows()).toHaveAttribute("inert");
+    await vi.waitFor(() => expect(rows()).not.toHaveAttribute("inert"));
   });
 
   it("goes from the last page to the first, and offers only the pages it can reach", async () => {
@@ -200,13 +194,13 @@ describe("AdminAuditLogTable paging", () => {
     expect(previous()).toBeDisabled();
   });
 
-  it("keeps the total of the first page, which is the only one that is counted", async () => {
+  it("claims a total only on the page that was counted", async () => {
     await renderFirstPage("?action=user.role_changed");
     expect(screen.getByText("Showing 1 to 1 of 30 results")).toBeInTheDocument();
     fireEvent.click(next());
     await answerAll();
     await screen.findByRole("row", { name: /page\.two/ });
-    expect(screen.getByText("Showing 11 to 11 of 30 results")).toBeInTheDocument();
+    expect(screen.getByText("Showing 11 to 11")).toBeInTheDocument();
   });
 
   it("names each entry by its person, not only by its action", async () => {

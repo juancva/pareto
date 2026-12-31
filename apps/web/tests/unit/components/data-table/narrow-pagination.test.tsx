@@ -20,7 +20,6 @@ const offsetPage = (page: number, pageCount: number) => (
 
 it.each([
   ["a total below the rows on screen", 10, 3, "Showing 11 to 20"],
-  ["no known total", 10, undefined, "Showing 11 to 20"],
   ["an estimated total", 4, 30, "Showing 11 to 14 of about 30 results"],
 ])("sums up a log with %s", (_name, rowCount, totalCount, summary) => {
   render(

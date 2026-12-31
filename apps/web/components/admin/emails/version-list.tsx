@@ -94,7 +94,7 @@ export function VersionList({ email, choice: { pages, version, isOpen, pick } }:
                 variant="outline"
                 size="sm"
                 disabled={!data.hasMore || isPlaceholderData}
-                onClick={() => pages.goToPage(pages.pageIndex + 1, data)}
+                onClick={() => pages.goToPage(pages.pageIndex + 1, data.nextCursor)}
               >
                 Older
               </Button>

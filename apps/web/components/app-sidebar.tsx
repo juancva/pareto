@@ -112,7 +112,7 @@ export function AppSidebar({ peek }: { peek: SidebarPeek }) {
         )}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser onMenuOpenChange={peek.onMenuOpenChange} />
+        <NavUser onNavigate={closeAfterNavigating} onMenuOpenChange={peek.onMenuOpenChange} />
       </SidebarFooter>
     </Sidebar>
   );
@@ -121,7 +121,9 @@ export function AppSidebar({ peek }: { peek: SidebarPeek }) {
 function NavSection({ label, children }: { label: string; children: ReactNode }) {
   return (
     <SidebarGroup>
-      <SidebarGroupLabel className="group-data-[collapsible=icon]:mt-0">{label}</SidebarGroupLabel>
+      <SidebarGroupLabel className="duration-100 ease-out group-data-[collapsible=icon]:mt-0">
+        {label}
+      </SidebarGroupLabel>
       <SidebarSeparator className="absolute top-6 left-4 mx-0 w-4! opacity-0 group-data-[collapsible=icon]:opacity-100" />
       <SidebarGroupContent>
         <SidebarMenu>{children}</SidebarMenu>
@@ -138,7 +140,7 @@ interface SidebarTopProps {
 function SidebarTop({ onNavigate, onMenuOpenChange }: SidebarTopProps) {
   const { isMobile } = useSidebar();
   const { organizations, current, isLoading } = useOpenOrganization();
-  if (isLoading) return <Skeleton className="h-12 w-full" />;
+  if (isLoading) return <Skeleton className="h-12 w-full md:h-8" />;
   if (organizations.length > 0) {
     return (
       <OrganizationSwitcher

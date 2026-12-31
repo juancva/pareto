@@ -32,7 +32,7 @@ A Profile whose App Role is standard: it has no access to platform administratio
 _Avoid_: Regular user, Member
 
 **App Invitation**:
-An offer, sent by email from an App Admin, to open an account with one App Role. It can carry a name, which the Profile takes on acceptance when it has none. Only the person with that confirmed address can accept it, once, within seven days. Sending it again replaces its link and its role. It joins no Organization and never lowers the App Role of who accepts.
+An offer, sent by email from an App Admin, to open an account with one App Role. It can carry a name, which the Profile takes on acceptance when it has none. Only the person with that confirmed address can accept it, once, within seven days. Sending it again replaces its link, its role and its name. It joins no Organization and never lowers the App Role of who accepts.
 _Avoid_: Invitation on its own, sign-up link
 
 **Deactivated User**:
