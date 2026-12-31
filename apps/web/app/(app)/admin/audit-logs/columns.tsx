@@ -6,7 +6,6 @@ import { cn, personName } from "@repo/utils";
 import { AuditActor, auditActor } from "@/components/admin/audit-log/audit-actor";
 import { ListDetails } from "@/components/data-table/list-details";
 import { RowButton } from "@/components/row-button";
-import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AuditLogEntry } from "@repo/hooks";
 import { auditActionLabel, entityTypeLabel } from "@/lib/audit/types";
@@ -61,11 +60,7 @@ export const columnsFor = (onOpen: OnOpen): ColumnDef<AuditLogEntry>[] => [
     meta: { showsFrom: "table" },
     enableSorting: false,
     header: "Action",
-    cell: ({ row }) => (
-      <Badge variant="secondary" className="pointer-events-none">
-        {auditActionLabel(row.original.action)}
-      </Badge>
-    ),
+    cell: ({ row }) => auditActionLabel(row.original.action),
   },
   {
     id: "entity",
@@ -81,9 +76,7 @@ export const columnsFor = (onOpen: OnOpen): ColumnDef<AuditLogEntry>[] => [
         <div
           className={cn("flex w-fit min-w-0 flex-col gap-0.5", needsTruncate && "relative z-10")}
         >
-          <Badge variant="secondary" className="pointer-events-none w-fit">
-            {entityTypeLabel(entityType)}
-          </Badge>
+          {entityTypeLabel(entityType)}
           {entityId && <span className="text-muted-foreground font-mono text-xs">{displayId}</span>}
         </div>
       );

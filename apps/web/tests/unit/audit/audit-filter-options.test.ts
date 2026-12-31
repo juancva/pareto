@@ -38,13 +38,12 @@ function renderAction(action: string) {
 }
 
 describe("audit log filters", () => {
-  it("shows every action in the same neutral colour", () => {
-    AUDIT_ACTION_OPTIONS.forEach(({ value }) => renderAction(value));
-    const colours = [...document.querySelectorAll<HTMLElement>("[data-slot=badge]")].map(
-      (badge) => badge.dataset.variant,
-    );
-    expect(colours).toHaveLength(AUDIT_ACTION_OPTIONS.length);
-    expect(new Set(colours)).toEqual(new Set(["secondary"]));
+  it("shows every action as plain text, without a chip", () => {
+    AUDIT_ACTION_OPTIONS.forEach(({ value, label }) => {
+      renderAction(value);
+      expect(screen.getAllByText(label)).not.toHaveLength(0);
+    });
+    expect(document.querySelector("[data-slot=badge]")).toBeNull();
   });
 
   it("finds the database functions that write audit rows", () => {

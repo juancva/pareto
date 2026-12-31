@@ -252,12 +252,13 @@ describe("AdminUsersTable", () => {
     expect(await screen.findByRole("button", { name: "Go to next page" })).toBeDisabled();
   });
 
-  it("offers a way out of filters that match nobody, inside the empty table", async () => {
+  it("offers to invite whoever a filter does not find, and keeps the way out of the filters", async () => {
     answer([], 0);
     open("?role=admin");
     const cell = await screen.findByRole("cell", { name: /No matching users/ });
+    expect(within(cell).getByRole("button", { name: "Invite a user" })).toBeVisible();
     answer(["Zoe"], 1);
-    fireEvent.click(within(cell).getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(await screen.findByText("Zoe Nolan")).toBeInTheDocument();
     expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_role: undefined });
   });

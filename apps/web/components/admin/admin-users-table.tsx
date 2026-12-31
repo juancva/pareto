@@ -8,6 +8,7 @@ import { columnsFor } from "@/app/(app)/admin/users/columns";
 import { useAdminUsers, type AdminUser } from "@repo/hooks";
 import { LoadedContent } from "@/components/loaded-content";
 import type { UserAction } from "@/components/admin/user-row-actions";
+import { InviteButton } from "@/components/admin/invite-button";
 import { UsersToolbar } from "@/components/admin/users-toolbar";
 import type { UsersTableState } from "@/components/admin/use-users-table-state";
 
@@ -30,6 +31,8 @@ export function AdminUsersTable({
 
   const columns = useMemo(() => columnsFor(currentUserId, onAction), [currentUserId, onAction]);
 
+  const invite = <InviteButton variant="outline" size="sm" onClick={onInvite} />;
+
   return (
     <>
       <UsersToolbar table={table} onInvite={onInvite} />
@@ -44,12 +47,14 @@ export function AdminUsersTable({
             emptyStates={{
               filtered: {
                 title: "No matching users",
-                description: "Try another name or email, or clear the filters.",
+                description: "Try another name or email, or invite someone new.",
+                action: invite,
               },
               empty: {
                 icon: UsersIcon,
                 title: "No users yet",
                 description: "Invite the first person to get started.",
+                action: invite,
               },
             }}
             hasActiveFilters={hasActiveFilters}

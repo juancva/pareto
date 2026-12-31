@@ -1,6 +1,6 @@
 import { Children, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { SearchXIcon, type LucideIcon } from "lucide-react";
+import { SearchIcon, type LucideIcon } from "lucide-react";
 
 import { SkeletonRows } from "@/components/data-table/data-table-skeleton";
 import { EmptyState } from "@/components/empty-state";
@@ -18,7 +18,7 @@ interface EmptyText {
 }
 
 export interface TableEmptyStates {
-  filtered?: EmptyText;
+  filtered?: EmptyText & { action?: ReactNode };
   empty: EmptyText & { icon: LucideIcon; action?: ReactNode };
 }
 
@@ -46,7 +46,13 @@ export function ResultsTable<TData, TValue>({
   const showsSkeleton = useHasLasted(isShowingPreviousRows, SHOW_SKELETON_AFTER_MS);
   const couldBeADoubleTap = useJustChanged(pageIndex, DOUBLE_TAP_MS);
   const rowCount = Children.count(children);
-  const { title, description } = (hasActiveFilters && filtered) || empty;
+  const clearFilters = (
+    <Button variant="outline" size="sm" onClick={onClearFilters}>
+      Clear filters
+    </Button>
+  );
+  const nothingFound = { ...empty, icon: SearchIcon, action: clearFilters, ...filtered };
+  const { icon, title, description, action } = hasActiveFilters ? nothingFound : empty;
   const announcement = rowCount === 0 ? `${title}. ${description}` : "";
 
   return (
@@ -62,18 +68,8 @@ export function ResultsTable<TData, TValue>({
           {!showsSkeleton && rowCount === 0 && (
             <TableRow suppressHover>
               <TableCell colSpan={columns.length}>
-                <EmptyState
-                  icon={hasActiveFilters ? SearchXIcon : empty.icon}
-                  title={title}
-                  description={description}
-                >
-                  {hasActiveFilters ? (
-                    <Button variant="outline" size="sm" onClick={onClearFilters}>
-                      Clear filters
-                    </Button>
-                  ) : (
-                    empty.action
-                  )}
+                <EmptyState icon={icon} title={title} description={description}>
+                  {action}
                 </EmptyState>
               </TableCell>
             </TableRow>

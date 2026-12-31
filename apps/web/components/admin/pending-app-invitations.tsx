@@ -1,25 +1,23 @@
 "use client";
 
-import { useMemo, useState, type ComponentProps } from "react";
-import { MailOpenIcon, UserPlus } from "lucide-react";
+import { useMemo, useState } from "react";
+import { MailOpenIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useAppInvitations, type AppInvitation } from "@repo/hooks";
-import type { AppRole } from "@repo/types/auth";
 
 import {
   appInvitationsSearchParams,
   toAppInvitationsParams,
 } from "@/app/(app)/admin/users/search-params";
+import { AppRoleBadge } from "@/components/admin/app-role-badge";
+import { InviteButton } from "@/components/admin/invite-button";
 import { DataTable } from "@/components/data-table/data-table";
 import { SearchInput } from "@/components/data-table/search-input";
 import { invitationColumns } from "@/components/invitation-columns";
 import { LoadedContent } from "@/components/loaded-content";
 import { RowMenu } from "@/components/row-menu";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { WithdrawInvitationDialog } from "@/components/withdraw-invitation-dialog";
-import { APP_ROLE_LABEL, getRoleBadgeVariant } from "@/lib/admin/utils";
 import { useWithdrawAppInvitation } from "@/lib/hooks/use-admin-users";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 
@@ -100,19 +98,6 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
       )}
     </>
   );
-}
-
-function InviteButton(props: ComponentProps<typeof Button>) {
-  return (
-    <Button {...props}>
-      <UserPlus />
-      Invite a user
-    </Button>
-  );
-}
-
-function AppRoleBadge({ appRole }: { appRole: AppRole }) {
-  return <Badge variant={getRoleBadgeVariant(appRole)}>{APP_ROLE_LABEL[appRole]}</Badge>;
 }
 
 function columnsFor(onSendAgain: OnInvitation, onWithdraw: OnInvitation) {

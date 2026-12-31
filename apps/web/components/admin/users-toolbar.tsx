@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Download, UserPlus, X } from "lucide-react";
+import { Download, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import type { UsersTableState } from "@/components/admin/use-users-table-state";
+import { InviteButton } from "@/components/admin/invite-button";
 import { OptionFilter } from "@/components/data-table/option-filter";
 import { SearchInput } from "@/components/data-table/search-input";
 import { APP_ROLE_OPTIONS, statusLabel } from "@/lib/admin/utils";
@@ -67,10 +68,7 @@ export function UsersToolbar({ table, onInvite }: UsersToolbarProps) {
         )}
 
         <ExportButton table={table} isSearchPending={isSearchPending} />
-        <Button onClick={onInvite}>
-          <UserPlus />
-          Invite a user
-        </Button>
+        <InviteButton onClick={onInvite} />
       </div>
     </div>
   );
