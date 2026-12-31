@@ -1,6 +1,14 @@
 const REDACTED = "[REDACTED]";
 
+const SECRET_WORD = "passw|token|secret|authorization|bearer|cookie|otp|api_?key";
+const SECRET_KEY = new RegExp(`${SECRET_WORD}|(?:link|url)$`, "i");
+const SECRET_FIELD_IN_TEXT = new RegExp(
+  String.raw`(?<="(?:[^"]*(?:${SECRET_WORD})[^"]*|[^"]*(?:link|url))"\s*:\s*)(?!null\b)(?:"(?:[^"\\]|\\.)*"?|[^\s",{}[\]]+)`,
+  "gi",
+);
+
 const SECRET_VALUES = [
+  SECRET_FIELD_IN_TEXT,
   /[^\s"<>]+@[^\s"<>]+/g,
   /\beyJ[\w-]+\.[\w-]+\.[\w-]+/g,
   /\bsb_secret_[\w-]+/g,
@@ -9,8 +17,6 @@ const SECRET_VALUES = [
   /(?<=\b(?:access_token|refresh_token|token_hash|token|code)=)[^\s&#"<>]+/gi,
   /(?:(?<![0-9a-f])|(?<=%[0-9a-f]{2}))[0-9a-f]{56,64}(?![0-9a-f])/gi,
 ];
-
-const SECRET_KEY = /passw|token|secret|authorization|bearer|cookie|otp|api_?key|(?:link|url)$/i;
 
 function parseJsonText(text: string): unknown {
   if (!/^\s*[{[]/.test(text)) return undefined;

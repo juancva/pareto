@@ -32,6 +32,8 @@ for (const [what, text, hidden] of [
   ["the query of a link", "open https://app.test/a?signature=abc123", "abc123"],
   ["the fragment of a link", "open https://app.test/#signature=abc123", "abc123"],
   ["a token inside JSON text", '{"access_token":"abc123","status":400}', "abc123"],
+  ["a token in JSON after other text", 'said 400: {"access_token": "abc123"}', "abc123"],
+  ["a token in JSON cut short", '{"status":400,"refresh_token":"abc123', "abc123"],
   ["an encoded invitation code", `next%3D${HASH}`, HASH],
   ["a token outside a link", "body was token=abc123&type=email", "abc123"],
   ["an invitation code", `no invitation for ${HASH}`, HASH],
@@ -75,6 +77,7 @@ Deno.test("the log keeps what a diagnosis needs", async () => {
     storage_path: "7c9e6679-7425-40de-944b-e07fc1f90ae7/report.pdf",
     error: 'permission denied for table "user_files" at https://db.test/rest/v1/rpc/log_event',
     template_key: "sign_up",
+    body: 'said 400: {"token":null,"status":400}',
   };
   const line = await captureConsole(() => logger.error("test", "rpc failed", context));
   assertEquals(JSON.parse(line).context, context);

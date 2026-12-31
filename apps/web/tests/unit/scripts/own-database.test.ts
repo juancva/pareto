@@ -201,13 +201,13 @@ describe("a hosted deploy of migrations", () => {
   const supabase = (args: string) => run(clone, "sh", ["-c", `bash scripts/supabase.sh ${args}`]);
   const check = () => run(clone, "node", ["scripts/check-migration-markers.mjs"]);
 
-  function hostedHistory(versions: string[], deployCommand = "true") {
+  function hostedHistory(versions: string[], deployCommand = "true", listStatus = 0) {
     const list = JSON.stringify({ migrations: versions.map((remote) => ({ remote })) });
     fakeCommand(
       bin,
       "npx",
       `echo "$*" >> "${calls}"
-case " $* " in *" migration list "*) echo '${list}' ;; *) ${deployCommand} ;; esac`,
+case " $* " in *" migration list "*) echo '${list}'; exit ${listStatus} ;; *) ${deployCommand} ;; esac`,
     );
   }
 
@@ -222,6 +222,7 @@ case " $* " in *" migration list "*) echo '${list}' ;; *) ${deployCommand} ;; es
     (command) => {
       hostedHistory(["20260101000000", "20260102000000"]);
       supabase(command);
+      expect(read(calls)).toMatch(new RegExp(`supabase@${CLI} ${command}\n.* migration list `));
       expect(recorded()).toEqual([FIRST, SECOND]);
       check();
       writeFile(join(migrations(), FIRST), "select 3;");
@@ -231,16 +232,22 @@ case " $* " in *" migration list "*) echo '${list}' ;; *) ${deployCommand} ;; es
 
   it("needs no database of its own, and asks the history of the same project", () => {
     hostedHistory([]);
-    const command = `db push --include-all ${REMOTE} --password secret`;
+    const command = `db push --include-all ${REMOTE} --password up`;
     run(worktree, "sh", ["-c", `bash scripts/supabase.sh ${command}`]);
-    expect(read(calls)).toContain(`migration list ${REMOTE} --password secret --output-format`);
+    expect(read(calls)).toContain(`migration list ${REMOTE} --password up --output-format`);
   });
 
   it("records the ones that ran before a push failed, as they were when it started", () => {
     hostedHistory(["20260101000000"], `echo "select 9;" > "${migrations()}/${FIRST}"; exit 3`);
-    expect(() => supabase(`db push ${REMOTE}`)).toThrow();
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(expect.objectContaining({ status: 3 }));
     expect(recorded()).toEqual([FIRST]);
     expect(check).toThrow(/already ran/);
+  });
+
+  it("records the ones that ran before Ctrl-C stopped the push", () => {
+    hostedHistory(["20260101000000"], "kill -INT $PPID; kill -INT $$");
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow();
+    expect(recorded()).toEqual([FIRST]);
   });
 
   it("deploys nothing when a recorded migration changed", () => {
@@ -252,8 +259,15 @@ case " $* " in *" migration list "*) echo '${list}' ;; *) ${deployCommand} ;; es
     expect(existsSync(calls)).toBe(false);
   });
 
-  it("fails and says what to do when it cannot read the history", () => {
-    fakeCommand(bin, "npx", "exit 0");
+  it("records them all when the push worked and the history cannot be read", () => {
+    hostedHistory(["20260101000000"], `echo "select 9;" > "${migrations()}/${FIRST}"`, 1);
+    supabase(`db push ${REMOTE}`);
+    expect(recorded()).toEqual([FIRST, SECOND]);
+    expect(check).toThrow(/already ran/);
+  });
+
+  it("fails and says what to do when the push failed and the history cannot be read", () => {
+    hostedHistory(["20260101000000"], "exit 3", 1);
     expect(() => supabase(`db push ${REMOTE}`)).toThrow(/none was recorded/);
     expect(existsSync(manifest())).toBe(false);
   });

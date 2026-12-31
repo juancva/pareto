@@ -58,6 +58,10 @@ describe("access to Edge Functions", () => {
       .map((block) => block.split(/^\s*\[/m)[0] ?? "")
       .filter((block) => /^\s*verify_jwt\s*=\s*false\b/m.test(block))
       .map((block) => /^\s*functions\s*\.\s*"?([\w-]+)/.exec(block)?.[1]);
+    const anyForm = config.match(/^[^#\n]*\bverify_jwt\b["']?\s*=\s*false\b/gm) ?? [];
+    expect(anyForm, "Write each one as [functions.name] and verify_jwt = false").toHaveLength(
+      unchecked.length,
+    );
     expect(
       unchecked.sort(),
       "verify_jwt = false in supabase/config.toml needs a row in this list, and the other way round",
