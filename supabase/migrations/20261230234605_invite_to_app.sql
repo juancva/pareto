@@ -77,7 +77,7 @@ BEGIN
   RETURN v_invitation;
 END;
 $$;
-COMMENT ON FUNCTION public.my_open_app_invitation(text) IS 'The only place that decides whether the caller can use an invitation to the app: it can be used and it went to their confirmed address.';
+COMMENT ON FUNCTION public.my_open_app_invitation(text) IS 'The only place that decides whether the caller can use an invitation to the app: it can be used and it went to their confirmed address. answer_my_app_invitation() also refuses after a change of role.';
 
 CREATE FUNCTION public.has_account(p_email text)
 RETURNS boolean
