@@ -8,7 +8,7 @@ const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
+describe.skipIf(!RUN)("one email, one log (integration)", () => {
   const admin = serviceClient();
   let userId: string;
   const email = `welcome-${RUN_ID}@example.test`;
@@ -52,6 +52,21 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
     const { data: has, error } = await admin.rpc("has_welcome_email", { p_user_id: userId });
     expect(error).toBeNull();
     expect(has).toBe(true);
+  });
+
+  it("logs once an email that the provider answers twice with the same id", async () => {
+    const sent = { p_to_email: email, p_subject: "Code", p_template: "signup" };
+    const providerIds = [`${RUN_ID}-a`, `${RUN_ID}-a`, `${RUN_ID}-b`];
+    for (const p_provider_id of providerIds) {
+      const { error } = await admin.rpc("log_email", { ...sent, p_provider_id });
+      expect(error).toBeNull();
+    }
+    const { data } = await admin
+      .from("email_logs")
+      .select("provider_id")
+      .like("provider_id", `${RUN_ID}-%`)
+      .order("provider_id");
+    expect(data).toEqual([{ provider_id: `${RUN_ID}-a` }, { provider_id: `${RUN_ID}-b` }]);
   });
 
   it("still remembers the welcome after the log of the email expires", async () => {
