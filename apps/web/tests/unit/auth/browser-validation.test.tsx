@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 
 vi.mock("@repo/db", () => ({
@@ -36,4 +37,13 @@ describe("a form sent before its script loads", () => {
   it.each(FORMS)("keeps what was typed in %s out of the address", (_name, form) => {
     expect(renderToString(form)).toMatch(/<form[^>]* method="post"/);
   });
+});
+
+it("an email without a domain gets the message of the app, not of the browser", async () => {
+  render(<ForgotPasswordForm />);
+  const email = screen.getByLabelText("Email");
+  fireEvent.change(email, { target: { value: "maria" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send reset email" }));
+  expect(await screen.findByText("Please enter a valid email")).toBeInTheDocument();
+  expect(email).toHaveAttribute("aria-invalid", "true");
 });

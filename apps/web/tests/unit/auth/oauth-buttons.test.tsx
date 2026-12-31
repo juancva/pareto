@@ -6,10 +6,16 @@ const { mockSignInWithOAuth } = vi.hoisted(() => ({ mockSignInWithOAuth: vi.fn()
 vi.mock("@repo/db", () => ({
   createClient: () => ({ auth: { signInWithOAuth: mockSignInWithOAuth } }),
 }));
-vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_AUTH_PROVIDERS: "github" } }));
+vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_AUTH_PROVIDERS: "apple, github" } }));
 
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { rememberShownTerms } from "@/lib/auth/shown-terms-cookie";
+
+it("shows a button for each provider of the project", () => {
+  render(<OAuthButtons shownVersions={null} />);
+  const names = screen.getAllByRole("button").map((button) => button.textContent);
+  expect(names).toEqual([expect.stringContaining("Apple"), expect.stringContaining("GitHub")]);
+});
 
 it("asks the provider to return to the host the person is on, where the PKCE verifier cookie lives", async () => {
   mockSignInWithOAuth.mockResolvedValue({ error: null });

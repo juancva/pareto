@@ -85,12 +85,26 @@ describe.skipIf(!RUN)("who is an App Admin and who is active (integration)", () 
     expect(await announce(closedAdmin)).toBe("28000");
   });
 
-  it("writes when a person was last active", async () => {
-    expect((await standard.client.rpc("touch_user_activity")).error).toBeNull();
-    const { data } = await service
-      .from("user_activity")
-      .select("last_active_at")
-      .eq("user_id", standard.id);
-    expect(data).toEqual([{ last_active_at: expect.any(String) }]);
+  it("writes the activity of a person at most once a minute", async () => {
+    const touch = async () =>
+      expect((await standard.client.rpc("touch_user_activity")).error).toBeNull();
+    const setLastActive = async (secondsAgo: number) => {
+      const last_active_at = new Date(Date.now() - secondsAgo * 1_000).toISOString();
+      const mine = service.from("user_activity").update({ last_active_at });
+      expect((await mine.eq("user_id", standard.id)).error).toBeNull();
+    };
+    const secondsSinceActive = async () => {
+      const mine = service.from("user_activity").select("last_active_at");
+      const { data } = await mine.eq("user_id", standard.id).single();
+      return (Date.now() - Date.parse(data!.last_active_at)) / 1_000;
+    };
+
+    await touch();
+    await setLastActive(30);
+    await touch();
+    expect(await secondsSinceActive()).toBeGreaterThan(20);
+    await setLastActive(90);
+    await touch();
+    expect(await secondsSinceActive()).toBeLessThan(20);
   });
 });

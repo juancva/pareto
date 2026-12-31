@@ -229,8 +229,11 @@ describe("with a Turnstile site key", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it("says so at once when the script is blocked", async () => {
-    script.answers = "onError";
+  it.each([
+    ["the first form", "onError"],
+    ["a later form, where Next still calls onLoad", "onLoad"],
+  ])("says so at once when the script is blocked, in %s", async (_form, answer) => {
+    script.answers = answer;
     delete window.turnstile;
     logIn();
     expect(await screen.findByText(NOT_HUMAN)).toBeInTheDocument();

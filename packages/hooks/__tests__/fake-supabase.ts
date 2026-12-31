@@ -13,12 +13,12 @@ interface Join {
 
 const encode = (value: unknown) => btoa(JSON.stringify(value)).replace(/=+$/, "");
 
-export function tokenOf(userId: string, appRole = "standard", version = 1): string {
+export function tokenOf(userId: string, appRole: string | null = "standard", version = 1): string {
   return [
     encode({ alg: "HS256", typ: "JWT" }),
     encode({
       sub: userId,
-      app_role: appRole,
+      app_role: appRole ?? undefined,
       version,
       exp: Math.floor(Date.now() / 1000) + 86_400,
     }),

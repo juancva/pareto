@@ -66,6 +66,22 @@ it("keeps the typed email when the person changes the way to sign in, both ways"
   expect(screen.getByLabelText("Email")).toHaveValue("ana@example.test");
 });
 
+it("goes back to the password with the typed email when an admin turns the magic link off", () => {
+  const page = (isEnabled: boolean) => (
+    <LoginToggle
+      supportEmail="help@example.test"
+      magicLinkEnabled={isEnabled}
+      shownVersions={null}
+    />
+  );
+  const { rerender } = render(page(true));
+  press("Log in without a password");
+  typeEmail("maria@example.test");
+  rerender(page(false));
+  expect(screen.getByRole("heading", { name: "Login" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Email")).toHaveValue("maria@example.test");
+});
+
 it.each([
   ["Sign up", "/sign-up"],
   ["Forgot your password?", "/forgot-password"],

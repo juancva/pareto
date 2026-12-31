@@ -22,6 +22,7 @@ vi.mock("@repo/db", () => ({
   }),
 }));
 
+import { ERROR_TEXT } from "@repo/db/errors";
 import { AdminAuditLogTable } from "@/components/admin/admin-audit-log-table";
 
 Element.prototype.scrollTo = vi.fn();
@@ -101,6 +102,14 @@ it("shows an empty history for a filter that nothing matches, and a way out of i
   await vi.waitFor(() => expect(answerPending).toHaveLength(1));
   await answerAll();
   await screen.findByRole("row", { name: /page\.one/ });
+});
+
+it("says why the log does not load", async () => {
+  const whenAsked = mockRpc.getMockImplementation();
+  mockRpc.mockResolvedValue({ data: null, error: { code: "42501", message: "Access denied" } });
+  renderTable("");
+  expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.forbidden);
+  mockRpc.mockImplementation((name: string, args: RpcArgs) => whenAsked?.(name, args));
 });
 
 const next = () => screen.getByRole("button", { name: /next page/i });

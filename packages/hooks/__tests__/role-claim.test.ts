@@ -73,6 +73,15 @@ it("asks again for a role that an older session lost", async () => {
   expect(supabase.newSessionRequests).toBe(2);
 });
 
+it("asks once for the role that a session does not say", async () => {
+  await openSignedIn();
+  await signIn(tokenOf("user-1", null, 2));
+  await hearProfileChange();
+  await hearProfileChange();
+  expect(await roleInSession()).toBe("standard");
+  expect(supabase.newSessionRequests).toBe(1);
+});
+
 const refusal = () => Response.json({ code: "bad_request", message: "refused" }, { status: 400 });
 
 it("reports a request that failed, even if the cache was emptied, and asks again later", async () => {

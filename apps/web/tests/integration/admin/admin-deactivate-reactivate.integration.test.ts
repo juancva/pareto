@@ -255,6 +255,11 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     return data;
   }
 
+  it.each(["deactivate_user", "reactivate_user"])("%s says when nobody matches", async (name) => {
+    const { error } = await adminA.rpc(name, { p_user_id: randomUUID() });
+    expect(error?.code).toBe("P0002");
+  });
+
   it("refuses to deactivate the last active admin", async () => {
     await whileAdminAIsTheOnlyActiveOne(async () => {
       const { error } = await adminA.rpc("deactivate_user", { p_user_id: adminAId });

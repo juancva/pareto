@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 
-import { useAppSettings, useMyOrganizations, useProfile } from "../src/index";
+import { useAdminUsers, useAppSettings, useMyOrganizations, useProfile } from "../src/index";
 import { tokenOf, type FakeSupabase } from "./fake-supabase";
 import {
   ADA,
@@ -178,6 +178,25 @@ describe("how often a screen reads", () => {
     focusManager.setFocused(true);
     await wait(SECOND);
     expect(settingsReads()).toBe(3);
+  });
+
+  it("reads the admin users every minute", async () => {
+    await signIn();
+    openScreen(() =>
+      useAdminUsers({
+        page: 1,
+        pageSize: 10,
+        search: "",
+        role: null,
+        status: null,
+        sortBy: "created_at",
+        sortDir: "desc",
+      }),
+    );
+    await wait(2 * SECOND);
+    supabase.reads = [];
+    await wait(2 * MINUTE);
+    expect(supabase.readsOf("get_admin_users")).toBe(2);
   });
 
   it("does not read a paused query, and reads it when it resumes", async () => {
