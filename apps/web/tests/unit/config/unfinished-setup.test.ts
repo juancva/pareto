@@ -37,18 +37,16 @@ it.each([
   expect(findUnfinishedSetup(project, setup)).toEqual([expect.stringContaining(what)]);
 });
 
-it("names the captcha when it is the only one left", () => {
-  expect(findUnfinishedSetup(project, { ...FINISHED, turnstileSiteKey: null })).toEqual([
-    expect.stringContaining("NEXT_PUBLIC_TURNSTILE_SITE_KEY"),
-  ]);
-});
-
-it("names the production block when its ref is still the placeholder", () => {
-  writeFile(
-    join(project, "supabase/config.toml"),
-    '[remotes.production]\nproject_id = "<FILL_IN_PROD_REF>"\n',
-  );
-  expect(findUnfinishedSetup(project, FINISHED)).toEqual([
-    expect.stringContaining("[remotes.production]"),
-  ]);
-});
+it.each(["<FILL_IN_PROD_REF>", ""])(
+  "names the production block, and does not stop there, when its ref is %j",
+  (ref) => {
+    writeFile(
+      join(project, "supabase/config.toml"),
+      `[remotes.production]\nproject_id = "${ref}"\n`,
+    );
+    expect(findUnfinishedSetup(project, { ...FINISHED, turnstileSiteKey: null })).toEqual([
+      expect.stringContaining("[remotes.production]"),
+      expect.stringContaining("NEXT_PUBLIC_TURNSTILE_SITE_KEY"),
+    ]);
+  },
+);

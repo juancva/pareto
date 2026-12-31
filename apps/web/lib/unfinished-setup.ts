@@ -12,6 +12,14 @@ const HASH_OF_THE_TEMPLATE_IMAGES = {
   emailLogo: "07721ebde1a7d803f313ff95206d3570a3d889ebde13e2092dc665be1317078b",
 };
 
+function hasReadableProductionRef(supabaseConfig: string): boolean {
+  try {
+    return readProductionRef(supabaseConfig) !== null;
+  } catch {
+    return false;
+  }
+}
+
 interface Setup {
   brand: Pick<typeof brand, "appName" | "supportEmail" | "emailLogoPath">;
   turnstileSiteKey: string | null;
@@ -22,7 +30,7 @@ export function findUnfinishedSetup(repoRoot: string, setup: Setup): string[] {
     const path = join(repoRoot, file);
     return existsSync(path) ? readFileSync(path) : "";
   };
-  const hasImage = (file: string, hash: string) =>
+  const isTemplateImage = (file: string, hash: string) =>
     createHash("sha256").update(read(file)).digest("hex") === hash;
 
   if (JSON.parse(read("package.json").toString()).name === TEMPLATE.packageName) return [];
@@ -41,17 +49,20 @@ export function findUnfinishedSetup(repoRoot: string, setup: Setup): string[] {
       "The logo in apps/web/components/app-logo.tsx",
     ],
     [
-      hasImage("apps/web/app/favicon.ico", HASH_OF_THE_TEMPLATE_IMAGES.favicon),
+      isTemplateImage("apps/web/app/favicon.ico", HASH_OF_THE_TEMPLATE_IMAGES.favicon),
       "The favicon, apps/web/app/favicon.ico",
     ],
     [
-      hasImage("apps/web/app/opengraph-image.png", HASH_OF_THE_TEMPLATE_IMAGES.shareImage),
+      isTemplateImage("apps/web/app/opengraph-image.png", HASH_OF_THE_TEMPLATE_IMAGES.shareImage),
       "The share image, apps/web/app/opengraph-image.png",
     ],
-    [hasImage(emailLogo, HASH_OF_THE_TEMPLATE_IMAGES.emailLogo), `The email logo, ${emailLogo}`],
     [
-      !readProductionRef(read("supabase/config.toml").toString()),
-      "The [remotes.production] block of supabase/config.toml, with its project_id: docs/fork-guide.md#production",
+      isTemplateImage(emailLogo, HASH_OF_THE_TEMPLATE_IMAGES.emailLogo),
+      `The email logo, ${emailLogo}`,
+    ],
+    [
+      !hasReadableProductionRef(read("supabase/config.toml").toString()),
+      'The [remotes.production] block of supabase/config.toml, with a line project_id = "<ref>": docs/fork-guide.md#production',
     ],
     [
       !setup.turnstileSiteKey,
