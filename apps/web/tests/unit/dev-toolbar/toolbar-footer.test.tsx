@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 beforeEach(() => {
@@ -8,11 +8,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-async function showFooter(place: string, isChanging = false) {
+async function showFooter(place: string) {
   vi.stubEnv("DEV_TOOLBAR_PLACE", place);
   const { ToolbarFooter } = await import("@/components/dev-toolbar/toolbar-footer");
-  return render(<ToolbarFooter isChanging={isChanging} showsDevices={false} onDevices={vi.fn()} />)
-    .container;
+  return render(<ToolbarFooter />).container;
 }
 
 it.each([
@@ -24,16 +23,8 @@ it.each([
     ],
   ],
   ["preview", []],
-])("on a %s copy offers Devices and the tools %j", async (place, tools) => {
+])("on a %s copy offers the tools %j", async (place, tools) => {
   const footer = await showFooter(place);
-  expect(screen.getByRole("button", { name: "Devices" })).toHaveProperty("disabled", false);
-  expect(screen.queryByRole("status")).toBeNull();
   const links = [...footer.querySelectorAll("a")];
   expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual(tools);
-});
-
-it("waits for a change of user, whose error Devices would hide", async () => {
-  await showFooter("local", true);
-  expect(screen.getByRole("button", { name: "Devices" })).toHaveProperty("disabled", true);
-  expect(screen.getByRole("status", { name: "Changing user" })).toBeTruthy();
 });

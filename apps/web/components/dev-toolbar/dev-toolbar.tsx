@@ -12,7 +12,7 @@ import { useChangeUser } from "@/lib/dev-toolbar/use-change-user";
 import { useDeviceView } from "@/lib/dev-toolbar/use-device-view";
 import { useSessionEmail } from "@/lib/dev-toolbar/use-session-email";
 import { DeviceFrame } from "./device-frame";
-import { ToolbarButton } from "./toolbar-button";
+import { DevicesButton, ToolbarButton } from "./toolbar-button";
 import { ToolbarFooter } from "./toolbar-footer";
 import { UserThenScreen } from "./user-then-screen";
 
@@ -25,7 +25,7 @@ export function DevToolbar() {
   const ownAddress = query ? `${pathname}?${query}` : pathname;
   const email = useSessionEmail();
   const { openAs, isChanging, problem, forgetProblem } = useChangeUser();
-  const button = useRef<HTMLButtonElement>(null);
+  const devices = useRef<HTMLButtonElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const { view, changeView, framedAddress, setFramedAddress } = useDeviceView();
@@ -39,47 +39,47 @@ export function DevToolbar() {
     if (choice === current) window.location.assign(destination);
     else openAs({ choice, address: destination, framedPage: frame.current?.contentWindow });
   };
-  const openDevices = () => {
-    setIsOpen(false);
-    changeView(FIRST_VIEW);
-  };
   const backToTheButton = (event: Event) => {
     event.preventDefault();
-    button.current?.focus();
+    devices.current?.focus();
   };
 
   const toolbar = (
-    <Popover modal={view !== null} open={isOpen} onOpenChange={setIsOpen}>
-      <PopoverTrigger asChild>
-        <ToolbarButton ref={button} email={email} address={address} />
-      </PopoverTrigger>
-      <PopoverContent
-        aria-label="Dev toolbar"
-        aria-busy={isChanging}
-        side="top"
-        align="end"
-        collisionPadding={16}
-        className="max-h-(--radix-popover-content-available-height) w-120 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto p-0"
-      >
-        <UserThenScreen
-          current={current}
-          address={address}
-          isChanging={isChanging}
-          onOpen={openScreen}
-          onBack={forgetProblem}
-        />
-        {problem && (
-          <div className="px-5 pb-4">
-            <FormAlert message={problem} />
-          </div>
-        )}
-        <ToolbarFooter
-          isChanging={isChanging}
-          showsDevices={view !== null}
-          onDevices={openDevices}
-        />
-      </PopoverContent>
-    </Popover>
+    <div className="fixed right-4 bottom-4 z-40 flex max-w-[calc(100vw-2rem)] gap-2">
+      <DevicesButton
+        ref={devices}
+        aria-pressed={view !== null}
+        disabled={isChanging}
+        onClick={() => changeView(view ? null : FIRST_VIEW)}
+      />
+      <Popover modal={view !== null} open={isOpen} onOpenChange={setIsOpen}>
+        <PopoverTrigger asChild>
+          <ToolbarButton email={email} address={address} isChanging={isChanging} />
+        </PopoverTrigger>
+        <PopoverContent
+          aria-label="Dev toolbar"
+          aria-busy={isChanging}
+          side="top"
+          align="end"
+          collisionPadding={16}
+          className="max-h-(--radix-popover-content-available-height) w-120 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto p-0"
+        >
+          <UserThenScreen
+            current={current}
+            address={address}
+            isChanging={isChanging}
+            onOpen={openScreen}
+            onBack={forgetProblem}
+          />
+          {problem && (
+            <div className="px-5 pb-4">
+              <FormAlert message={problem} />
+            </div>
+          )}
+          <ToolbarFooter />
+        </PopoverContent>
+      </Popover>
+    </div>
   );
 
   return (

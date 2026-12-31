@@ -1,7 +1,8 @@
 import type { ComponentProps } from "react";
-import { ChevronsUpDownIcon } from "lucide-react";
+import { ChevronsUpDownIcon, MonitorSmartphoneIcon } from "lucide-react";
 import { useProfile } from "@repo/hooks";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { screenAt } from "@/lib/dev-toolbar/screens";
 import { SIGNED_OUT } from "@/lib/dev-toolbar/test-user-choice";
 
@@ -13,16 +14,13 @@ function NameOfCurrentUser({ email }: { email: string }) {
 interface ToolbarButtonProps extends ComponentProps<typeof Button> {
   email: string | null;
   address: string;
+  isChanging: boolean;
 }
 
-export function ToolbarButton({ email, address, ...props }: ToolbarButtonProps) {
+export function ToolbarButton({ email, address, isChanging, ...props }: ToolbarButtonProps) {
   const screen = screenAt(address);
   return (
-    <Button
-      variant="outline"
-      className="fixed right-4 bottom-4 z-40 h-10 max-w-[calc(100vw-2rem)] rounded-full shadow-lg"
-      {...props}
-    >
+    <Button variant="outline" className="h-10 min-w-0 shrink rounded-full shadow-lg" {...props}>
       <span className="sr-only">Change user or screen:</span>
       <span className="truncate">
         {email === null ? SIGNED_OUT : <NameOfCurrentUser email={email} />}
@@ -30,7 +28,26 @@ export function ToolbarButton({ email, address, ...props }: ToolbarButtonProps) 
       <span className="text-muted-foreground hidden truncate font-normal sm:inline-block">
         {screen ? `${screen.area} › ${screen.label}` : address.split("?")[0]}
       </span>
-      <ChevronsUpDownIcon className="text-muted-foreground" />
+      {isChanging ? (
+        <Spinner aria-label="Changing user" className="text-muted-foreground" />
+      ) : (
+        <ChevronsUpDownIcon className="text-muted-foreground" />
+      )}
+    </Button>
+  );
+}
+
+export function DevicesButton(props: ComponentProps<typeof Button>) {
+  return (
+    <Button
+      variant="outline"
+      size="icon-lg"
+      aria-label="Devices"
+      title="Devices"
+      className="aria-pressed:bg-muted rounded-full shadow-lg"
+      {...props}
+    >
+      <MonitorSmartphoneIcon />
     </Button>
   );
 }

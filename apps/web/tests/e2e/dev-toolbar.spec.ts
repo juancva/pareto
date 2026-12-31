@@ -23,7 +23,8 @@ const RUN = requireSuiteEnv("E2E");
 const APP_URL = suiteAddress("APP_URL");
 const TEST_TIMEOUT_MS = 90_000;
 const PAGE = "/portal/account/security";
-const TOOLBAR = "button[aria-haspopup=dialog].fixed";
+const TOOLBAR = ".fixed > button[aria-haspopup=dialog]";
+const DEVICES = ".fixed > button[aria-label=Devices]";
 const PANEL = '[role=dialog][aria-label="Dev toolbar"]';
 
 const rowOf = (text: string) => `${PANEL} button[title="${text}"]`;
@@ -87,10 +88,18 @@ async function select(user: string) {
   await click(user);
 }
 
-const unfoldTheAreas = () =>
-  evalJs(`document.querySelectorAll('${FOLDED_AREA}').forEach((area) => area.click())`);
+const unfoldTheAreaOf = (row: string) =>
+  evalJs(`(async () => {
+    const areas = [...document.querySelectorAll('${FOLDED_AREA}')];
+    for (const area of areas) {
+      if (document.querySelector('${row}')) break;
+      area.click();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  })()`);
 
 async function clickStay() {
+  await unfoldTheAreaOf(STAY);
   await waitForSelector(STAY);
   await evalJs(`document.querySelector('${STAY}').scrollIntoView({ block: "center" })`);
   await click(STAY);
@@ -98,14 +107,13 @@ async function clickStay() {
 
 async function stayAs(user: string) {
   await select(user);
-  await unfoldTheAreas();
   await clickStay();
 }
 
 async function openAs(user: string, address: string) {
   const screen = `${PANEL} button[title="${address}"]`;
   await select(user);
-  await unfoldTheAreas();
+  await unfoldTheAreaOf(screen);
   await waitForSelector(screen);
   await evalJs(`document.querySelector('${screen}').scrollIntoView({ block: "center" })`);
   await click(screen);
@@ -195,8 +203,8 @@ describe.skipIf(!onDevServer)("devices of the dev toolbar on a local copy", () =
     await openSignedOut();
     await stayAs(MAYA);
     await expectPageOf("member@example.test");
-    await openPanel();
-    await clickButton("Devices");
+    await waitForSelector(DEVICES);
+    await click(DEVICES);
     await waitForSelector(FRAME);
     await waitUntilStill(BAR);
   });
@@ -217,7 +225,7 @@ describe.skipIf(!onDevServer)("devices of the dev toolbar on a local copy", () =
 
       await press("Escape");
       await expect.poll(() => evalJs(`document.querySelectorAll('${FRAME}').length`)).toBe("0");
-      expect(await evalJs(`document.activeElement.matches('${TOOLBAR}')`)).toBe("true");
+      expect(await evalJs(`document.activeElement.matches('${DEVICES}')`)).toBe("true");
       expect(await evalJs("location.pathname")).toBe(PAGE);
     },
     TEST_TIMEOUT_MS,
@@ -361,7 +369,7 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       await expectPageOf("owner@example.test");
 
       await select(MAYA);
-      await unfoldTheAreas();
+      await unfoldTheAreaOf(STAY);
       expect(oneLine(await inPanel("[aria-current=page]"))).toBe("Security You are here Tab");
       await clickStay();
       await expectPageOf("member@example.test");
@@ -370,7 +378,7 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       await openAs(RACHEL, "/admin/users");
       await waitForText("Manage user accounts");
       await select(MAYA);
-      await unfoldTheAreas();
+      await unfoldTheAreaOf(STAY);
       expect(await explained()).toMatch(
         /^Users You are here,Maya has no access\. The app should refuse\.\s+Try as Maya\s+Open as Rachel, Admin$/,
       );
@@ -411,7 +419,7 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       await click(AREA_FILTER);
       await clickOption("Admin");
       expect(oneLine(await inPanel("section > div > ul > li > button"))).toBe("Admin");
-      expect(await inPanel("ul[aria-label^=Inside]")).toBe("");
+      expect(await inPanel('ul[aria-label="Inside Users"] button')).toContain("Pending");
       expect(oneLine(await inPanel("[aria-current=page]"))).toBe("Users You are here");
 
       await fill(SEARCH, "login");
@@ -434,6 +442,39 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
   );
 
   it(
+    "opens one area at a time with what is inside its pages, and folds the rest around a page",
+    async () => {
+      const inside = () =>
+        evalJs(
+          `[...document.querySelectorAll('${PANEL} ul[aria-label^=Inside]')].map((e) => e.ariaLabel).join()`,
+        );
+      const openAreas = () => inPanel("section > div > ul > li > button[aria-expanded=true]");
+      const clickRow = (row: string) => evalJs(`document.querySelector('${PANEL} ${row}').click()`);
+      await select(MAYA);
+      await clickRow("section > div > ul > li:nth-child(1) > button");
+      expect(await inside()).toBe("Inside Users,Inside Settings,Inside Account");
+
+      await clickRow('button[title="/admin/settings"]');
+      expect(await inside()).toBe("Inside Settings");
+      expect(await explained()).toContain("Settings,Maya has no access.");
+      expect(
+        await evalJs(`(() => {
+          const list = document.querySelector('${PANEL} section > div > ul').getBoundingClientRect();
+          const page = document.querySelector('${EXPLAINED}').parentElement.getBoundingClientRect();
+          return page.top >= list.top && page.bottom <= list.bottom;
+        })()`),
+      ).toBe("true");
+      await clickRow('button[aria-label="Inside Users"]');
+      expect(await inside()).toBe("Inside Users,Inside Settings");
+
+      await clickRow("section > div > ul > li:nth-child(2) > button");
+      expect(await openAreas()).toBe("Portal");
+      expect(await inside()).toBe("Inside Organization,Inside Account");
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
     "keeps the session and says why when the sign-in fails",
     async () => {
       await stayAs(ANDREW);
@@ -443,7 +484,9 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       await stayAs(MAYA);
       await waitForSelector(`${PANEL}[aria-busy=true]`);
       expect(await evalJs(`document.querySelectorAll('${PANEL} button:enabled').length`)).toBe("0");
-      expect(await evalJs(`document.querySelectorAll('${PANEL} [role=status]').length`)).toBe("1");
+      expect(await evalJs(`document.querySelectorAll('${TOOLBAR} [role=status]').length`)).toBe(
+        "1",
+      );
       await evalJs("window.loseTheConnection()");
       await waitForSelector(`${PANEL} [role=alert]`);
       expect(await evalJs(`document.querySelector('${PANEL} [role=alert]').innerText`)).toBe(
