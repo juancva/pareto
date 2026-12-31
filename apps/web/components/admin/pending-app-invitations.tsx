@@ -101,7 +101,7 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
 function InvitedCell({ invitation }: { invitation: AppInvitation }) {
   const isUsable = useIsUsable(invitation);
   return (
-    <div className="flex min-w-0 flex-col whitespace-normal sm:whitespace-nowrap">
+    <div className="flex min-w-0 flex-col whitespace-normal">
       <span className="text-sm font-medium wrap-anywhere">{invitation.email}</span>
       <span className="text-muted-foreground text-xs">
         {isUsable ? (
