@@ -35,6 +35,7 @@ const SOFIA = rowOf("invited@example.test");
 const ETHAN = rowOf("deactivated@example.test");
 const SEARCH = `${PANEL} input`;
 const ROLE_FILTER = `${PANEL} [role=combobox]`;
+const AREA_FILTER = ROLE_FILTER;
 const SIGNED_OUT = `${PANEL} ul[aria-label=Others] > li:last-child > button`;
 const FOLDED_AREA = `${PANEL} section > div > ul > li > button[aria-expanded=false]`;
 const EXPLAINED = `${PANEL} button[title][aria-expanded=true]`;
@@ -86,15 +87,25 @@ async function select(user: string) {
   await click(user);
 }
 
+const unfoldTheAreas = () =>
+  evalJs(`document.querySelectorAll('${FOLDED_AREA}').forEach((area) => area.click())`);
+
+async function clickStay() {
+  await waitForSelector(STAY);
+  await evalJs(`document.querySelector('${STAY}').scrollIntoView({ block: "center" })`);
+  await click(STAY);
+}
+
 async function stayAs(user: string) {
   await select(user);
-  await click(STAY);
+  await unfoldTheAreas();
+  await clickStay();
 }
 
 async function openAs(user: string, address: string) {
   const screen = `${PANEL} button[title="${address}"]`;
   await select(user);
-  await evalJs(`document.querySelectorAll('${FOLDED_AREA}').forEach((area) => area.click())`);
+  await unfoldTheAreas();
   await waitForSelector(screen);
   await evalJs(`document.querySelector('${screen}').scrollIntoView({ block: "center" })`);
   await click(screen);
@@ -215,7 +226,7 @@ describe.skipIf(!onDevServer)("devices of the dev toolbar on a local copy", () =
   it(
     "changes the zoom and not the size, then takes the size of a device or the one that is typed",
     async () => {
-      const phone = { device: "iPhone", width: 402, height: 874 };
+      const phone = { device: "iPhone 18 Pro", width: 402, height: 874 };
       await expectView(phone);
       await type("Zoom", "63");
       await expectView({ ...phone, zoom: 63 });
@@ -243,8 +254,49 @@ describe.skipIf(!onDevServer)("devices of the dev toolbar on a local copy", () =
       await type("Width", "wide");
       await expectView({ device: "Custom", width: 240, height: 3840 });
 
-      await choosePreset("Device", "Android 360 × 800");
-      await expectView({ device: "Android", width: 360, height: 800 });
+      await choosePreset("Device", "Galaxy S26 360 × 780");
+      await expectView({ device: "Galaxy S26", width: 360, height: 780 });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "keeps the toolbar and the size while the user and the screen change",
+    async () => {
+      const labelOfTheToolbar = () => evalJs(`document.querySelector('${TOOLBAR}').innerText`);
+      await choosePreset("Device", "iPhone SE 375 × 667");
+      await inFrame("document.querySelector('a[href=\"/portal/account/profile\"]').click()");
+      await expect.poll(labelOfTheToolbar).toMatch(/Maya\s+Portal › Profile/);
+
+      await openAs(RACHEL, "/admin/users");
+      await waitForUrlContains("/admin/users");
+      await expect.poll(labelOfTheToolbar, { timeout: 20_000 }).toMatch(/Rachel\s+Admin › Users/);
+      await expectView({ device: "iPhone SE", width: 375, height: 667 });
+      await expect
+        .poll(() => inFrame("document.querySelector('main')?.innerText ?? ''"), { timeout: 20_000 })
+        .toContain("Manage user accounts");
+
+      await clickButton("Close device view");
+      await waitForText("Manage user accounts");
+      await open(`${APP_URL}/admin/users`);
+      await waitForSelector(TOOLBAR);
+      expect(await evalJs(`document.querySelectorAll('${FRAME}').length`)).toBe("0");
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "changes nothing while the page in the device has unsaved changes",
+    async () => {
+      await inFrame(
+        "document.defaultView.addEventListener('beforeunload', (e) => e.preventDefault())",
+      );
+      await openAs(RACHEL, "/admin/users");
+      await waitForSelector(`${PANEL} [role=alert]`);
+      expect(await inPanel("[role=alert]")).toBe(
+        "This page has unsaved changes. Save or discard them first.",
+      );
+      expect(await evalJs("location.pathname")).toBe(PAGE);
     },
     TEST_TIMEOUT_MS,
   );
@@ -283,14 +335,16 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       await expectPageOf("owner@example.test");
 
       await select(MAYA);
+      await unfoldTheAreas();
       expect(oneLine(await inPanel("[aria-current=page]"))).toBe("Security You are here Tab");
-      await click(STAY);
+      await clickStay();
       await expectPageOf("member@example.test");
       expect(await evalJs("location.pathname")).toBe(PAGE);
 
       await openAs(RACHEL, "/admin/users");
       await waitForText("Manage user accounts");
       await select(MAYA);
+      await unfoldTheAreas();
       expect(await explained()).toMatch(
         /^Users You are here,Maya has no access\. The app should refuse\.\s+Try as Maya\s+Open as Rachel, Admin$/,
       );
@@ -318,20 +372,26 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
   );
 
   it(
-    "opens only the area of the current page, and search opens the page with the match",
+    "starts with every area folded, and the filter or the search opens what matches",
     async () => {
       await openAs(RACHEL, "/admin/users");
       await waitForUrlContains("/admin/users");
       await select(RACHEL);
       expect(await inPanel("section p")).toBe("Open a screen as Rachel");
       expect(oneLine(await inPanel("section > div > ul > li > button"))).toBe(
-        "Admin,Portal,Public",
+        "Admin You are here,Portal,Public",
       );
-      expect(await inPanel("section > div > ul > li > button[aria-expanded=true]")).toBe("Admin");
+      expect(await inPanel("section > div > ul > li > button[aria-expanded=true]")).toBe("");
+      await click(AREA_FILTER);
+      await clickOption("Admin");
+      expect(oneLine(await inPanel("section > div > ul > li > button"))).toBe("Admin");
       expect(await inPanel("ul[aria-label^=Inside]")).toBe("");
       expect(oneLine(await inPanel("[aria-current=page]"))).toBe("Users You are here");
 
       await fill(SEARCH, "login");
+      expect(await inPanel("section li")).toBe("No screen with that name.");
+      await click(AREA_FILTER);
+      await clickOption("All areas");
       expect(oneLine(await inPanel("section > div > ul > li > button"))).toBe("Public");
       await fill(SEARCH, "privacy");
       expect(await screensShown()).toContain("Settings Privacy policy Tab");
@@ -341,7 +401,7 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
 
       await select(MAYA);
       expect(oneLine(await inPanel("section > div > ul > li > button"))).toBe(
-        "Admin No access,Portal,Public",
+        "Admin You are here No access,Portal,Public",
       );
     },
     TEST_TIMEOUT_MS,

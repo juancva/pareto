@@ -10,12 +10,14 @@ import { SIGNED_OUT, type TestUserChoice } from "./test-user-choice";
 interface Destination {
   choice: TestUserChoice;
   address: string;
+  framedPage: Window | null | undefined;
 }
 
-const goAs = ({ choice, address }: Destination) =>
+const goAs = ({ choice, address, framedPage }: Destination) =>
   leaveAsAnotherUser(
     choice === SIGNED_OUT ? performLogout : () => signInAsTestUser(choice),
     address,
+    framedPage ? [window, framedPage] : [window],
   );
 
 export function useChangeUser() {

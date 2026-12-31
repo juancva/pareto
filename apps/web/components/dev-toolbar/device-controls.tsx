@@ -68,7 +68,7 @@ function DeviceSelect({ device, onChange }: DeviceControlsProps) {
 
   return (
     <Select value={device.name} onValueChange={choose}>
-      <SelectTrigger size="sm" aria-label="Device" className="w-44">
+      <SelectTrigger size="sm" aria-label="Device" className="w-44 md:w-full">
         <SelectValue>{device.name}</SelectValue>
       </SelectTrigger>
       <SelectContent>

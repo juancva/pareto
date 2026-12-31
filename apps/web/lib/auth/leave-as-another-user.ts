@@ -19,15 +19,16 @@ export const isLeavingAsAnotherUser = () => isLeaving;
 export const useIsLeavingAsAnotherUser = () =>
   useSyncExternalStore(subscribe, isLeavingAsAnotherUser, () => false);
 
-function pageHasUnsavedChanges(): boolean {
-  return !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+function hasUnsavedChanges(page: Window): boolean {
+  return !page.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 }
 
 export async function leaveAsAnotherUser(
   changeUser: () => Promise<void>,
   address: string,
+  pages: Window[] = [window],
 ): Promise<void> {
-  if (pageHasUnsavedChanges()) throw new AppError("unsaved_changes");
+  if (pages.some(hasUnsavedChanges)) throw new AppError("unsaved_changes");
   setLeaving(true);
   try {
     await changeUser();

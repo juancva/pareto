@@ -37,9 +37,9 @@ function moveWithArrows(event: KeyboardEvent<HTMLElement>) {
 
 export function StepHeader({ title, back, filter }: StepHeaderProps) {
   return (
-    <div className="flex min-h-8 items-center gap-2 px-4">
+    <div className="flex min-h-9 items-center gap-2 px-5">
       {back}
-      <p className="min-w-0 flex-1 truncate font-medium">{title}</p>
+      <p className="min-w-0 flex-1 truncate text-base font-semibold">{title}</p>
       {filter}
     </div>
   );
@@ -55,21 +55,21 @@ export function ToolbarStep({
   children,
 }: ToolbarStepProps) {
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col gap-3 pt-4">
+    <section aria-label={title} className="flex min-w-0 flex-col gap-3 pt-5">
       <StepHeader title={title} back={back} filter={filter} />
       <div className="flex min-w-0 flex-col gap-3" onKeyDown={moveWithArrows}>
-        <div className="relative mx-4">
+        <div className="relative mx-5">
           <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
           <Input
             autoFocus
             aria-label={searchLabel}
             placeholder={searchLabel}
-            className="h-8 pl-10"
+            className="pl-9"
             value={search}
             onChange={(event) => onSearch(event.target.value)}
           />
         </div>
-        <ul className="flex h-120 max-h-[60dvh] flex-col gap-1 overflow-y-auto px-4 pb-4">
+        <ul className="flex h-120 max-h-[60dvh] flex-col gap-1 overflow-y-auto px-3 pb-4">
           {children}
         </ul>
       </div>
@@ -83,7 +83,7 @@ export function StepRow({ className, ...props }: ComponentProps<typeof Button>) 
       data-toolbar-row
       variant="ghost"
       className={cn(
-        "w-full justify-start gap-3 px-3 font-normal not-hover:aria-expanded:bg-transparent",
+        "w-full justify-start gap-3 px-2 font-normal not-hover:aria-expanded:bg-transparent",
         className,
       )}
       {...props}
@@ -92,5 +92,5 @@ export function StepRow({ className, ...props }: ComponentProps<typeof Button>) 
 }
 
 export function NothingFound({ children }: { children: ReactNode }) {
-  return <li className="text-muted-foreground p-3 text-sm">{children}</li>;
+  return <li className="text-muted-foreground px-2 py-3 text-sm">{children}</li>;
 }

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useState } from "react";
 import { XIcon } from "lucide-react";
 import { cn } from "@repo/utils";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,8 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FIRST_DEVICE, FIT, type PageSize, scaleToFit, type Zoom } from "@/lib/dev-toolbar/devices";
+import { type DeviceView, FIT, type PageSize, scaleToFit } from "@/lib/dev-toolbar/devices";
+import { useFramedAddress } from "@/lib/dev-toolbar/framed-address";
 import { DeviceControls } from "./device-controls";
 import { ZoomControls } from "./zoom-controls";
 
@@ -17,6 +18,11 @@ const SPACE_AROUND_THE_PAGE_PX = 48;
 const SHORT_SIDE_OF_A_DESKTOP_PX = 864;
 
 interface DeviceFrameProps {
+  frame: RefObject<HTMLIFrameElement | null>;
+  view: DeviceView;
+  toolbar: ReactNode;
+  onChange: (view: DeviceView) => void;
+  onAddress: (address: string) => void;
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
 }
@@ -36,10 +42,18 @@ function useRoom() {
   return { room, area };
 }
 
-export function DeviceFrame({ onClose, onCloseAutoFocus }: DeviceFrameProps) {
+export function DeviceFrame({
+  frame,
+  view,
+  toolbar,
+  onChange,
+  onAddress,
+  onClose,
+  onCloseAutoFocus,
+}: DeviceFrameProps) {
   const [address] = useState(() => window.location.href);
-  const [device, setDevice] = useState(FIRST_DEVICE);
-  const [zoom, setZoom] = useState<Zoom>(FIT);
+  useFramedAddress(frame, onAddress);
+  const { device, zoom } = view;
   const { room, area } = useRoom();
   const { width, height } = device;
   const scale = zoom === FIT ? scaleToFit(device, room) : zoom / 100;
@@ -50,25 +64,38 @@ export function DeviceFrame({ onClose, onCloseAutoFocus }: DeviceFrameProps) {
         aria-label="Device view"
         showCloseButton={false}
         onCloseAutoFocus={onCloseAutoFocus}
-        className="bg-muted inset-0 flex max-h-none max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 ring-0 sm:max-w-none"
+        className="bg-muted inset-0 flex max-h-none max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 ring-0 sm:max-w-none md:flex-row"
       >
         <DialogTitle className="sr-only">Device view</DialogTitle>
         <DialogDescription className="sr-only">
           The current page, at the size of a device.
         </DialogDescription>
-        <div className="bg-background flex min-h-14 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2">
-          <DeviceControls device={device} onChange={setDevice} />
-          <ZoomControls zoom={zoom} scale={scale} onChange={setZoom} />
+        <div className="bg-background relative mx-4 mt-4 flex shrink-0 flex-wrap items-center gap-3 rounded-xl border p-3 shadow-lg md:mr-0 md:w-56 md:flex-col md:items-start md:self-start">
+          <DeviceControls
+            device={device}
+            onChange={(next) => onChange({ ...view, device: next })}
+          />
+          <ZoomControls
+            zoom={zoom}
+            scale={scale}
+            onChange={(next) => onChange({ ...view, zoom: next })}
+          />
           <DialogClose asChild>
-            <Button size="sm" variant="outline" className="ml-auto">
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Close device view"
+              title="Close device view"
+              className="absolute top-3 right-3"
+            >
               <XIcon />
-              Close
             </Button>
           </DialogClose>
         </div>
         <div ref={area} className="flex min-h-0 flex-1 overflow-auto p-6">
           <div className="m-auto shrink-0" style={{ width: width * scale, height: height * scale }}>
             <iframe
+              ref={frame}
               title="Page at this size"
               src={address}
               width={width}
@@ -81,6 +108,7 @@ export function DeviceFrame({ onClose, onCloseAutoFocus }: DeviceFrameProps) {
             />
           </div>
         </div>
+        {toolbar}
       </DialogContent>
     </Dialog>
   );

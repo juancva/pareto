@@ -9,17 +9,18 @@ const LOCAL_TOOLS = [
 
 interface ToolbarFooterProps {
   isChanging: boolean;
+  showsDevices: boolean;
   onDevices: () => void;
 }
 
-export function ToolbarFooter({ isChanging, onDevices }: ToolbarFooterProps) {
+export function ToolbarFooter({ isChanging, showsDevices, onDevices }: ToolbarFooterProps) {
   return (
-    <div className="flex items-center gap-1 border-t px-4 py-2">
+    <div className="flex items-center gap-1 border-t px-5 py-3">
       <Button
         size="sm"
         variant="outline"
         className="mr-auto"
-        disabled={isChanging}
+        disabled={isChanging || showsDevices}
         onClick={onDevices}
       >
         <MonitorSmartphoneIcon />

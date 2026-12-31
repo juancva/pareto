@@ -11,7 +11,8 @@ afterEach(() => vi.unstubAllEnvs());
 async function showFooter(place: string, isChanging = false) {
   vi.stubEnv("DEV_TOOLBAR_PLACE", place);
   const { ToolbarFooter } = await import("@/components/dev-toolbar/toolbar-footer");
-  return render(<ToolbarFooter isChanging={isChanging} onDevices={vi.fn()} />).container;
+  return render(<ToolbarFooter isChanging={isChanging} showsDevices={false} onDevices={vi.fn()} />)
+    .container;
 }
 
 it.each([

@@ -9,13 +9,21 @@ export interface Device extends PageSize {
 
 export type DeviceKind = "Phone" | "Tablet" | "Desktop";
 
-export const FIRST_DEVICE: Device = { name: "iPhone", width: 402, height: 874 };
+const FIRST_DEVICE: Device = { name: "iPhone 18 Pro", width: 402, height: 874 };
 
 export const DEVICES_BY_KIND: readonly {
   kind: DeviceKind;
   devices: readonly [Device, ...Device[]];
 }[] = [
-  { kind: "Phone", devices: [FIRST_DEVICE, { name: "Android", width: 360, height: 800 }] },
+  {
+    kind: "Phone",
+    devices: [
+      FIRST_DEVICE,
+      { name: "iPhone 18 Pro Max", width: 440, height: 956 },
+      { name: "iPhone SE", width: 375, height: 667 },
+      { name: "Galaxy S26", width: 360, height: 780 },
+    ],
+  },
   {
     kind: "Tablet",
     devices: [
@@ -39,6 +47,13 @@ export const ZOOM_PRESETS = [50, 75, 100, 125];
 
 export const FIT = "fit";
 export type Zoom = number | typeof FIT;
+
+export interface DeviceView {
+  device: Device;
+  zoom: Zoom;
+}
+
+export const FIRST_VIEW: DeviceView = { device: FIRST_DEVICE, zoom: FIT };
 
 export function scaleToFit(page: PageSize, room: PageSize): number {
   return Math.max(0, Math.min(1, room.width / page.width, room.height / page.height));

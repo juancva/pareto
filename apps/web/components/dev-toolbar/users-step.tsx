@@ -94,7 +94,7 @@ export function UsersStep({ current, onChoose }: UsersStepProps) {
           value={role}
           options={ROLE_OPTIONS}
           onChange={setRole}
-          className="w-auto data-[size=default]:h-8"
+          className="w-auto"
         />
       }
     >
@@ -104,7 +104,7 @@ export function UsersStep({ current, onChoose }: UsersStepProps) {
       )}
       {groups.map(({ name, choices: inGroup }) => (
         <li key={name}>
-          <p className="text-muted-foreground px-3 py-1 text-xs font-medium">{name}</p>
+          <p className="text-muted-foreground px-2 py-1 text-xs font-medium">{name}</p>
           <ul aria-label={name} className="flex flex-col gap-1">
             {inGroup.map((choice) => (
               <ChoiceRow
