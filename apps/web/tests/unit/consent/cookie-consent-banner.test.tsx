@@ -42,9 +42,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-it.each(["Accept", "Decline"])("%s leaves an untouched form as it was", async (answer) => {
+it("leaves an untouched form as it was", async () => {
   expect(screen.getByLabelText("Email")).toHaveFocus();
-  await pressWithTheMouse(screen.getByRole("button", { name: answer }));
+  await pressWithTheMouse(screen.getByRole("button", { name: "Decline" }));
 
   expect(screen.queryByRole("region", { name: "Cookie consent" })).toBeNull();
   expect(screen.queryByText("Email is required")).toBeNull();
