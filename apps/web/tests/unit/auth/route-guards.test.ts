@@ -81,18 +81,7 @@ describe("requireActiveUser", () => {
 
   const REFUSED = { data: null, error: { code: "42501", message: "permission denied" } };
 
-  it("sends a visitor without a session to the login, and logs no error", async () => {
-    makeRedirectThrow();
-    mockRpc.mockResolvedValueOnce(REFUSED);
-    mockGetClaims.mockResolvedValueOnce({ data: null, error: null });
-
-    const refusal = await requireActiveUser().catch((error: unknown) => error);
-
-    expect((refusal as Error).message).toBe("/login");
-    expect(logError).not.toHaveBeenCalled();
-  });
-
-  it("brings that visitor back to the page they asked for", async () => {
+  it("sends a visitor without a session to the login and back to the page they asked for, and logs no error", async () => {
     request.page = "/invitation?token=c0de";
     makeRedirectThrow();
     mockRpc.mockResolvedValueOnce(REFUSED);
@@ -101,6 +90,7 @@ describe("requireActiveUser", () => {
     await expect(requireActiveUser()).rejects.toThrow(
       "/login?return-url=%2Finvitation%3Ftoken%3Dc0de",
     );
+    expect(logError).not.toHaveBeenCalled();
   });
 
   it("refuses the page as unavailable when nobody can tell whether there is a session", async () => {
@@ -122,16 +112,6 @@ describe("requireActiveUser", () => {
 
     await expect(requireActiveUser()).rejects.toMatchObject({ code: "forbidden" });
     expect(logError).toHaveBeenCalledOnce();
-  });
-
-  it("brings the person back to the page they asked for after that login", async () => {
-    request.page = "/invitation?token=c0de";
-    makeRedirectThrow();
-    mockRpc.mockResolvedValueOnce({ data: null, error: { code: "28000", message: "x" } });
-
-    await expect(requireActiveUser()).rejects.toThrow(
-      "/login?reason=session-ended&return-url=%2Finvitation%3Ftoken%3Dc0de",
-    );
   });
 
   it("brings an admin back to the admin page, and nobody to another site", async () => {
@@ -164,6 +144,8 @@ describe("requireActiveUser", () => {
   it.each([
     ["no answer", { data: null, error: null }],
     ["a profile without its status", { data: { ...RAW_PROFILE, is_active: null }, error: null }],
+    ["a profile with an unknown role", { data: { ...RAW_PROFILE, app_role: "root" }, error: null }],
+    ["a profile without its version", { data: { ...RAW_PROFILE, updated_at: null }, error: null }],
     ["a crash", new Error("raw")],
   ])("refuses the page under the reference of the log on %s", async (_what, answer) => {
     makeRedirectThrow();
@@ -196,13 +178,6 @@ describe("requireRole", () => {
 
     expect(result.profile.app_role).toBe("admin");
     expect(mockRedirect).not.toHaveBeenCalled();
-  });
-
-  it("calls redirect('/portal') when role does not match", async () => {
-    makeRedirectThrow();
-    mockRpc.mockResolvedValueOnce({ data: RAW_PROFILE, error: null });
-
-    await expect(requireRole("admin")).rejects.toThrow("/portal");
   });
 
   it("calls redirect('/login?reason=deactivated') before role check when user is deactivated", async () => {

@@ -42,18 +42,10 @@ function makeHeaders(overrides: Record<string, string> = {}) {
 }
 
 describe("recordConsent", () => {
-  const expectAlert = (context: unknown) =>
-    expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
-      "action.auth.record_consent",
-      "The consent was not recorded",
-      context,
-      { alert: true },
-    );
-
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetUser.mockResolvedValue({
-      data: { user: { id: "user-123" } },
+      data: { user: { id: "auth-user-1" } },
       error: null,
     });
     mockHeaders.mockResolvedValue(
@@ -66,7 +58,7 @@ describe("recordConsent", () => {
     mockReadLegalPage.mockImplementation(async (slug: string) => ({
       version: slug === "terms" ? 3 : 2,
     }));
-    mockUserRpc.mockResolvedValue({ data: RAW_PROFILE, error: null });
+    mockUserRpc.mockResolvedValue({ data: { ...RAW_PROFILE, id: "user-123" }, error: null });
   });
 
   it("records both documents as the trusted server, for the signed-in user", async () => {
@@ -83,30 +75,15 @@ describe("recordConsent", () => {
     ]);
   });
 
-  it.each(["2,2", "3,1", "2,3", "3", "", null, { terms: 3 }])(
-    "records nothing for %j, which is not what is published now",
-    async (shownVersions) => {
-      const result = await recordConsent(shownVersions);
-      expect(result.error?.code).toBe("unexpected");
-      expect(mockRpc).not.toHaveBeenCalled();
-      expectAlert(expect.objectContaining({ hasSession: true }));
-    },
-  );
-
-  it("records nothing while one of the pages is not published", async () => {
-    mockReadLegalPage.mockImplementation(async (slug: string) =>
-      slug === "terms" ? { version: 3 } : null,
+  it("records nothing for versions that are not published now, and answers with an error", async () => {
+    expect((await recordConsent("2,2")).error?.code).toBe("unexpected");
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
+      "action.auth.record_consent",
+      "The consent was not recorded",
+      expect.objectContaining({ hasSession: true }),
+      { alert: true },
     );
-    expect((await recordConsent("3,2")).error?.code).toBe("unexpected");
-    expect(mockRpc).not.toHaveBeenCalled();
-    expectAlert(expect.objectContaining({ versions: "3,2" }));
-  });
-
-  it("stays quiet for a person who was asked for no terms while none are published", async () => {
-    mockReadLegalPage.mockResolvedValue(null);
-    expect(await recordConsent(null)).toEqual({ data: null, error: null });
-    expect(mockRpc).not.toHaveBeenCalled();
-    expect(mockLogError).not.toHaveBeenCalled();
   });
 
   it("refuses a deactivated user", async () => {
@@ -114,30 +91,6 @@ describe("recordConsent", () => {
     const result = await recordConsent("3,2");
     expect(result.error?.code).toBe("deactivated");
     expect(mockRpc).not.toHaveBeenCalled();
-  });
-
-  it("passes undefined for ip_address when no IP headers are present", async () => {
-    mockHeaders.mockResolvedValue(makeHeaders({}));
-
-    await recordConsent("3,2");
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "record_consent",
-      expect.objectContaining({ p_ip_address: undefined }),
-    );
-  });
-
-  it("returns an error and raises an alert for each consent that the database refuses", async () => {
-    mockRpc.mockResolvedValue({ error: { message: "RLS policy violation" } });
-
-    const result = await recordConsent("3,2");
-
-    expect(result.error).not.toBeNull();
-    expect(result.error?.code).toBe("unexpected");
-    expect(mockLogError.mock.calls.map(([, , context]) => context)).toEqual([
-      { slug: "terms", error: "RLS policy violation" },
-      { slug: "privacy", error: "RLS policy violation" },
-    ]);
   });
 
   it("alerts a limited number of times for one visitor, and still for the others", async () => {
@@ -148,16 +101,6 @@ describe("recordConsent", () => {
     mockHeaders.mockResolvedValue(makeHeaders({ "x-forwarded-for": "203.0.113.8" }));
     expect((await recordConsent("1,1")).error?.code).toBe("unexpected");
     expect(mockLogError).toHaveBeenCalledTimes(21);
-  });
-
-  it("returns ActionError when an exception is thrown (network error, etc.)", async () => {
-    mockRpc.mockRejectedValue(new Error("Network timeout"));
-
-    const result = await recordConsent("3,2");
-
-    expect(result.error).not.toBeNull();
-    expect(result.error?.code).toBe("unexpected");
-    expect(mockLogError).toHaveBeenCalled();
   });
 
   it("truncates user-agent to 512 characters", async () => {

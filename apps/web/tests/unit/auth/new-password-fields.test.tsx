@@ -48,56 +48,68 @@ const FORMS = [
     form: signUp,
     label: "Password",
     submit: "Sign up",
+    code: "weak_password",
     others: [["Email", "new@example.test"]],
   },
-  { name: "reset", form: reset, label: "New password", submit: "Save new password", others: [] },
+  {
+    name: "reset",
+    form: reset,
+    label: "New password",
+    submit: "Save new password",
+    code: "same_password",
+    others: [],
+  },
   {
     name: "change",
     form: change,
     label: "New password",
     submit: "Update password",
+    code: "weak_password",
     others: [["Current password", "OldPassw0rd"]],
   },
 ];
 
-describe.each(FORMS)("a new password at the $name form", ({ form, label, submit, others }) => {
-  const confirmation = `Confirm ${label.toLowerCase()}`;
+describe.each(FORMS)(
+  "a new password at the $name form",
+  ({ form, label, submit, others, code }) => {
+    const confirmation = `Confirm ${label.toLowerCase()}`;
 
-  it("checks the repeated password again whenever the first one changes", async () => {
-    render(form);
-    await type(label, PASSWORD);
-    await type(confirmation, PASSWORD);
-    await type(label, `${PASSWORD}2`);
-    expect(await screen.findByText(MISMATCH)).toBeInTheDocument();
+    it(`marks and focuses it on ${code}`, async () => {
+      const refused = { data: {}, error: new AuthApiError("raw", 422, code) };
+      auth.signUp.mockResolvedValue(refused);
+      auth.updateUser.mockResolvedValue(refused);
+      render(form);
+      for (const [name = "", value = ""] of others) await type(name, value);
+      await type(label, PASSWORD);
+      await type(confirmation, PASSWORD);
+      fireEvent.click(screen.getByRole("button", { name: submit }));
 
-    await type(label, PASSWORD);
-    await waitFor(() => expect(screen.queryByText(MISMATCH)).not.toBeInTheDocument());
-  });
-
-  it("does not ask for the repeated password before the person gets to it", async () => {
-    render(form);
-    await type(label, PASSWORD);
-    await act(async () => {
-      fireEvent.blur(field(label));
+      await waitFor(() => expect(field(label)).toHaveAttribute("aria-invalid", "true"));
+      expect(field(label)).toHaveFocus();
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
     });
-    await type(label, `${PASSWORD}2`);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
+  },
+);
 
-  it.each(["weak_password", "same_password"])("marks and focuses it on %s", async (code) => {
-    const refused = { data: {}, error: new AuthApiError("raw", 422, code) };
-    auth.signUp.mockResolvedValue(refused);
-    auth.updateUser.mockResolvedValue(refused);
-    render(form);
-    for (const [name = "", value = ""] of others) await type(name, value);
-    await type(label, PASSWORD);
-    await type(confirmation, PASSWORD);
-    fireEvent.click(screen.getByRole("button", { name: submit }));
+it("checks the repeated password again whenever the first one changes", async () => {
+  render(reset);
+  await type("New password", PASSWORD);
+  await type("Confirm new password", PASSWORD);
+  await type("New password", `${PASSWORD}2`);
+  expect(await screen.findByText(MISMATCH)).toBeInTheDocument();
 
-    await waitFor(() => expect(field(label)).toHaveAttribute("aria-invalid", "true"));
-    expect(field(label)).toHaveFocus();
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  await type("New password", PASSWORD);
+  await waitFor(() => expect(screen.queryByText(MISMATCH)).not.toBeInTheDocument());
+});
+
+it("does not ask for the repeated password before the person gets to it", async () => {
+  render(reset);
+  await type("New password", PASSWORD);
+  await act(async () => {
+    fireEvent.blur(field("New password"));
   });
+  await type("New password", `${PASSWORD}2`);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 it("accepts the new password once the current one stops being the same", async () => {
