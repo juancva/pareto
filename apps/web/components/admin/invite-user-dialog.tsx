@@ -136,9 +136,9 @@ function AdminConfirmation({ isSubmitting }: { isSubmitting: boolean }) {
   const { control, watch, getValues, trigger } = useFormContext<InviteToAppValues>();
 
   useEffect(() => {
-    const edits = watch((_values, { name }) => {
-      if (name === "email" && getValues("repeatedEmail")) void trigger("repeatedEmail");
-    });
+    const recheck = () => getValues("repeatedEmail") && void trigger("repeatedEmail");
+    recheck();
+    const edits = watch((_values, { name }) => name === "email" && recheck());
     return () => edits.unsubscribe();
   }, [watch, getValues, trigger]);
 

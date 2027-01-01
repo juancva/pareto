@@ -253,7 +253,6 @@ describe("AdminAuditLogTable paging", () => {
       ["2", "page.two"],
       ["3", "page.three"],
       ["1", "page.one"],
-      ["9", "page.three"],
     ] as const) {
       fireEvent.change(screen.getByLabelText("Page in the address"), {
         target: { value: address },
@@ -261,11 +260,16 @@ describe("AdminAuditLogTable paging", () => {
       await answerAll();
       expect(await screen.findByRole("row", { name: new RegExp(row) })).toBeVisible();
     }
+    fireEvent.click(next());
+    fireEvent.change(screen.getByLabelText("Page in the address"), { target: { value: "3" } });
+    expect(await screen.findByRole("row", { name: /page\.three/ })).toBeVisible();
   });
 
   it("starts at the first page when the address names one that this visit did not reach", async () => {
     await renderFirstPage("?page=3");
     expect(previous()).toBeDisabled();
+    await vi.waitFor(() => expect(screen.getByLabelText("Page in the address")).toHaveValue(""));
+    expect(onUrlUpdate.mock.calls.map(([{ options }]) => options.history)).toEqual(["replace"]);
   });
 
   it("claims a total only on the page that was counted", async () => {

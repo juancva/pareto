@@ -97,10 +97,12 @@ const write = (label: string, value: string) =>
 const sendButton = () => screen.getByRole("button", { name: "Send invitation" });
 const send = () => fireEvent.click(sendButton());
 
-function chooseAdmin() {
+function chooseRole(name: string) {
   fireEvent.keyDown(screen.getByRole("combobox", { name: "Role" }), { key: "Enter" });
-  fireEvent.keyDown(screen.getByRole("option", { name: "Admin" }), { key: "Enter" });
+  fireEvent.keyDown(screen.getByRole("option", { name }), { key: "Enter" });
 }
+
+const chooseAdmin = () => chooseRole("Admin");
 
 function invite(email = GUEST) {
   write("Email", email);
@@ -165,6 +167,13 @@ describe("Invite a user", () => {
 
     write("Repeat the email", GUEST.toUpperCase());
     write("Email", "gest@example.test");
+    expect(await screen.findByText("Repeat the same address to invite an Admin")).toBeVisible();
+    write("Email", GUEST);
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+
+    chooseRole("Standard");
+    write("Email", "gest@example.test");
+    chooseAdmin();
     expect(await screen.findByText("Repeat the same address to invite an Admin")).toBeVisible();
     write("Email", GUEST);
     await waitFor(() => expect(sendButton()).toBeEnabled());

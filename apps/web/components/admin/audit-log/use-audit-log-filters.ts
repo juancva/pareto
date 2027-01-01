@@ -5,7 +5,7 @@ import {
   adminAuditLogsSearchParams,
   toAdminAuditLogsParams,
 } from "@/app/(app)/admin/audit-logs/search-params";
-import { REPLACE_ENTRY } from "@/lib/data-table/replace-entry";
+import { REPLACE_ENTRY, type UrlEntryOptions } from "@/lib/data-table/replace-entry";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 
 const NO_FILTERS = {
@@ -38,7 +38,8 @@ export function useAuditLogFilters() {
   return {
     filters,
     page,
-    changePage: (wanted: number) => void setFilters({ page: wanted }),
+    changePage: (wanted: number, options?: UrlEntryOptions) =>
+      void setFilters({ page: wanted }, options),
     params: toAdminAuditLogsParams(filters, search || null),
     searchBoxKey,
     dateRange: toDateRange(filters["date-from"], filters["date-to"]),
