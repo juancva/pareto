@@ -2,9 +2,11 @@
 
 ## Data access goes through functions
 
+No browser role reads a table of an organization. The function decides what its caller may see, because its owner, `postgres`, skips row security. The hosted advisor warns about each one a browser can call (lints 0028 and 0029): expected. `SECURITY INVOKER` would break them.
+
 A function that writes for a signed-in user starts with `require_active_user()`. A role check asks `is_admin()` or `my_memberships()`; both refuse a deactivated user.
 
-A write about an organization starts with `lock_organization_as_member()` or `lock_organization_as_manager()`, or a person removed a moment before still writes. Filter a record id by `organization_id` too.
+A write about an organization starts with `lock_organization_as_member()` or `lock_organization_as_manager()`, or a person removed a moment before still writes.
 
 An audit row names the changed fields, not their values, when the values are personal data: audit rows are never deleted. It keeps a role or a status.
 
@@ -18,7 +20,7 @@ In a `userEndpoint()`, when the person should see why the database said no, answ
 
 ## RLS policy rules
 
-- **A policy names its operation**, never `FOR ALL`, and an operation has one policy unless two groups of people need different rules. Postgres joins them with `OR`, so each one opens the table alone. Look at the existing ones first: `SELECT policyname, cmd, qual, with_check FROM pg_policies WHERE tablename = '<table>'`.
+- **A policy names its operation**, never `FOR ALL`, and an operation has one policy unless two groups of people need different rules. Postgres joins them with `OR`, so each one opens the table alone.
 - In a policy, wrap each helper call in a `SELECT`, such as `(SELECT public.get_my_actor_id())`, so it runs once for each statement and not for each row.
 
 ### Organizations

@@ -301,6 +301,23 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     }
   });
 
+  it("lets no person delete a file past its function, and no App Admin read it", async () => {
+    const { id: adminId, client: appAdmin } = await signIn();
+    await setProfile(service, adminId, { app_role: "admin" });
+    const created = await call("storage-create-upload-url", UPLOAD);
+    const { fileId, path } = created.data;
+    pathsToRemove.push(path);
+    await putObject(created.data, CONTENT);
+    expect(await confirm(fileId)).toBe("confirmed");
+
+    for (const person of [owner, appAdmin]) {
+      expect((await person.storage.from("files").remove([path])).data).toEqual([]);
+    }
+    expect((await service.storage.from("files").exists(path)).data).toBe(true);
+    expect((await appAdmin.storage.from("files").download(path)).data).toBeNull();
+    expect((await appAdmin.from("user_files").select("id").eq("id", fileId)).data).toEqual([]);
+  });
+
   it("refuses a deleted file to its owner before the cleanup removes it", async () => {
     const created = await call("storage-create-upload-url", UPLOAD);
     const { fileId, path } = created.data;
@@ -308,7 +325,9 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     await putObject(created.data, CONTENT);
     expect(await confirm(fileId)).toBe("confirmed");
     const download = () => owner.storage.from("files").download(path);
+    const row = () => owner.from("user_files").select("id").eq("id", fileId);
     expect((await download()).error).toBeNull();
+    expect((await row()).data).toHaveLength(1);
 
     const { error } = await service
       .from("user_files")
@@ -317,6 +336,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     expect(error).toBeNull();
 
     expect((await download()).data).toBeNull();
+    expect(await row()).toMatchObject({ data: [], error: null });
   });
 
   it("refuses every storage function and every private file to a deactivated user", async () => {
