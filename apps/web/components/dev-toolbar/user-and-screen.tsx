@@ -54,7 +54,6 @@ export function UserAndScreen({
       <ToolbarPanel
         {...panel("users")}
         label="Test users"
-        heightClassName="h-152"
         button={
           <UserButton email={email} isChanging={isChanging} className={opensInOneClick("users")} />
         }

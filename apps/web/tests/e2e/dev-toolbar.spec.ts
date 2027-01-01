@@ -32,13 +32,13 @@ const rowOf = (text: string) => `${PANEL} button[title="${text}"]`;
 const RACHEL = rowOf("admin@example.test");
 const ANDREW = rowOf("owner@example.test");
 const MAYA = rowOf("member@example.test");
-const MARCUS = rowOf("owner-empty@example.test");
-const SOFIA = rowOf("invited@example.test");
-const ETHAN = rowOf("deactivated@example.test");
+const MARCUS = "owner-empty@example.test";
+const SOFIA = "invited@example.test";
+const ETHAN = "deactivated@example.test";
 const SEARCH = `${PANEL} input`;
 const ROLE_FILTER = `${PANEL} [role=combobox]`;
 const AREA_FILTER = ROLE_FILTER;
-const SIGNED_OUT = `${PANEL} ul[aria-label=Others] > li:last-child > button`;
+const SIGNED_OUT = `${PANEL} section > div > ul:last-child > li > button`;
 const AREA = `${PANEL} section > div > ul > li > button`;
 const FOLDED_AREA = `${AREA}[aria-expanded=false]`;
 const EXPLAINED = `${PANEL} button[title][aria-expanded=true]`;
@@ -92,6 +92,12 @@ async function clickRow(row: string) {
 async function select(user: string) {
   await openPanel();
   await clickRow(user);
+}
+
+async function selectOther(email: string) {
+  await openPanel();
+  await fill(SEARCH, email);
+  await clickRow(rowOf(email));
 }
 
 const unfoldTheAreaOf = (row: string) =>
@@ -572,28 +578,32 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
   );
 
   it(
-    "finds a user by name or email together with the role, the preferred ones first",
+    "lists the current and the preferred users, and finds the others by name or email",
     async () => {
+      const groups = () => inPanel("section li > p");
       await openPanel();
-      expect(await namesInPanel()).toBe(
-        "Signed out,Rachel Peterson,Andrew Philips,Maya Scott,Marcus Hill,Sofia Turner,Ethan Brooks",
-      );
-      expect(await inPanel("section li > p")).toBe("Preferred,Others");
-      expect(
-        await evalJs(`document.querySelectorAll('${PANEL} svg[aria-label=Preferred]').length`),
-      ).toBe("3");
+      expect(await groups()).toBe("Current,Preferred,Others");
+      expect(await inPanel("ul[aria-label=Current] button")).toBe("Signed out");
+      expect(await namesInPanel()).toBe("Signed out,Rachel Peterson,Andrew Philips,Maya Scott");
+      expect(await inPanel("ul[aria-label=Others]")).toBe("3 more. Type a name or an email.");
 
       await fill(SEARCH, " sofia TURNER ");
-      expect(await namesInPanel()).toBe("Sofia Turner");
+      expect(await inPanel("ul[aria-label=Others] button")).toContain("Sofia Turner");
       await fill(SEARCH, "owner");
-      expect(await namesInPanel()).toBe("Andrew Philips,Marcus Hill");
+      expect(await namesInPanel()).toBe(
+        "Signed out,Rachel Peterson,Andrew Philips,Maya Scott,Marcus Hill",
+      );
+      await fill(SEARCH, "maya");
+      expect(await inPanel("ul[aria-label=Others]")).toBe("Nobody else has that name or email.");
+
       await fill(SEARCH, "hill");
-      await click(ROLE_FILTER);
-      await clickOption("Owner");
-      expect(await namesInPanel()).toBe("Marcus Hill");
-      await click(ROLE_FILTER);
-      await clickOption("Member");
-      expect(await inPanel("section li")).toBe("No user with that name.");
+      await clickRow(rowOf(MARCUS));
+      await expectPageOf(MARCUS);
+      await openPanel();
+      expect(await namesInPanel()).toBe(
+        "Marcus Hill,Rachel Peterson,Andrew Philips,Maya Scott,Signed out",
+      );
+      expect(await inPanel("ul[aria-label=Others]")).toBe("2 more. Type a name or an email.");
     },
     TEST_TIMEOUT_MS,
   );
@@ -601,13 +611,13 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
   it(
     "refuses the deactivated user with the words of the app, and keeps the session",
     async () => {
-      await select(MARCUS);
+      await selectOther(MARCUS);
       await expectPageOf("owner-empty@example.test");
 
-      await select(ETHAN);
+      await selectOther(ETHAN);
       await clickButton("Try as Ethan");
       await waitForText("Your account is deactivated.");
-      expect(await evalJs(`document.querySelector('${MARCUS}').ariaCurrent`)).toBe("true");
+      expect(await evalJs(`document.querySelector('${rowOf(MARCUS)}').ariaCurrent`)).toBe("true");
 
       await open(`${APP_URL}${PAGE}`);
       await expectPageOf("owner-empty@example.test");
@@ -621,7 +631,10 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       await select(ANDREW);
       await expectPageOf("owner@example.test");
 
-      await openAs(SOFIA, "/invitation?token=invitation-of-sofia-turner");
+      await evalJs("window.isThePageBefore = true");
+      await selectOther(SOFIA);
+      await waitForTheNextPage();
+      await openScreen("/invitation?token=invitation-of-sofia-turner");
       await waitForText("Join Northwind");
       await waitForText("You are logged in as invited@example.test.");
     },
@@ -639,7 +652,7 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       await press("ArrowDown");
       expect(await focused()).toBe("owner-empty@example.test");
       await press("ArrowUp");
-      expect(await focused()).toBe("Find by name or email");
+      expect(await focused()).toBe("Find another user");
       await press("ArrowDown");
       await press("Enter");
       await expectPageOf("owner-empty@example.test");

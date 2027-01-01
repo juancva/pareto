@@ -1,32 +1,13 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { LockIcon, StarIcon } from "lucide-react";
 import { cn } from "@repo/utils";
-import { OptionFilter } from "@/components/data-table/option-filter";
 import { Badge } from "@/components/ui/badge";
 import { roleOf } from "@/lib/dev-toolbar/role-of";
 import { firstScreenOf, isRefused, nameOf } from "@/lib/dev-toolbar/screens";
 import { SIGNED_OUT, type TestUserChoice } from "@/lib/dev-toolbar/test-user-choice";
-import { TEST_USERS } from "@/lib/dev-toolbar/test-users";
+import { TEST_USERS, type TestUser } from "@/lib/dev-toolbar/test-users";
 import { type OpenAs, Refusal, REFUSED_ROW, TOGGLE_OF_A_REFUSED_ROW } from "./refusal";
-import { changeInView, NothingFound, StepRow, ToolbarStep } from "./toolbar-step";
-
-const CHOICES: readonly TestUserChoice[] = [...TEST_USERS, SIGNED_OUT];
-const ROLE_OPTIONS = [...new Set(TEST_USERS.map(roleOf))].map((role) => ({
-  value: role,
-  label: role,
-}));
-
-const isPreferred = (choice: TestUserChoice) => choice !== SIGNED_OUT && choice.isPreferred;
-
-function findChoices(search: string, role: string | null) {
-  const wanted = search.trim().toLowerCase();
-  return CHOICES.filter((choice) => {
-    if (choice === SIGNED_OUT) return !role && SIGNED_OUT.toLowerCase().includes(wanted);
-    const { firstName, lastName, email } = choice;
-    const isOfRole = !role || roleOf(choice) === role;
-    return isOfRole && `${firstName} ${lastName} ${email}`.toLowerCase().includes(wanted);
-  });
-}
+import { changeInView, NothingFound, StepRow, StepSearch, ToolbarStep } from "./toolbar-step";
 
 function firstPageOf(choice: TestUserChoice) {
   const screen = firstScreenOf(choice);
@@ -45,7 +26,7 @@ function NameOfChoice({ choice, detail }: NameOfChoiceProps) {
         <span className="truncate">
           {choice === SIGNED_OUT ? SIGNED_OUT : `${choice.firstName} ${choice.lastName}`}
         </span>
-        {isPreferred(choice) && (
+        {choice !== SIGNED_OUT && choice.isPreferred && (
           <StarIcon aria-label="Preferred" className="text-muted-foreground fill-current" />
         )}
       </span>
@@ -75,7 +56,7 @@ function ChoiceRow({ choice, address, isCurrent, isExplained, onExplain, onOpen 
         className={cn("h-13", isCurrent && "bg-muted", isExplained && TOGGLE_OF_A_REFUSED_ROW)}
         onClick={(event) => (isLocked ? changeInView(event, onExplain) : onOpen(choice, address))}
       >
-        <NameOfChoice choice={choice} detail={isCurrent ? "Current user" : user?.email} />
+        <NameOfChoice choice={choice} detail={user?.email} />
         {user && (
           <span className="text-muted-foreground flex flex-col items-end gap-0.5 text-xs">
             <Badge variant="outline">{roleOf(user)}</Badge>
@@ -97,6 +78,45 @@ function ChoiceRow({ choice, address, isCurrent, isExplained, onExplain, onOpen 
   );
 }
 
+function Group({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <li className="border-b py-3 first:pt-0 last:border-b-0">
+      <p className="text-muted-foreground px-5 pb-1 text-xs font-medium">{name}</p>
+      <ul aria-label={name} className="flex flex-col gap-1 px-3">
+        {children}
+      </ul>
+    </li>
+  );
+}
+
+interface OthersProps {
+  users: readonly TestUser[];
+  rowOf: (user: TestUser) => ReactNode;
+}
+
+function Others({ users, rowOf }: OthersProps) {
+  const [search, setSearch] = useState("");
+  const wanted = search.trim().toLowerCase();
+  const found = users.filter(({ firstName, lastName, email }) =>
+    `${firstName} ${lastName} ${email}`.toLowerCase().includes(wanted),
+  );
+  return (
+    <Group name="Others">
+      <li className="px-2 py-1">
+        <StepSearch label="Find another user" search={search} onSearch={setSearch} />
+      </li>
+      {wanted === "" ? (
+        <li className="text-muted-foreground px-2 text-xs">
+          {users.length} more. Type a name or an email.
+        </li>
+      ) : (
+        found.map(rowOf)
+      )}
+      {found.length === 0 && <NothingFound>Nobody else has that name or email.</NothingFound>}
+    </Group>
+  );
+}
+
 interface UsersStepProps {
   current: TestUserChoice | undefined;
   address: string;
@@ -104,15 +124,10 @@ interface UsersStepProps {
 }
 
 export function UsersStep({ current, address, onOpen }: UsersStepProps) {
-  const [search, setSearch] = useState("");
-  const [role, setRole] = useState<string | null>(null);
   const [explained, setExplained] = useState<TestUserChoice | null>(null);
-  const choices = findChoices(search, role);
-  const others = choices.filter((choice) => choice !== current);
-  const groups = [
-    { name: "Preferred", choices: others.filter(isPreferred) },
-    { name: "Others", choices: others.filter((choice) => !isPreferred(choice)) },
-  ].filter((group) => group.choices.length > 0);
+  const notCurrent = TEST_USERS.filter((user) => user !== current);
+  const preferred = notCurrent.filter((user) => user.isPreferred);
+  const others = notCurrent.filter((user) => !user.isPreferred);
   const rowOf = (choice: TestUserChoice) => (
     <ChoiceRow
       key={choice === SIGNED_OUT ? SIGNED_OUT : choice.id}
@@ -126,32 +141,13 @@ export function UsersStep({ current, address, onOpen }: UsersStepProps) {
   );
 
   return (
-    <ToolbarStep
-      title="Choose a user"
-      searchLabel="Find by name or email"
-      search={search}
-      onSearch={setSearch}
-      filter={
-        <OptionFilter
-          label="Filter by role"
-          allLabel="All roles"
-          value={role}
-          options={ROLE_OPTIONS}
-          onChange={setRole}
-          className="w-auto"
-        />
-      }
-    >
-      {choices.length === 0 && <NothingFound>No user with that name.</NothingFound>}
-      {current && choices.includes(current) && rowOf(current)}
-      {groups.map(({ name, choices: inGroup }) => (
-        <li key={name}>
-          <p className="text-muted-foreground px-2 py-1 text-xs font-medium">{name}</p>
-          <ul aria-label={name} className="flex flex-col gap-1">
-            {inGroup.map(rowOf)}
-          </ul>
-        </li>
-      ))}
+    <ToolbarStep title="Choose a user">
+      <ul className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {current && <Group name="Current">{rowOf(current)}</Group>}
+        {preferred.length > 0 && <Group name="Preferred">{preferred.map(rowOf)}</Group>}
+        {others.length > 0 && <Others users={others} rowOf={rowOf} />}
+      </ul>
+      {current !== SIGNED_OUT && <ul className="border-t px-3 py-2">{rowOf(SIGNED_OUT)}</ul>}
     </ToolbarStep>
   );
 }

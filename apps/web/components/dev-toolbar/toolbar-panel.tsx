@@ -5,7 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 
 interface ToolbarPanelProps {
   label: string;
-  heightClassName: string;
+  heightClassName?: string;
   button: ReactNode;
   isModal: boolean;
   isOpen: boolean;
