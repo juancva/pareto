@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
   dehydrate,
@@ -24,8 +24,8 @@ import { InvitationCard } from "@/components/organizations/invitation-card";
 import { RAW_PROFILE } from "../../utils/raw-profile";
 
 const PUBLIC_ID = "org_7YWHMfk9JZe1LMQ5";
-const openInvitation = (organization_name = "Acme") => ({
-  data: { organization_name, org_role: "admin", invited_by: "ada@example.test" },
+const openInvitation = (organization_name = "Acme", expires_at = "2099-01-01T12:00:00Z") => ({
+  data: { organization_name, org_role: "admin", invited_by: "ada@example.test", expires_at },
   error: null,
 });
 const refusedWith = (code: string) => ({ data: null, error: { code, message: "x" } });
@@ -86,6 +86,8 @@ describe("InvitationCard", () => {
     });
   });
 
+  afterEach(() => vi.useRealTimers());
+
   it("says who invites, to what and with which role, and opens the organization on accept", async () => {
     await openCard();
     expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
@@ -120,6 +122,24 @@ describe("InvitationCard", () => {
       await screen.findByRole("heading", { name: "This invitation no longer works" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to the app" })).toHaveAttribute("href", "/portal");
+  });
+
+  it("stops offering an invitation when its time passes, but not while the answer is sent", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const inTwoMinutes = new Date(Date.now() + 120_000).toISOString();
+    server.invitation = async () => openInvitation("Acme", inTwoMinutes);
+    await openCard();
+    const answer = later();
+    server.answer = answer.reply;
+    press("Accept invitation");
+    await act(() => vi.advanceTimersByTimeAsync(180_000));
+    expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
+
+    await answer.settle(refusedWith("XX000"));
+    expect(
+      await screen.findByRole("heading", { name: "This invitation no longer works" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accept invitation" })).not.toBeInTheDocument();
   });
 
   it("does not read the invitation again while the answer is sent, nor after it succeeds", async () => {

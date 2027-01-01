@@ -28,7 +28,13 @@ function readFunctions(): Map<string, string> {
   return new Map(rows.map(({ name, code }) => [name, code.replace(COMMENTS, "")]));
 }
 
-function leavesAuditRow(functions: Map<string, string>, name: string, seen = new Set<string>()) {
+const RECORDS_ONLY_REFUSALS = "private.answer_recorded_refusal";
+
+function leavesAuditRow(
+  functions: Map<string, string>,
+  name: string,
+  seen = new Set([RECORDS_ONLY_REFUSALS]),
+) {
   const code = functions.get(name);
   if (!code || seen.has(name)) return false;
   seen.add(name);

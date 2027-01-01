@@ -58,19 +58,26 @@ export function myOrganizationsQueryOptions(
 
 const myInvitationSchema = z.union([
   z
-    .object({ organization_name: z.string(), org_role: z.enum(ORG_ROLES), invited_by: z.string() })
-    .transform(({ organization_name, org_role, invited_by }) => ({
+    .object({
+      organization_name: z.string(),
+      org_role: z.enum(ORG_ROLES),
+      invited_by: z.string(),
+      expires_at: z.string(),
+    })
+    .transform(({ organization_name, org_role, invited_by, expires_at }) => ({
       kind: "organization" as const,
       organizationName: organization_name,
       orgRole: org_role,
       invitedBy: invited_by,
+      expiresAt: expires_at,
     })),
   z
-    .object({ app_role: z.enum(APP_ROLES), invited_by: z.string() })
-    .transform(({ app_role, invited_by }) => ({
+    .object({ app_role: z.enum(APP_ROLES), invited_by: z.string(), expires_at: z.string() })
+    .transform(({ app_role, invited_by, expires_at }) => ({
       kind: "app" as const,
       appRole: app_role,
       invitedBy: invited_by,
+      expiresAt: expires_at,
     })),
 ]);
 

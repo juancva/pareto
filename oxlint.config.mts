@@ -108,7 +108,7 @@ const ownersOfSharedScreens = [
 ];
 
 export default defineConfig({
-  plugins: ["import", "jsx-a11y", "nextjs", "react", "typescript"],
+  plugins: ["import", "jsx-a11y", "nextjs", "react", "typescript", "vitest"],
   jsPlugins: [
     { name: "eslint-js", specifier: "oxlint-plugin-eslint" },
     { name: "next-js", specifier: "@next/eslint-plugin-next" },
@@ -259,7 +259,10 @@ export default defineConfig({
     { files: ["apps/web/components/html-renderer.tsx"], rules: { "react/no-danger": "off" } },
     { files: vendoredUi, rules: { "local/no-comments": ["error", { onlyDisables: true }] } },
     { files: appScripts, excludeFiles: tests, rules: { "local/live-reads": "error" } },
-    { files: testSuites, rules: { "max-lines-per-function": "off" } },
+    {
+      files: testSuites,
+      rules: { "max-lines-per-function": "off", "vitest/no-disabled-tests": "error" },
+    },
     {
       files: appCode,
       excludeFiles: vendoredUi,

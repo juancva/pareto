@@ -63,7 +63,7 @@ function CheckYourEmail({ email }: { email: string }) {
 
 function RequestReset({ onRequested }: { onRequested: (email: string) => void }) {
   const { humanCheck, asHuman } = useHumanCheck();
-  const { form, isSubmitting, submit } = useSubmitForm<EmailOnlyValues>({
+  const { form, isSubmitting, canSubmit, submit } = useSubmitForm<EmailOnlyValues>({
     source: "forgot-password",
     schema: emailOnlySchema,
     defaultValues: { email: "" },
@@ -87,7 +87,7 @@ function RequestReset({ onRequested }: { onRequested: (email: string) => void })
           <EmailField control={form.control} name="email" autoFocus />
           {humanCheck}
           <AuthFormError form={form} />
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
+          <Button type="submit" className="w-full" disabled={!canSubmit}>
             {isSubmitting ? "Sending..." : "Send reset email"}
           </Button>
         </div>

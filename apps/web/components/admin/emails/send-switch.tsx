@@ -75,11 +75,7 @@ function OptionalSend({ settingKey, label, catalogName }: OptionalSendProps) {
       <SettingToggle
         setting={setting}
         aria-label={label}
-        texts={{
-          on: `${catalogName} email turned on.`,
-          off: `${catalogName} email turned off.`,
-          failed: `Could not update ${catalogName.toLowerCase()} email`,
-        }}
+        failedText={`Could not update ${catalogName.toLowerCase()} email`}
       />
     </>
   );

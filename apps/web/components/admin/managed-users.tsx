@@ -92,7 +92,7 @@ export function ManagedUsers({ currentUserId }: { currentUserId: string }) {
         onEditUser={(user) => setTarget({ action: "edit", user })}
         onShowUser={(user) => {
           table.showOnly(user.email);
-          void setTab("users");
+          if (tab !== "users") void setTab("users");
           setTarget(null);
         }}
         onClose={() => setTarget(null)}

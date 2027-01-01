@@ -14,7 +14,8 @@ import { useCursorPages } from "@/lib/data-table/use-cursor-pages";
 import { authorOf, type EmailInUse, ORIGINAL_VERSION } from "@/lib/emails/email-templates";
 
 export function useVersionChoice(email: EmailInUse) {
-  const pages = useCursorPages(email.key);
+  const [page, onPageChange] = useState(1);
+  const pages = useCursorPages(email.key, { page, onPageChange });
   const newest = { version: email.version, savedAt: email.lastEdit?.at ?? null };
   const [picked, setPicked] = useState(newest);
   const [isOpen, setIsOpen] = useState(false);

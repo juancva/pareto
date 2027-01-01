@@ -365,10 +365,8 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
     it("shows the offer and gives the role, with the pending links of the login cancelled", async () => {
       const { guest, id, code, email } = await guestWith("admin");
       const link = await service.auth.admin.generateLink({ type: "recovery", email });
-      expect((await read(guest, code)).data).toEqual({
-        app_role: "admin",
-        invited_by: admin.email,
-      });
+      const offer = { app_role: "admin", invited_by: admin.email, expires_at: expect.any(String) };
+      expect((await read(guest, code)).data).toEqual(offer);
       const { data, error } = await answer(guest, code);
       expect([data, error]).toEqual([null, null]);
       expect(await roleOf(guest)).toBe("admin");

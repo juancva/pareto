@@ -24,6 +24,10 @@ vi.mock("@repo/db", () => ({ createClient: () => ({ rpc: browserRpc, storage }) 
 vi.mock("@/lib/logging", () => ({ logError }));
 vi.mock("@/components/auth/nav-user-menu", () => ({ NavUserMenu }));
 
+vi.mock("next/link", () => ({
+  default: (props: object) => <a data-keeps-the-old-cache {...props} />,
+}));
+
 import { profileKeys } from "@repo/hooks";
 import { AuthButton } from "@/components/auth/auth-button";
 import { RAW_PROFILE } from "../../utils/raw-profile";
@@ -81,6 +85,20 @@ it("shows a new name and email without a reload", async () => {
       role: "admin",
     }),
   );
+});
+
+it.each([
+  ["is deactivated", { data: { ...PROFILE, is_active: false }, error: null }],
+  ["ends their session elsewhere", { data: null, error: { code: "28000", message: "ended" } }],
+])("offers to log in when a person with the page open %s", async (_change, reply) => {
+  rpc.mockResolvedValue({ data: PROFILE, error: null });
+  const client = await openPage();
+  expect(screen.queryByRole("link", { name: "Log in" })).not.toBeInTheDocument();
+  browserRpc.mockResolvedValue(reply);
+  await act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
+  const login = await screen.findByRole("link", { name: "Log in" });
+  expect(login).toHaveAttribute("href", "/login");
+  expect(login).not.toHaveAttribute("data-keeps-the-old-cache");
 });
 
 it("falls back to the email and the standard role when the profile does not load", async () => {

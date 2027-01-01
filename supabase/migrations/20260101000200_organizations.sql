@@ -462,6 +462,8 @@ BEGIN
   END IF;
 
   RETURN json_build_object('id', p_user_id, 'org_role', p_new_role, 'organization_id', p_org_id);
+EXCEPTION WHEN insufficient_privilege OR no_data_found THEN
+  RETURN private.answer_recorded_refusal(SQLSTATE, SQLERRM, 'organization.change-role', p_user_id);
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.update_member_role(uuid, text, uuid, text) TO authenticated;

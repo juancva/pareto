@@ -28,7 +28,7 @@ export function RouteTabs<Tab extends string>({
       <div className="relative">
         <TabsList
           ref={tabsListRef}
-          className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
+          className="max-w-full justify-start overflow-x-auto overflow-y-hidden"
           aria-label={ariaLabel}
         >
           {Object.entries<string>(labels).map(([tab, label]) => (

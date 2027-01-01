@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import {
   useForm,
+  useWatch,
   type DefaultValues,
   type FieldValues,
   type Path,
@@ -25,6 +26,7 @@ interface SubmitFormOptions<T extends FieldValues> {
 interface SubmitFormReturn<T extends FieldValues> {
   form: UseFormReturn<T>;
   isSubmitting: boolean;
+  canSubmit: boolean;
   submit: (e?: React.BaseSyntheticEvent) => Promise<void>;
 }
 
@@ -38,6 +40,7 @@ export function useSubmitForm<T extends FieldValues>({
   const form = useForm<T>({ resolver: zodResolver(schema), defaultValues, mode: "onTouched" });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isSubmittingRef = useRef(false);
+  const isComplete = schema.safeParse(useWatch({ control: form.control })).success;
 
   const showFailure = (error: unknown) => {
     const failure = source ? reportFailure(source, error) : error;
@@ -63,5 +66,5 @@ export function useSubmitForm<T extends FieldValues>({
     setIsSubmitting(false);
   });
 
-  return { form, isSubmitting, submit };
+  return { form, isSubmitting, canSubmit: isComplete && !isSubmitting, submit };
 }

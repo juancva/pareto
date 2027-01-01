@@ -56,7 +56,7 @@ export default function RootLayout({
               enableSystem
               disableTransitionOnChange
             >
-              <NuqsAdapter>{children}</NuqsAdapter>
+              <NuqsAdapter defaultOptions={{ history: "push" }}>{children}</NuqsAdapter>
               <CookieConsentBanner />
               <DevToolbarSlot />
               <Toaster

@@ -38,9 +38,9 @@ const MISTAKES: {
     mistake: "colleagues are looked up in one Organization of the person",
     plant: rewrite(
       "who_hears_about_profiles",
-      "mine.user_id = changed.id AND",
+      "mine.user_id = seen.id AND",
       `mine.id = (SELECT id FROM public.organization_members
-         WHERE user_id = changed.id AND organization_id = probe.id('south')) AND`,
+         WHERE user_id = seen.id AND organization_id = probe.id('south')) AND`,
     ),
     during: "a person in two Organizations changes their name",
     objection:

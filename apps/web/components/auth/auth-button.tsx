@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { HydrationBoundary, dehydrate, type DehydratedState } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { seedMyProfile } from "@/lib/auth/profile-cache";
 import { getQueryClient } from "@/lib/get-query-client";
+import { LoggedOutLinks } from "@/components/auth/logged-out-links";
 import { SessionMenu } from "@/components/auth/session-menu";
 import { logError } from "@/lib/logging";
 import { SESSION_ENDED, toAppError } from "@repo/db/errors";
@@ -35,19 +34,6 @@ async function getAuthSession(): Promise<AuthSession | null> {
     email: claims.email ?? "",
     profileState: result.ok ? dehydrate(queryClient) : null,
   };
-}
-
-function LoggedOutLinks() {
-  return (
-    <div className="flex items-center gap-2">
-      <Button asChild size="sm" variant="outline">
-        <Link href="/login">Log in</Link>
-      </Button>
-      <Button asChild size="sm">
-        <Link href="/sign-up">Sign up</Link>
-      </Button>
-    </div>
-  );
 }
 
 export async function AuthButton() {
