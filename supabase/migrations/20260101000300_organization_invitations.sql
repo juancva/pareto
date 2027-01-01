@@ -23,7 +23,6 @@ CREATE INDEX organization_invitations_sent_by_organization ON public.organizatio
 CREATE INDEX organization_invitations_sent_to_address ON public.organization_invitations (email, created_at);
 
 ALTER TABLE public.organization_invitations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.organization_invitations FORCE ROW LEVEL SECURITY;
 GRANT ALL ON public.organization_invitations TO service_role;
 
 CREATE FUNCTION private.is_open(p_invitation public.organization_invitations)
@@ -70,10 +69,7 @@ BEGIN
     RAISE EXCEPTION 'This invitation no longer works' USING ERRCODE = 'INV01';
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM auth.users
-    WHERE id = private.supabase_subject(v_uid) AND email_confirmed_at IS NOT NULL AND lower(email) = v_invitation.email
-  ) THEN
+  IF private.confirmed_email(v_uid) IS DISTINCT FROM v_invitation.email THEN
     RAISE EXCEPTION 'This invitation is for another address' USING ERRCODE = 'INV02';
   END IF;
 
@@ -96,15 +92,12 @@ RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  UPDATE public.organization_invitations i
+  UPDATE public.organization_invitations
   SET revoked_at = now()
-  FROM auth.users u
-  WHERE u.id = private.supabase_subject(NEW.user_id)
-    AND u.email_confirmed_at IS NOT NULL
-    AND i.email = lower(u.email)
-    AND i.organization_id = NEW.organization_id
-    AND i.accepted_at IS NULL
-    AND i.revoked_at IS NULL;
+  WHERE email = private.confirmed_email(NEW.user_id)
+    AND organization_id = NEW.organization_id
+    AND accepted_at IS NULL
+    AND revoked_at IS NULL;
   RETURN NULL;
 END;
 $$;
@@ -170,7 +163,7 @@ DECLARE
   v_pending     public.organization_invitations;
   v_invitation  public.organization_invitations;
 BEGIN
-  IF private.usable_supabase_subject(v_caller_id) IS NULL THEN
+  IF private.usable_supabase_subject(v_caller_id) IS NULL OR private.confirmed_email(v_caller_id) IS NULL THEN
     RAISE EXCEPTION 'Your own email must be confirmed before you invite' USING ERRCODE = '42501';
   END IF;
 
@@ -191,9 +184,8 @@ BEGIN
     SELECT 1
     FROM public.organization_members m
     JOIN public.profiles p ON p.id = m.user_id AND p.deleted_at IS NULL
-    JOIN auth.users u ON u.id = private.supabase_subject(m.user_id)
     WHERE m.organization_id = p_org_id AND m.deleted_at IS NULL
-      AND u.email_confirmed_at IS NOT NULL AND lower(u.email) = v_email
+      AND private.confirmed_email(m.user_id) = v_email
   ) THEN
     RAISE EXCEPTION 'This person is already a member' USING ERRCODE = 'INV03';
   END IF;
@@ -236,7 +228,7 @@ RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  IF NOT public.is_org_admin(p_org_id) THEN
+  IF NOT private.is_org_admin(p_org_id) THEN
     RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
   END IF;
 

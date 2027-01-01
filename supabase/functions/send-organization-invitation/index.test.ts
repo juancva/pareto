@@ -1,4 +1,3 @@
-Deno.env.set("SEND_ORGANIZATION_INVITATION_TEST", "1");
 Deno.env.set("ENV", "production");
 Deno.env.set("ALLOWED_ORIGINS", "https://app.example.com");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");

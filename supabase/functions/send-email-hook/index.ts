@@ -351,6 +351,4 @@ function jsonResponse(status: number, body: Record<string, unknown>): Response {
   });
 }
 
-if (!Deno.env.get("SEND_EMAIL_HOOK_TEST")) {
-  Deno.serve(handler);
-}
+if (import.meta.main) Deno.serve(handler);

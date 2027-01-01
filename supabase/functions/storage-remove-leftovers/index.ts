@@ -32,6 +32,4 @@ async function removeLeftovers({ admin, trackError }: DatabaseCall): Promise<Res
 
 export const handler = databaseEndpoint("storage-remove-leftovers", removeLeftovers);
 
-if (!Deno.env.get("STORAGE_REMOVE_LEFTOVERS_TEST")) {
-  Deno.serve(handler);
-}
+if (import.meta.main) Deno.serve(handler);

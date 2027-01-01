@@ -30,6 +30,11 @@ const allowed = {
   "packages/types/database.types.ts": "export type Database = 1;",
   "node_modules/posthog-js/package.json": '{ "name": "posthog-js", "main": "index.js" }',
   "node_modules/posthog-js/index.js": "module.exports = {};",
+  "node_modules/@supabase/supabase-js/package.json":
+    '{ "name": "@supabase/supabase-js", "main": "index.js" }',
+  "node_modules/@supabase/supabase-js/index.js": "module.exports = {};",
+  "packages/db/types.ts": 'import type { SupabaseClient } from "@supabase/supabase-js";',
+  "apps/web/lib/supabase/anon.ts": 'import "@supabase/supabase-js";',
   "scripts/good.mts": 'import "../packages/example/index.ts";',
   "apps/web/lib/good.tsx":
     'import "@repo/example"; import "../../../supabase/functions/_shared/brand";',
@@ -122,6 +127,12 @@ const forbidden: [rule: string, file: string, target: string, code: string][] = 
     "apps/web/lib/service-user.ts",
     "apps/web/lib/supabase/service.ts",
     'import "@/lib/supabase/service";',
+  ],
+  [
+    "supabase-client-by-lib-supabase",
+    "packages/hooks/client.ts",
+    "node_modules/@supabase/supabase-js/index.js",
+    'import { createClient } from "@supabase/supabase-js"; export const client = createClient;',
   ],
   [
     "posthog-by-observability",

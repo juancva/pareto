@@ -48,10 +48,8 @@ export const GATES = [
   "check_user_consent",
   "get_my_actor_id",
   "is_admin",
-  "is_org_admin",
   "my_memberships",
 ] as const;
-export type GateName = (typeof GATES)[number];
 export const WRITES = [
   "admin_update_user_profile",
   "answer_my_invitation",
@@ -74,5 +72,3 @@ export const WRITES = [
   "withdraw_app_invitation",
 ] as const;
 export type WriteName = (typeof WRITES)[number];
-export const NAMES_WITHOUT_TABLES = [] as const;
-export type NameWithoutTables = (typeof NAMES_WITHOUT_TABLES)[number];

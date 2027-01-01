@@ -26,7 +26,6 @@ CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.app_settings
   FOR EACH ROW EXECUTE FUNCTION private.set_updated_at();
 
 ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.app_settings FORCE ROW LEVEL SECURITY;
 GRANT ALL ON public.app_settings TO service_role;
 
 INSERT INTO public.app_settings (key, value, description, value_type, is_public)

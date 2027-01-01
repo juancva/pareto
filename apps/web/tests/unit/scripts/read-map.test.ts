@@ -29,7 +29,7 @@ const gate = read("is_admin", { decidesAccess: true, tables: ["public.profiles"]
 const scanOf = (...functions: ClientFunction[]) => ({ sessionTables: [], functions });
 
 describe("the read map", () => {
-  it("sorts functions into reads, gates, writes and those that touch no table", () => {
+  it("sorts functions into reads, gates and writes, and leaves out those that touch no table", () => {
     const map = buildReadMap(
       scanOf(
         read("get_orders"),
@@ -43,7 +43,6 @@ describe("the read map", () => {
       reads: { get_orders: { tables: ["orders"], refetchMs: 300_000 } },
       gates: ["is_admin"],
       writes: ["pay_order"],
-      withoutTables: ["format_price"],
     });
   });
 

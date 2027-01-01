@@ -738,20 +738,31 @@ describe("inviting to an organization", () => {
     });
   });
 
-  it("says that it could not send again, even after leaving the tab", async () => {
+  it.each([
+    ["the tab", () => fireEvent.mouseDown(screen.getByRole("tab", { name: "Members" }))],
+    ["the page", () => fireEvent.click(screen.getByRole("button", { name: "Go to next page" }))],
+  ])("says that it could not send again, even after leaving %s", async (_place, leave) => {
     let refuse = () => {};
     invoke.mockReturnValue(
       new Promise((resolve) => {
         refuse = () => resolve(refusal("rate_limited"));
       }),
     );
-    await openPageAs("admin");
+    const others = Array.from({ length: 10 }, (_, index) =>
+      invitation(`other-${index}@example.test`, "member"),
+    );
+    await openPageAs("admin", {
+      get_organization_invitations: {
+        data: [invitation("late@example.test", "admin", false), ...others],
+        error: null,
+      },
+    });
     openPendingInvitations();
     await screen.findByText("late@example.test");
     await openMenuOf("late@example.test");
     chooseInMenu("Send again");
     await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Members" }));
+    leave();
     refuse();
     await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
   });

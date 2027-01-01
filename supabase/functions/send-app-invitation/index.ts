@@ -70,6 +70,4 @@ export const handler = userEndpoint(SOURCE, invite, {
   maxRequestsPerMinute: MAX_INVITATIONS_PER_MINUTE,
 });
 
-if (!Deno.env.get("SEND_APP_INVITATION_TEST")) {
-  Deno.serve(handler);
-}
+if (import.meta.main) Deno.serve(handler);

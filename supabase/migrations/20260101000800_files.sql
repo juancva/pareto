@@ -51,7 +51,6 @@ CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.user_files
   FOR EACH ROW EXECUTE FUNCTION private.set_updated_at();
 
 ALTER TABLE public.user_files ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.user_files FORCE ROW LEVEL SECURITY;
 CREATE POLICY user_files_select ON public.user_files FOR SELECT TO authenticated
   USING (
     user_id = (SELECT public.get_my_actor_id())

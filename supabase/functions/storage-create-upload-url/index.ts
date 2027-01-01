@@ -78,6 +78,4 @@ async function createUploadUrl(call: UserCall): Promise<Response> {
 
 export const handler = userEndpoint(SOURCE, createUploadUrl);
 
-if (!Deno.env.get("STORAGE_CREATE_UPLOAD_URL_TEST")) {
-  Deno.serve(handler);
-}
+if (import.meta.main) Deno.serve(handler);

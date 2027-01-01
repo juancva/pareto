@@ -147,8 +147,6 @@ describe.skipIf(!RUN)("who may manage which Org Role (integration)", () => {
         p_org_id: organizationId,
       });
       expect(outcome(invitations)).toBe(managesAny(caller));
-      const { data } = await client.rpc("is_org_admin", { p_org_id: organizationId });
-      expect(data ?? false).toBe(managesAny(caller) === "done");
     });
   });
 });

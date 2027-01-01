@@ -240,14 +240,17 @@ describe("a hosted deploy of migrations", () => {
     deploy = "true",
     listStatusAfter = 0,
   }: {
-    before?: Record<string, string>;
+    before?: Record<string, string | string[]>;
     after?: string[];
     deploy?: string;
     listStatusAfter?: number;
   }) {
     const deployed = join(sandbox, "deployed");
     rmSync(deployed, { force: true });
-    const rows = Object.entries(before).map(([version, sql]) => ({ version, sql }));
+    const rows = Object.entries(before).map(([version, sql]) => ({
+      version,
+      statements: [sql].flat(),
+    }));
     fakeCommand(
       bin,
       "npx",
@@ -346,12 +349,27 @@ esac`,
 
   it.each([
     ["was edited after it ran", { "20260101000000": "select 8" }, /_first.sql: the project ran/],
+    ["gained a space", { "20260101000000": "select1" }, /_first.sql: the project ran/],
+    ["lost its end", { "20260101000000": "select 1; select 2" }, /_first.sql: the project ran/],
+    ["gained an end", { "20260101000000": "select" }, /_first.sql: the project ran/],
     ["ran from outside and has no file", { "20260103000000": "x" }, /20260103000000: .*no file/],
   ])("deploys and records nothing when a migration %s", (_what, before, message) => {
     hostedProject({ before });
     expect(() => supabase(`db push ${REMOTE}`)).toThrow(message);
     expect(deployCalls()).toBeNull();
     expect(recorded()).toEqual([]);
+  });
+
+  it("reads a file of several statements, and sees a change inside a string", () => {
+    writeFile(join(migrations(), FIRST), "select $$a; b$$;\n\nselect 2;\n");
+    hostedProject({ before: { "20260101000000": ["select $$a;b$$", "select 2"] } });
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(/_first.sql: the project ran/);
+    hostedProject({
+      before: { "20260101000000": ["select $$a; b$$", "select 2"] },
+      after: ["20260101000000"],
+    });
+    supabase(`db push ${REMOTE}`);
+    expect(recorded()).toEqual([FIRST]);
   });
 
   it("deploys nothing when the history of the project cannot be read", () => {

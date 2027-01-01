@@ -33,6 +33,4 @@ export const handler = allowBrowsers(
   }),
 );
 
-if (!Deno.env.get("REDEEM_SIGN_UP_CODE_TEST")) {
-  Deno.serve(handler);
-}
+if (import.meta.main) Deno.serve(handler);

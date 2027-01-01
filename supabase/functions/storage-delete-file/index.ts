@@ -43,6 +43,4 @@ async function deleteFile(call: UserCall): Promise<Response> {
 
 export const handler = userEndpoint(SOURCE, deleteFile);
 
-if (!Deno.env.get("STORAGE_DELETE_FILE_TEST")) {
-  Deno.serve(handler);
-}
+if (import.meta.main) Deno.serve(handler);

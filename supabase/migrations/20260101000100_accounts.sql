@@ -50,7 +50,6 @@ CREATE TABLE private.issuers (
 );
 
 ALTER TABLE private.issuers ENABLE ROW LEVEL SECURITY;
-ALTER TABLE private.issuers FORCE ROW LEVEL SECURITY;
 
 INSERT INTO private.issuers (key) VALUES ('supabase');
 
@@ -70,7 +69,6 @@ CREATE UNIQUE INDEX logins_one_active_per_issuer ON private.logins (user_id, iss
 CREATE INDEX logins_user_idx ON private.logins (user_id);
 
 ALTER TABLE private.logins ENABLE ROW LEVEL SECURITY;
-ALTER TABLE private.logins FORCE ROW LEVEL SECURITY;
 
 CREATE FUNCTION private.user_for_supabase_subject(p_subject uuid)
 RETURNS uuid
@@ -99,6 +97,14 @@ AS $$
   WHERE u.id = private.supabase_subject(p_user_id)
     AND u.confirmed_at IS NOT NULL
     AND (u.banned_until IS NULL OR u.banned_until <= now())
+$$;
+
+CREATE FUNCTION private.confirmed_email(p_user_id uuid)
+RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+  SELECT lower(email) FROM auth.users
+  WHERE id = private.supabase_subject(p_user_id) AND email_confirmed_at IS NOT NULL
 $$;
 
 CREATE FUNCTION private.session_actor(p_include_inactive boolean)
@@ -275,7 +281,6 @@ CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.profiles
   FOR EACH ROW WHEN (NEW.welcomed_at IS NOT DISTINCT FROM OLD.welcomed_at) EXECUTE FUNCTION private.set_updated_at();
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.profiles FORCE ROW LEVEL SECURITY;
 GRANT ALL ON public.profiles TO service_role;
 
 CREATE FUNCTION private.auto_create_profile()
@@ -618,7 +623,6 @@ CREATE TABLE public.user_activity (
 COMMENT ON TABLE public.user_activity IS 'No secondary index on purpose: an index on last_active_at would stop in-place updates.';
 
 ALTER TABLE public.user_activity ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.user_activity FORCE ROW LEVEL SECURITY;
 GRANT ALL ON public.user_activity TO service_role;
 
 CREATE FUNCTION public.touch_user_activity()

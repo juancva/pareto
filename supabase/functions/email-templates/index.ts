@@ -51,6 +51,4 @@ async function answer(call: UserCall): Promise<Response> {
 
 export const handler = userEndpoint("email-templates", answer, { maxRequestsPerMinute: 120 });
 
-if (!Deno.env.get("EMAIL_TEMPLATES_TEST")) {
-  Deno.serve(handler);
-}
+if (import.meta.main) Deno.serve(handler);

@@ -53,6 +53,4 @@ async function welcome(call: UserCall): Promise<Response> {
 
 export const handler = userEndpoint(SOURCE, welcome, { maxRequestsPerMinute: 5 });
 
-if (!Deno.env.get("SEND_WELCOME_EMAIL_TEST")) {
-  Deno.serve(handler);
-}
+if (import.meta.main) Deno.serve(handler);

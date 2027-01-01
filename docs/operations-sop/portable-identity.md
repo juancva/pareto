@@ -8,7 +8,7 @@ If Supabase Auth starts to issue another address, the hook refuses every token a
 
 **Erasing the account** is a separate operation: delete the row in `profiles`, then its login. It is refused for the last active owner of an organization that still has other members. Memberships, activity and file rows go at once. The daily job removes the stored files and avatar later, and only when the [Vault secrets](first-deploy-checklist.md) are set.
 
-Erasing does not remove all personal data. `audit_logs`, `user_consents` and `private.logins` stay always; the organizations they created and `api_gate.write_counts` stay until you delete them. Logs and invitations expire through the `purge_*` functions.
+Erasing does not remove all personal data. `audit_logs`, `user_consents` and `private.logins` stay always; the organizations they created and `api_gate.write_counts` stay until you delete them. Logs and invitations expire through `purge_expired_rows`.
 
 Backups, Resend and PostHog keep their own copies. A law or contract that asks for more needs a migration that you design first.
 

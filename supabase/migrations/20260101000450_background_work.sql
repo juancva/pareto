@@ -5,7 +5,6 @@ CREATE TABLE private.edge_function_calls (
 );
 
 ALTER TABLE private.edge_function_calls ENABLE ROW LEVEL SECURITY;
-ALTER TABLE private.edge_function_calls FORCE ROW LEVEL SECURITY;
 
 CREATE FUNCTION private.call_edge_function(p_name text, p_body jsonb DEFAULT '{}')
 RETURNS void

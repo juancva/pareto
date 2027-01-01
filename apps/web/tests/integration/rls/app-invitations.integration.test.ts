@@ -207,7 +207,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
     it("is refused to an App Admin without a confirmed address", async () => {
       const unconfirmed = await createAdmin("unconfirmed-admin");
       runSqlLocally(
-        `update auth.users set email_confirmed_at = null where id = '${unconfirmed.id}'`,
+        `update auth.users set email_confirmed_at = null, phone_confirmed_at = now() where id = '${unconfirmed.id}'`,
       );
       expect((await invite(unconfirmed, newAddress())).error?.code).toBe(DENIED);
     });

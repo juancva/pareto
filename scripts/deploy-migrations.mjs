@@ -8,8 +8,7 @@ import {
   saveDeployed,
 } from "./check-migration-markers.mjs";
 
-const APPLIED_SQL =
-  "select version, array_to_string(statements, ';') as sql from supabase_migrations.schema_migrations";
+const APPLIED_SQL = "select version, statements from supabase_migrations.schema_migrations";
 
 const [cli, ...command] = process.argv.slice(2);
 const flagsOf = (...names) =>

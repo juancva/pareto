@@ -57,7 +57,6 @@ choose_scanner() {
 
 codeql=none
 if jq -e '.visibility == "public" or .security_and_analysis.advanced_security.status == "enabled" or .security_and_analysis.code_security.status == "enabled"' <<< "$info" >/dev/null; then
-  codeql=available
   if state=$(gh api "$api/code-scanning/default-setup" --jq .state); then
     echo "CodeQL default setup: $state"
     if [[ "$state" == configured ]]; then
@@ -65,6 +64,7 @@ if jq -e '.visibility == "public" or .security_and_analysis.advanced_security.st
     elif [[ "$state" == not-configured ]] &&
       confirm "Enable default CodeQL? Only proceed if there is no custom CodeQL workflow."; then
       gh api -X PATCH "$api/code-scanning/default-setup" -f state=configured --silent
+      codeql=requested
       echo "CodeQL requested. Verify the first analysis in GitHub."
     fi
   fi
@@ -76,11 +76,11 @@ if jq -e '.security_and_analysis.secret_scanning_push_protection.status == "enab
   push_protection=active
   echo "GitHub push protection enabled."
 elif jq -e '.visibility == "public" or .security_and_analysis.secret_scanning.status == "enabled"' <<< "$info" >/dev/null; then
-  push_protection=available
   if confirm "Enable GitHub secret scanning and push protection?"; then
     gh api -X PATCH "$api" --input - --jq '.security_and_analysis.secret_scanning_push_protection.status' <<'JSON'
 {"security_and_analysis":{"secret_scanning":{"status":"enabled"},"secret_scanning_push_protection":{"status":"enabled"}}}
 JSON
+    push_protection=requested
   fi
 fi
 choose_scanner gitleaks "$push_protection" "Use Gitleaks CLI in Web CI? It detects secrets after push. Run it locally before committing too."
@@ -100,14 +100,14 @@ if [[ $(git config --local --get security.gitleaks || true) != true ]] &&
   git config --local security.gitleaks true
 fi
 
-if rules=$(gh api "$api/rules/branches/main" --paginate --slurp | jq -e 'add // []'); then
-  if jq -e 'any(.type == "required_status_checks" or .type == "pull_request")' <<< "$rules" >/dev/null; then
-    echo "Existing branch rules preserved. Check the required names against a real PR."
-    jq -r '.[] | .parameters.required_status_checks[]?.context' <<< "$rules"
-  elif [[ $(gh api "$api/rulesets?includes_parents=false" --jq '[.[] | select(.name == "Protect main")] | length') == 0 ]] &&
-    confirm "Require a squash PR and all three Web CI results for main? Verify Actions can run first."; then
-    GH_REPO="$repo" bash scripts/protect-main.sh
-    gh api "$api/rules/branches/main" --jq '.[] | .parameters.required_status_checks[]?.context'
+if missing=$(GH_REPO="$repo" bash scripts/protect-main.sh --missing); then
+  if [[ -z "$missing" ]]; then
+    echo "main already requires everything that scripts/protect-main.sh sets."
+  else
+    while read -r name; do echo "main does not require: $name"; done <<< "$missing"
+    if confirm "Require all of it for main? Stricter rules stay. Verify Actions can run first."; then
+      GH_REPO="$repo" bash scripts/protect-main.sh
+    fi
   fi
 else
   echo "Could not verify branch rules. Check permissions and plan. Private enforcement needs Pro (personal) or Team or higher (organization)."

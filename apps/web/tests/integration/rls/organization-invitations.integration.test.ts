@@ -196,13 +196,13 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
   it("an inviter without a confirmed address replaces nothing", async () => {
     const inviter = await createInviter();
     const code = await codeFrom(inviter);
-    const confirmAt = (time: string) =>
-      runSqlLocally(
-        `update auth.users set email_confirmed_at = ${time} where id = '${inviter.id}'`,
-      );
-    confirmAt("null");
+    const setLogin = (change: string) =>
+      runSqlLocally(`update auth.users set ${change} where id = '${inviter.id}'`);
+    setLogin("email_confirmed_at = null");
     expect((await invite(inviter)).error?.code).toBe(DENIED);
-    confirmAt("now()");
+    setLogin("phone_confirmed_at = now()");
+    expect((await invite(inviter)).error?.code).toBe(DENIED);
+    setLogin("email_confirmed_at = now(), phone_confirmed_at = null");
     expect((await read(guest, code)).error).toBeNull();
   });
 
@@ -269,7 +269,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     await codeFrom(owner, "owner");
     const expired = await service
       .from("organization_invitations")
-      .update({ expires_at: new Date().toISOString() })
+      .update({ expires_at: new Date(0).toISOString() })
       .eq("organization_id", organizationId);
     expect(expired.error).toBeNull();
     await answer(guest, await codeFrom(admin, "member"));

@@ -7,6 +7,7 @@ const QUERY_FUNCTION =
 const QUERY_OBSERVER = /^(?:Infinite)?Quer(?:y|ies)Observer$/;
 const CLIENT_METHOD = /^(?:(?:fetch|prefetch)(?:Infinite)?Query|ensure(?:Infinite)?QueryData)$/;
 const SHORT_CLIENT_METHOD = /^(?:query|infiniteQuery)$/;
+const CACHED_DATA = /^getQuer(?:y|ies)Data$/;
 const CLIENT_NAME = /queryClient$/i;
 
 const isQueryApi = (name) => QUERY_FUNCTION.test(name) || QUERY_OBSERVER.test(name);
@@ -87,7 +88,7 @@ export function queryCalls(facts) {
         CLIENT_METHOD.test(name) ||
         (SHORT_CLIENT_METHOD.test(name) && CLIENT_NAME.test(callee.object.name ?? ""));
       if (isClientMethod && !isApproved(node.arguments[0])) report(node, "query", name);
-      if (isClientMethod || name === "getQueryData") checkServerPage(node, name);
+      if (isClientMethod || CACHED_DATA.test(name)) checkServerPage(node, name);
     },
     VariableDeclarator: ({ id, init }) => checkFactory(id.name ?? "", init),
     ReturnStatement(node) {

@@ -9,7 +9,6 @@ CREATE TABLE public.sign_up_codes (
 CREATE INDEX sign_up_codes_address_hash_idx ON public.sign_up_codes (address_hash);
 
 ALTER TABLE public.sign_up_codes ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.sign_up_codes FORCE ROW LEVEL SECURITY;
 
 CREATE FUNCTION public.create_sign_up_code(p_email text, p_token_hash text)
 RETURNS text

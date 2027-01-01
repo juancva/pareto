@@ -77,15 +77,26 @@ export const saveDeployed = (deployed) =>
     `${JSON.stringify(deployed, Object.keys(deployed).toSorted(), 2)}\n`,
   );
 
-const withoutSeparators = (sql) => sql.replace(/[\s;]+/g, "");
+const SEPARATORS = /^[\s;]+/;
+
+function isWhatRan(sql, statements) {
+  let rest = sql;
+  for (const statement of statements) {
+    rest = rest.replace(SEPARATORS, "");
+    const ran = statement.trim();
+    if (!rest.startsWith(ran)) return false;
+    rest = rest.slice(ran.length);
+  }
+  return rest.replace(SEPARATORS, "") === "";
+}
 
 export const explainHistory = (migrations, history) =>
-  history.flatMap(({ version, sql }) => {
+  history.flatMap(({ version, statements }) => {
     const file = migrations.find(({ name }) => name.startsWith(`${version}_`));
     if (!file) {
       return `${version}: the project ran it and it has no file here. Create supabase/migrations/${version}_<name>.sql with the SQL that supabase_migrations.schema_migrations keeps for it.`;
     }
-    if (sql === null || withoutSeparators(sql) === withoutSeparators(file.sql)) return [];
+    if (statements === null || isWhatRan(file.sql, statements)) return [];
     return `${file.name}: the project ran another version of it, and will not run it again. Restore that version and put the change in a new migration.`;
   });
 

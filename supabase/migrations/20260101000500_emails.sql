@@ -13,7 +13,6 @@ CREATE TRIGGER append_only_email_logs BEFORE DELETE OR UPDATE ON public.email_lo
   FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
 
 ALTER TABLE public.email_logs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.email_logs FORCE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT ON public.email_logs TO service_role;
 
 CREATE FUNCTION public.log_email(
@@ -27,7 +26,7 @@ RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM private.assert_internal_role(p_allow_direct => true);
+  PERFORM private.assert_internal_role();
 
   INSERT INTO public.email_logs (to_email, subject, template, provider_id, user_id)
   VALUES (p_to_email, p_subject, p_template, p_provider_id, p_user_id)
@@ -45,7 +44,7 @@ RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM private.assert_internal_role(p_allow_direct => true);
+  PERFORM private.assert_internal_role();
 
   RETURN EXISTS (
     SELECT 1
@@ -61,7 +60,7 @@ CREATE TABLE public.email_events (
   svix_id     text        NOT NULL UNIQUE,
   email_id    text        NOT NULL,
   event_type  text        NOT NULL
-                          CHECK (event_type IN ('sent', 'delivered', 'delivery_delayed', 'opened', 'clicked', 'bounced', 'complained')),
+                          CHECK (event_type IN ('sent', 'delivered', 'delivery_delayed', 'opened', 'clicked', 'bounced', 'complained', 'failed', 'suppressed')),
   occurred_at timestamptz NOT NULL,
   created_at  timestamptz NOT NULL DEFAULT now()
 );
@@ -70,7 +69,6 @@ CREATE TRIGGER append_only_email_events BEFORE DELETE OR UPDATE ON public.email_
   FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
 
 ALTER TABLE public.email_events ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.email_events FORCE ROW LEVEL SECURITY;
 GRANT SELECT ON public.email_events TO service_role;
 
 CREATE FUNCTION public.record_email_event(
@@ -83,7 +81,7 @@ RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM private.assert_internal_role(p_allow_direct => true);
+  PERFORM private.assert_internal_role();
 
   INSERT INTO public.email_events (svix_id, email_id, event_type, occurred_at)
   VALUES (p_svix_id, p_email_id, p_event_type, p_occurred_at)

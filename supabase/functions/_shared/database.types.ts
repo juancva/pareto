@@ -992,7 +992,6 @@ export type Database = {
       };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_awaiting_first_password: { Args: { p_subject: string }; Returns: boolean };
-      is_org_admin: { Args: { p_org_id: string }; Returns: boolean };
       log_audit_event: {
         Args: {
           p_action: string;

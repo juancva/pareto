@@ -1,4 +1,3 @@
-Deno.env.set("RESEND_WEBHOOK_TEST", "1");
 Deno.env.set("ENV", "production");
 Deno.env.delete("ALLOWED_ORIGINS");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
@@ -166,7 +165,7 @@ Deno.test("a repeated event answers 200 and says it was not recorded again", asy
   assertEquals(json.data, { recorded: false });
 });
 
-for (const type of ["bounced", "complained"]) {
+for (const type of ["bounced", "complained", "failed", "suppressed"]) {
   const failed = { ...opened, type: `email.${type}`, data: { email_id: "e1", to: ["p@x.test"] } };
 
   Deno.test(`an email ${type} alerts once, without the address`, async () => {
@@ -194,6 +193,14 @@ Deno.test("an event that cannot be recorded answers 500, so the provider retries
     assertEquals(errors.length, 1);
     assertStringIncludes(JSON.stringify(errors), '"type":"opened","svix_id":"msg_record"');
   }
+});
+
+Deno.test("an event of a known type that names no email is reported, and not retried", async () => {
+  const nameless = { ...opened, type: "email.bounced", data: {} };
+  const { status, json, recorded, errors } = await deliver(nameless, () => Response.json(true));
+  assertEquals([status, json.data], [200, { recorded: false, ignored: true }]);
+  assertEquals([recorded.length, errors.length], [0, 1]);
+  assertStringIncludes(JSON.stringify(errors), '"type":"bounced","svix_id":"msg_record"');
 });
 
 Deno.test("a signed body that is not JSON answers 400", async () => {
