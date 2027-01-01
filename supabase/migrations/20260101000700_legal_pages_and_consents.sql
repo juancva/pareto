@@ -182,7 +182,7 @@ BEGIN
     'updated_at',   updated_at
   ) INTO v_result;
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, after_data)
   VALUES (
     p_actor_id, 'legal_page.updated', 'legal_page', p_slug,
     jsonb_build_object('slug', p_slug, 'title', p_title)

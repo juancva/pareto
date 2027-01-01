@@ -6,13 +6,13 @@ import { PageShell } from "@/components/page-shell";
 import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { getQueryClient } from "@/lib/get-query-client";
-import { AUDIT_LOGS_PAGE } from "@/lib/pages";
-import { adminAuditLogsQueryOptions } from "@repo/hooks";
-import { adminAuditLogsSearchParams, toAdminAuditLogsParams } from "./search-params";
+import { AUDIT_LOG_PAGE } from "@/lib/pages";
+import { adminAuditLogQueryOptions } from "@repo/hooks";
+import { adminAuditLogSearchParams, toAdminAuditLogParams } from "./search-params";
 
-export const metadata: Metadata = AUDIT_LOGS_PAGE;
+export const metadata: Metadata = AUDIT_LOG_PAGE;
 
-const loadSearchParams = createLoader(adminAuditLogsSearchParams);
+const loadSearchParams = createLoader(adminAuditLogSearchParams);
 
 export default async function AdminAuditLogPage({
   searchParams,
@@ -24,11 +24,11 @@ export default async function AdminAuditLogPage({
   const queryClient = getQueryClient();
   const supabase = await createClient();
 
-  const params = toAdminAuditLogsParams(await loadSearchParams(searchParams), null);
-  await queryClient.prefetchQuery(adminAuditLogsQueryOptions(supabase, params));
+  const params = toAdminAuditLogParams(await loadSearchParams(searchParams), null);
+  await queryClient.prefetchQuery(adminAuditLogQueryOptions(supabase, params));
 
   return (
-    <PageShell {...AUDIT_LOGS_PAGE}>
+    <PageShell {...AUDIT_LOG_PAGE}>
       <HydrationBoundary state={dehydrate(queryClient)}>
         <AdminAuditLogTable />
       </HydrationBoundary>

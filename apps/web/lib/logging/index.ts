@@ -108,24 +108,22 @@ export function logError(
 }
 
 type AuditEventPayload = {
-  userId: string | null;
+  actorId: string | null;
   action: AuditAction;
   entityType?: AuditEntityType;
   entityId?: string;
   beforeData?: Record<string, unknown>;
   afterData?: Record<string, unknown>;
-  ipAddress?: string;
 };
 
 function auditParams(payload: AuditEventPayload): AuditArgs {
   return {
-    p_user_id: payload.userId,
+    p_actor_id: payload.actorId,
     p_action: payload.action,
     p_entity_type: payload.entityType ?? null,
     p_entity_id: payload.entityId ?? null,
     p_before_data: sanitize(payload.beforeData) ?? null,
     p_after_data: sanitize(payload.afterData) ?? null,
-    p_ip_address: payload.ipAddress ?? null,
   };
 }
 

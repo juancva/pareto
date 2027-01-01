@@ -189,7 +189,7 @@ BEGIN
   VALUES (v_email, v_first_name, v_last_name, p_app_role, v_caller_id, sha256(convert_to(v_code, 'UTF8')), now() + interval '7 days', clock_timestamp())
   RETURNING * INTO v_invitation;
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, after_data)
   VALUES (v_caller_id, 'app_invitation.created', 'app_invitation', v_invitation.id::text, jsonb_build_object('app_role', p_app_role));
 
   RETURN json_build_object(
@@ -228,7 +228,7 @@ BEGIN
       revoked_at  = CASE WHEN p_accept THEN NULL ELSE now() END
   WHERE id = v_invitation.id;
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, after_data)
   VALUES (
     v_uid,
     CASE WHEN p_accept THEN 'app_invitation.accepted' ELSE 'app_invitation.declined' END,
@@ -312,7 +312,7 @@ BEGIN
 
   v_caller_id := private.require_admin();
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, before_data)
   VALUES (v_caller_id, 'app_invitation.withdrawn', 'app_invitation', p_invitation_id::text, jsonb_build_object('app_role', v_app_role));
 END;
 $$;
@@ -382,7 +382,7 @@ BEGIN
   END IF;
 
   IF v_joined OR NOT p_accept THEN
-    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+    INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, before_data, after_data)
     VALUES (
       v_uid,
       CASE WHEN p_accept THEN 'organization.member_joined' ELSE 'organization.invitation_declined' END,

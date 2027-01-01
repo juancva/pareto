@@ -355,11 +355,11 @@ it.skipIf(!run)(
       expect(await organizationIdsOf(colleague)).not.toContain(orgId);
       const removal = await service
         .from("audit_logs")
-        .select("user_id")
+        .select("actor_id")
         .eq("action", "organization.member_removed")
         .eq("entity_id", await publicIdOf(service, "profiles", colleagueId))
         .single();
-      expect(removal.data).toEqual({ user_id: actorId });
+      expect(removal.data).toEqual({ actor_id: actorId });
     } finally {
       await service.storage.from("avatars").remove([path, newPath]);
       await service

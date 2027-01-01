@@ -179,7 +179,7 @@ describe("generateRecoveryLinkAction", () => {
       });
       expect(mockRequireAudit).toHaveBeenCalledWith(
         expect.objectContaining({
-          userId: ADMIN_ACTOR,
+          actorId: ADMIN_ACTOR,
           action: "user.password_reset_link_generated_by_admin",
           entityType: "user",
           entityId: STANDARD_TARGET,
@@ -207,7 +207,7 @@ describe("sendPasswordResetEmailAction", () => {
       expect(mockResetPasswordForEmail).toHaveBeenCalledExactlyOnceWith("old@example.test");
       expect(mockLogAudit).toHaveBeenCalledWith(
         expect.objectContaining({
-          userId: ADMIN_ACTOR,
+          actorId: ADMIN_ACTOR,
           action: "user.password_reset_email_sent_by_admin",
           entityType: "user",
           entityId: STANDARD_TARGET,
@@ -340,7 +340,7 @@ describe("changeUserEmailAction", () => {
         email: "new@example.test",
       });
       expect(mockLogAudit).toHaveBeenCalledWith({
-        userId: ADMIN_ACTOR,
+        actorId: ADMIN_ACTOR,
         action: "user.email_changed_by_admin",
         entityType: "user",
         entityId: STANDARD_TARGET,
@@ -396,7 +396,7 @@ describe("changeUserEmailAction", () => {
 
       expect(res.error?.code).toBe("email_exists");
       expect(mockRequireAudit).toHaveBeenCalledExactlyOnceWith({
-        userId: ADMIN_ACTOR,
+        actorId: ADMIN_ACTOR,
         action: "user.email_change_requested_by_admin",
         entityType: "user",
         entityId: STANDARD_TARGET,
@@ -471,7 +471,7 @@ describe.each([
     expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
     expect(mockUpdateUserById).not.toHaveBeenCalled();
     expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
-      userId: ADMIN_ACTOR,
+      actorId: ADMIN_ACTOR,
       action: "access.refused",
       entityType: "user",
       entityId: userId,

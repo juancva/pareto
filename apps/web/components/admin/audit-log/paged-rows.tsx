@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { ScrollTextIcon } from "lucide-react";
-import { useAdminAuditLogs } from "@repo/hooks";
+import { useAdminAuditLog } from "@repo/hooks";
 
-import { columnsFor } from "@/app/(app)/admin/audit-logs/columns";
+import { columnsFor } from "@/app/(app)/admin/audit-log/columns";
 import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
 import type { AuditLogFilterState } from "@/components/admin/audit-log/use-audit-log-filters";
 import { useEntryDetail } from "@/components/admin/audit-log/use-entry-detail";
@@ -18,7 +18,7 @@ export function AuditLogPagedRows({ filterState }: { filterState: AuditLogFilter
     onPageChange: changePage,
   });
   const pageSize = filters["page-size"];
-  const query = useAdminAuditLogs({ ...params, cursor });
+  const query = useAdminAuditLog({ ...params, cursor });
   const { data, isPlaceholderData } = query;
   const { openEntry, sheet } = useEntryDetail(data?.data);
   const columns = useMemo(() => columnsFor(openEntry), [openEntry]);
@@ -34,7 +34,7 @@ export function AuditLogPagedRows({ filterState }: { filterState: AuditLogFilter
           isShowingPreviousRows={isPlaceholderData}
           emptyStates={{
             filtered: {
-              title: "No matching logs",
+              title: "No matching entries",
               description: "Try fewer filters or a different search.",
               onClear: clearFilters,
             },

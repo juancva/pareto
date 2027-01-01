@@ -41,18 +41,16 @@ const PAGE_AFTER: Record<string, { row: string; next: string | null }> = {
 
 const auditRow = (action: string) => ({
   id: action,
-  user_id: null,
-  user_public_id: null,
-  user_first_name: null,
-  user_last_name: null,
-  user_email: null,
-  user_avatar_url: null,
+  actor_public_id: null,
+  actor_first_name: null,
+  actor_last_name: null,
+  actor_email: null,
   action,
   entity_type: null,
   entity_id: null,
   before_data: { app_role: "standard" },
   after_data: { app_role: "admin" },
-  ip_address: null,
+  organization_public_id: null,
   created_at: "2026-01-01T00:00:00Z",
 });
 
@@ -111,9 +109,11 @@ it("shows an empty history for a filter that nothing matches, and a way out of i
     data: { data: [], has_more: false, next_cursor: null, total_count: 0 },
     error: null,
   });
-  renderTable("?action=login");
-  expect(await screen.findByRole("cell")).toHaveTextContent("No matching logs");
-  expect(screen.getByText(/^No matching logs/, { selector: "[role=status]" })).toBeInTheDocument();
+  renderTable("?action=user.logged_in");
+  expect(await screen.findByRole("cell")).toHaveTextContent("No matching entries");
+  expect(
+    screen.getByText(/^No matching entries/, { selector: "[role=status]" }),
+  ).toBeInTheDocument();
   mockRpc.mockImplementation((name: string, args: RpcArgs) => whenAsked?.(name, args));
   fireEvent.click(within(screen.getByRole("cell")).getByRole("button", { name: "Clear filters" }));
   await vi.waitFor(() => expect(answerPending).toHaveLength(1));
@@ -158,7 +158,7 @@ it("says why the log does not load", async () => {
 const next = () => screen.getByRole("button", { name: /next page/i });
 const previous = () => screen.getByRole("button", { name: /previous page/i });
 const page = (number: number) => screen.getByRole("button", { name: `Go to page ${number}` });
-const searchBox = () => screen.getByRole("textbox", { name: "Search audit logs" });
+const searchBox = () => screen.getByRole("textbox", { name: "Search the audit log" });
 const type = (value: string) => fireEvent.change(searchBox(), { target: { value } });
 
 beforeEach(() => {
@@ -285,10 +285,10 @@ describe("AdminAuditLogTable paging", () => {
     mockRpc.mockResolvedValue({
       data: {
         data: ["ana", "leo"].map((name) => ({
-          ...auditRow("login"),
+          ...auditRow("user.logged_in"),
           id: name,
-          user_id: name,
-          user_email: `${name}@example.test`,
+          actor_public_id: name,
+          actor_email: `${name}@example.test`,
         })),
         has_more: false,
         next_cursor: null,
@@ -449,12 +449,11 @@ describe("AdminAuditLogTable detail", () => {
   const readAgain = () => act(() => queryClient.invalidateQueries());
 
   it("shows the current name of the person while it is open, and only their public ID if the entry leaves the page", async () => {
-    const by = (user_first_name: string) => ({
+    const by = (actor_first_name: string) => ({
       ...auditRow("page.one"),
-      user_id: "ana",
-      user_public_id: "user_7YWHMfk9JZe1LMQ5",
-      user_first_name,
-      user_email: "ana@example.test",
+      actor_public_id: "user_7YWHMfk9JZe1LMQ5",
+      actor_first_name,
+      actor_email: "ana@example.test",
     });
     answerWith(by("Ana"));
     await renderFirstPage();
@@ -475,7 +474,7 @@ describe("AdminAuditLogTable detail", () => {
 
   it("names a deleted user by their public ID, in the table and in the detail", async () => {
     const publicId = "user_7YWHMfk9JZe1LMQ5";
-    const deleted = { ...auditRow("page.one"), user_id: "erased", user_public_id: publicId };
+    const deleted = { ...auditRow("page.one"), actor_public_id: publicId };
     mockRpc.mockResolvedValue({
       data: { data: [deleted], has_more: false, next_cursor: null, total_count: 1 },
       error: null,
@@ -489,6 +488,16 @@ describe("AdminAuditLogTable detail", () => {
     const detail = await screen.findByRole("dialog");
     expect(detail).toHaveTextContent("Deleted user");
     expect(detail).toHaveTextContent(publicId);
+  });
+
+  it("says in which organization a person was changed", async () => {
+    const organization_public_id = "org_7YWHMfk9JZe1LMQ5";
+    answerWith({ ...auditRow("page.one"), organization_public_id });
+    await renderFirstPage();
+    openEntryOf(screen.getByRole("row", { name: /page\.one/ }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      `Organization${organization_public_id}`,
+    );
   });
 
   it("labels both snapshots and lets the keyboard scroll them", async () => {

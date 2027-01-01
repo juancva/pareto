@@ -127,7 +127,7 @@ export async function generateRecoveryLinkAction(
     if (stillModifiable.error) return stillModifiable;
 
     await requireAudit({
-      userId: adminId,
+      actorId: adminId,
       action: "user.password_reset_link_generated_by_admin",
       entityType: "user",
       entityId: user.id,
@@ -155,7 +155,7 @@ export async function sendPasswordResetEmailAction(
     if (error) return failAction("sendPasswordResetEmailAction", error, ADMIN_AUTH_CODES);
 
     await logAudit({
-      userId: adminId,
+      actorId: adminId,
       action: "user.password_reset_email_sent_by_admin",
       entityType: "user",
       entityId: id,
@@ -205,7 +205,7 @@ export async function changeUserEmailAction(
     if (isSameEmail(input.newEmail, email)) return actionFail("email_exists");
 
     await requireAudit({
-      userId: adminId,
+      actorId: adminId,
       action: "user.email_change_requested_by_admin",
       entityType: "user",
       entityId: id,
@@ -218,7 +218,7 @@ export async function changeUserEmailAction(
     const oldAccessRemoved = await removeOldAccess(id, subject);
 
     await logAudit({
-      userId: adminId,
+      actorId: adminId,
       action: "user.email_changed_by_admin",
       entityType: "user",
       entityId: id,

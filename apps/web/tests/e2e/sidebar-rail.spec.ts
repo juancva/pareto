@@ -117,7 +117,7 @@ describe.skipIf(!RUN)("The rail of the sidebar (E2E)", () => {
       }
       expect(shown).toHaveLength(count);
       expect(shown).toEqual(
-        expect.arrayContaining(["Dashboard", "Users", "Audit logs", "Emails", "App settings"]),
+        expect.arrayContaining(["Dashboard", "Users", "Audit log", "Emails", "App settings"]),
       );
 
       await press("Enter");
@@ -164,7 +164,7 @@ describe.skipIf(!RUN)("The rail of the sidebar (E2E)", () => {
       await click(TRIGGER);
       await waitForSelector("[role=dialog][data-sidebar=sidebar] a");
       expect(await evalJs("document.querySelector('[data-mobile=true]').innerText")).toContain(
-        "Audit logs",
+        "Audit log",
       );
       await press("Escape");
       await expect

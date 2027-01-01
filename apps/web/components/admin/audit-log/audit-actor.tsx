@@ -4,11 +4,11 @@ import type { Person } from "@repo/utils";
 import { PersonName } from "@/components/person-cell";
 
 export function auditActor(entry: AuditLogEntry): Person | null {
-  const { userId, userPublicId, userEmail, userFirstName, userLastName } = entry;
-  if (!userId) return null;
-  return userEmail
-    ? { email: userEmail, firstName: userFirstName, lastName: userLastName }
-    : { email: userPublicId ?? "", firstName: "Deleted user", lastName: null };
+  const { actorPublicId, actorEmail, actorFirstName, actorLastName } = entry;
+  if (!actorPublicId) return null;
+  return actorEmail
+    ? { email: actorEmail, firstName: actorFirstName, lastName: actorLastName }
+    : { email: actorPublicId, firstName: "Deleted user", lastName: null };
 }
 
 export function AuditActor({ entry }: { entry: AuditLogEntry }) {

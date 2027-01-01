@@ -48,11 +48,11 @@ describe.skipIf(!RUN)("search in the Audit Log (integration)", () => {
     await setProfile(service, admin.id, { app_role: "admin" });
     await setProfile(service, author.id, { first_name: `Zoé${TAG}` });
     const rows = [
-      { user_id: author.id, action: `${TAG}.opened`, entity_type: "door" },
-      { user_id: other.id, action: `${TAG}.opened`, entity_type: `window${TAG}` },
-      { user_id: author.id, action: `${TAG}.closed`, entity_type: "door" },
-      { user_id: null, action: `${TAG}.closed`, entity_type: null },
-      { user_id: other.id, action: `${TAG}_50%`, entity_type: "door" },
+      { actor_id: author.id, action: `${TAG}.opened`, entity_type: "door" },
+      { actor_id: other.id, action: `${TAG}.opened`, entity_type: `window${TAG}` },
+      { actor_id: author.id, action: `${TAG}.closed`, entity_type: "door" },
+      { actor_id: null, action: `${TAG}.closed`, entity_type: null },
+      { actor_id: other.id, action: `${TAG}_50%`, entity_type: "door" },
     ];
     const { error } = await service.from("audit_logs").insert(
       rows.map((row, index) => ({

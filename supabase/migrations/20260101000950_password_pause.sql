@@ -88,8 +88,8 @@ BEGIN
     END IF;
 
     BEGIN
-      INSERT INTO public.audit_logs (user_id, action, entity_type, after_data)
-      SELECT account.user_id, 'password_paused', 'auth',
+      INSERT INTO public.audit_logs (action, entity_type, entity_id, after_data)
+      SELECT 'user.password_paused', 'user', account.user_id::text,
              jsonb_build_object('minutes', (extract(epoch FROM v_pause_ends_at - now()) / 60)::integer)
       FROM private.user_for_supabase_subject(v_auth_user_id) AS account(user_id)
       WHERE account.user_id IS NOT NULL;

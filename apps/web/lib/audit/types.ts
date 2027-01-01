@@ -1,11 +1,11 @@
 const AUDIT_ACTION_LABELS = {
-  login: "Login",
-  signup: "Signup",
-  logout: "Logout",
-  password_changed: "Password changed",
-  password_paused: "Password paused",
-  email_change_requested: "Email change requested",
-  email_changed: "Email changed",
+  "user.logged_in": "Login",
+  "user.signed_up": "Signup",
+  "user.logged_out": "Logout",
+  "user.password_changed": "Password changed",
+  "user.password_paused": "Password paused",
+  "user.email_change_requested": "Email change requested",
+  "user.email_changed": "Email changed",
   "user.profile_updated": "Profile updated",
   "user.deactivated": "User deactivated",
   "user.reactivated": "User reactivated",
@@ -52,7 +52,6 @@ const ENTITY_TYPE_LABELS = {
   email_template: "Email",
   organization: "Organization",
   app_invitation: "App invitation",
-  auth: "Auth",
 };
 
 export type AuditEntityType = keyof typeof ENTITY_TYPE_LABELS;

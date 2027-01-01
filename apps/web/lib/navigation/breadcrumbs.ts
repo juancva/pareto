@@ -10,7 +10,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   account: "Account",
   organization: "Organization",
   users: "Users",
-  "audit-logs": "Audit logs",
+  "audit-log": "Audit log",
   emails: "Emails",
   settings: "Settings",
   ...ACCOUNT_TAB_LABELS,
