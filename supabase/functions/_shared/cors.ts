@@ -13,7 +13,7 @@ if (!ALLOWED_ORIGINS.length && Deno.env.get("ENV") !== "development") {
   );
 }
 
-export function corsHeaders(origin: string | null): Record<string, string> {
+function corsHeaders(origin: string | null): Record<string, string> {
   const isAllowed = origin != null && ALLOWED_ORIGINS.includes(origin);
 
   const headers: Record<string, string> = {
@@ -25,4 +25,16 @@ export function corsHeaders(origin: string | null): Record<string, string> {
     headers["Access-Control-Allow-Origin"] = origin;
   }
   return headers;
+}
+
+export function allowBrowsers(
+  handler: (req: Request) => Promise<Response>,
+): (req: Request) => Promise<Response> {
+  return async (req) => {
+    const headers = corsHeaders(req.headers.get("Origin"));
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
+    const response = await handler(req);
+    for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+    return response;
+  };
 }

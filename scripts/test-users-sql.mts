@@ -60,9 +60,9 @@ SELECT wanted.email, login.id IS NULL AS is_missing
 FROM ${wantedUsers(list)}
 LEFT JOIN auth.users login ON login.email = wanted.email
 LEFT JOIN public.profiles p
-  ON p.id = identity_private.user_for_supabase_subject(login.id) AND p.deleted_at IS NULL
+  ON p.id = private.user_for_supabase_subject(login.id) AND p.deleted_at IS NULL
 WHERE (
-  identity_private.usable_supabase_subject(p.id) IS NOT NULL
+  private.usable_supabase_subject(p.id) IS NOT NULL
   AND p.app_role = wanted.app_role
   AND p.is_active <> wanted.is_deactivated
   AND wanted.memberships = (
@@ -119,7 +119,7 @@ BEGIN
 
     UPDATE public.profiles SET first_name = v_user.first_name, last_name = v_user.last_name WHERE id = v_id;
     IF v_user.app_role = 'admin' THEN
-      PERFORM identity_private.promote_to_admin(v_user.email);
+      PERFORM private.promote_to_admin(v_user.email);
     END IF;
 
     INSERT INTO public.organization_members (organization_id, user_id, org_role)

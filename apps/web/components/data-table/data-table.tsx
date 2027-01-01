@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import {
   type ColumnDef,
-  type ColumnMeta,
   type PaginationState,
   type SortingState,
   type Table,
@@ -14,18 +13,18 @@ import {
 } from "@tanstack/react-table";
 
 import { TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DataTablePagination } from "@/components/data-table/data-table-pagination";
-import { ResultsTable } from "@/components/data-table/results-table";
+import {
+  DataTablePagination,
+  type ShownByCursor,
+} from "@/components/data-table/data-table-pagination";
+import { ResultsTable, type TableEmptyStates } from "@/components/data-table/results-table";
+import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { ListSort } from "@/components/data-table/list-sort";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
+import { cellClassOf, TABLE_ONLY_HEADER } from "@/lib/data-table/list-or-table";
 
 const NOT_SORTED: SortingState = [];
 const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
-
-function responsiveHideClass<TData, TValue>(meta?: ColumnMeta<TData, TValue>) {
-  if (meta?.hideBelowLg) return "hidden lg:table-cell";
-  if (meta?.hideBelowSm) return "hidden sm:table-cell";
-  return undefined;
-}
 
 function useExistingPageIndex(
   { pageIndex, pageSize }: PaginationState,
@@ -46,13 +45,14 @@ function useExistingPageIndex(
 interface DataTableProps<TData extends { id: string }, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
+  rowId?: (row: TData) => string;
   isLoading: boolean;
-  isShowingPreviousRows: boolean;
-  emptyMessage: { filtered: string; empty: string };
-  hasActiveFilters: boolean;
-  onClearFilters: () => void;
+  isShowingPreviousRows?: boolean;
+  emptyStates: TableEmptyStates;
+  hasActiveFilters?: boolean;
   pageCount: number;
   totalCount: number | undefined;
+  shownByCursor?: ShownByCursor;
   pagination: PaginationState;
   onPaginationChange: (pagination: PaginationState) => void;
   sorting?: SortingState;
@@ -62,13 +62,14 @@ interface DataTableProps<TData extends { id: string }, TValue> {
 export function DataTable<TData extends { id: string }, TValue>({
   columns,
   data,
+  rowId = ({ id }) => id,
   isLoading,
-  isShowingPreviousRows,
-  emptyMessage,
-  hasActiveFilters,
-  onClearFilters,
+  isShowingPreviousRows = false,
+  emptyStates,
+  hasActiveFilters = false,
   pageCount,
   totalCount,
+  shownByCursor,
   pagination,
   onPaginationChange,
   sorting = NOT_SORTED,
@@ -85,35 +86,31 @@ export function DataTable<TData extends { id: string }, TValue>({
   const table = useReactTable({
     data,
     columns,
-    getRowId: ({ id }) => id,
+    getRowId: rowId,
     state: { sorting },
     onSortingChange: (updater) => onSortingChange?.(functionalUpdate(updater, sorting)),
     getCoreRowModel: getCoreRowModel(),
     manualPagination: true,
     manualSorting: true,
   });
-  const { rows } = table.getRowModel();
-  const noResults =
-    rows.length === 0 && (hasActiveFilters ? emptyMessage.filtered : emptyMessage.empty);
 
-  if (isLoading) {
-    return <DataTableSkeleton columnCount={columns.length} />;
-  }
+  if (isLoading) return <DataTableSkeleton columns={columns} />;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="@container flex min-w-0 flex-col gap-4">
+      <ListSort table={table} />
       <ResultsTable
         header={<SortableHeader table={table} />}
+        pageIndex={pageIndex}
         isShowingPreviousRows={isShowingPreviousRows}
-        columnCount={table.getVisibleLeafColumns().length}
-        noResults={noResults}
+        columns={columns}
+        emptyStates={emptyStates}
         hasActiveFilters={hasActiveFilters}
-        onClearFilters={onClearFilters}
       >
-        {rows.map((row) => (
-          <TableRow key={row.id}>
+        {table.getRowModel().rows.map((row) => (
+          <TableRow key={row.id} className="relative">
             {row.getVisibleCells().map((cell) => (
-              <TableCell key={cell.id} className={responsiveHideClass(cell.column.columnDef.meta)}>
+              <TableCell key={cell.id} className={cellClassOf(cell.column.columnDef)}>
                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
               </TableCell>
             ))}
@@ -125,15 +122,16 @@ export function DataTable<TData extends { id: string }, TValue>({
         pagination={{ pageIndex, pageSize: pagination.pageSize }}
         pageCount={pageCount}
         totalCount={totalCount}
+        shownByCursor={shownByCursor}
         onPaginationChange={onPaginationChange}
       />
     </div>
   );
 }
 
-export function SortableHeader<TData>({ table }: { table: Table<TData> }) {
+function SortableHeader<TData>({ table }: { table: Table<TData> }) {
   return (
-    <TableHeader>
+    <TableHeader className={TABLE_ONLY_HEADER}>
       {table.getHeaderGroups().map((headerGroup) => (
         <TableRow key={headerGroup.id} suppressHover>
           {headerGroup.headers.map(({ id, isPlaceholder, column, getContext }) => {
@@ -142,10 +140,14 @@ export function SortableHeader<TData>({ table }: { table: Table<TData> }) {
             return (
               <TableHead
                 key={id}
-                className={responsiveHideClass(column.columnDef.meta)}
+                className={cellClassOf(column.columnDef)}
                 aria-sort={sorted ? ARIA_SORT[sorted] : unsorted}
               >
-                {isPlaceholder ? null : flexRender(column.columnDef.header, getContext())}
+                {column.getCanSort() && typeof column.columnDef.header === "string" ? (
+                  <DataTableColumnHeader column={column} title={column.columnDef.header} />
+                ) : (
+                  !isPlaceholder && flexRender(column.columnDef.header, getContext())
+                )}
               </TableHead>
             );
           })}

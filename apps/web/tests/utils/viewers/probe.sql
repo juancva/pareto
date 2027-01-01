@@ -25,7 +25,7 @@ FROM unnest(ARRAY[
   'invited', 'otherInvited', 'outsider', 'deactivated', 'former', 'newcomer'
 ]) name;
 
-UPDATE identity_private.issuers SET issuer = 'viewer-test' WHERE key = 'supabase';
+UPDATE private.issuers SET issuer = 'viewer-test' WHERE key = 'supabase';
 
 CREATE FUNCTION probe.sign_up(p_name text) RETURNS void LANGUAGE sql
 AS $$
@@ -98,10 +98,10 @@ BEGIN
   );
 END $$;
 SELECT probe.plan_once(slow) FROM unnest(ARRAY[
-  'identity_private.session_actor(boolean)', 'identity_private.usable_supabase_subject(uuid)',
-  'identity_private.supabase_subject(uuid)', 'public.has_other_active_owner(uuid, uuid)',
-  'public.can_be_used(public.organization_invitations)', 'public.can_app_invitation_be_used(public.app_invitations)', 'public.is_admin()',
-  'public.get_my_actor_id()', 'public.is_org_admin(uuid)', 'public.my_memberships()',
+  'private.usable_supabase_subject(uuid)',
+  'private.supabase_subject(uuid)', 'private.has_other_active_owner(uuid, uuid)',
+  'private.can_be_used(public.organization_invitations)', 'private.can_app_invitation_be_used(public.app_invitations)', 'public.is_admin()',
+  'public.get_my_actor_id()', 'private.is_org_admin(uuid)', 'private.confirmed_email(uuid)', 'public.my_memberships()',
   'public.get_my_organizations()'
 ]::regprocedure[]) slow;
 
@@ -111,7 +111,7 @@ VALUES (probe.id('message'), 'viewer-test', 'broadcast', 'viewer_test', true);
 CREATE FUNCTION probe.rewrite(p_function text, p_from text, p_to text) RETURNS void LANGUAGE plpgsql
 AS $$
 DECLARE v_definition text := (
-  SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname = p_function AND pronamespace = 'public'::regnamespace
+  SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname = p_function AND pronamespace IN ('public'::regnamespace, 'private'::regnamespace)
 );
 BEGIN
   IF position(p_from IN v_definition) = 0 THEN
@@ -123,10 +123,10 @@ END $$;
 CREATE FUNCTION probe.roles_without_person() RETURNS text[] LANGUAGE sql
 AS $$
   WITH missing AS (
-    SELECT role FROM unnest(public.app_roles()) role
+    SELECT role FROM unnest(private.app_roles()) role
     WHERE role NOT IN (SELECT p.app_role FROM probe.person JOIN public.profiles p USING (id))
     UNION
-    SELECT role FROM unnest(public.org_roles_managed_by('owner')) role
+    SELECT role FROM unnest(private.org_roles_managed_by('owner')) role
     WHERE role NOT IN (
       SELECT m.org_role FROM probe.person JOIN public.organization_members m ON m.user_id = person.id AND m.deleted_at IS NULL
     )

@@ -79,7 +79,7 @@ const FUNCTIONS: Record<string, Row> = {
   },
   get_email_templates: { allowed: ADMIN, refusedWith: [NO_PERMISSION] },
   get_app_invitations: { allowed: ADMIN },
-  get_app_settings: { allowed: SIGNED_IN },
+  get_app_settings: { allowed: ADMIN },
   get_legal_page: { allowed: EVERYONE, args: () => ({ p_slug: "terms" }) },
   get_my_actor_id: { allowed: SIGNED_IN },
   get_my_organizations: { allowed: SIGNED_IN },
@@ -112,7 +112,6 @@ const FUNCTIONS: Record<string, Row> = {
     args: () => ({ p_code: "unknown", p_accept: true }),
   },
   is_admin: { allowed: SIGNED_IN },
-  is_org_admin: { allowed: SIGNED_IN, args: ({ orgId }) => ({ p_org_id: orgId }) },
   my_memberships: { allowed: SIGNED_IN },
   open_my_organization: { allowed: ACTIVE },
   reactivate_user: { allowed: ADMIN, args: ({ ids }) => ({ p_user_id: ids.member }) },
@@ -143,7 +142,7 @@ const FUNCTIONS: Record<string, Row> = {
   },
   update_organization_name: {
     allowed: ORG_OWNER,
-    stopsAt: "22023",
+    stopsAt: "40001",
     args: ({ orgId }) => ({ p_org_id: orgId, p_name: "x", p_expected_updated_at: LONG_AGO }),
   },
   update_user_app_role: {
@@ -165,6 +164,32 @@ const FUNCTIONS: Record<string, Row> = {
     stopsAt: "INV10",
     args: () => ({ p_invitation_id: UNKNOWN_ID }),
   },
+};
+
+interface ForeignRecords {
+  ownOrgId: string;
+  invitationId: string;
+  memberId: string;
+  fileId: string;
+}
+
+const RECORD_OF_ANOTHER: Record<string, (records: ForeignRecords) => Record<string, unknown>> = {
+  confirm_user_file: ({ fileId }) => ({ p_file_id: fileId }),
+  remove_organization_member: ({ ownOrgId, memberId }) => ({
+    p_org_id: ownOrgId,
+    p_user_id: memberId,
+  }),
+  revoke_organization_invitation: ({ ownOrgId, invitationId }) => ({
+    p_org_id: ownOrgId,
+    p_invitation_id: invitationId,
+  }),
+  soft_delete_user_file: ({ fileId }) => ({ p_file_id: fileId }),
+  update_member_role: ({ ownOrgId, memberId }) => ({
+    p_org_id: ownOrgId,
+    p_user_id: memberId,
+    p_new_role: "admin",
+    p_expected_role: "member",
+  }),
 };
 
 describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)", () => {
@@ -238,12 +263,12 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
   it("lets no session and no server call the function that changes an App Role", async () => {
     const callers = runSqlLocally(`
       select role from unnest(array['anon', 'authenticated', 'service_role']) role
-      where has_function_privilege(role, 'identity_private.change_app_role(uuid, uuid, text, uuid)', 'execute')
+      where has_function_privilege(role, 'private.change_app_role(uuid, uuid, text, uuid)', 'execute')
     `);
     expect(callers).toBe("");
 
     for (const client of [...Object.values(clients), service]) {
-      const { error } = await client.schema("identity_private").rpc("change_app_role", {
+      const { error } = await client.schema("private").rpc("change_app_role", {
         p_actor_id: fixture.ids.admin,
         p_user_id: fixture.ids.member,
         p_new_role: "admin",
@@ -269,18 +294,79 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     const { deactivated } = clients;
     expect((await deactivated.rpc("get_my_actor_id")).data).toBeNull();
     expect((await deactivated.rpc("is_admin")).data).toBe(false);
-    expect((await deactivated.rpc("is_org_admin", { p_org_id: fixture.orgId })).data).toBe(false);
     expect((await deactivated.rpc("my_memberships")).data).toEqual([]);
   });
 
   it.each(["otherOrgOwner", "admin"] as const)(
-    "answers false to %s about an organization without a membership",
+    "names to %s only the organization they belong to",
     async (persona) => {
       const { data } = await clients[persona].rpc("my_memberships");
       expect(data).toHaveLength(1);
       expect(data[0].organization_id).not.toBe(fixture.orgId);
-      const asked = await clients[persona].rpc("is_org_admin", { p_org_id: fixture.orgId });
-      expect(asked.data).toBe(false);
     },
   );
+
+  describe("a record of another organization or person", () => {
+    const records = {} as ForeignRecords;
+
+    const storedRecords = () =>
+      runSqlLocally(`
+        select to_jsonb(i) from public.organization_invitations i where id = '${records.invitationId}'
+        union all
+        select to_jsonb(m) from public.organization_members m
+        where organization_id = '${fixture.orgId}' and user_id = '${records.memberId}'
+        union all
+        select to_jsonb(f) from public.user_files f where id = '${records.fileId}'
+      `).split("\n");
+
+    beforeAll(async () => {
+      records.ownOrgId = await ownOrganizationId(clients.otherOrgOwner);
+      records.memberId = fixture.ids.member;
+      const invited = await clients.orgOwner.rpc("invite_to_organization", {
+        p_org_id: fixture.orgId,
+        p_email: `foreign_${randomUUID()}@example.test`,
+        p_org_role: "member",
+      });
+      if (invited.error) throw new Error(`invitation setup failed: ${invited.error.message}`);
+      records.invitationId = invited.data.id;
+      const file = await service.rpc("create_user_file", {
+        p_user_id: records.memberId,
+        p_storage_path: `${records.memberId}/${randomUUID()}.pdf`,
+        p_file_name: "report.pdf",
+        p_file_size: 10,
+        p_mime_type: "application/pdf",
+      });
+      if (file.error) throw new Error(`file setup failed: ${file.error.message}`);
+      records.fileId = file.data.file_id;
+      expect(storedRecords()).toHaveLength(3);
+    });
+
+    it("has a case for every function that takes its id and is not only for an App Admin", () => {
+      const takeAnId = runSqlLocally(`
+        select distinct p.proname
+        from pg_proc p
+        cross join lateral unnest(p.proargtypes::oid[], p.proargnames[1:p.pronargs]) arg(type, name)
+        where p.pronamespace = 'public'::regnamespace
+          and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+          and arg.type in ('uuid'::regtype, 'uuid[]'::regtype)
+          and arg.name <> 'p_org_id'
+        order by 1
+      `).split("\n");
+      expect(
+        takeAnId.filter((name) => FUNCTIONS[name]?.allowed !== ADMIN),
+        "Add the function to RECORD_OF_ANOTHER, with a real record that the caller does not own",
+      ).toEqual(Object.keys(RECORD_OF_ANOTHER).sort());
+    });
+
+    it.each(Object.entries(RECORD_OF_ANOTHER))(
+      "%s answers as if it did not exist, and changes nothing",
+      async (name, argsFor) => {
+        const before = storedRecords();
+        const { data, error } = await clients.otherOrgOwner.rpc(name, argsFor(records));
+        expect(data).toBeNull();
+        expect(error?.code).toBe("P0002");
+        expect(storedRecords()).toEqual(before);
+      },
+    );
+  });
 });

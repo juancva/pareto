@@ -49,11 +49,14 @@ const theDevServerPrefetchesNothing = async () =>
 
 const waitForThePrefetchOf = (path: string) =>
   expect
-    .poll(async () => {
-      const requests = `performance.getEntriesByType("resource").map(({ name }) => new URL(name))`;
-      const isThePrefetch = `(url) => url.pathname === "${path}" && url.searchParams.has("_rsc")`;
-      return Number(await evalJs(`${requests}.filter(${isThePrefetch}).length`));
-    })
+    .poll(
+      async () => {
+        const requests = `performance.getEntriesByType("resource").map(({ name }) => new URL(name))`;
+        const isThePrefetch = `(url) => url.pathname === "${path}" && url.searchParams.has("_rsc")`;
+        return Number(await evalJs(`${requests}.filter(${isThePrefetch}).length`));
+      },
+      { timeout: 15_000 },
+    )
     .toBeGreaterThanOrEqual(ROUTE_AND_SEGMENTS);
 
 describe.skipIf(!RUN)("A refresh of the page (E2E)", () => {

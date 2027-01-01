@@ -196,13 +196,13 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
   it("an inviter without a confirmed address replaces nothing", async () => {
     const inviter = await createInviter();
     const code = await codeFrom(inviter);
-    const confirmAt = (time: string) =>
-      runSqlLocally(
-        `update auth.users set email_confirmed_at = ${time} where id = '${inviter.id}'`,
-      );
-    confirmAt("null");
+    const setLogin = (change: string) =>
+      runSqlLocally(`update auth.users set ${change} where id = '${inviter.id}'`);
+    setLogin("email_confirmed_at = null");
     expect((await invite(inviter)).error?.code).toBe(DENIED);
-    confirmAt("now()");
+    setLogin("phone_confirmed_at = now()");
+    expect((await invite(inviter)).error?.code).toBe(DENIED);
+    setLogin("email_confirmed_at = now(), phone_confirmed_at = null");
     expect((await read(guest, code)).error).toBeNull();
   });
 
@@ -269,7 +269,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     await codeFrom(owner, "owner");
     const expired = await service
       .from("organization_invitations")
-      .update({ expires_at: new Date().toISOString() })
+      .update({ expires_at: new Date(0).toISOString() })
       .eq("organization_id", organizationId);
     expect(expired.error).toBeNull();
     await answer(guest, await codeFrom(admin, "member"));
@@ -352,7 +352,11 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     pretendSent({ emails: strangers(20), ago: "61 minutes" });
     pretendSent({ emails: strangers(19) });
     await codeFrom(owner);
-    expect((await invite(owner)).error?.code).toBe("INV04");
+    const refusal = (await invite(owner)).error;
+    expect([refusal?.code, Number(refusal?.details) / 60]).toEqual([
+      "INV04",
+      expect.closeTo(60, 0),
+    ]);
     expect((await invite(admin, "member", "other@example.test")).error?.code).toBe("INV04");
   });
 
@@ -361,7 +365,11 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     pretendSent({ emails: guestTimes(10), from: elsewhere, ago: "25 hours" });
     pretendSent({ emails: guestTimes(9), from: elsewhere });
     await codeFrom(owner);
-    expect((await invite(owner)).error?.code).toBe("INV05");
+    const refusal = (await invite(owner)).error;
+    expect([refusal?.code, Number(refusal?.details) / 3600]).toEqual([
+      "INV05",
+      expect.closeTo(24, 0),
+    ]);
     expect((await invite(owner, "member", strangers(1)[0])).error).toBeNull();
   });
 
@@ -459,6 +467,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     const usable = async () =>
       (await pending(owner)).data.map(({ is_usable }: { is_usable: boolean }) => is_usable);
     expect(await usable()).toEqual([true]);
+    expect((await pending(owner)).data[0].created_at).toEqual(expect.any(String));
     await setMembership(service, organizationId, admin.id, "member");
     expect(await usable()).toEqual([false]);
     await codeFrom(owner);
@@ -533,8 +542,8 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
     const kept = [
       { email: "recent-expiry@x.test", expires_at: daysAgo(89) },
-      { email: "recent-answer@x.test", expires_at: daysAgo(95), accepted_at: daysAgo(89) },
-      { email: "recent-withdrawal@x.test", expires_at: daysAgo(95), revoked_at: daysAgo(89) },
+      { email: "recent-answer@x.test", expires_at: daysAgo(85), accepted_at: daysAgo(89) },
+      { email: "recent-withdrawal@x.test", expires_at: daysAgo(85), revoked_at: daysAgo(89) },
     ];
     const forgotten = [
       { email: "old-expiry@x.test", expires_at: daysAgo(91) },
@@ -551,7 +560,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
       expect(error).toBeNull();
     }
 
-    expect((await service.rpc("purge_organization_invitations")).error).toBeNull();
+    runSqlLocally("select private.purge_expired_rows()");
 
     const { data } = await service
       .from("organization_invitations")

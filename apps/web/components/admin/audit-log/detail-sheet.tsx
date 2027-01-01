@@ -4,7 +4,6 @@ import { useId, type ReactNode } from "react";
 
 import { Separator } from "@/components/ui/separator";
 import { AuditActor } from "@/components/admin/audit-log/audit-actor";
-import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
   SheetContent,
@@ -78,7 +77,7 @@ function EntryFacts({ entry, isOnPage }: EntryProps) {
   return (
     <div className="flex flex-col gap-3">
       <Fact label="Action">
-        <Badge variant="secondary">{auditActionLabel(entry.action)}</Badge>
+        <span className="min-w-0 flex-1 text-sm">{auditActionLabel(entry.action)}</span>
       </Fact>
       <Fact label="User">
         <EntryUser entry={entry} isOnPage={isOnPage} />

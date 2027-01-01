@@ -63,8 +63,7 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
 
     const { error } = await adminA.rpc("deactivate_user", { p_user_id: adminAId });
 
-    expect(error).not.toBeNull();
-    expect(error?.message).toMatch(/cannot deactivate yourself/i);
+    expect(error?.code).toBe("ACC04");
 
     const { app_role, updated_at } = await profileOf(adminAId);
     const demotion = await adminA.rpc("update_user_app_role", {
@@ -72,7 +71,7 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
       p_new_role: "standard",
       p_expected_updated_at: updated_at,
     });
-    expect(demotion.error?.code).toBe("42501");
+    expect(demotion.error?.code).toBe("ACC03");
     expect(await profileOf(adminAId)).toEqual({ app_role, is_active: true, updated_at });
   });
 
@@ -281,12 +280,24 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     expect(error?.code).toBe("P0002");
   });
 
-  it("refuses to deactivate the last active admin", async () => {
-    await whileAdminAIsTheOnlyActiveOne(async () => {
-      const { error } = await adminA.rpc("deactivate_user", { p_user_id: adminAId });
-      expect(error?.message).toMatch(/last active admin/i);
-      expect(await profileOf(adminAId)).toMatchObject({ is_active: true });
-    });
+  it("keeps the admin whom an admin deactivates while losing the App Role", async () => {
+    const demotion = commitOnceSomeoneWaits(`
+      do $body$ begin perform private.lock_active_admins(); end $body$;
+      set local app.bypass_columns = 'app_role';
+      update public.profiles set app_role = 'standard' where id = '${adminAId}'
+    `);
+    try {
+      const [{ error }] = await Promise.all([
+        vi
+          .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
+          .then(() => adminA.rpc("deactivate_user", { p_user_id: adminBId })),
+        demotion,
+      ]);
+      expect(error?.code).toBe("42501");
+      expect(await profileOf(adminBId)).toMatchObject({ is_active: true });
+    } finally {
+      await setProfile(service, adminAId, { app_role: "admin" });
+    }
   });
 
   it("lets the only active admin take the role from a deactivated one", async () => {

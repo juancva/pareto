@@ -1,13 +1,7 @@
 import { LayoutDashboard } from "lucide-react";
 
 import { PageShell } from "@/components/page-shell";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
+import { EmptyState } from "@/components/empty-state";
 
 export function DashboardHome() {
   return (
@@ -15,18 +9,12 @@ export function DashboardHome() {
       title="Dashboard"
       description="Welcome to your portal. This is where your app content goes."
     >
-      <Empty className="border">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <LayoutDashboard />
-          </EmptyMedia>
-          <EmptyTitle>Your content goes here</EmptyTitle>
-          <EmptyDescription>
-            Replace this placeholder with your app&apos;s main dashboard: stats, recent activity, or
-            whatever your users need first.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState
+        className="border"
+        icon={LayoutDashboard}
+        title="Your content goes here"
+        description="Replace this placeholder with your app's main dashboard: stats, recent activity, or whatever your users need first."
+      />
     </PageShell>
   );
 }

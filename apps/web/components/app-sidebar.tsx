@@ -24,6 +24,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -72,7 +73,7 @@ export function AppSidebar() {
   }, [setOpenMobile]);
 
   return (
-    <Sidebar collapsible="offcanvas">
+    <Sidebar collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -81,7 +82,7 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavSection label="Main">
+        <NavSection>
           {mainItems.map((item) => (
             <NavItem key={item.title} {...item} onNavigate={closeMobileSidebar} />
           ))}
@@ -100,16 +101,23 @@ export function AppSidebar() {
         )}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser />
+        <NavUser onNavigate={closeMobileSidebar} />
       </SidebarFooter>
     </Sidebar>
   );
 }
 
-function NavSection({ label, children }: { label: string; children: ReactNode }) {
+function NavSection({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+      {label && (
+        <>
+          <SidebarGroupLabel className="group-data-[collapsible=icon]:pointer-events-none">
+            {label}
+          </SidebarGroupLabel>
+          <SidebarSeparator className="absolute inset-x-0 -top-1 hidden group-data-[collapsible=icon]:block" />
+        </>
+      )}
       <SidebarGroupContent>
         <SidebarMenu>{children}</SidebarMenu>
       </SidebarGroupContent>
@@ -118,8 +126,9 @@ function NavSection({ label, children }: { label: string; children: ReactNode })
 }
 
 function SidebarTop({ onNavigate }: { onNavigate: () => void }) {
+  const { isMobile } = useSidebar();
   const { organizations, current, isLoading } = useOpenOrganization();
-  if (isLoading) return <Skeleton className="h-12 w-full" />;
+  if (isLoading) return <Skeleton className="h-12 w-full md:h-8" />;
   if (organizations.length > 0) {
     return (
       <OrganizationSwitcher organizations={organizations} current={current} onSwitch={onNavigate} />
@@ -127,7 +136,11 @@ function SidebarTop({ onNavigate }: { onNavigate: () => void }) {
   }
 
   return (
-    <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
+    <SidebarMenuButton
+      asChild
+      tooltip={isMobile ? undefined : brand.appName}
+      className="data-[slot=sidebar-menu-button]:p-1.5!"
+    >
       <Link href="/" onClick={onNavigate}>
         <AppLogo className="size-5!" />
         <span className="text-base font-semibold">{brand.appName}</span>

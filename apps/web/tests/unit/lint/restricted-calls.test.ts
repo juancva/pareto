@@ -10,7 +10,7 @@ const opensChannel = `export const open = (supabase: { channel: (name: string) =
 `;
 const channelPaths = [
   "apps/web/components/orders.tsx",
-  "packages/hooks/src/use-orders.ts",
+  "packages/hooks/lib/use-orders.ts",
   "supabase/functions/orders/index.ts",
 ];
 const DATE = "apps/web/components/date.tsx";
@@ -34,7 +34,20 @@ const otherNavigations = [
   "export const open = (url: string) => location.assign(url);",
 ].map((code, index) => ({ code, path: `apps/web/lib/other-${index}.ts` }));
 
+const keyListeners = [
+  'window.addEventListener("keydown", act)',
+  'window.addEventListener("keydown", act, { capture: true })',
+  'globalThis.addEventListener("keyup", act)',
+  'document.body.addEventListener("keydown", act)',
+  'addEventListener("keydown", act)',
+  "window.onkeydown = act",
+].map((code, index) => ({ code, path: `apps/web/components/key-listener-${index}.tsx` }));
+
 const broken = lintPlanted([
+  ...keyListeners.map(({ path, code }) => ({
+    path,
+    code: `export const listen = (act: () => void) => {\n  ${code};\n};\n`,
+  })),
   ...channelPaths.map((path) => ({ path, code: opensChannel })),
   { path: DATE, code: "export const show = (date: Date) => date.toLocaleDateString();\n" },
   ...internalPages,
@@ -42,6 +55,10 @@ const broken = lintPlanted([
 ]);
 
 it.each(channelPaths)("rejects a channel opened in %s", (path) => {
+  expect(broken.get(path)).toEqual([RESTRICTED]);
+});
+
+it.each(keyListeners)("rejects a shortcut of the app outside the catalog: $code", ({ path }) => {
   expect(broken.get(path)).toEqual([RESTRICTED]);
 });
 

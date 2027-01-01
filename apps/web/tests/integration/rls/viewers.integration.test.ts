@@ -61,7 +61,7 @@ const MISTAKES: {
     mistake: "an ordinary Member hears about invitations",
     plant: rewrite(
       "who_hears_about_organization_invitations",
-      "public.org_roles_managed_by(m.org_role) <> '{}'",
+      "private.org_roles_managed_by(org_role) <> '{}'",
       "true",
     ),
     during: "a person is invited",
@@ -131,7 +131,7 @@ const MISTAKES: {
   },
   {
     mistake: "a Deactivated User still hears about their Organization",
-    plant: rewrite("who_hears_about_organizations", "AND person.is_active", ""),
+    plant: rewrite("active_people", "AND is_active", ""),
     during: "the Owner renames the Organization",
     objection: "deactivated heard about UPDATE on organizations and must not",
   },
@@ -158,7 +158,7 @@ const MISTAKES: {
   {
     mistake: "a person hears twice about one statement",
     plant: `create trigger announce_again after insert on public.audit_logs
-      referencing new table as after_change for each statement execute function public.announce_change()`,
+      referencing new table as after_change for each statement execute function private.announce_change()`,
     during: "the Audit Log only grows",
     stopAfter: 1,
     objection: "admin heard 2 times about INSERT on audit_logs",

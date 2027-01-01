@@ -1,4 +1,4 @@
-CREATE FUNCTION public.enforce_append_only()
+CREATE FUNCTION private.enforce_append_only()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
@@ -8,7 +8,7 @@ BEGIN
     RETURN OLD;
   END IF;
 
-  IF TG_OP = 'UPDATE' AND TG_TABLE_NAME <> 'audit_logs' AND public.only_unlinks_deleted_users(
+  IF TG_OP = 'UPDATE' AND TG_TABLE_NAME <> 'audit_logs' AND private.only_unlinks_deleted_users(
        pg_catalog.to_jsonb(OLD), pg_catalog.to_jsonb(NEW),
        ARRAY['user_id', 'published_by']
      ) THEN
@@ -19,8 +19,6 @@ BEGIN
     USING ERRCODE = '42501';
 END;
 $$;
-COMMENT ON FUNCTION public.enforce_append_only() IS 'Raises on UPDATE and DELETE, so rows of logs and evidence never change. Two exceptions: a purge function sets app.purge_context for its transaction and deletes expired rows of the tables listed here, and the deletion of a user clears the columns that reference it.';
-GRANT EXECUTE ON FUNCTION public.enforce_append_only() TO service_role;
 
 CREATE TABLE public.system_logs (
   id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -32,12 +30,10 @@ CREATE TABLE public.system_logs (
 );
 
 CREATE INDEX idx_system_logs_created_at ON public.system_logs (created_at);
-
 CREATE TRIGGER append_only_system_logs BEFORE DELETE OR UPDATE ON public.system_logs
-  FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
+  FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
 
 ALTER TABLE public.system_logs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.system_logs FORCE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT ON public.system_logs TO service_role;
 
 CREATE FUNCTION public.log_event(p_level text, p_source text, p_message text, p_context jsonb DEFAULT '{}')
@@ -45,7 +41,7 @@ RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM public.assert_internal_role(p_allow_direct => true);
+  PERFORM private.assert_internal_role();
 
   IF p_level NOT IN ('info', 'warn', 'error', 'debug') THEN
     RAISE EXCEPTION 'Invalid log level: %', p_level
@@ -77,21 +73,17 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.log_event(text, text, text, jsonb) TO service_role;
 
-CREATE FUNCTION public.purge_system_logs()
-RETURNS integer
+CREATE FUNCTION private.log_failure(p_source text, p_message text, p_context jsonb)
+RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
-DECLARE
-  v_deleted integer;
 BEGIN
-  PERFORM public.assert_internal_role(true);
-  PERFORM set_config('app.purge_context', 'true', true);
-  DELETE FROM public.system_logs WHERE created_at < now() - interval '90 days';
-  GET DIAGNOSTICS v_deleted = ROW_COUNT;
-  RETURN v_deleted;
+  INSERT INTO public.system_logs (level, source, message, context)
+  VALUES ('error', p_source, p_message, p_context);
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING '% could not log a failure: %', p_source, SQLSTATE;
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.purge_system_logs() TO service_role;
 
 CREATE TABLE public.audit_logs (
   id             uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -105,18 +97,16 @@ CREATE TABLE public.audit_logs (
   ip_address     text,
   created_at     timestamptz NOT NULL DEFAULT now()
 );
-COMMENT ON COLUMN public.audit_logs.user_id IS 'Who acted. No foreign key on purpose: the id stays after that user is deleted.';
-COMMENT ON COLUMN public.audit_logs.user_public_id IS 'The public ID of who acted. It is copied here because it must stay after that user is deleted.';
 
 CREATE INDEX idx_audit_logs_created_at_id ON public.audit_logs (created_at DESC, id DESC);
 CREATE INDEX idx_audit_logs_entity ON public.audit_logs (entity_type, entity_id);
 CREATE INDEX idx_audit_logs_user_id_created_at ON public.audit_logs (user_id, created_at);
 CREATE INDEX idx_audit_logs_user_public_id_created_at ON public.audit_logs (user_public_id, created_at);
-CREATE INDEX idx_audit_logs_action_trgm ON public.audit_logs USING gin (public.immutable_unaccent(action) extensions.gin_trgm_ops);
-CREATE INDEX idx_audit_logs_entity_id_trgm ON public.audit_logs USING gin (public.immutable_unaccent(entity_id) extensions.gin_trgm_ops);
-CREATE INDEX idx_audit_logs_entity_type_trgm ON public.audit_logs USING gin (public.immutable_unaccent(entity_type) extensions.gin_trgm_ops);
+CREATE INDEX idx_audit_logs_action_trgm ON public.audit_logs USING gin (private.immutable_unaccent(action) extensions.gin_trgm_ops);
+CREATE INDEX idx_audit_logs_entity_id_trgm ON public.audit_logs USING gin (private.immutable_unaccent(entity_id) extensions.gin_trgm_ops);
+CREATE INDEX idx_audit_logs_entity_type_trgm ON public.audit_logs USING gin (private.immutable_unaccent(entity_type) extensions.gin_trgm_ops);
 
-CREATE FUNCTION public.set_audit_public_ids()
+CREATE FUNCTION private.set_audit_public_ids()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
@@ -134,15 +124,13 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-COMMENT ON FUNCTION public.set_audit_public_ids() IS 'Writes who acted, and the user or organization acted on, with their public IDs. Every writer passes the internal ID.';
 
 CREATE TRIGGER append_only_audit_logs BEFORE DELETE OR UPDATE ON public.audit_logs
-  FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
+  FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
 CREATE TRIGGER set_public_ids BEFORE INSERT ON public.audit_logs
-  FOR EACH ROW EXECUTE FUNCTION public.set_audit_public_ids();
+  FOR EACH ROW EXECUTE FUNCTION private.set_audit_public_ids();
 
 ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.audit_logs FORCE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT ON public.audit_logs TO service_role;
 
 CREATE FUNCTION public.log_audit_event(
@@ -158,7 +146,7 @@ RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM public.assert_internal_role(p_allow_direct => true);
+  PERFORM private.assert_internal_role();
 
   INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data, ip_address)
   VALUES (p_user_id, p_action, p_entity_type, p_entity_id, p_before_data, p_after_data, p_ip_address);
@@ -179,8 +167,9 @@ RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
+  c_max_counted constant int := 10000;
   v_page_size   int := GREATEST(LEAST(p_page_size, 100), 1);
-  v_pattern     text := public.search_pattern(p_search);
+  v_pattern     text := private.search_pattern(p_search);
   v_people      uuid[];
   v_cursor_ts   timestamptz;
   v_cursor_id   uuid;
@@ -189,13 +178,16 @@ DECLARE
   v_next_cursor text;
   v_total_count int;
 BEGIN
-  PERFORM public.require_admin();
+  PERFORM private.require_admin();
 
   IF p_cursor IS NOT NULL THEN
     BEGIN
       SELECT created_at, id INTO v_cursor_ts, v_cursor_id
       FROM json_to_record(convert_from(decode(p_cursor, 'base64'), 'UTF8')::json)
         AS last_seen(created_at timestamptz, id uuid);
+      IF v_cursor_ts IS NULL OR v_cursor_id IS NULL THEN
+        RAISE EXCEPTION 'Incomplete cursor';
+      END IF;
     EXCEPTION WHEN OTHERS THEN
       RAISE EXCEPTION 'Invalid cursor' USING ERRCODE = '22023';
     END;
@@ -205,7 +197,7 @@ BEGIN
     v_people := ARRAY(
       SELECT p.id
       FROM public.profiles p
-      WHERE public.person_search_text(p.first_name, p.last_name, p.email) ILIKE v_pattern
+      WHERE private.person_search_text(p.first_name, p.last_name, p.email) ILIKE v_pattern
     );
   ELSIF num_nonnulls(p_cursor, p_action, p_entity_type, p_date_from, p_date_to) = 0 THEN
     SELECT NULLIF(reltuples, -1)::int INTO v_total_count
@@ -217,9 +209,9 @@ BEGIN
     FROM public.audit_logs al
     WHERE (
         v_pattern IS NULL
-        OR public.immutable_unaccent(al.action) ILIKE v_pattern
-        OR public.immutable_unaccent(al.entity_type) ILIKE v_pattern
-        OR public.immutable_unaccent(al.entity_id) ILIKE v_pattern
+        OR private.immutable_unaccent(al.action) ILIKE v_pattern
+        OR private.immutable_unaccent(al.entity_type) ILIKE v_pattern
+        OR private.immutable_unaccent(al.entity_id) ILIKE v_pattern
         OR al.user_public_id = TRIM(p_search)
         OR al.user_id = ANY (v_people)
       )
@@ -262,7 +254,10 @@ BEGIN
       SELECT encode(convert_to(json_build_object('created_at', created_at, 'id', id)::text, 'UTF8'), 'base64')
       FROM page ORDER BY created_at, id LIMIT 1
     ),
-    CASE WHEN p_cursor IS NULL THEN COALESCE(v_total_count, (SELECT count(*) FROM matching)) END
+    CASE WHEN p_cursor IS NULL THEN COALESCE(v_total_count, (
+      SELECT CASE WHEN count(*) <= c_max_counted THEN count(*) END
+      FROM (SELECT 1 FROM matching LIMIT c_max_counted + 1) counted
+    )) END
   INTO v_logs, v_has_more, v_next_cursor, v_total_count;
 
   RETURN json_build_object(
@@ -275,75 +270,38 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.get_admin_audit_logs(text, integer, text, text, text, timestamptz, timestamptz) TO authenticated;
 
-CREATE FUNCTION public.record_sign_in()
+CREATE FUNCTION private.record_auth_event()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_actor_id uuid := identity_private.user_for_supabase_subject(NEW.user_id);
+  v_action     text := TG_ARGV[0];
+  v_subject_id uuid := to_jsonb(NEW) ->> TG_ARGV[1];
 BEGIN
-  IF v_actor_id IS NULL THEN RETURN NEW; END IF;
   INSERT INTO public.audit_logs (user_id, action, entity_type)
-  VALUES (v_actor_id, 'login', 'auth');
-
-  RETURN NEW;
+  SELECT account.user_id, v_action, 'auth'
+  FROM private.user_for_supabase_subject(v_subject_id) AS account(user_id)
+  WHERE account.user_id IS NOT NULL
+    AND (v_action <> 'signup' OR NOT EXISTS (
+      SELECT 1 FROM public.audit_logs earlier
+      WHERE earlier.user_id = account.user_id AND earlier.action = 'signup'
+    ));
+  RETURN NULL;
 EXCEPTION WHEN OTHERS THEN
-  RAISE LOG 'record_sign_in failed for user % (SQLSTATE %)', NEW.user_id, SQLSTATE;
-  RETURN NEW;
+  PERFORM private.log_failure(
+    'trigger.record_auth_event', 'An event of an account is not in the Audit Log',
+    jsonb_build_object('action', v_action, 'auth_user_id', v_subject_id, 'error', SQLSTATE || ' ' || SQLERRM)
+  );
+  RETURN NULL;
 END;
 $$;
-COMMENT ON FUNCTION public.record_sign_in() IS 'Writes the login audit row for every new auth session. Entering the current password again to change an email or a password also creates a session, so it leaves a login row too, as do a sign-up and an email link. Its own failure goes to the Postgres log and never blocks the sign-in.';
 
 CREATE TRIGGER on_auth_session_created AFTER INSERT ON auth.sessions
-  FOR EACH ROW EXECUTE FUNCTION public.record_sign_in();
-
-CREATE FUNCTION public.record_signup()
-RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-DECLARE
-  v_actor_id uuid := identity_private.user_for_supabase_subject(NEW.id);
-BEGIN
-  IF v_actor_id IS NULL THEN RETURN NEW; END IF;
-
-  INSERT INTO public.audit_logs (user_id, action, entity_type)
-  SELECT v_actor_id, 'signup', 'auth'
-  WHERE NOT EXISTS (
-    SELECT 1 FROM public.audit_logs WHERE user_id = v_actor_id AND action = 'signup'
-  );
-
-  RETURN NEW;
-EXCEPTION WHEN OTHERS THEN
-  RAISE LOG 'record_signup failed for user % (SQLSTATE %)', NEW.id, SQLSTATE;
-  RETURN NEW;
-END;
-$$;
-COMMENT ON FUNCTION public.record_signup() IS 'Writes the signup audit row once per user, when the email becomes confirmed: at creation where no confirmation is asked, or later through the emailed code, an accepted invitation or an admin. Its own failure goes to the Postgres log and never blocks the sign-up.';
-
+  FOR EACH ROW EXECUTE FUNCTION private.record_auth_event('login', 'user_id');
 CREATE TRIGGER on_auth_user_created_confirmed AFTER INSERT ON auth.users
-  FOR EACH ROW WHEN (NEW.email_confirmed_at IS NOT NULL) EXECUTE FUNCTION public.record_signup();
+  FOR EACH ROW WHEN (NEW.email_confirmed_at IS NOT NULL) EXECUTE FUNCTION private.record_auth_event('signup', 'id');
 CREATE TRIGGER on_auth_user_first_confirmed AFTER UPDATE OF email_confirmed_at ON auth.users
-  FOR EACH ROW WHEN (OLD.email_confirmed_at IS NULL AND NEW.email_confirmed_at IS NOT NULL) EXECUTE FUNCTION public.record_signup();
-
-CREATE FUNCTION public.record_auth_change()
-RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-DECLARE
-  v_actor_id uuid := identity_private.user_for_supabase_subject(NEW.id);
-BEGIN
-  IF v_actor_id IS NULL THEN RETURN NEW; END IF;
-  INSERT INTO public.audit_logs (user_id, action, entity_type)
-  VALUES (v_actor_id, TG_ARGV[0], 'auth');
-
-  RETURN NEW;
-EXCEPTION WHEN OTHERS THEN
-  RAISE LOG 'record_auth_change failed for user % (SQLSTATE %)', NEW.id, SQLSTATE;
-  RETURN NEW;
-END;
-$$;
-COMMENT ON FUNCTION public.record_auth_change() IS 'Writes the audit row of a changed password, a requested email change or a changed email, without its value. Its own failure goes to the Postgres log and never blocks the change. The triggers name a column that Supabase Auth writes only in the real operation: a password change clears recovery_token, while re-encrypting the same password at sign-in does not; a request for a new email fills email_change; a person confirming a new email clears email_change in the same statement, while an admin change does not and is recorded by the admin action with its actor. The row names the person whose password changed and no actor, so a password set by an admin looks like one the person set. Clearing a password when the email is proved writes no row, and neither does the first password in the hour after it; later it does, because an open session can add one without a current password. A NULL password with a confirmation or an invitation sent tells that case apart from an account that never had one. Accepting an invite stores a random password before it confirms the email, so a first password on an unconfirmed invite writes no row either. Asking again for the address that is already pending writes no second row.';
-
+  FOR EACH ROW WHEN (OLD.email_confirmed_at IS NULL AND NEW.email_confirmed_at IS NOT NULL) EXECUTE FUNCTION private.record_auth_event('signup', 'id');
 CREATE TRIGGER on_auth_user_password_changed AFTER UPDATE OF recovery_token ON auth.users
   FOR EACH ROW WHEN (
     OLD.encrypted_password IS DISTINCT FROM NEW.encrypted_password
@@ -353,19 +311,19 @@ CREATE TRIGGER on_auth_user_password_changed AFTER UPDATE OF recovery_token ON a
       OR (OLD.encrypted_password IS NULL AND OLD.invited_at IS NULL AND OLD.confirmation_sent_at IS NULL)
       OR (OLD.encrypted_password IS NULL AND OLD.email_confirmed_at < now() - interval '1 hour')
     )
-  ) EXECUTE FUNCTION public.record_auth_change('password_changed');
+  ) EXECUTE FUNCTION private.record_auth_event('password_changed', 'id');
 CREATE TRIGGER on_auth_user_email_change_requested AFTER UPDATE OF email_change ON auth.users
   FOR EACH ROW WHEN (COALESCE(NEW.email_change, '') <> '' AND OLD.email_change IS DISTINCT FROM NEW.email_change)
-  EXECUTE FUNCTION public.record_auth_change('email_change_requested');
+  EXECUTE FUNCTION private.record_auth_event('email_change_requested', 'id');
 CREATE TRIGGER on_auth_user_email_confirmed AFTER UPDATE OF email_change ON auth.users
-  FOR EACH ROW WHEN (OLD.email IS DISTINCT FROM NEW.email) EXECUTE FUNCTION public.record_auth_change('email_changed');
+  FOR EACH ROW WHEN (OLD.email IS DISTINCT FROM NEW.email) EXECUTE FUNCTION private.record_auth_event('email_changed', 'id');
 
 CREATE FUNCTION public.is_awaiting_first_password(p_subject uuid)
 RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM public.assert_internal_role();
+  PERFORM private.assert_internal_role();
 
   RETURN EXISTS (
     SELECT 1
@@ -376,5 +334,5 @@ BEGIN
   );
 END;
 $$;
-COMMENT ON FUNCTION public.is_awaiting_first_password(uuid) IS 'Supabase Auth also announces the first password of a sign-up as a change, and calls send-email-hook before it commits. So the hook, on its own connection, still reads here the login as it was before that password.';
+COMMENT ON FUNCTION public.is_awaiting_first_password(uuid) IS 'Supabase Auth calls send-email-hook before it commits a first password, so encrypted_password is still NULL here.';
 GRANT EXECUTE ON FUNCTION public.is_awaiting_first_password(uuid) TO service_role;

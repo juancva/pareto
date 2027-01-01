@@ -1,8 +1,27 @@
-import { sendEmail as sendViaResend, type SendEmailParams, type SendEmailResult } from "./email.ts";
+import { Resend } from "npm:resend@6.51.2";
+
+import { buildFrom } from "./build-from.ts";
 import { logger } from "./logger.ts";
 import { recordSentEmail } from "./record-sent-email.ts";
 
-export type TransportPayload = SendEmailParams & { template: string; userId?: string };
+type SendEmailParams = {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  from: string;
+  idempotencyKey?: string;
+};
+
+type SendEmailResult = {
+  data: { id: string | null } | null;
+  isInFlight?: boolean;
+  error: { code: string; message: string; providerError?: string } | null;
+};
+
+type AddressedEmail = SendEmailParams & { template: string; userId?: string };
+
+export type TransportPayload = Omit<AddressedEmail, "from">;
 
 function resolveMailpitHost(): string {
   return Deno.env.get("MAILPIT_HOST") ?? "host.docker.internal";
@@ -16,7 +35,7 @@ function captureFailed(message: string): SendEmailResult {
   return { data: null, error: { code: "EMAIL_TRANSPORT_LOCAL", message } };
 }
 
-function alternativeParts({ html, text }: TransportPayload): string {
+function alternativeParts({ html, text }: AddressedEmail): string {
   const boundary = `part_${crypto.randomUUID()}`;
   const part = (type: string, content: string) =>
     `--${boundary}\n` +
@@ -31,7 +50,7 @@ function alternativeParts({ html, text }: TransportPayload): string {
   );
 }
 
-async function rawSmtpSend(host: string, port: number, payload: TransportPayload): Promise<void> {
+async function rawSmtpSend(host: string, port: number, payload: AddressedEmail): Promise<void> {
   const stripCRLF = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
   const safeFrom = stripCRLF(payload.from);
   const safeTo = stripCRLF(payload.to);
@@ -84,7 +103,7 @@ async function rawSmtpSend(host: string, port: number, payload: TransportPayload
   }
 }
 
-async function sendViaMailpit(payload: TransportPayload): Promise<SendEmailResult> {
+async function sendViaMailpit(payload: AddressedEmail): Promise<SendEmailResult> {
   const host = resolveMailpitHost();
   const port = Number(Deno.env.get("MAILPIT_PORT"));
   if (!port) {
@@ -128,6 +147,78 @@ async function sendViaMailpit(payload: TransportPayload): Promise<SendEmailResul
   }
 }
 
+const IN_FLIGHT = "concurrent_idempotent_requests";
+const ALREADY_REQUESTED = [IN_FLIGHT, "invalid_idempotent_request"];
+const NOT_SENT = "Email could not be sent. Please try again.";
+
+const failure = (code: string, message: string, providerError?: string): SendEmailResult => ({
+  data: null,
+  error: { code, message, providerError },
+});
+
+async function sendViaResend(email: SendEmailParams): Promise<SendEmailResult> {
+  const { subject } = email;
+
+  if (!email.to.trim()) {
+    logger.error("email", "an email was asked for with empty recipients", { subject });
+    return failure("EMAIL_003", "Invalid recipient.");
+  }
+
+  const apiKey = Deno.env.get("RESEND_API_KEY");
+  if (!apiKey) {
+    logger.error("email", "RESEND_API_KEY is not set and local capture is off. Nothing was sent.", {
+      subject,
+    });
+    return failure("EMAIL_004", NOT_SENT);
+  }
+
+  return await sendThroughResend(new Resend(apiKey), email);
+}
+
+async function sendThroughResend(
+  resend: Resend,
+  { to, subject, html, text, from, idempotencyKey }: SendEmailParams,
+): Promise<SendEmailResult> {
+  const startTime = Date.now();
+  const logOutcome = (level: "info" | "error", message: string, outcome: Record<string, unknown>) =>
+    logger[level]("integration:resend", message, {
+      direction: "outbound",
+      requestSummary: `Send: ${subject}`,
+      durationMs: Date.now() - startTime,
+      ...outcome,
+    });
+
+  try {
+    const { data, error } = await resend.emails.send(
+      { from, to: [to], subject, html, text },
+      { idempotencyKey },
+    );
+
+    if (error && ALREADY_REQUESTED.includes(error.name)) {
+      logOutcome("info", "outbound email already requested, not sent again", {
+        responseSummary: error.name,
+      });
+      return { data: null, isInFlight: error.name === IN_FLIGHT, error: null };
+    }
+
+    if (error) {
+      logOutcome("error", "outbound email failed", {
+        statusCode: error.statusCode ?? 0,
+        responseSummary: error.message,
+      });
+      return failure("EMAIL_001", NOT_SENT, error.name);
+    }
+
+    const id = data?.id ?? null;
+    logOutcome("info", "outbound email sent", { statusCode: 200, responseSummary: `id=${id}` });
+    return { data: { id }, error: null };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logOutcome("error", "outbound email exception", { statusCode: 500, responseSummary: message });
+    return failure("EMAIL_002", "Email service temporarily unavailable.");
+  }
+}
+
 type Delivery = { to: string; result: SendEmailResult };
 
 function allowedRecipient(intended: string): string | null {
@@ -135,7 +226,7 @@ function allowedRecipient(intended: string): string | null {
   return Deno.env.get("EMAIL_REDIRECT_TO")?.trim() || null;
 }
 
-async function deliver(payload: TransportPayload): Promise<Delivery> {
+async function deliver(payload: AddressedEmail): Promise<Delivery> {
   if (Deno.env.get("LOCAL_EMAIL_CAPTURE") === "true") {
     return { to: payload.to, result: await sendViaMailpit(payload) };
   }
@@ -164,7 +255,7 @@ async function deliver(payload: TransportPayload): Promise<Delivery> {
 }
 
 export async function sendViaTransport(payload: TransportPayload): Promise<SendEmailResult> {
-  const { to, result } = await deliver(payload);
+  const { to, result } = await deliver({ ...payload, from: buildFrom() });
   if (result.data) {
     const { subject, template, userId } = payload;
     recordSentEmail({ to, subject, template, userId, providerId: result.data.id });

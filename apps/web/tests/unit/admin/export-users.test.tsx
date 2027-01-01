@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -9,6 +10,7 @@ vi.mock("@repo/db", () => ({ createClient: () => ({ rpc: withOnePendingInvitatio
 vi.mock("@/lib/observability", () => ({ reportError }));
 vi.mock("@/lib/admin/server-actions", () => ({}));
 
+import { errorText } from "@repo/db/errors";
 import { ManagedUsers } from "@/components/admin/managed-users";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -43,18 +45,17 @@ const reply = vi.fn();
 const files: { name: string; blob: Blob }[] = [];
 
 function open(searchParams = "") {
-  render(
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const page = (content: ReactNode) => (
     <NuqsTestingAdapter searchParams={searchParams} hasMemory>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <TooltipProvider>
-          <ManagedUsers currentUserId="me" />
-        </TooltipProvider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>{content}</TooltipProvider>
         <Toaster />
       </QueryClientProvider>
-    </NuqsTestingAdapter>,
+    </NuqsTestingAdapter>
   );
+  const { rerender } = render(page(<ManagedUsers currentUserId="me" />));
+  return { leave: () => rerender(page(null)) };
 }
 
 const exportButton = () => screen.getByRole("button", { name: "Export CSV" });
@@ -282,5 +283,16 @@ describe("Export CSV", () => {
 
     reply.mockResolvedValue({ data: [ANA], error: null });
     expect(await exportedText()).toContain('"ana@example.test"');
+  });
+
+  it("says that it failed even after the person leaves the page", async () => {
+    const slow = Promise.withResolvers<unknown>();
+    reply.mockReturnValue(slow.promise);
+    const { leave } = open();
+    fireEvent.click(exportButton());
+    await waitFor(() => expect(reply).toHaveBeenCalledOnce());
+    leave();
+    slow.resolve({ data: null, error: { code: "42501", message: "denied" } });
+    expect(await screen.findByText(errorText({ code: "42501" }))).toBeInTheDocument();
   });
 });

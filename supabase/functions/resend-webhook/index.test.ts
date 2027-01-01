@@ -1,5 +1,5 @@
-Deno.env.set("RESEND_WEBHOOK_TEST", "1");
-Deno.env.set("ENV", "development");
+Deno.env.set("ENV", "production");
+Deno.env.delete("ALLOWED_ORIGINS");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
 Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
@@ -7,33 +7,20 @@ Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { FakeTime } from "jsr:@std/testing@1/time";
 
-import { captureConsole } from "../_shared/capture-console.ts";
+import { captureConsole } from "../_shared/tests/capture-console.ts";
+import { nowTs, signWebhook } from "../_shared/tests/sign-webhook.ts";
 import {
   answerWithStubbedLogs,
   type FetchRoutes,
   withStubbedFetch,
-} from "../_shared/stub-fetch.ts";
+} from "../_shared/tests/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
 const answerTo = async (req: Request) => (await answerWithStubbedLogs(handler, req)).response;
 
 const SECRET = "whsec_" + btoa("test-signing-key-32-bytes-padding!");
 
-async function svixSign(svixId: string, ts: string, body: string): Promise<string> {
-  const base64Secret = SECRET.slice("whsec_".length);
-  const keyBytes = Uint8Array.from(atob(base64Secret), (c) => c.charCodeAt(0));
-  const key = await crypto.subtle.importKey(
-    "raw",
-    keyBytes,
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const mac = new Uint8Array(
-    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${svixId}.${ts}.${body}`)),
-  );
-  return "v1," + btoa(String.fromCharCode(...mac));
-}
+const svixSign = (id: string, ts: string, body: string) => signWebhook(SECRET, id, ts, body);
 
 interface ReqOpts {
   method?: string;
@@ -55,10 +42,6 @@ function makeRequest(opts: ReqOpts): Request {
   });
 }
 
-function nowTs(): string {
-  return String(Math.floor(Date.now() / 1000));
-}
-
 Deno.test("only POST is accepted", async () => {
   for (const method of ["GET", "OPTIONS"]) {
     assertEquals((await handler(makeRequest({ method }))).status, 405);
@@ -68,17 +51,6 @@ Deno.test("only POST is accepted", async () => {
 Deno.test("an oversized body is refused before its signature is checked", async () => {
   const res = await handler(makeRequest({ body: "x".repeat(64_001) }));
   assertEquals(res.status, 413);
-});
-
-Deno.test("unset webhook secret returns 500 (refuse to process unverifiable)", async () => {
-  const saved = Deno.env.get("RESEND_WEBHOOK_SECRET");
-  Deno.env.delete("RESEND_WEBHOOK_SECRET");
-  try {
-    const res = await answerTo(makeRequest({ body: "{}" }));
-    assertEquals(res.status, 500);
-  } finally {
-    if (saved) Deno.env.set("RESEND_WEBHOOK_SECRET", saved);
-  }
 });
 
 for (const body of ["null", "[]", '"text"', '{"type":"email.sent","data":null}']) {
@@ -193,6 +165,20 @@ Deno.test("a repeated event answers 200 and says it was not recorded again", asy
   assertEquals(json.data, { recorded: false });
 });
 
+for (const type of ["bounced", "complained", "failed", "suppressed"]) {
+  const failed = { ...opened, type: `email.${type}`, data: { email_id: "e1", to: ["p@x.test"] } };
+
+  Deno.test(`an email ${type} alerts once, without the address`, async () => {
+    const first = await deliver(failed, () => Response.json(true));
+    assertEquals([first.status, first.errors.length], [200, 1]);
+    assertStringIncludes(JSON.stringify(first.errors), `an email ${type}`);
+    assertEquals(JSON.stringify(first.errors).includes("p@x.test"), false);
+
+    const repeated = await deliver(failed, () => Response.json(false));
+    assertEquals([repeated.status, repeated.errors], [200, []]);
+  });
+}
+
 Deno.test("an event that cannot be recorded answers 500, so the provider retries", async () => {
   const failures = [
     () => Response.json({ code: "XX000", message: "down" }, { status: 500 }),
@@ -207,6 +193,14 @@ Deno.test("an event that cannot be recorded answers 500, so the provider retries
     assertEquals(errors.length, 1);
     assertStringIncludes(JSON.stringify(errors), '"type":"opened","svix_id":"msg_record"');
   }
+});
+
+Deno.test("an event of a known type that names no email is reported, and not retried", async () => {
+  const nameless = { ...opened, type: "email.bounced", data: {} };
+  const { status, json, recorded, errors } = await deliver(nameless, () => Response.json(true));
+  assertEquals([status, json.data], [200, { recorded: false, ignored: true }]);
+  assertEquals([recorded.length, errors.length], [0, 1]);
+  assertStringIncludes(JSON.stringify(errors), '"type":"bounced","svix_id":"msg_record"');
 });
 
 Deno.test("a signed body that is not JSON answers 400", async () => {
@@ -226,7 +220,8 @@ Deno.test("a signed body that is not JSON answers 400", async () => {
 async function refusal(secret: string, overrides: ReqOpts = {}) {
   Deno.env.set("RESEND_WEBHOOK_SECRET", secret);
   const ts = overrides.svixTimestamp ?? nowTs();
-  const res = await answerTo(
+  const { response, logs } = await answerWithStubbedLogs(
+    handler,
     makeRequest({
       svixId: "msg_refused",
       svixTimestamp: ts,
@@ -235,20 +230,23 @@ async function refusal(secret: string, overrides: ReqOpts = {}) {
       ...overrides,
     }),
   );
-  return [res.status, (await res.json()).error?.message];
+  return [response.status, (await response.json()).error?.message, JSON.stringify(logs)];
 }
 
-Deno.test("each refusal says what is wrong with the request, never with the secret", async () => {
+Deno.test("every refusal answers the same, and only the System Log says why", async () => {
   const stale = String(Number(nowTs()) - 301);
   const refusals: Array<[string, ReqOpts, string]> = [
-    [SECRET, { svixId: undefined }, "Missing Svix signature headers"],
-    [SECRET, { svixTimestamp: "soon" }, "Invalid Svix timestamp"],
-    [SECRET, { svixTimestamp: stale }, "Webhook timestamp outside tolerance"],
-    [SECRET, { svixSignature: "v1,x" }, "Signature verification failed"],
-    ["whsec_%not-base64%", {}, "Signature verification failed"],
+    ["", {}, "missing_secret"],
+    [SECRET, { svixId: undefined }, "missing_headers"],
+    [SECRET, { svixTimestamp: "soon" }, "invalid_timestamp"],
+    [SECRET, { svixTimestamp: stale }, "timestamp_out_of_tolerance"],
+    [SECRET, { svixSignature: "v1,x" }, "signature_mismatch"],
+    ["whsec_%not-base64%", {}, "secret_decode_failed"],
   ];
-  for (const [secret, overrides, message] of refusals) {
-    assertEquals(await refusal(secret, overrides), [401, message]);
+  for (const [secret, overrides, reason] of refusals) {
+    const [status, message, logged] = await refusal(secret, overrides);
+    assertEquals([status, message], [401, "Invalid signature"]);
+    assertStringIncludes(String(logged), reason);
   }
 });
 

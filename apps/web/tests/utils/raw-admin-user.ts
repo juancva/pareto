@@ -22,8 +22,11 @@ export const rawUsersPage = (rows: unknown[], total = rows.length) => ({
 export const RAW_APP_INVITATION = {
   id: "invitation-1",
   email: "pending@example.test",
+  first_name: null,
+  last_name: null,
   app_role: "standard",
   expires_at: "2099-01-01T12:00:00Z",
+  created_at: "2026-12-25T12:00:00Z",
   is_usable: true,
 };
 

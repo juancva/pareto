@@ -1,6 +1,5 @@
-Deno.env.set("SEND_SECURITY_NOTICE_TEST", "1");
 Deno.env.set("ENV", "production");
-Deno.env.set("ALLOWED_ORIGINS", "https://app.example.com");
+Deno.env.delete("ALLOWED_ORIGINS");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
 Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
@@ -12,8 +11,12 @@ import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { FakeTime } from "jsr:@std/testing@1/time";
 
 import { EMAIL_CATALOG } from "../_shared/emails/catalog.ts";
-import { captureConsole } from "../_shared/capture-console.ts";
-import { type CapturedRequest, type FetchRoutes, withStubbedFetch } from "../_shared/stub-fetch.ts";
+import { captureConsole } from "../_shared/tests/capture-console.ts";
+import {
+  type CapturedRequest,
+  type FetchRoutes,
+  withStubbedFetch,
+} from "../_shared/tests/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
 
@@ -204,6 +207,14 @@ Deno.test("alerts that a part of the password pause failed, and writes to nobody
     alerts[0]!,
     "a part of the password pause failed, and the System Log says which",
   );
+});
+
+Deno.test("alerts that background work failed, and writes to nobody", async () => {
+  const { status, asked, emails, alerts } = await call({
+    body: { alert: "background_work_failed" },
+  });
+  assertEquals([status, asked, emails, alerts.length], [200, [], [], 1]);
+  assertStringIncludes(alerts[0]!, "a scheduled job or a call to an Edge Function failed");
 });
 
 Deno.test("alerts for a notice that it does not know, or without a Login", async () => {

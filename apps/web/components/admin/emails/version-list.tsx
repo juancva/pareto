@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useEmailHistory } from "@repo/hooks";
 import { cn } from "@repo/utils";
+import { SHOWN_LATE } from "@/components/late-skeleton";
 import { LoadedContent } from "@/components/loaded-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ export function useVersionChoice(email: EmailInUse) {
     },
     backToList: () => setIsOpen(false),
     startOver: () => {
-      pages.goToFirst();
+      pages.goToPage(0);
       setPicked(newest);
       setIsOpen(false);
     },
@@ -64,7 +65,11 @@ export function VersionList({ email, choice: { pages, version, isOpen, pick } }:
         className="absolute inset-0 flex flex-col gap-0.5 overflow-y-auto p-2"
       >
         <LoadedContent name="the versions" query={query}>
-          {!data && <Skeleton className="h-12 shrink-0" />}
+          {!data && (
+            <div className={SHOWN_LATE}>
+              <Skeleton className="h-12" />
+            </div>
+          )}
           {data?.data.map((saved) => (
             <VersionRow
               key={saved.version}
@@ -80,13 +85,13 @@ export function VersionList({ email, choice: { pages, version, isOpen, pick } }:
               Always today&apos;s text in code
             </VersionRow>
           )}
-          {data && (pages.depth > 0 || data.hasMore) && (
+          {data && (pages.pageIndex > 0 || data.hasMore) && (
             <div className="flex shrink-0 justify-between gap-2 pt-2">
               <Button
                 variant="outline"
                 size="sm"
-                disabled={pages.depth === 0}
-                onClick={pages.goToPrevious}
+                disabled={pages.pageIndex === 0}
+                onClick={() => pages.goToPage(pages.pageIndex - 1)}
               >
                 Newer
               </Button>
@@ -94,7 +99,7 @@ export function VersionList({ email, choice: { pages, version, isOpen, pick } }:
                 variant="outline"
                 size="sm"
                 disabled={!data.hasMore || isPlaceholderData}
-                onClick={() => pages.goToNext(data.nextCursor)}
+                onClick={() => pages.goToPage(pages.pageIndex + 1, data.nextCursor)}
               >
                 Older
               </Button>

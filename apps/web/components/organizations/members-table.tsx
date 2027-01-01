@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
+import { UsersIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useOrganizationMembers, type MyOrganization, type OrganizationMember } from "@repo/hooks";
 
@@ -11,6 +12,7 @@ import {
 } from "@/app/(app)/portal/o/[organizationId]/organization/search-params";
 import type { OrgRole } from "@repo/types/auth";
 import { DataTable } from "@/components/data-table/data-table";
+import { ListDetails } from "@/components/data-table/list-details";
 import { SearchInput } from "@/components/data-table/search-input";
 import { LoadedContent } from "@/components/loaded-content";
 import { ChangeRoleDialog } from "@/components/organizations/change-role-dialog";
@@ -18,8 +20,9 @@ import { OrgRoleBadge } from "@/components/organizations/org-role-badge";
 import { RemoveMemberDialog } from "@/components/organizations/remove-member-dialog";
 import { RowMenu } from "@/components/row-menu";
 import { PersonCell } from "@/components/person-cell";
-import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { statusLabel } from "@/lib/admin/utils";
+import { MEMBERS_TOOLBAR } from "@/lib/data-table/toolbar-shapes";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 import { managesOrganization, rolesManagedBy } from "@/lib/organizations/org-roles";
 
@@ -37,32 +40,46 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
   const query = useOrganizationMembers(organization.id, toMembersParams(filters, search));
   const { data, isLoading, isPlaceholderData } = query;
   const columns = useMemo(
-    () => columnsFor(organization.orgRole, viewerId, setTarget),
+    () => memberColumns(organization.orgRole, viewerId, setTarget),
     [organization.orgRole, viewerId],
   );
   const Dialog = target?.action === "remove" ? RemoveMemberDialog : ChangeRoleDialog;
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <SearchInput
-        key={searchBoxKey}
-        onChange={(text) => {
-          changeSearch(text);
-          void setFilters({ page: null });
-        }}
-        placeholder="Search members"
-        aria-label="Search members"
-        className="lg:max-w-sm"
-      />
+      <div className="@container">
+        <div className={MEMBERS_TOOLBAR.row}>
+          <SearchInput
+            key={searchBoxKey}
+            onChange={(text) => {
+              changeSearch(text);
+              void setFilters({ page: null });
+            }}
+            placeholder="Search members"
+            aria-label="Search members"
+            className={MEMBERS_TOOLBAR.slots.search}
+          />
+        </div>
+      </div>
       <LoadedContent name="the members" query={query}>
         <DataTable
           columns={columns}
           data={data?.members ?? []}
           isLoading={isLoading}
           isShowingPreviousRows={isPlaceholderData}
-          emptyMessage={{ filtered: "No members match your search.", empty: "No members yet." }}
+          emptyStates={{
+            filtered: {
+              title: "No matching members",
+              description: "Try another name or email.",
+              onClear: clearSearch,
+            },
+            empty: {
+              icon: UsersIcon,
+              title: "No members yet",
+              description: "People who join this organization show up here.",
+            },
+          }}
           hasActiveFilters={search !== ""}
-          onClearFilters={clearSearch}
           pageCount={data?.totalPages ?? 0}
           totalCount={data?.total}
           pagination={{ pageIndex: filters.page - 1, pageSize: filters["page-size"] }}
@@ -84,9 +101,9 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
 
 function MemberBadges({ member }: { member: OrganizationMember }) {
   return (
-    <span className="inline-flex flex-wrap gap-1.5">
+    <span className="inline-flex flex-wrap items-center gap-1.5">
       <OrgRoleBadge orgRole={member.orgRole} />
-      {!member.isActive && <Badge variant="destructive">Deactivated</Badge>}
+      {!member.isActive && <span className="text-sm">{statusLabel(false)}</span>}
     </span>
   );
 }
@@ -96,7 +113,7 @@ function canManage(viewerRole: OrgRole, viewerId: string, { id, orgRole }: Organ
   return rolesManagedBy(viewerRole).includes(orgRole) && (!isOwnRow || viewerRole === "owner");
 }
 
-function columnsFor(
+export function memberColumns(
   viewerRole: OrgRole,
   viewerId: string,
   onAction: (target: DialogTarget) => void,
@@ -105,20 +122,18 @@ function columnsFor(
     {
       id: "member",
       header: "Member",
-      enableSorting: false,
       cell: ({ row: { original } }) => (
-        <PersonCell
-          person={original}
-          isViewer={original.id === viewerId}
-          badgeBelowSm={<MemberBadges member={original} />}
-        />
+        <PersonCell person={original} isViewer={original.id === viewerId}>
+          <ListDetails>
+            <MemberBadges member={original} />
+          </ListDetails>
+        </PersonCell>
       ),
     },
     {
       id: "role",
       header: "Role",
-      meta: { hideBelowSm: true },
-      enableSorting: false,
+      meta: { showsFrom: "table" },
       cell: ({ row: { original } }) => <MemberBadges member={original} />,
     },
   ];
@@ -129,7 +144,6 @@ function columnsFor(
     {
       id: "actions",
       header: () => <span className="sr-only">Actions</span>,
-      enableSorting: false,
       cell: ({ row: { original: member } }) =>
         canManage(viewerRole, viewerId, member) && (
           <RowMenu about={member.email}>

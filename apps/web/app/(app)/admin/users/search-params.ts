@@ -1,24 +1,23 @@
 import { createLoader, parseAsStringLiteral, type inferParserType } from "nuqs/server";
-import type { AdminUsersParams, AppInvitationsParams } from "@repo/hooks";
+import type { AdminUser, AdminUsersParams, AppInvitationsParams } from "@repo/hooks";
 import { APP_ROLES } from "@repo/types/auth";
 import { parseAsPage, parseAsPageSize } from "@/lib/data-table/page-size";
+import { parseAsSortDirection } from "@/lib/data-table/sort-direction";
 
-export const SORT_FIELD_OF_COLUMN: Record<string, string> = {
+export const SORT_FIELD_OF_COLUMN = {
   user: "first_name",
   role: "app_role",
   status: "is_active",
   joined: "created_at",
-};
+} as const;
 
 export const adminUsersSearchParams = {
   role: parseAsStringLiteral(APP_ROLES),
   status: parseAsStringLiteral(["active", "deactivated"]),
   page: parseAsPage,
   "page-size": parseAsPageSize,
-  "sort-by": parseAsStringLiteral<string>(Object.values(SORT_FIELD_OF_COLUMN)).withDefault(
-    "created_at",
-  ),
-  "sort-dir": parseAsStringLiteral(["asc", "desc"]).withDefault("desc"),
+  "sort-by": parseAsStringLiteral(Object.values(SORT_FIELD_OF_COLUMN)).withDefault("created_at"),
+  "sort-dir": parseAsSortDirection,
 };
 
 export const appInvitationsSearchParams = {
@@ -44,6 +43,9 @@ export function toAdminUsersParams(state: AdminUsersUrlState, search: string): A
     sortDir: state["sort-dir"],
   };
 }
+
+export const onlyThisUser = ({ publicId }: Pick<AdminUser, "publicId">): AdminUsersParams =>
+  toAdminUsersParams(loadAdminUsersSearchParams({}), publicId);
 
 export function toAppInvitationsParams(
   state: inferParserType<typeof appInvitationsSearchParams>,

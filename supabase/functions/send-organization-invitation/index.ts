@@ -1,20 +1,11 @@
+import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
 import { isRecord } from "../_shared/is-record.ts";
-import { throwIfOverCallLimit } from "../_shared/over-call-limit.ts";
 import { prepareInvitationSender } from "../_shared/send-invitation.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
 const SOURCE = "send-organization-invitation";
 
-const STATUS_OF_REFUSAL: Record<string, number> = {
-  "22023": 400,
-  "28000": 401,
-  "42501": 403,
-  INV03: 409,
-  INV04: 429,
-  INV05: 429,
-};
-
-const SECONDS_TO_WAIT: Record<string, string> = { INV04: "3600", INV05: "86400" };
+const STATUS_OF_REFUSAL = { INV03: 409, INV04: 429, INV05: 429 };
 
 type Invitation = Record<"id" | "email" | "code" | "organization_name", string>;
 
@@ -25,31 +16,36 @@ function isInvitation(data: unknown): data is Invitation {
   );
 }
 
-async function findOrganization({ supabase }: UserCall, publicId: string): Promise<string | null> {
+async function findOrganization(
+  { supabase, refuse }: UserCall,
+  publicId: string,
+): Promise<string | Response> {
   const { data, error } = await supabase.rpc("find_my_organization", { p_public_id: publicId });
-  if (error) {
-    throwIfOverCallLimit(error);
-    throw new Error(`the organization could not be looked up: ${error.code}`);
-  }
-  return isRecord(data) && typeof data.id === "string" ? data.id : null;
+  if (error) return refuse(error, "the organization could not be looked up");
+  if (isRecord(data) && typeof data.id === "string") return data.id;
+  return envelopeError("42501", "Access denied", 403);
 }
 
 async function invite(call: UserCall): Promise<Response> {
-  const { userId, confirmedEmail, body, supabase, trackError, ok, fail, failUnexpectedly } = call;
+  const { confirmedEmail, body, supabase, refuse } = call;
   const { organization_id, email, org_role } = body;
   if (
     typeof organization_id !== "string" ||
     typeof email !== "string" ||
     typeof org_role !== "string"
   ) {
-    return fail("22023", "organization_id, email and org_role are required.", 400);
+    return envelopeError("22023", "organization_id, email and org_role are required.", 400);
   }
   if (!confirmedEmail) {
-    return fail("no_confirmed_email", "Confirm your email address before you invite.", 400);
+    return envelopeError(
+      "no_confirmed_email",
+      "Confirm your email address before you invite.",
+      400,
+    );
   }
 
   const organizationId = await findOrganization(call, organization_id);
-  if (!organizationId) return fail("42501", "Access denied", 403);
+  if (organizationId instanceof Response) return organizationId;
 
   const send = await prepareInvitationSender("organization_invitation", call);
   const { data, error } = await supabase.rpc("invite_to_organization", {
@@ -57,18 +53,7 @@ async function invite(call: UserCall): Promise<Response> {
     p_email: email,
     p_org_role: org_role,
   });
-  if (error) {
-    throwIfOverCallLimit(error);
-    const status = STATUS_OF_REFUSAL[error.code];
-    if (status) {
-      const refusal = fail(error.code, error.message, status);
-      const wait = SECONDS_TO_WAIT[error.code];
-      if (wait) refusal.headers.set("Retry-After", wait);
-      return refusal;
-    }
-    trackError("the invitation was not created", { user_id: userId, code: error.code });
-    return failUnexpectedly();
-  }
+  if (error) return refuse(error, "the invitation was not created", STATUS_OF_REFUSAL);
 
   if (!isInvitation(data)) throw new Error("invite_to_organization answered without an invitation");
 
@@ -78,11 +63,9 @@ async function invite(call: UserCall): Promise<Response> {
     organization_name: data.organization_name,
     inviter_email: confirmedEmail,
   });
-  return failure ?? ok({ id: data.id, organization_id });
+  return failure ?? envelopeOk({ id: data.id, organization_id });
 }
 
 export const handler = userEndpoint(SOURCE, invite);
 
-if (!Deno.env.get("SEND_ORGANIZATION_INVITATION_TEST")) {
-  Deno.serve(handler);
-}
+if (import.meta.main) Deno.serve(handler);

@@ -16,8 +16,9 @@ case "$*" in
   "api $api") cat "$SANDBOX/info" ;;
   "api $api/vulnerability-alerts --silent") exit 1 ;;
   "api $api/code-scanning/default-setup --jq .state") echo "$CODEQL" ;;
-  "api $api/rules/branches/main --paginate --slurp") echo '[[]]' ;;
-  "api $api/rulesets"*) echo 0 ;;
+  "api $api/rules/branches/main --paginate --slurp") cat "$SANDBOX/rules" ;;
+  "api $api/rulesets?includes_parents=false"*) ;;
+  "api -X POST $api/rulesets --silent --input -") echo "$*" >> "$SANDBOX/writes"; jq '[.rules]' > "$SANDBOX/rules" ;;
   "variable list"*) cat "$SANDBOX/scans" ;;
   "variable get"*) cat "$SANDBOX/scans" ;;
   "variable set"*) echo "$*" >> "$SANDBOX/writes"; echo "\${!#}" > "$SANDBOX/scans" ;;
@@ -40,6 +41,7 @@ let sandbox: string;
 beforeAll(() => {
   sandbox = mkdtempSync(join(tmpdir(), "setup-security-"));
   cpSync(join(REPO_ROOT, SCRIPT), join(sandbox, SCRIPT));
+  cpSync(join(REPO_ROOT, "scripts/protect-main.sh"), join(sandbox, "scripts/protect-main.sh"));
   fakeCommand(join(sandbox, "bin"), "gh", FAKE_GH);
   git(sandbox, "init", "-q", "--template=");
 });
@@ -53,12 +55,20 @@ interface Setup {
   scans?: string;
   repo?: object;
   codeql?: string;
+  rules?: object[];
   yesTo?: string;
   terminal?: boolean;
 }
 
 function setup(given: Setup) {
-  const { scans = "", repo = FREE_PRIVATE, codeql = "", yesTo = NOTHING, terminal = true } = given;
+  const {
+    scans = "",
+    repo = FREE_PRIVATE,
+    codeql = "",
+    rules = [],
+    yesTo = NOTHING,
+    terminal = true,
+  } = given;
   const info = {
     full_name: "tester/new-app",
     default_branch: "main",
@@ -68,6 +78,7 @@ function setup(given: Setup) {
   };
   writeFileSync(join(sandbox, "info"), JSON.stringify(info));
   writeFileSync(join(sandbox, "scans"), scans);
+  writeFileSync(join(sandbox, "rules"), JSON.stringify([rules]));
   const script = ["bash", join(sandbox, SCRIPT)];
   const [command = "", ...args] = terminal
     ? inATerminal({ question: "[y/N] ", yesTo, yes: "y", no: "n" }, script)
@@ -146,4 +157,41 @@ it("stops when it does not know a scanner that is already set", () => {
   const { status, output, writes } = setup({ scans: "trivy", yesTo: "Set Web CI" });
   expect({ status, writes }).toEqual({ status: 1, writes: [] });
   expect(output).toContain("Review existing SECURITY_SCANS");
+});
+
+const BOTH_SCANNERS_OF_GITHUB = {
+  visibility: "private",
+  security_and_analysis: {
+    code_security: { status: "enabled" },
+    secret_scanning: { status: "enabled" },
+  },
+};
+
+it("offers its own scanner when the owner declines the one of GitHub", () => {
+  const yesTo = "Use Semgrep|Use Gitleaks|Set Web CI";
+  expect(setup({ repo: BOTH_SCANNERS_OF_GITHUB, codeql: "not-configured", yesTo }).scans).toBe(
+    "semgrep gitleaks",
+  );
+});
+
+it("does not offer its own scanner when the owner takes the one of GitHub", () => {
+  const yesTo = "Enable (default CodeQL|GitHub secret)";
+  const { status, output } = setup({
+    repo: BOTH_SCANNERS_OF_GITHUB,
+    codeql: "not-configured",
+    yesTo,
+  });
+  expect(status).toBe(0);
+  expect(output).not.toMatch(/Use (Semgrep|Gitleaks)/);
+});
+
+it("names what main does not require, protects it, and has nothing to offer the next time", () => {
+  const protectedNow = setup({ yesTo: "for main" });
+  expect(protectedNow.output).toContain("main does not require: resolved review threads");
+  expect(protectedNow.writes).toEqual([
+    "api -X POST repos/tester/new-app/rulesets --silent --input -",
+  ]);
+  const [rules] = JSON.parse(readFileSync(join(sandbox, "rules"), "utf8"));
+  rmSync(join(sandbox, "writes"));
+  expect(setup({ rules, yesTo: "for main" }).writes).toEqual([]);
 });

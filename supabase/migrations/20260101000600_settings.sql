@@ -17,29 +17,19 @@ CREATE TABLE public.app_settings (
       WHEN 'integer' THEN value::text ~ '^-?[0-9]+$'
       ELSE jsonb_typeof(value) = value_type
     END
-  ),
-  CONSTRAINT app_settings_app_name_length CHECK (key <> 'app_name' OR length(btrim(value #>> '{}')) BETWEEN 1 AND 100)
+  )
 );
 
 CREATE TRIGGER set_audit_user BEFORE INSERT OR UPDATE ON public.app_settings
-  FOR EACH ROW EXECUTE FUNCTION public.set_audit_user();
+  FOR EACH ROW EXECUTE FUNCTION private.set_audit_user();
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.app_settings
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+  FOR EACH ROW EXECUTE FUNCTION private.set_updated_at();
 
 ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.app_settings FORCE ROW LEVEL SECURITY;
-CREATE POLICY app_settings_select_public ON public.app_settings FOR SELECT TO anon, authenticated
-  USING (is_public = true AND deleted_at IS NULL);
-CREATE POLICY app_settings_select_admin ON public.app_settings FOR SELECT TO authenticated
-  USING ((SELECT public.is_admin()) AND deleted_at IS NULL);
-GRANT SELECT (id, key, value, description, value_type, is_public, created_at, updated_at, deleted_at)
-  ON public.app_settings TO anon, authenticated;
 GRANT ALL ON public.app_settings TO service_role;
 
 INSERT INTO public.app_settings (key, value, description, value_type, is_public)
 VALUES
-  ('app_name', '"Pareto"', 'Application display name', 'string', true),
-  ('postal_address', '""', 'Physical mailing address for email footers (CAN-SPAM compliance). Empty = omit footer address.', 'string', true),
   ('auth_magic_link_enabled', 'true', 'Whether the login page offers magic-link (passwordless) sign-in.', 'boolean', true),
   ('email_welcome_enabled', 'true', 'Whether new users receive the welcome email.', 'boolean', false);
 
@@ -62,14 +52,18 @@ RETURNS TABLE(
   description text,
   updated_at timestamptz
 )
-LANGUAGE sql STABLE SET search_path = ''
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
+BEGIN
+  PERFORM private.require_admin();
+
+  RETURN QUERY
   SELECT a.key, a.value, a.description, a.updated_at
   FROM public.app_settings a
   WHERE a.deleted_at IS NULL
   ORDER BY a.key;
+END;
 $$;
-COMMENT ON FUNCTION public.get_app_settings() IS 'updated_at is the version to send back to update_app_setting.';
 GRANT EXECUTE ON FUNCTION public.get_app_settings() TO authenticated;
 
 CREATE FUNCTION public.update_app_setting(p_key text, p_value jsonb, p_expected_updated_at timestamptz)
@@ -77,13 +71,15 @@ RETURNS TABLE(key text, value jsonb, description text, updated_at timestamptz)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_actor_id uuid := public.require_admin();
+  v_actor_id uuid := private.require_admin();
   v_before   public.app_settings;
 BEGIN
   SELECT * INTO v_before
   FROM public.app_settings a
   WHERE a.key = p_key AND a.deleted_at IS NULL
   FOR UPDATE;
+
+  PERFORM private.require_admin();
 
   IF v_before.id IS NULL THEN
     RAISE EXCEPTION 'Setting not found' USING ERRCODE = 'P0002';
@@ -105,17 +101,25 @@ EXCEPTION WHEN check_violation OR not_null_violation THEN
   RAISE EXCEPTION 'Invalid value for the setting %', p_key USING ERRCODE = '22023';
 END;
 $$;
-COMMENT ON FUNCTION public.update_app_setting(text, jsonb, timestamptz) IS 'Changes the value of a setting that a migration created, and writes the audit row itself, because an admin can call it from the browser. Its type and who can read it never change here. App admin only. It returns the saved setting, and raises 40001 when the setting changed after the admin loaded it.';
 GRANT EXECUTE ON FUNCTION public.update_app_setting(text, jsonb, timestamptz) TO authenticated;
 
 CREATE FUNCTION public.get_notification_flag(p_key text)
 RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
-  SELECT COALESCE(
-    (SELECT value::boolean FROM public.app_settings WHERE key = p_key AND value_type = 'boolean' AND deleted_at IS NULL),
-    true
-  )
+DECLARE
+  v_is_on boolean;
+BEGIN
+  PERFORM private.assert_internal_role();
+
+  SELECT value::boolean INTO v_is_on
+  FROM public.app_settings
+  WHERE key = p_key AND value_type = 'boolean' AND deleted_at IS NULL;
+
+  IF v_is_on IS NULL THEN
+    RAISE EXCEPTION 'There is no notification setting %', p_key USING ERRCODE = 'P0002';
+  END IF;
+  RETURN v_is_on;
+END;
 $$;
-COMMENT ON FUNCTION public.get_notification_flag(text) IS 'A setting that does not exist or is not a boolean returns true, so it does not stop the emails.';
 GRANT EXECUTE ON FUNCTION public.get_notification_flag(text) TO service_role;

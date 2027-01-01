@@ -5,23 +5,28 @@ Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
+import { envelopeOk } from "./envelope.ts";
 import {
   answerWithStubbedLogs,
   type FetchRoutes,
   fakeUserJwt,
   refusedByTheCallLimit,
   withStubbedFetch,
-} from "./stub-fetch.ts";
+} from "./tests/stub-fetch.ts";
 
 const { userEndpoint } = await import("./user-endpoint.ts");
 
-const endpoint = (name: string) =>
-  userEndpoint(name, (call) => Promise.resolve(call.ok("reached")));
+const endpoint = (name: string) => userEndpoint(name, () => Promise.resolve(envelopeOk("reached")));
 
 const URL = "http://localhost/test";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const authorization = `Bearer ${fakeUserJwt(USER_ID)}`;
-const signedIn = () => new Request(URL, { method: "POST", headers: { authorization } });
+const signedIn = (body?: string) =>
+  new Request(URL, { method: "POST", headers: { authorization }, body });
+const activeUser: FetchRoutes = {
+  "/auth/v1/user": () => Response.json({ id: USER_ID, aud: "authenticated" }),
+  "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
+};
 
 Deno.test("a preflight, another method and a call without a session never reach Auth", async () => {
   const requests = [
@@ -58,6 +63,8 @@ Deno.test({
     assertEquals(await answerWith(Response.json(USER_ID)), [200, 0]);
     const down = Response.json({ message: "database is down" }, { status: 500 });
     assertEquals(await answerWith(down), [503, 1]);
+    const withoutGrant = Response.json({ code: "42501", message: "denied" }, { status: 403 });
+    assertEquals(await answerWith(withoutGrant), [503, 1]);
   },
 });
 
@@ -85,10 +92,7 @@ Deno.test({
   sanitizeResources: false,
   async fn() {
     const broken = userEndpoint("broken", () => Promise.reject(new Error("raw sql text")));
-    const { response, logs } = await answerWithStubbedLogs(broken, signedIn(), {
-      "/auth/v1/user": () => Response.json({ id: USER_ID, aud: "authenticated" }),
-      "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
-    });
+    const { response, logs } = await answerWithStubbedLogs(broken, signedIn(), activeUser);
     assertEquals(response.status, 500);
     assertEquals((await response.text()).includes("raw sql text"), false);
     assertEquals(logs.length, 1);
@@ -133,4 +137,77 @@ Deno.test({
     assertEquals((await response.json()).error.code, "unauthorized");
     assertEquals(logs, []);
   },
+});
+
+for (const [what, body, status, code] of [
+  ["an oversized body", JSON.stringify({ text: "x".repeat(32_000) }), 413, "payload_too_large"],
+  ["a list", "[]", 400, "invalid_body"],
+  ["a text", '"text"', 400, "invalid_body"],
+  ["a body that is not JSON", "not json", 400, "invalid_body"],
+] as const) {
+  Deno.test(`${what} never reaches the function`, async () => {
+    let isReached = false;
+    const handler = userEndpoint(`bodies: ${what}`, async () => {
+      isReached = true;
+      return envelopeOk(null);
+    });
+    const { response } = await answerWithStubbedLogs(handler, signedIn(body), activeUser);
+    assertEquals([response.status, isReached], [status, false]);
+    assertEquals((await response.json()).error.code, code);
+  });
+}
+
+async function refusalOf(error: { code: string; message: string; details: string }) {
+  const handler = userEndpoint(`refusal ${error.code}`, async ({ refuse }) =>
+    refuse(error, "it was not saved", { OWN01: 409, OWN02: 429 }),
+  );
+  const { response, logs } = await answerWithStubbedLogs(handler, signedIn(), activeUser);
+  const { code, message } = (await response.json()).error;
+  return {
+    answer: [response.status, code, message],
+    retryAfter: response.headers.get("retry-after"),
+    logs: logs.map(({ p_message, p_context }) => [p_message, p_context]),
+  };
+}
+
+for (const [code, status, retryAfter] of [
+  ["22023", 400, null],
+  ["28000", 401, null],
+  ["42501", 403, null],
+  ["40001", 409, null],
+  ["OWN01", 409, null],
+  ["rate_limit_exceeded", 429, "17"],
+  ["OWN02", 429, "17"],
+] as const) {
+  Deno.test(`the database refusing with ${code} answers ${status}, and alerts nobody`, async () => {
+    assertEquals(await refusalOf({ code, message: "refused", details: "17" }), {
+      answer: [status, code, "refused"],
+      retryAfter,
+      logs: [],
+    });
+  });
+}
+
+Deno.test(
+  "an error of the database that nobody expected is reported, and answers 500",
+  async () => {
+    const error = { code: "XX000", message: "raw sql text", details: "17" };
+    assertEquals(await refusalOf(error), {
+      answer: [500, "unexpected", "An unexpected error occurred."],
+      retryAfter: null,
+      logs: [["it was not saved", { user_id: USER_ID, code: "XX000", error: "raw sql text" }]],
+    });
+  },
+);
+
+Deno.test("tells a rule that says no from a grant that is missing", async () => {
+  const answerTo = async (message: string) => {
+    const handler = userEndpoint("grants", ({ refuse }) =>
+      Promise.resolve(refuse({ code: "42501", message, details: "" }, "the call failed")),
+    );
+    const { response, logs } = await answerWithStubbedLogs(handler, signedIn(), activeUser);
+    return [response.status, (await response.json()).error.code, logs.length];
+  };
+  assertEquals(await answerTo("Access denied"), [403, "42501", 0]);
+  assertEquals(await answerTo("permission denied for function is_admin"), [500, "unexpected", 1]);
 });

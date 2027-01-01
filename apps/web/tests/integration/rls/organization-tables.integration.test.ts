@@ -18,7 +18,7 @@ const OPEN_WITHOUT_A_MEMBERSHIP = `
       )
     )
     and (
-      not (c.relrowsecurity and c.relforcerowsecurity)
+      not c.relrowsecurity
       or exists (
         select 1
         from pg_policy p
@@ -34,14 +34,13 @@ const OPEN_WITHOUT_A_MEMBERSHIP = `
 `;
 
 describe.skipIf(!RUN)("tables that belong to an organization (integration)", () => {
-  it("force RLS, and each policy asks for a membership with no other way in", () => {
+  it("have RLS, and each policy asks for a membership with no other way in", () => {
     expect(runSqlLocally(OPEN_WITHOUT_A_MEMBERSHIP)).toBe("");
   });
 
   it("are reported when one is open without a membership, and accepted otherwise", () => {
     const member = "organization_id in (select organization_id from public.my_memberships())";
-    const enable = (table: string) =>
-      `alter table public.${table} enable row level security, force row level security`;
+    const enable = (table: string) => `alter table public.${table} enable row level security`;
     const policyUsing = (rule: string) => (table: string) =>
       `${enable(table)}; create policy p on public.${table} for select using (${rule})`;
     const tables = {

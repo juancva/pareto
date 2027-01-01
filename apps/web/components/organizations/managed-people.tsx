@@ -19,9 +19,10 @@ const PEOPLE_TABS = ["members", "pending"] as const satisfies readonly Organizat
 interface ManagedPeopleProps {
   organization: MyOrganization;
   viewerId: string;
+  onInvite: () => void;
 }
 
-export function ManagedPeople({ organization, viewerId }: ManagedPeopleProps) {
+export function ManagedPeople({ organization, viewerId, onInvite }: ManagedPeopleProps) {
   const [tab, setTab] = useQueryState(
     PEOPLE_TAB_PARAM,
     parseAsStringLiteral(PEOPLE_TABS).withDefault(DEFAULT_ORGANIZATION_PEOPLE_TAB),
@@ -53,7 +54,7 @@ export function ManagedPeople({ organization, viewerId }: ManagedPeopleProps) {
         <MembersTable organization={organization} viewerId={viewerId} />
       </TabsContent>
       <TabsContent value="pending" forceMount hidden={tab !== "pending"}>
-        <PendingInvitations organization={organization} />
+        <PendingInvitations organization={organization} onInvite={onInvite} />
       </TabsContent>
     </Tabs>
   );

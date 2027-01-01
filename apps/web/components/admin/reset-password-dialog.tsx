@@ -1,6 +1,6 @@
 "use client";
 
-import type { MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { errorText } from "@repo/db/errors";
 import { personName } from "@repo/utils";
@@ -38,6 +38,7 @@ function useRecoveryLink(user: AdminUser) {
 }
 
 export function ResetPasswordDialog({ user, onClose }: Props) {
+  const [emailAtOpening] = useState(user.email);
   const resetPwd = useResetUserPassword();
   const recoveryLink = useRecoveryLink(user);
   const isBusy = resetPwd.isPending || recoveryLink.isPending;
@@ -71,7 +72,7 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
           <RecoveryLinkView
             link={recoveryLink.data.actionLink}
             email={recoveryLink.data.email}
-            emailOnRow={user.email}
+            emailAtOpening={emailAtOpening}
           />
         ) : (
           <>

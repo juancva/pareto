@@ -25,7 +25,10 @@ export function WithdrawInvitationDialog({
     <ConfirmDialog
       title="Withdraw invitation"
       verb="Withdraw"
-      change={withdrawal}
+      change={{
+        isPending: withdrawal.isPending,
+        error: withdrawal.variables === invitation.id ? withdrawal.error : null,
+      }}
       onConfirm={() =>
         withdrawal.mutate(invitation.id, {
           onSuccess: () => {

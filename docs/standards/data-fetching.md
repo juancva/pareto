@@ -1,83 +1,36 @@
 # Data fetching
 
-Each entity has two parts:
-
-- **Factory**, `packages/hooks/src/queries/<entity>.ts`: names the read, its query key and the mapping of the reply. The server prefetch and the browser hook share it.
-- **Hook**, one line in `packages/hooks/src/live-reads.ts`: passes the browser Supabase client to the factory, and nothing else.
-
-Export the factory from `packages/hooks/src/index.ts`.
-
-Client code uses the hook. A Server Component that prefetches uses the factory. Lint (`local/live-reads`) rejects a read by another path.
-
 ## Which way to load
 
-| Way                 | When                                                               | How                                                                           |
-| ------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| Hybrid, the default | A list or page with filters, pages or live data                    | `prefetchQuery` and `HydrationBoundary` on the server, the hook in the client |
-| Client only         | Data behind an interaction, such as a dialog or a tab not open yet | The hook, with no prefetch                                                    |
-| Server only         | Public settings and legal pages                                    | `readForServerPage(client, name)`, with no React Query                        |
+By default prefetch on the server with the factory and `HydrationBoundary`, and read with the hook. Use the hook alone only for data behind an interaction.
 
 ## Factory
 
-Copy `packages/hooks/src/queries/admin-users.ts`.
-
-- `liveQueryOptions` accepts only the name of a read, and that name tells `LiveUpdates` which tables the query uses. That is all a query needs to stay live ([supabase-rpc-rls.md](supabase-rpc-rls.md) section 6).
-- A factory param that changes the result or the query key has no default: it is required. The defaults live once, in the URL parsers of `search-params.ts`, which the page and the client share. A second copy lets the server and the browser build different keys, so the prefetch is wasted and the user sees a skeleton flash.
-- The client comes in as a `DbClient` argument. A factory has no `"use client"`, no `next/headers` and no import of a client bound to cookies, or the server and the browser cannot share it.
-- An RPC that returns `Json` goes through `parseReply(schema, data, "rpc_name")`, never through `as`. The schema lives in the factory and the type a screen gets is the `ReturnType` of the mapper, never a second list of the fields. A bad reply becomes an `unexpected` error that names the fields, not their values. An RPC that returns a table already has generated types: do not parse it.
-- The mapper turns snake_case into camelCase and a stored avatar path into its public URL with `getAvatarUrl()`, so no component builds a storage URL. A file in a private bucket stays a path, and its consumer asks for a signed URL when it needs one, because signed URLs expire inside the cache.
-- `enabled: false` pauses a query and its updates. It reads again when it resumes.
-
-Lint rejects a query call that changes what the factory returns, also with `select`. Derive a value for one consumer in its hook or component.
+- A factory param that changes the result has no default: defaults live once, in the parsers of `search-params.ts`, or server and browser build different keys.
+- Cache the path of a private file, never its signed URL, which expires inside the cache.
 
 ## Query keys
 
-Keys live beside their factory, in `packages/hooks/src/queries/<entity>.ts`, as one object. Never write a key inline.
-
-- The order is scope, resource and then the filters, as one object at the end.
-- The key of an organization's data starts with `organizationKeys.one(organizationId)`: that prefix is what gets cleared when the person loses access.
-- One `queryFn` for each key. Two that share a key overwrite each other's cache.
+The key of an organization's data starts with `organizationKeys.one(organizationId)`: that prefix is what gets cleared when the person loses access.
 
 ## Hybrid page
 
 Copy `apps/web/app/(app)/admin/users/page.tsx`: it prefetches with the factory and wraps the table in `HydrationBoundary`. Do not pass rows as `initialData` or cast them in the page: the mapping of the factory is lost and a renamed field becomes `undefined` in silence.
 
-**Prefetch in the outermost layout whose components use the read.** `apps/web/app/(app)/layout.tsx` loads the organizations because the sidebar reads them before the page does. Prefetched only further in, the server draws the page empty and React reports a hydration error: `HydrationBoundary` leaves a query that already exists for an effect, and effects do not run on the server.
+Prefetch in the outermost layout whose components use the read: further in, the server draws the page empty and React reports a hydration error.
 
-**The page and the client component must read the same URL params**, or their keys differ and the prefetch is wasted. Put the nuqs parsers and a `toXParams(state)` mapper in `search-params.ts` next to the page, with no `"use client"`. The server reads it with `createLoader` and the client with `useQueryStates`. Both pass the result of `toXParams` to the factory.
+The page and the client build params with one `toXParams()` from `search-params.ts`, or the prefetch is wasted.
 
 ## Cache freshness
 
-Take `staleTime` from `CACHE_TIERS` (`packages/hooks/src/query-config.ts`), never a number.
-
-| Data                                       | Tier       |
-| ------------------------------------------ | ---------- |
-| Organizations, admin lists, their searches | `FRESH`    |
-| The legal pages in the admin area          | `STANDARD` |
-| Settings, the person's own profile         | `STABLE`   |
-
-## Search hook
-
-`SearchInput` (`apps/web/components/data-table/search-input.tsx`) waits 300 ms and sends nothing below 3 characters, which is what a trigram index needs. The factory sets `keepPrevious: true`, so the previous rows stay while the new ones load and the input does not lose focus.
-
-## Server clients and the server cache
-
-| Client                                              | Use                                                  |
-| --------------------------------------------------- | ---------------------------------------------------- |
-| `createClient()` of `@/lib/supabase/server`         | The signed-in person. It reads cookies               |
-| `createAnonServerClient()` of `@/lib/supabase/anon` | Public data. Safe inside a cache                     |
-| `createServiceClient()` of `@/lib/supabase/service` | Skips every policy. Only after your own access check |
-
-Never read `cookies()`, `headers()`, `draftMode()` or the client bound to cookies inside `unstable_cache` or `"use cache"`. Next throws, but only when the page runs. Read public data there with the anonymous client. For the data of one person, remove the cache scope or use `cache()` of React, which lasts one request. You can also read the value outside and pass it in as an argument.
+Take `staleTime` from `CACHE_TIERS` (`packages/hooks/lib/query-config.ts`), never a number.
 
 ## Mutations
 
-- The hook lives in `packages/hooks/src/`, or in `apps/web/lib/hooks/` when it needs Next.js or web-only code. A failed call throws `toAppError(error)`.
-- Validate with Zod where untrusted data enters: a form or a webhook. Data that TypeScript already typed between our own functions is not validated again. The schema lives in `packages/validators`, so the form and the server share it. Zod checks the shape; the database checks uniqueness, references and business rules.
-- After a creation, put in the cache only the row that the server confirmed.
-
-**Optimistic updates** are only for what can be undone at once, such as a switch or the order of a list. Never for a creation, a mutation with several steps, or money. In `onMutate`, cancel the reads in flight, keep the previous value, write the new one; restore it on error, and invalidate in `onSettled`. Tell the user when it was undone.
+Optimistic updates are only for what can be undone at once, such as a switch. Never for a creation, several steps, or money.
 
 ## Exceptions
 
-`readForServerPage` accepts only the reads in `packages/hooks/src/reads/server-read-names.ts`. Any other bypass needs the owner's approval: a caller that only decides access goes in `packages/hooks/src/reads/authorization-callers.ts`, and a read without live updates in `exceptions.ts` beside it. A comment cannot turn the lint rule off. It misses an unusual way to read, a live value copied into local state, and the result of a write shown as live data: review checks those.
+Lint does not see a live value copied into local state, nor the result of a write shown as live data: review checks those.
+
+Never read `cookies()`, `headers()` or the client bound to cookies inside `serverCache()` or `"use cache"`: Next.js throws only when the page runs.

@@ -54,11 +54,6 @@ smtp_port = 54325
 enabled = true
 file_size_limit = "50MiB"
 
-[storage.buckets.app-assets]
-public = true
-file_size_limit = "5MiB"
-allowed_mime_types = ["image/png", "image/jpeg", "image/webp"]
-
 [storage.s3_protocol]
 enabled = true
 
@@ -170,11 +165,11 @@ policy = "per_worker"
 inspector_port = 8083
 deno_version = 2
 
-# WHY: Resend sends no JWT; the function verifies the Svix signature instead.
+# Resend sends no JWT; the function verifies the Svix signature instead.
 [functions.resend-webhook]
 verify_jwt = false
 
-# WHY: GoTrue sends no JWT; the function verifies the webhook signature instead.
+# GoTrue sends no JWT; the function verifies the webhook signature instead.
 [functions.send-email-hook]
 verify_jwt = false
 

@@ -18,7 +18,8 @@ const PENDING = "INV07";
 const APP_LIMIT = "INV08";
 const ADDRESS_LIMIT = "INV09";
 const NOT_PENDING = "INV10";
-const OF_A_TEST = "email ~ '[0-9a-f-]{36}@example[.]test$'";
+const RUN_ID = randomUUID().slice(0, 8);
+const THIS_RUN = `email like '%-${RUN_ID}@example.test'`;
 type Sent = { id: string; email: string };
 const DEACTIVATED = { is_active: false, deactivated_at: new Date().toISOString() };
 
@@ -41,10 +42,10 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
     return person;
   }
 
-  const newAddress = (label = "guest") => `${label}-${randomUUID()}@example.test`;
+  const newAddress = (label = "guest") => `${label}-${randomUUID()}-${RUN_ID}@example.test`;
 
   const allRows = async () => (await service.from("app_invitations").select("*")).data;
-  const forgetSends = () => runSqlLocally(`delete from public.app_invitations where ${OF_A_TEST}`);
+  const forgetSends = () => runSqlLocally(`delete from public.app_invitations where ${THIS_RUN}`);
 
   beforeAll(async () => {
     [admin, otherAdmin, outsider] = await Promise.all([
@@ -86,7 +87,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
     caller.client.rpc("get_app_invitations", args);
   const forgetTheMinute = () =>
     runSqlLocally(
-      `update public.app_invitations set created_at = created_at - interval '2 minutes' where ${OF_A_TEST}`,
+      `update public.app_invitations set created_at = created_at - interval '2 minutes' where ${THIS_RUN}`,
     );
 
   async function pendingOf(email: string) {
@@ -133,15 +134,14 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
         )
         .join(", ")}
     `);
-  const strangers = (count: number) =>
-    Array.from({ length: count }, () => `${randomUUID()}@example.test`);
+  const strangers = (count: number) => Array.from({ length: count }, () => newAddress());
   const strangersUpTo = (total: number) => {
-    const sentByTheDeveloper = Number(
+    const sentByOthers = Number(
       runSqlLocally(
-        `select count(*) from public.app_invitations where created_at > now() - interval '1 day' and not ${OF_A_TEST}`,
+        `select count(*) from public.app_invitations where created_at > now() - interval '1 day' and not ${THIS_RUN}`,
       ),
     );
-    return strangers(total - sentByTheDeveloper);
+    return strangers(total - sentByOthers);
   };
 
   describe("inviting", () => {
@@ -207,7 +207,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
     it("is refused to an App Admin without a confirmed address", async () => {
       const unconfirmed = await createAdmin("unconfirmed-admin");
       runSqlLocally(
-        `update auth.users set email_confirmed_at = null where id = '${unconfirmed.id}'`,
+        `update auth.users set email_confirmed_at = null, phone_confirmed_at = now() where id = '${unconfirmed.id}'`,
       );
       expect((await invite(unconfirmed, newAddress())).error?.code).toBe(DENIED);
     });
@@ -261,7 +261,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       await invited(orphan, "standard", inviter);
       await setProfile(service, inviter.id, { app_role: "standard" });
       runSqlLocally(
-        `update public.app_invitations set created_at = created_at - interval '2 minutes' where ${OF_A_TEST};
+        `update public.app_invitations set created_at = created_at - interval '2 minutes' where ${THIS_RUN};
          update public.app_invitations set expires_at = now() where id = '${first.id}'`,
       );
       expect((await invite(admin, expired)).error).toBeNull();
@@ -517,15 +517,17 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       const answered = newAddress(`${ours}-ab`);
       const { code } = await invited(answered);
       await answer(await createPerson("guest", answered), code);
-      const gone = await invited(newAddress(`${ours}-aa`));
-      await withdraw(admin, gone.id);
+      await withdraw(admin, (await invited(newAddress(`${ours}-aa`))).id);
 
       const { data } = await list(admin, { p_page_size: 2, p_search: ours });
       expect(data).toEqual({
         data: [first, second].map((email) => ({
           id: expect.any(String),
           email,
+          first_name: null,
+          last_name: null,
           app_role: "admin",
+          created_at: expect.any(String),
           expires_at: expect.any(String),
           is_usable: true,
         })),
@@ -534,8 +536,8 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
         page_size: 2,
         total_pages: 2,
       });
-      const last = await list(admin, { p_page: 9, p_page_size: 2, p_search: ours });
-      expect(last.data.data).toMatchObject([{ email: third }]);
+      const lastPage = { p_page: 9, p_page_size: 2, p_search: ours };
+      expect((await list(admin, lastPage)).data.data).toMatchObject([{ email: third }]);
       const found = await list(admin, { p_search: second!.toUpperCase() });
       expect(found.data).toMatchObject({ total: 1, data: [{ email: second }] });
     });
@@ -567,12 +569,12 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       expect(await isUsable()).toBe(false);
     });
 
-    it("say that one works when only the login of its inviter was blocked, and it can be replaced", async () => {
+    it("stop working while the login of their inviter is blocked, and can be replaced", async () => {
       const inviter = await createAdmin("blocked-admin");
       const { guest, code, email } = await guestWith("standard", inviter);
       const blocked = await service.auth.admin.updateUserById(inviter.id, { ban_duration: "1h" });
       expect(blocked.error).toBeNull();
-      expect(await pendingOf(email)).toMatchObject([{ is_usable: true }]);
+      expect(await pendingOf(email)).toMatchObject([{ is_usable: false }]);
       expect((await read(guest, code)).error?.code).toBe(CLOSED);
 
       const other = newAddress();
@@ -777,7 +779,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       const demotion = commitOnceSomeoneWaits(
         `set local lock_timeout = '3s';
          select 1 from public.profiles where id = '${guest.id}' for update`,
-        `select public.is_last_active_admin('${inviter.id}');
+        `select private.lock_active_admins();
          set local app.bypass_columns = 'app_role';
          update public.profiles set app_role = 'standard' where id = '${inviter.id}'`,
       );

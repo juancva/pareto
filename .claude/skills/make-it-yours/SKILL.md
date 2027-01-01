@@ -7,22 +7,15 @@ The steps are in `docs/fork-guide.md`. Open each section when you reach it and f
 
 ## How to work
 
-- The owner decides and logs in; you do the rest. Ask only for what the repo and the open accounts do not answer, a few questions at a time, in plain words.
+- The owner decides and logs in; you do the rest. Ask a few questions at a time, in plain words.
 - Never ask for a secret in the chat, and never print one. The owner puts it where the guide says.
-- Before each command that writes to a hosted project, name the project and what will change, and wait for a yes.
-- To continue an earlier session, read the repo and the GitHub issue "Before the first deploy", and check its boxes as you prove each row. Without that issue, open it once the project is on GitHub: `bash scripts/open-first-deploy-issue.sh`.
+- To continue an earlier session, read the repo and the GitHub issue "Before the first deploy", and check its boxes as you prove each row. `bash scripts/open-first-deploy-issue.sh` opens it if it is missing.
 
 ## Order
 
-1. **What the app is.** "Decide before you build", and then "Make it yours". Ask for the name, the domain, the support email on that domain, the logo and the main color. From one logo, make the four files of the table in `DESIGN.md`. Show the owner the login page in light and dark, and one email, before you go on.
-2. **Security setup**, once the project is on GitHub. The owner runs the script.
-3. **Supabase**, the project for Production.
-4. **Vercel**, from what goes before the import to its addresses. It stays private until the end.
-5. **Email and Edge Functions**, with Resend.
-6. **Production**: the auth settings and the rest of that section, and the captcha from step 2 of Turnstile.
-7. **Preview**: Supabase, its variables in Vercel, its addresses and its emails again, with a second project without real data.
-8. **Another login provider**, such as WorkOS, only if the project already uses one.
-9. **Open it to people**, once the owner has seen the app working in its production address.
+1. Follow the sections of the guide in order, for Production, up to "Open it to people". In "Make it yours", show the owner the login page in light and dark, and one email, before you go on.
+2. **Preview**: Supabase, its variables in Vercel, its addresses and its emails again, with a second project without real data.
+3. **Open it to people** only once the owner has seen the app working in its production address.
 
 ## At the end
 

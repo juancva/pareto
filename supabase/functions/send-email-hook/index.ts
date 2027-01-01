@@ -17,7 +17,6 @@ import {
   type ConfirmLinkType,
   isConfirmLinkType,
 } from "../_shared/confirm-link.ts";
-import { buildFrom } from "../_shared/build-from.ts";
 import { createSignUpCode, TooManyCodesError } from "./create-sign-up-code.ts";
 
 const SOURCE = "send-email-hook";
@@ -253,13 +252,9 @@ async function idempotencyKeyOf({ sameEmail }: EmailPlan): Promise<string> {
 type Outcome = "sent" | "failed" | "in_flight";
 
 async function sendPlanned(plan: EmailPlan, action: string): Promise<Outcome> {
-  const { subject, html, text } = await plan.compose();
   const { error, isInFlight } = await sendViaTransport({
     to: plan.recipient,
-    subject,
-    html,
-    text,
-    from: buildFrom(),
+    ...(await plan.compose()),
     template: action,
     idempotencyKey: await idempotencyKeyOf(plan),
   });
@@ -293,16 +288,7 @@ export async function handler(req: Request): Promise<Response> {
 
   const versionedSecret = Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "";
   const secret = versionedSecret.replace(/^v1,(?=whsec_)/, "");
-  const deliveryId = req.headers.get("webhook-id");
-  const verification = await verifyWebhook(
-    rawBody,
-    {
-      id: deliveryId,
-      timestamp: req.headers.get("webhook-timestamp"),
-      signature: req.headers.get("webhook-signature"),
-    },
-    secret,
-  );
+  const verification = await verifyWebhook(req.headers, "webhook", rawBody, secret);
   if (!verification.valid) {
     trackUnverifiedWebhook(SOURCE, trackError, verification.reason);
     return jsonResponse(401, { error: "Invalid signature" });
@@ -330,7 +316,7 @@ export async function handler(req: Request): Promise<Response> {
 
   try {
     const outcomes = await Promise.all(
-      planEmails(validated.payload, deliveryId ?? "").map((plan) => sendPlanned(plan, action)),
+      planEmails(validated.payload, verification.id).map((plan) => sendPlanned(plan, action)),
     );
     if (outcomes.includes("failed")) return jsonResponse(502, { error: "Email could not be sent" });
     return outcomes.includes("in_flight") ? askAuthToRetry() : jsonResponse(200, {});
@@ -365,6 +351,4 @@ function jsonResponse(status: number, body: Record<string, unknown>): Response {
   });
 }
 
-if (!Deno.env.get("SEND_EMAIL_HOOK_TEST")) {
-  Deno.serve(handler);
-}
+if (import.meta.main) Deno.serve(handler);

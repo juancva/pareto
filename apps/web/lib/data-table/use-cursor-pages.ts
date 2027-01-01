@@ -6,19 +6,22 @@ interface CursorPages {
 }
 
 export function useCursorPages(resetKey: string) {
-  const [stored, setStored] = useState<CursorPages>({ resetKey, cursors: [] });
-  const pages = stored.resetKey === resetKey ? stored : { resetKey, cursors: [] };
+  const firstPage: CursorPages = { resetKey, cursors: [] };
+  const [stored, setStored] = useState(firstPage);
+  const pages = stored.resetKey === resetKey ? stored : firstPage;
   if (pages !== stored) setStored(pages);
 
   const { cursors } = pages;
 
   return {
     cursor: cursors.at(-1) ?? null,
-    depth: cursors.length,
-    goToNext: (nextCursor: string | null) => {
-      if (nextCursor) setStored({ resetKey, cursors: [...cursors, nextCursor] });
+    pageIndex: cursors.length,
+    goToPage: (pageIndex: number, nextCursor: string | null = null) => {
+      if (pageIndex < cursors.length) {
+        setStored({ resetKey, cursors: cursors.slice(0, pageIndex) });
+      } else if (nextCursor) {
+        setStored({ resetKey, cursors: [...cursors, nextCursor] });
+      }
     },
-    goToPrevious: () => setStored({ ...pages, cursors: cursors.slice(0, -1) }),
-    goToFirst: () => setStored({ resetKey, cursors: [] }),
   };
 }

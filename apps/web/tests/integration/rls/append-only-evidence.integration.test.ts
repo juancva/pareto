@@ -9,14 +9,14 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
   it("no append-only table lets a role change, delete or empty its rows", () => {
     const tables = runSqlLocally(`
       select distinct tgrelid::regclass from pg_trigger
-      where tgfoid = 'public.enforce_append_only()'::regprocedure order by 1
+      where tgfoid = 'private.enforce_append_only()'::regprocedure order by 1
     `).split("\n");
     expect(tables).toEqual(expect.arrayContaining(["audit_logs", "user_consents", "email_events"]));
 
     const grants = runSqlLocally(`
       select relname, grantee::regrole, privilege_type from pg_class, aclexplode(relacl)
       where oid in (select tgrelid from pg_trigger
-          where tgfoid = 'public.enforce_append_only()'::regprocedure)
+          where tgfoid = 'private.enforce_append_only()'::regprocedure)
         and grantee <> relowner and privilege_type not in ('SELECT', 'INSERT')
     `);
     expect(grants).toBe("");
@@ -60,6 +60,7 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
     const answers = runSqlLocally(`
       \\set QUIET on
       begin;
+      set local role service_role;
       ${record};
       ${record};
       select count(*) from public.email_events where svix_id = 'repeated';
@@ -98,7 +99,7 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
       insert into public.${table} (${label}, created_at, ${columns}) values
         ('expired', now() - interval '${days + 1} days', ${values}),
         ('recent', now() - interval '${days - 1} days', ${values});
-      do $$ begin perform public.purge_${table}(); end $$;
+      do $$ begin perform private.purge_expired_rows(); end $$;
       select ${label} from public.${table} where ${label} in ('expired', 'recent');
       rollback;
     `);

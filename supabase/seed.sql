@@ -156,7 +156,7 @@ SELECT
 FROM profiles p
 WHERE p.email LIKE 'bulk-%@example.test';
 
-INSERT INTO identity_private.logins (issuer_key, subject, user_id)
+INSERT INTO private.logins (issuer_key, subject, user_id)
 SELECT 'supabase', id::text, id
 FROM profiles;
 

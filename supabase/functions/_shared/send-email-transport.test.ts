@@ -1,11 +1,13 @@
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
-import { captureConsole } from "./capture-console.ts";
-import { withStubbedFetch } from "./stub-fetch.ts";
+import { buildFrom } from "./build-from.ts";
+import { captureConsole } from "./tests/capture-console.ts";
+import { type CapturedRequest, withStubbedFetch } from "./tests/stub-fetch.ts";
 
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
 Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
+Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
 
 const { sendViaTransport } = await import("./send-email-transport.ts");
 
@@ -14,7 +16,6 @@ const message = {
   subject: "Reset your password",
   html: "<p>Hello</p>",
   text: "Hello",
-  from: "App <noreply@example.test>",
   template: "recovery",
 };
 
@@ -72,7 +73,7 @@ Deno.test("a send that the provider answers without an id is recorded without on
   );
 });
 
-Deno.test("the logs never show who received the email", async () => {
+Deno.test("each send leaves one line in the log, which never shows who received it", async () => {
   setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
   const providerAnswers = [
     sent,
@@ -90,6 +91,7 @@ Deno.test("the logs never show who received the email", async () => {
         assertEquals(requests.filter(({ path }) => path === "/emails").length, 1);
       }),
     );
+    assertEquals(logged.split("\n").length, 1);
     assertStringIncludes(logged, message.subject);
     assertEquals(logged.includes("sarah"), false);
     assertEquals(logged.includes("example.test"), false);
@@ -188,20 +190,44 @@ Deno.test(
   },
 );
 
-Deno.test("a record that fails does not turn a sent email into a failure", async () => {
+Deno.test(
+  "a record that fails is reported, and does not turn a sent email into a failure",
+  async () => {
+    setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
+    const failures = [
+      () => Response.json({ message: "database is down" }, { status: 500 }),
+      () => {
+        throw new TypeError("connection refused");
+      },
+    ];
+    for (const fail of failures) {
+      let reports: CapturedRequest[] = [];
+      const routes = {
+        "/emails": sent,
+        [LOG_EMAIL_PATH]: fail,
+        "/rest/v1/rpc/log_event": recorded,
+      };
+      await captureConsole(() =>
+        withStubbedFetch(routes, async (requests, backgroundWork) => {
+          assertEquals((await sendViaTransport(message)).data, { id: "email_1" });
+          await backgroundWork();
+          reports = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
+        }),
+      );
+      assertEquals(
+        reports.map(({ body }) => JSON.parse(body).p_message),
+        ["a sent email could not be recorded"],
+      );
+    }
+  },
+);
+
+Deno.test("the sender is the address of the project, with the name of the app", async () => {
   setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
-  const failures = [
-    () => Response.json({ message: "database is down" }, { status: 500 }),
-    () => {
-      throw new TypeError("connection refused");
-    },
-  ];
-  for (const fail of failures) {
-    const logged = await captureConsole(() =>
-      withStubbedFetch({ "/emails": sent, [LOG_EMAIL_PATH]: fail }, async () => {
-        assertEquals((await sendViaTransport(message)).data, { id: "email_1" });
-      }),
-    );
-    assertStringIncludes(logged, "could not be recorded");
-  }
+  await captureConsole(() =>
+    withStubbedFetch({ "/emails": sent, [LOG_EMAIL_PATH]: recorded }, async (requests) => {
+      await sendViaTransport(message);
+      assertEquals(JSON.parse(requests[0]?.body ?? "{}").from, buildFrom());
+    }),
+  );
 });

@@ -34,7 +34,7 @@ const USES_OF_THE_LOGIN_ID = `
     and concat_ws(' ', qual, with_check) ~* 'auth\\.uid\\s*\\('
   union all
   select proname from pg_proc
-  where pronamespace = 'public'::regnamespace and prosrc ~* 'auth\\.uid\\s*\\('
+  where pronamespace in ('public'::regnamespace, 'private'::regnamespace) and prosrc ~* 'auth\\.uid\\s*\\('
 `;
 
 const reportedAfter = (mistake: string, query: string) =>
@@ -61,9 +61,9 @@ describe.skipIf(!RUN)("policies outside the tables of the app (integration)", ()
   it("would report every storage policy that leaks files", () => {
     const leaks = [
       "for all to authenticated using (bucket_id = 'files')",
-      "for select using (bucket_id in ('app-assets', 'files'))",
+      "for select using (bucket_id in ('avatars', 'files'))",
       "for select to authenticated using ((storage.foldername(name))[1] is not null)",
-      "for all to authenticated using (bucket_id <> 'app-assets' or (select public.is_admin()))",
+      "for all to authenticated using (bucket_id <> 'avatars' or (select public.is_admin()))",
       "for select to authenticated using ((storage.foldername(name))[1] = (select public.get_my_actor_id())::text or bucket_id = 'avatars')",
       "for select to authenticated using (bucket_id = 'avatars')",
       "for select to authenticated using (bucket_id = 'files' and (storage.foldername(name))[1] = (select public.get_my_actor_id())::text)",
@@ -85,7 +85,7 @@ describe.skipIf(!RUN)("policies outside the tables of the app (integration)", ()
   it("and the functions ask for the actor, because auth.uid() is the id of the login", () => {
     expect(runSqlLocally(USES_OF_THE_LOGIN_ID)).toBe("");
     const mistake = `create policy by_login on public.profiles for select using (id = auth.uid());
-      create function public.by_login() returns uuid language sql set search_path = ''
+      create function private.by_login() returns uuid language sql set search_path = ''
         as 'select auth.uid()'`;
     expect(reportedAfter(mistake, USES_OF_THE_LOGIN_ID)).toBe("by_login\nby_login");
   });

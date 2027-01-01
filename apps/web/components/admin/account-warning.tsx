@@ -22,7 +22,7 @@ const usersWithAddress = (email: string): AdminUsersParams => ({
 interface AccountWarningProps {
   email: string;
   currentUserId: string;
-  onEditUser: (user: AdminUser, foundWith: AdminUsersParams) => void;
+  onEditUser: (user: AdminUser) => void;
   onShowUser: (user: AdminUser) => void;
 }
 
@@ -32,8 +32,7 @@ export function AccountWarning({
   onEditUser,
   onShowUser,
 }: AccountWarningProps) {
-  const params = usersWithAddress(email);
-  const { data, isPending } = useAdminUsers(params);
+  const { data, isPending } = useAdminUsers(usersWithAddress(email));
   if (isPending) return null;
 
   const [user, second] = data?.users.filter((found) => isSameEmail(found.email, email)) ?? [];
@@ -44,7 +43,7 @@ export function AccountWarning({
         user &&
         action && {
           label: action,
-          onClick: () => (action === "Edit user" ? onEditUser(user, params) : onShowUser(user)),
+          onClick: () => (action === "Edit user" ? onEditUser(user) : onShowUser(user)),
         }
       }
     >

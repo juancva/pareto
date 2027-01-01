@@ -63,10 +63,12 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
-function openList(searchParams = "") {
+const EVERY_EMAIL = "?page-size=20";
+
+function openList(searchParams = EVERY_EMAIL) {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <NuqsTestingAdapter searchParams={searchParams}>
+    <NuqsTestingAdapter searchParams={searchParams} hasMemory>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <EmailList />
@@ -93,9 +95,10 @@ describe("the list of emails", () => {
     emails.data = [savedEmail()];
     openList();
     const edited = await rowOf("Forgotten key");
-    expect(listedNames()).toEqual(
-      CATALOG_NAMES.map((name) => (name === "Reset password" ? "Forgotten key" : name)),
-    );
+    expect(listedNames()).toEqual([
+      "Forgotten key",
+      ...CATALOG_NAMES.filter((name) => name !== "Reset password"),
+    ]);
     expect(edited.getAllByText("Choose a new password")).not.toHaveLength(0);
     expect(edited.getAllByText("Login and account")).not.toHaveLength(0);
     expect(edited.getAllByText(/Dec 30, 2026/)).not.toHaveLength(0);
@@ -105,6 +108,19 @@ describe("the list of emails", () => {
       "href",
       "/admin/emails/reset_password",
     );
+  });
+
+  it("shows ten emails for each page, and a search starts at the first", async () => {
+    openList("");
+    await screen.findByRole("link", { name: CATALOG_NAMES[0] });
+    expect(listedNames()).toEqual(CATALOG_NAMES.slice(0, 10));
+    fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
+    await waitFor(() => expect(listedNames()).toEqual(CATALOG_NAMES.slice(10)));
+    vi.useFakeTimers();
+    searchFor("welcome");
+    expect(listedNames()).toEqual(["Welcome"]);
+    searchFor("");
+    expect(listedNames()).toEqual(CATALOG_NAMES.slice(0, 10));
   });
 
   it("shows a subject as it is sent, with the name of the app", async () => {
@@ -128,6 +144,7 @@ describe("the list of emails", () => {
       ["clave de recuperacion", code],
       ["RESET pass", key],
       ["recuperación", code],
+      ["ey", key],
     ] as const) {
       searchFor(text);
       expect(listedNames()).toEqual([found]);
@@ -155,14 +172,38 @@ describe("the list of emails", () => {
     );
   });
 
+  it("lists the latest edit first, and sorts from the first page with the emails nobody edited at the end", async () => {
+    emails.data = [
+      savedEmail(),
+      savedEmail({
+        template_key: "welcome",
+        name: "Welcome",
+        published_at: "2026-12-31T10:00:00Z",
+      }),
+    ];
+    openList("");
+    const sort = await screen.findByRole("button", { name: "Last edited" });
+    expect(listedNames().slice(0, 2)).toEqual(["Welcome", "Forgotten key"]);
+    fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
+    await waitFor(() => expect(listedNames()).not.toContain("Welcome"));
+    fireEvent.click(sort);
+    await waitFor(() => expect(listedNames().slice(0, 2)).toEqual(["Forgotten key", "Welcome"]));
+    expect(screen.getByRole("columnheader", { name: "Last edited" })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
+    fireEvent.click(sort);
+    await waitFor(() => expect(listedNames().slice(0, 2)).toEqual(["Welcome", "Forgotten key"]));
+  });
+
   it("says that nothing matches, and clears the search and the category", async () => {
-    openList("?category=Security+notices");
+    openList(`${EVERY_EMAIL}&category=Security+notices`);
     await screen.findByRole("link", { name: "Password changed" });
     vi.useFakeTimers();
     searchFor("welcome");
     vi.useRealTimers();
     expect(listedNames()).toEqual([]);
-    expect(screen.getAllByText("No emails match your search or category.")).not.toHaveLength(0);
+    expect(screen.getAllByText("No matching emails")).not.toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(listedNames()).toEqual(CATALOG_NAMES));
     expect(screen.getByRole("textbox", { name: "Search emails" })).toHaveValue("");

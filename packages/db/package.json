@@ -3,12 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "exports": {
-    ".": "./src/client.ts",
-    "./call-function": "./src/call-function.ts",
-    "./errors": "./src/errors.ts",
-    "./parse-reply": "./src/parse-reply.ts",
-    "./storage": "./src/storage.ts",
-    "./types": "./src/types.ts"
+    ".": "./client.ts",
+    "./call-function": "./call-function.ts",
+    "./errors": "./errors.ts",
+    "./parse-reply": "./parse-reply.ts",
+    "./storage": "./storage.ts",
+    "./types": "./types.ts"
   },
   "dependencies": {
     "@repo/types": "workspace:*",

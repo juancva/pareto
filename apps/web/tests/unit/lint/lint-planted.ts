@@ -14,7 +14,9 @@ import { dirname, join } from "node:path";
 
 const REPO_ROOT = join(__dirname, "../../../../..");
 
-const READS = "packages/hooks/src/reads";
+const READ_LISTS = ["authorization-callers", "read-map.generated", "server-read-names"].map(
+  (name) => `packages/hooks/${name}.ts`,
+);
 
 export type Planted = { path: string; code: string };
 type Finding = { code?: string; message: string; filename: string };
@@ -30,7 +32,7 @@ function findingsIn(files: Planted[], show: (finding: Finding) => string): Map<s
   try {
     copyFileSync(join(REPO_ROOT, "oxlint.config.mts"), join(root, "oxlint.config.mts"));
     cpSync(join(REPO_ROOT, "scripts/oxlint"), join(root, "scripts/oxlint"), { recursive: true });
-    cpSync(join(REPO_ROOT, READS), join(root, READS), { recursive: true });
+    for (const list of READ_LISTS) cpSync(join(REPO_ROOT, list), join(root, list));
     symlinkSync(join(REPO_ROOT, "node_modules"), join(root, "node_modules"));
     writeFileSync(
       join(root, "tsconfig.json"),

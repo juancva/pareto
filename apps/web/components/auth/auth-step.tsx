@@ -19,7 +19,7 @@ export function AuthStep({
   return (
     <div className="flex flex-col gap-6">
       <div className={cn("flex flex-col gap-2", isTitleHidden && "sr-only")}>
-        <h1 className="text-2xl font-bold wrap-anywhere">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{title}</h1>
         {description && (
           <div
             role={announcesDescription ? "status" : undefined}

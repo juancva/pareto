@@ -10,6 +10,9 @@ import {
 } from "@/app/(app)/admin/users/search-params";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 
+const isSortColumn = (id: string): id is keyof typeof SORT_FIELD_OF_COLUMN =>
+  Object.hasOwn(SORT_FIELD_OF_COLUMN, id);
+
 export function useUsersTableState() {
   const [filters, setFilters] = useQueryStates(adminUsersSearchParams, { history: "replace" });
   const { search, searchBoxKey, changeSearch, showSearch, clearSearch } = useSearchText();
@@ -34,16 +37,12 @@ export function useUsersTableState() {
   const handleSortingChange = useCallback(
     (next: SortingState) => {
       const [column] = next;
-      if (!column) {
-        void setFilters({ "sort-by": null, "sort-dir": null, page: null });
-      } else {
-        const { id, desc } = column;
-        void setFilters({
-          "sort-by": SORT_FIELD_OF_COLUMN[id] ?? null,
-          "sort-dir": desc ? "desc" : "asc",
-          page: null,
-        });
-      }
+      if (!column || !isSortColumn(column.id)) return;
+      void setFilters({
+        "sort-by": SORT_FIELD_OF_COLUMN[column.id],
+        "sort-dir": column.desc ? "desc" : "asc",
+        page: null,
+      });
     },
     [setFilters],
   );

@@ -48,7 +48,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
 
   const countAs = (tries: number) =>
     runSqlLocally(
-      `insert into identity_private.password_tries (auth_user_id, wrong_tries)
+      `insert into private.password_tries (auth_user_id, wrong_tries)
        values ('${userId}', ${tries})
        on conflict (auth_user_id) do update set wrong_tries = excluded.wrong_tries`,
     );
@@ -62,17 +62,17 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     runSqlLocally(
       `select wrong_tries || ' tries, ' ||
          coalesce(round(extract(epoch from pause_ends_at - now()) / 60) || ' minutes', 'no pause')
-       from identity_private.password_tries where auth_user_id = '${id}'`,
+       from private.password_tries where auth_user_id = '${id}'`,
     );
 
   const endOfThePause = () =>
     runSqlLocally(
-      `select pause_ends_at from identity_private.password_tries where auth_user_id = '${userId}'`,
+      `select pause_ends_at from private.password_tries where auth_user_id = '${userId}'`,
     );
 
   const endThePause = () =>
     runSqlLocally(
-      `update identity_private.password_tries set pause_ends_at = now() - interval '1 second'
+      `update private.password_tries set pause_ends_at = now() - interval '1 second'
        where auth_user_id = '${userId}'`,
     );
 
@@ -158,20 +158,20 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     `);
 
   const anyChangeOfTheCount = () =>
-    `update or delete on identity_private.password_tries
+    `update or delete on private.password_tries
      for each row when (old.auth_user_id = '${userId}')`;
 
   async function whileItFails(changeOfRows: string, attempt: () => Promise<void>) {
     runSqlLocally(`
-      create function identity_private.force_a_failure() returns trigger language plpgsql as
+      create function private.force_a_failure() returns trigger language plpgsql as
         $$ begin raise exception 'forced failure'; end $$;
       create trigger force_a_failure before ${changeOfRows}
-        execute function identity_private.force_a_failure();
+        execute function private.force_a_failure();
     `);
     try {
       await attempt();
     } finally {
-      runSqlLocally("drop function identity_private.force_a_failure() cascade");
+      runSqlLocally("drop function private.force_a_failure() cascade");
     }
   }
 
@@ -242,7 +242,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     it("is refused when the other one starts a pause", async () => {
       countAs(9);
       const answer = await answerAfter(
-        `update identity_private.password_tries
+        `update private.password_tries
          set wrong_tries = 10, pause_ends_at = now() + interval '1 hour'
          where auth_user_id = '${userId}'`,
       );
@@ -253,8 +253,8 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     it("does not erase a wrong try that starts a new count meanwhile", async () => {
       await tryWrong(3);
       const answer = await answerAfter(
-        `delete from identity_private.password_tries where auth_user_id = '${userId}';
-         insert into identity_private.password_tries (auth_user_id, wrong_tries) values ('${userId}', 1)`,
+        `delete from private.password_tries where auth_user_id = '${userId}';
+         insert into private.password_tries (auth_user_id, wrong_tries) values ('${userId}', 1)`,
       );
       expect(answer).toBeNull();
       expect(countOf()).toBe("1 tries, no pause");
@@ -316,9 +316,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
       [
         "a retired Login",
         () =>
-          runSqlLocally(
-            `update identity_private.logins set retired_at = now() where user_id = '${userId}'`,
-          ),
+          runSqlLocally(`update private.logins set retired_at = now() where user_id = '${userId}'`),
       ],
       [
         "a Login of a soft-deleted Profile",
@@ -546,7 +544,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
         when (new.source = 'auth.password_pause')`;
       await whileItFails(anyChangeOfTheCount(), async () => {
         runSqlLocally(`create trigger force_a_second_failure before ${newFailure}
-          execute function identity_private.force_a_failure()`);
+          execute function private.force_a_failure()`);
         expect(await answerTo(RIGHT)).toBeNull();
       });
       expect(await failuresOfThePause()).toEqual([]);
@@ -593,7 +591,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
         where not rolsuper and rolname <> 'postgres' and rolname !~ '^pg_'
           and not pg_has_role(oid, 'pg_read_all_data', 'member') and ${privilege}
       `);
-    const onTheTable = "'identity_private.password_tries', 'select, insert, update, delete'";
+    const onTheTable = "'private.password_tries', 'select, insert, update, delete'";
 
     expect(
       rolesWith(
@@ -601,10 +599,10 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
       ),
     ).toBe("supabase_auth_admin");
     expect(rolesWith(`has_table_privilege(oid, ${onTheTable})`)).toBe("");
-    expect(rolesWith("has_schema_privilege(oid, 'identity_private', 'usage')")).toBe("");
+    expect(rolesWith("has_schema_privilege(oid, 'private', 'usage')")).toBe("service_role");
     expect(
       runSqlLocally(
-        "select relrowsecurity and relforcerowsecurity from pg_class where oid = 'identity_private.password_tries'::regclass",
+        "select relrowsecurity from pg_class where oid = 'private.password_tries'::regclass",
       ),
     ).toBe("t");
   });

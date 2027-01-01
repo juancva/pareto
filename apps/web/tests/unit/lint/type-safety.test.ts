@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { lintPlanted } from "./lint-planted";
 
 const WEB = "apps/web/lib";
-const PACKAGE = "packages/utils/src";
+const PACKAGE = "packages/utils/lib";
 const EDGE_FUNCTION = "supabase/functions/_shared";
 const TEST = "apps/web/tests/sample.test.ts";
 

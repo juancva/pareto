@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Inter } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
@@ -20,7 +20,9 @@ export const metadata: Metadata = {
     "Next.js + Supabase boilerplate with secure defaults and best practices baked in, not bolted on.",
 };
 
-const geistSans = Geist({
+export const viewport: Viewport = { interactiveWidget: "resizes-content" };
+
+const inter = Inter({
   variable: "--font-sans",
   display: "swap",
   subsets: ["latin"],
@@ -35,7 +37,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={geistSans.variable}>
+    <html lang="en" suppressHydrationWarning className={inter.variable}>
       <body
         className="bg-background text-foreground font-sans antialiased"
         suppressHydrationWarning

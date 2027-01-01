@@ -6,6 +6,7 @@ import { rolesManagedBy } from "@/lib/organizations/org-roles";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { createOrganization, orgRoleOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson } from "@/tests/utils/test-person";
 import { changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
 import { serviceClient } from "@/tests/utils/suite-clients";
@@ -90,10 +91,9 @@ describe.skipIf(!RUN)("who may manage which Org Role (integration)", () => {
     await service.from("organizations").delete().eq("id", organizationId);
   });
 
-  it.each(ORG_ROLES)("the app offers what the database lets %s give", async (orgRole) => {
-    const { data, error } = await service.rpc("org_roles_managed_by", { p_org_role: orgRole });
-    expect(error).toBeNull();
-    expect(data).toEqual([...rolesManagedBy(orgRole)]);
+  it.each(ORG_ROLES)("the app offers what the database lets %s give", (orgRole) => {
+    const managed = runSqlLocally(`select to_json(private.org_roles_managed_by('${orgRole}'))`);
+    expect(JSON.parse(managed)).toEqual(rolesManagedBy(orgRole));
   });
 
   describe.each(CALLERS)("%s", (caller) => {
@@ -147,8 +147,6 @@ describe.skipIf(!RUN)("who may manage which Org Role (integration)", () => {
         p_org_id: organizationId,
       });
       expect(outcome(invitations)).toBe(managesAny(caller));
-      const { data } = await client.rpc("is_org_admin", { p_org_id: organizationId });
-      expect(data ?? false).toBe(managesAny(caller) === "done");
     });
   });
 });

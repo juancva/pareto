@@ -4,10 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./authorization-callers": "./src/reads/authorization-callers.ts",
-    "./read-exceptions": "./src/reads/exceptions.ts",
-    "./read-map": "./src/reads/read-map.generated.ts"
+    ".": "./index.ts",
+    "./authorization-callers": "./authorization-callers.ts",
+    "./read-exceptions": "./exceptions.ts",
+    "./read-map": "./read-map.generated.ts",
+    "./server-read": "./server-read.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

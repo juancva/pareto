@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ACCOUNT_TAB_LABELS, DEFAULT_ACCOUNT_TAB, isAccountTab } from "@/lib/routes";
+import { ACCOUNT_PAGE } from "@/lib/pages";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { AccountTabs } from "@/components/account/account-tabs";
 import { CookiePreferencesButton } from "@/components/cookie-preferences-button";
@@ -38,7 +39,7 @@ export async function AccountRoutePage({
   await requireActiveUser();
 
   return (
-    <PageShell title="Account" description="Manage your profile, security, and account settings.">
+    <PageShell {...ACCOUNT_PAGE}>
       <AccountTabs activeTab={activeTab} basePath={basePath} />
       <CookiePreferencesButton
         className={cn(buttonVariants({ variant: "link" }), "self-start px-0")}

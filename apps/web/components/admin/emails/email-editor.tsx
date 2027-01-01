@@ -16,6 +16,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ConnectionNotice } from "@/components/connection-notice";
 import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
+import { LateSkeleton } from "@/components/late-skeleton";
 import { LoadedContent } from "@/components/loaded-content";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,25 +38,39 @@ export function EmailEditor({ emailKey }: { emailKey: EmailKey }) {
   const emails = query.data && emailsInUse(query.data);
   const email = emails?.find(({ key }) => key === emailKey);
 
+  if (query.isPending) return <EmailEditorSkeleton />;
+
   return (
     <div className="flex min-h-full flex-col xl:h-full">
-      {!email && (
-        <EditorHeader>
-          <Skeleton className="h-9 w-48" />
-        </EditorHeader>
-      )}
+      {!email && <EditorHeader />}
       <LoadedContent name="the email" query={query}>
-        {emails && email ? (
-          <EmailForm key={emailKey} email={email} emails={emails} />
-        ) : (
-          <Skeleton className="m-4 h-160" />
-        )}
+        {emails && email && <EmailForm key={emailKey} email={email} emails={emails} />}
       </LoadedContent>
     </div>
   );
 }
 
-function EditorHeader({ children }: { children: ReactNode }) {
+export function EmailEditorSkeleton() {
+  return (
+    <div className="flex min-h-full flex-col">
+      <EditorHeader />
+      <div className="p-4 md:p-6">
+        <LateSkeleton label="Loading the email">
+          <div className="grid gap-6 xl:grid-cols-2">
+            <div className="flex flex-col gap-6">
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-64 w-full" />
+            </div>
+            <Skeleton className="hidden h-160 xl:block" />
+          </div>
+        </LateSkeleton>
+      </div>
+    </div>
+  );
+}
+
+function EditorHeader({ children }: { children?: ReactNode }) {
   return (
     <header
       aria-label="Page header"

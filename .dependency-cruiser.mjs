@@ -1,11 +1,5 @@
-import { globSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path/posix";
-
-const PACKAGE_ENTRIES = globSync("packages/*/package.json").flatMap((manifest) => {
-  const { exports = {} } = JSON.parse(readFileSync(manifest, "utf8"));
-  return Object.values(exports).map((file) => `^${RegExp.escape(join(dirname(manifest), file))}$`);
-});
-const TESTS = "(^|/)(__tests__|tests)/|\\.(test|spec)\\.tsx?$";
+const PACKAGE_INTERNALS = "^packages/[^/]+/[^/]+/";
+const TESTS = "(^|/)tests/|\\.(test|spec)\\.tsx?$";
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 const config = {
@@ -18,10 +12,11 @@ const config = {
       to: { circular: true },
     },
     {
-      name: "packages-no-apps",
+      name: "nothing-imports-an-app",
       severity: "error",
-      comment: "packages/* must not import from apps/*: dependencies point inward.",
-      from: { path: "^packages/" },
+      comment:
+        "Move the code to a package, or to supabase/functions/_shared if an Edge Function needs it: neither depends on an app.",
+      from: { path: "^(packages|supabase/functions)/" },
       to: { path: "^apps/" },
     },
     {
@@ -61,35 +56,93 @@ const config = {
       },
     },
     {
-      name: "tests-by-entry",
+      name: "entrypoint-boundary-from-app",
       severity: "error",
-      comment:
-        "Test a package through the entry points of its package.json, never its inner files.",
-      from: { path: TESTS },
-      to: { path: "^packages/[^/]+/src/", pathNot: PACKAGE_ENTRIES },
+      comment: "Import only the files at the root of a package: its folders are private.",
+      from: { pathNot: "^packages/" },
+      to: { path: PACKAGE_INTERNALS },
     },
     {
-      name: "tests-stay-private",
+      name: "entrypoint-boundary-across-packages",
+      severity: "error",
+      comment: "A package reaches another one only through the files at its root.",
+      from: { path: "^packages/([^/]+)/", pathNot: "^packages/[^/]+/tests/" },
+      to: { path: PACKAGE_INTERNALS, pathNot: "^packages/$1/" },
+    },
+    {
+      name: "tests-through-entrypoints",
+      severity: "error",
+      comment: "Test a package through the files at its root, never its inner files.",
+      from: { path: "^packages/([^/]+)/(?:tests/|.*\\.(?:test|spec)\\.tsx?$)" },
+      to: { path: PACKAGE_INTERNALS, pathNot: "^packages/$1/tests/" },
+    },
+    {
+      name: "tests-folder-is-private",
       severity: "error",
       comment: "Only a test imports from a tests folder.",
-      from: { pathNot: [TESTS, "vitest\\.(config|setup)\\.ts$"] },
+      from: { pathNot: [TESTS, "vitest\\.config\\.ts$"] },
       to: { path: TESTS },
+    },
+    {
+      name: "edge-functions-stay-apart",
+      severity: "error",
+      comment:
+        "Each Edge Function is deployed by itself: what two of them need goes in supabase/functions/_shared.",
+      from: { path: "^(apps/|packages/|scripts/|supabase/functions/[^/]+/)" },
+      to: { path: "^supabase/functions/[^/]+/", pathNot: ["^$1", "^supabase/functions/_shared/"] },
+    },
+    {
+      name: "service-client-skips-row-security",
+      severity: "error",
+      comment:
+        "createServiceClient() skips row security. Use createClient() and an RPC that checks the caller; a new file here needs a review of who can reach it.",
+      from: {
+        pathNot: [
+          TESTS,
+          "^apps/web/lib/(admin|legal)/server-actions\\.ts$",
+          "^apps/web/lib/auth/record-consent\\.ts$",
+          "^apps/web/app/api/test-user-sign-in/route\\.ts$",
+          "^apps/web/lib/logging/index\\.ts$",
+        ],
+      },
+      to: { path: "^apps/web/lib/supabase/service\\.ts$" },
+    },
+    {
+      name: "supabase-client-by-lib-supabase",
+      severity: "error",
+      comment:
+        "Use the clients of apps/web/lib/supabase: another one can carry a secret key that no rule watches.",
+      from: {
+        path: "^(apps|packages)/",
+        pathNot: [
+          TESTS,
+          "^apps/web/lib/supabase/(service|anon)\\.ts$",
+          "^apps/web/lib/dev-toolbar/sign-in-as-test-user\\.ts$",
+        ],
+      },
+      to: { path: "(^|/)@supabase/supabase-js(/|$)", dependencyTypesNot: ["type-only"] },
+    },
+    {
+      name: "posthog-by-observability",
+      severity: "error",
+      comment:
+        "Use the functions of apps/web/lib/observability: a direct import sends events without cleaning them. In an Edge Function, use trackError.",
+      from: {
+        pathNot: [
+          TESTS,
+          "^apps/web/lib/observability/",
+          "^supabase/functions/_shared/alert-in-background\\.ts$",
+        ],
+      },
+      to: { path: "(^|/|^npm:)posthog-(js|node)(@|/|$)" },
     },
   ],
 
   options: {
     tsConfig: { fileName: "tsconfig.depcruise.json" },
     tsPreCompilationDeps: true,
-    exclude: {
-      path: [
-        "\\.next",
-        "\\.turbo",
-        "node_modules",
-        "supabase/functions",
-        "packages/types/src/database\\.types\\.ts",
-      ],
-    },
-    doNotFollow: { path: "node_modules" },
+    exclude: { path: "(^|/)\\.(next|turbo)/" },
+    doNotFollow: { path: ["node_modules", "/database\\.types\\.ts$"] },
     enhancedResolveOptions: {
       exportsFields: ["exports"],
       conditionNames: ["import", "require", "node", "default", "types"],

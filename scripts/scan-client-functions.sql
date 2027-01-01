@@ -2,7 +2,7 @@ SET search_path = '';
 
 WITH RECURSIVE
 session_stop AS (
-  SELECT 'identity_private.session_actor(boolean)'::regprocedure::oid AS function_oid
+  SELECT 'private.session_actor(boolean)'::regprocedure::oid AS function_oid
 ),
 schema_names AS (
   SELECT string_agg(nspname, '|' ORDER BY length(nspname) DESC) AS alternatives

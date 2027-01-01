@@ -17,14 +17,13 @@ vi.mock("@/lib/logging", () => ({
   logError: vi.fn(),
 }));
 
+vi.mock("@/lib/supabase/anon", () => ({ createAnonServerClient: vi.fn() }));
+
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
+  unstable_cache: (load: unknown) => load,
   updateTag: mockUpdateTag,
-}));
-
-vi.mock("@/lib/settings/get-public-app-settings", () => ({
-  PUBLIC_APP_SETTINGS_TAG: "public-app-settings",
 }));
 
 const SAVED = {

@@ -4,7 +4,7 @@ import { failAction } from "@/lib/errors/fail-action";
 import { isOutage } from "../../../../supabase/functions/_shared/is-outage.ts";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { actionFail, type ActionError } from "@/lib/actions/types";
-import type { UserProfile } from "@repo/types/auth";
+import type { UserProfile } from "@repo/hooks";
 import type { DbClient } from "@repo/db/types";
 
 export interface ActiveUserContext {

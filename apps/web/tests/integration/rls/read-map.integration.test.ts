@@ -34,9 +34,9 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
 
   it("finds it through a helper that clients cannot call", () => {
     const scan = scanClientFunctions(`${NEW_TABLE};
-      create function identity_private.orders_json() returns json language sql stable
+      create function private.orders_json() returns json language sql stable
         set search_path = '' as $body$ ${ORDERS} $body$;
-      ${callable("get_orders", "select identity_private.orders_json()")}`);
+      ${callable("get_orders", "select private.orders_json()")}`);
     expect(functionNamed(scan, "get_orders").tables).toEqual(["public.orders"]);
   });
 
@@ -164,9 +164,7 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
 
   it("fails when the function that resolves the session changes its signature", () => {
     expect(() =>
-      scanClientFunctions(
-        "alter function identity_private.session_actor(boolean) rename to caller",
-      ),
+      scanClientFunctions("alter function private.session_actor(boolean) rename to caller"),
     ).toThrow("session_actor");
   });
 
@@ -216,7 +214,6 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
         get_my_invitation: `'${invitation.data.code}'`,
         get_organization_invitations: organization,
         get_organization_members: organization,
-        is_org_admin: organization,
       };
     });
 

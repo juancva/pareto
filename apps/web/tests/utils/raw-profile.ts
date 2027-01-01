@@ -1,4 +1,4 @@
-import type { UserProfile } from "@repo/types/auth";
+import type { UserProfile } from "@repo/hooks";
 
 export const RAW_PROFILE: UserProfile = {
   id: "user-123",

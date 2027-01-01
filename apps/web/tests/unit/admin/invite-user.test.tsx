@@ -10,7 +10,10 @@ const { rpc, callFunction, success } = vi.hoisted(() => ({
 }));
 
 vi.mock("@repo/db", () => ({ createClient: () => ({ rpc }) }));
-vi.mock("@repo/db/call-function", () => ({ callFunction }));
+vi.mock("@repo/db/call-function", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  callFunction,
+}));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/admin/server-actions", () => ({}));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success, error: vi.fn() } }));
@@ -122,6 +125,24 @@ describe("Invite a user", () => {
       app_role: "standard",
     });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("sends the name when the admin writes one, and refuses a single letter", async () => {
+    openDialog();
+    write("First name", "A");
+    invite();
+    expect(await screen.findByText("First name must be at least 2 characters")).toBeVisible();
+    write("First name", " Ana ");
+    write("Last name", "Ruiz");
+    send();
+    await waitFor(() =>
+      expect(callFunction).toHaveBeenCalledExactlyOnceWith("send-app-invitation", {
+        email: GUEST,
+        first_name: "Ana",
+        last_name: "Ruiz",
+        app_role: "standard",
+      }),
+    );
   });
 
   it("invites an Admin only after a warning and the same address twice", async () => {
@@ -288,6 +309,23 @@ describe("Invite a user who already has a pending invitation", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("keeps the name of the earlier invitation when the admin wrote none", async () => {
+    refusedWith("INV07");
+    openDialog();
+    arePending(invitationOf(GUEST, { first_name: "Ana", last_name: "Ruiz" }));
+    invite();
+    await screen.findByRole("button", { name: "Send again" });
+    sendAgain();
+    await waitFor(() =>
+      expect(callFunction).toHaveBeenLastCalledWith("send-app-invitation", {
+        ...SENT_AGAIN,
+        first_name: "Ana",
+        last_name: "Ruiz",
+      }),
+    );
+    await waitFor(() => expect(screen.getByLabelText("First name")).toHaveValue(""));
+  });
+
   it("asks to repeat the address before it sends one again as Admin", async () => {
     refusedWith("INV07");
     openDialog();
@@ -412,8 +450,25 @@ describe("Pending invitations", () => {
     await screen.findByText(GUEST);
     arePending();
     await readAgain();
-    expect(await screen.findByText("No pending invitations.", { selector: "td *" })).toBeVisible();
+    expect(await screen.findByText("No pending invitations", { selector: "td *" })).toBeVisible();
     expect(screen.getByRole("tab", { name: "Pending invitations" })).toBeInTheDocument();
+    const [, inTheEmptyTable] = screen.getAllByRole("button", { name: "Invite a user" });
+    fireEvent.click(inTheEmptyTable!);
+    expect(await screen.findByRole("dialog", { name: "Invite a user" })).toBeVisible();
+  });
+
+  it("says when each one was sent and when it expires, each in its own column", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2026-12-31T12:00:00Z") });
+    arePending(
+      invitationOf(GUEST, {
+        created_at: "2026-12-31T09:00:00Z",
+        expires_at: "2027-01-07T09:00:00Z",
+      }),
+    );
+    open(PENDING_TAB);
+    await screen.findByText(GUEST);
+    expect(within(row(GUEST)).getByRole("cell", { name: "3 hours ago" })).toBeVisible();
+    expect(within(row(GUEST)).getByRole("cell", { name: /^Jan 7, 2027/ })).toBeVisible();
   });
 
   it("stops saying that one works when its time passes", async () => {
@@ -451,6 +506,16 @@ describe("Pending invitations", () => {
         app_role: "admin",
       }),
     );
+  });
+
+  it("opens the invitation from its row, with the name it carries", async () => {
+    arePending(invitationOf(GUEST, { first_name: "Ana", last_name: "Ruiz" }));
+    open(PENDING_TAB);
+    fireEvent.click(await screen.findByRole("button", { name: "Ana Ruiz" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Send invitation again" }));
+    expect(dialog.getByLabelText("First name")).toHaveValue("Ana");
+    expect(dialog.getByLabelText("Last name")).toHaveValue("Ruiz");
+    expect(dialog.getByLabelText("Email")).toHaveValue(GUEST);
   });
 
   it("never replaces the invitation that another admin sent while the dialog was open", async () => {
@@ -525,22 +590,49 @@ describe("Pending invitations", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  it("never withdraws the invitation that replaced the chosen one meanwhile", async () => {
+  it("stops asking to withdraw an invitation that another admin replaced, and does not ask about the new one", async () => {
     arePending(invitationOf(GUEST));
-    withdraw.mockReturnValue({ data: null, error: { code: "INV10", message: "x" } });
     open(PENDING_TAB);
     await choose(GUEST, "Withdraw invitation");
-    const question = within(await screen.findByRole("alertdialog"));
+    await screen.findByRole("alertdialog");
     arePending(invitationOf(GUEST, { id: "sent again by another admin", app_role: "admin" }));
     await readAgain();
     await screen.findAllByText("Admin", { selector: "[data-slot=badge]" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    arePending(invitationOf(GUEST));
+    await readAgain();
+    await screen.findAllByText("Standard", { selector: "[data-slot=badge]" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(withdraw).not.toHaveBeenCalled();
+  });
+
+  it("keeps asking when the invitations cannot be read again", async () => {
+    arePending(invitationOf(GUEST));
+    open(PENDING_TAB);
+    await choose(GUEST, "Withdraw invitation");
+    await screen.findByRole("alertdialog");
+    pending = () => REFUSED;
+    await readAgain();
+    expect(await screen.findByText(/^Could not refresh the invitations/)).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(GUEST);
+  });
+
+  it("says why it could not withdraw an invitation that was answered meanwhile", async () => {
+    arePending(invitationOf(GUEST));
+    withdraw.mockImplementation(() => {
+      arePending();
+      return { data: null, error: { code: "INV10", message: "x" } };
+    });
+    open(PENDING_TAB);
+    await choose(GUEST, "Withdraw invitation");
+    const question = within(await screen.findByRole("alertdialog"));
     fireEvent.click(question.getByRole("button", { name: "Withdraw" }));
     expect(await question.findByRole("alert")).toHaveTextContent(
       "This invitation changed meanwhile: it was answered, withdrawn or sent again.",
     );
-    expect(withdraw).toHaveBeenCalledExactlyOnceWith({
-      p_invitation_id: `invitation of ${GUEST}`,
-    });
+    await waitFor(() => expect(screen.queryByText(GUEST, { selector: "td *" })).toBeNull());
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("This invitation changed meanwhile");
     expect(success).not.toHaveBeenCalled();
   });
 

@@ -25,14 +25,6 @@ describe.skipIf(!RUN)("bucket limits set by the migrations (integration)", () =>
         allowed_mime_types: ["image/jpeg", "image/png", "image/webp", "image/gif"],
       },
     ],
-    [
-      "app-assets",
-      {
-        public: true,
-        file_size_limit: FIVE_MB,
-        allowed_mime_types: ["image/png", "image/jpeg", "image/webp"],
-      },
-    ],
   ])("%s refuses a file over its size or outside its types", async (bucket, expected) => {
     const { data, error } = await service.storage.getBucket(bucket);
     expect(error).toBeNull();
