@@ -49,13 +49,19 @@ async function anotherAdminChanges(change: { email?: string; is_active?: boolean
   await act(() => queryClient.invalidateQueries());
 }
 
+let leftTheList = false;
+const matches = (args: object) =>
+  !leftTheList || Reflect.get(args, "p_search") === RAW_ADMIN_USER.public_id;
+
 function openTableOf(row: ReturnType<typeof user>) {
   shownRow = row;
   queryClient = new QueryClient();
   mockRpc.mockImplementation((name: string, args: object) => {
     if (name === "get_my_actor_id") return Promise.resolve({ data: ADMIN, error: null });
     if (name === "reactivate_user") return reactivate(args);
-    return name === "deactivate_user" ? deactivate() : Promise.resolve(rawUsersPage([shownRow]));
+    return name === "deactivate_user"
+      ? deactivate()
+      : Promise.resolve(rawUsersPage(matches(args) ? [shownRow] : []));
   });
   render(
     <NuqsTestingAdapter>
@@ -88,6 +94,7 @@ const refuse = (code: string) => () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  leftTheList = false;
 });
 
 describe("deactivating a user from the table", () => {
@@ -151,6 +158,15 @@ describe("deactivating a user from the table", () => {
 
     await anotherAdminChanges({ is_active: true });
     expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("closes without acting when the change took the person out of the filtered list", async () => {
+    openTableOf(user("u2", "maria@example.test"));
+    await askToDeactivate();
+    leftTheList = true;
+    await anotherAdminChanges({ is_active: false });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith("User was already deactivated");
   });
 
   it("still says it is done when the table hears of its own change first", async () => {

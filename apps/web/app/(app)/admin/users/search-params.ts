@@ -1,5 +1,5 @@
 import { createLoader, parseAsStringLiteral, type inferParserType } from "nuqs/server";
-import type { AdminUsersParams, AppInvitationsParams } from "@repo/hooks";
+import type { AdminUser, AdminUsersParams, AppInvitationsParams } from "@repo/hooks";
 import { APP_ROLES } from "@repo/types/auth";
 import { parseAsPage, parseAsPageSize } from "@/lib/data-table/page-size";
 import { parseAsSortDirection } from "@/lib/data-table/sort-direction";
@@ -43,6 +43,9 @@ export function toAdminUsersParams(state: AdminUsersUrlState, search: string): A
     sortDir: state["sort-dir"],
   };
 }
+
+export const onlyThisUser = ({ publicId }: Pick<AdminUser, "publicId">): AdminUsersParams =>
+  toAdminUsersParams(loadAdminUsersSearchParams({}), publicId);
 
 export function toAppInvitationsParams(
   state: inferParserType<typeof appInvitationsSearchParams>,

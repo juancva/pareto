@@ -10,7 +10,7 @@ import {
   type AppInvitation,
 } from "@repo/hooks";
 
-import { APP_INVITATIONS_COUNT_PARAMS } from "@/app/(app)/admin/users/search-params";
+import { APP_INVITATIONS_COUNT_PARAMS, onlyThisUser } from "@/app/(app)/admin/users/search-params";
 import { AdminUsersTable } from "@/components/admin/admin-users-table";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
 import { InviteUserDialog } from "@/components/admin/invite-user-dialog";
@@ -25,8 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 const PEOPLE_TABS = ["users", "pending"] as const;
 
 type DialogTarget =
-  | { action: UserAction; user: AdminUser; foundWith?: AdminUsersParams }
-  | { action: "invite"; sentBefore?: AppInvitation };
+  { action: UserAction; user: AdminUser } | { action: "invite"; sentBefore?: AppInvitation };
 
 export function ManagedUsers({ currentUserId }: { currentUserId: string }) {
   const [tab, setTab] = useQueryState(
@@ -84,7 +83,7 @@ export function ManagedUsers({ currentUserId }: { currentUserId: string }) {
         target={target}
         params={table.params}
         currentUserId={currentUserId}
-        onEditUser={(user, foundWith) => setTarget({ action: "edit", user, foundWith })}
+        onEditUser={(user) => setTarget({ action: "edit", user })}
         onShowUser={(user) => {
           table.showOnly(user.email);
           void setTab("users");
@@ -100,14 +99,13 @@ interface UserDialogsProps {
   target: DialogTarget | null;
   params: AdminUsersParams;
   currentUserId: string;
-  onEditUser: (user: AdminUser, foundWith: AdminUsersParams) => void;
+  onEditUser: (user: AdminUser) => void;
   onShowUser: (user: AdminUser) => void;
   onClose: () => void;
 }
 
 function UserDialogs({ target, params, ...dialog }: UserDialogsProps) {
-  const foundWith = target && "foundWith" in target ? target.foundWith : undefined;
-  const { data } = useAdminUsers(foundWith ?? params);
+  const { data } = useAdminUsers(target && "user" in target ? onlyThisUser(target.user) : params);
   if (!target) return null;
   if (target.action === "invite") {
     return <InviteUserDialog sentBefore={target.sentBefore} {...dialog} />;

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { toAppError, type AppErrorCode } from "@repo/db/errors";
-import type { AdminUser, AdminUsersParams, AppInvitation } from "@repo/hooks";
+import type { AdminUser, AppInvitation } from "@repo/hooks";
 import { inviteToAppSchema, isSameEmail, type InviteToAppValues } from "@repo/validators";
 
 import { AccountWarning } from "@/components/admin/account-warning";
@@ -57,7 +57,7 @@ const valuesOf = (sentBefore?: AppInvitation): InviteToAppValues => ({
 interface InviteUserDialogProps {
   sentBefore?: AppInvitation;
   currentUserId: string;
-  onEditUser: (user: AdminUser, foundWith: AdminUsersParams) => void;
+  onEditUser: (user: AdminUser) => void;
   onShowUser: (user: AdminUser) => void;
   onClose: () => void;
 }

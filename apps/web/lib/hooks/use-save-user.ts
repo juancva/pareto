@@ -6,10 +6,7 @@ import { createClient } from "@repo/db";
 import { adminUsersQueryOptions, type AdminUser } from "@repo/hooks";
 import { changedNames, isSameEmail, type AdminEditUserInput } from "@repo/validators";
 import { uploadAvatar } from "@repo/storage";
-import {
-  loadAdminUsersSearchParams,
-  toAdminUsersParams,
-} from "@/app/(app)/admin/users/search-params";
+import { onlyThisUser } from "@/app/(app)/admin/users/search-params";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { savePartsInOrder, type PartsFailure, type SavePart } from "@/lib/errors/save-parts";
 import {
@@ -79,8 +76,7 @@ export function useSaveUser(user: AdminUser) {
   const claimProfile = () => saveProfile({});
 
   async function readProfile() {
-    const onlyThisUser = toAdminUsersParams(loadAdminUsersSearchParams({}), user.publicId);
-    const search = adminUsersQueryOptions(createClient(), onlyThisUser);
+    const search = adminUsersQueryOptions(createClient(), onlyThisUser(user));
     await makeNextReadFresh(queryClient, search.queryKey);
     const { users } = await queryClient.fetchQuery(search);
     return users.find(({ id }) => id === user.id);

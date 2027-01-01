@@ -187,6 +187,11 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
       expect((await saveOwn({ p_theme_preference: "neon" })).error?.code).toBe(INVALID);
     });
 
+    it("refuses a photo path of more than 2048 characters in the own folder", async () => {
+      const path = `${ada.id}/`.padEnd(2049, "a");
+      expect((await saveOwn({ p_avatar_url: path })).error?.code).toBe(INVALID);
+    });
+
     it.each([
       ["the person", saveOwn, "Ada", "p_clear_avatar_url"],
       ["an admin", saveAsAdmin, "Augusta", "p_clear_avatar"],
