@@ -6,7 +6,7 @@
     "jsr:@std/data-structures@^1.1.3": "1.1.3",
     "jsr:@std/internal@^1.0.12": "1.0.14",
     "jsr:@std/testing@1": "1.0.21",
-    "npm:@react-email/components@1.0.10": "1.0.10_react@19.3.1_react-dom@19.3.1",
+    "npm:@react-email/components@1.0.12": "1.0.12_react@19.3.1_react-dom@19.3.1",
     "npm:@supabase/supabase-js@2.121.0": "2.121.0",
     "npm:posthog-node@5.74.0": "5.74.0",
     "npm:react-dom@19.3.1": "19.3.1_react@19.3.1",
@@ -83,8 +83,8 @@
       ],
       "deprecated": true
     },
-    "@react-email/components@1.0.10_react@19.3.1_react-dom@19.3.1": {
-      "integrity": "sha512-r/BnqfAjr3apcvn/NDx2DqNRD5BP5wZLRdjn2IVHXjt4KmQ5RHWSCAvFiXAzRHys1BWQ2zgIc7cpWePUcAl+nw==",
+    "@react-email/components@1.0.12_react@19.3.1_react-dom@19.3.1": {
+      "integrity": "sha512-tH18JhPDWgE+3jnYkzyB6ZrZdfNnEsFe4PwmuXmlOw4NGIysP8wPY5aXZg++pTG9qUabXg1nzX/FGHGkObH8xQ==",
       "dependencies": [
         "@react-email/body",
         "@react-email/button",
@@ -181,8 +181,8 @@
       ],
       "deprecated": true
     },
-    "@react-email/render@2.0.4_react@19.3.1_react-dom@19.3.1": {
-      "integrity": "sha512-kht2oTFQ1SwrLpd882ahTvUtNa9s53CERHstiTbzhm6aR2Hbykp/mQ4tpPvsBGkKAEvKRlDEoooh60Uk6nHK1g==",
+    "@react-email/render@2.0.6_react@19.3.1_react-dom@19.3.1": {
+      "integrity": "sha512-xOzaYkH3jLZKqN5MqrTXYnmqBYUnZSVbkxdb5PGGmDcK6sKDVMliaDiSwfXajRC9JtSHTcGc2tmGLHWuCgVpog==",
       "dependencies": [
         "html-to-text",
         "prettier",
@@ -204,8 +204,8 @@
       ],
       "deprecated": true
     },
-    "@react-email/tailwind@2.0.6_@react-email+body@0.3.0_@react-email+button@0.2.1_@react-email+code-block@0.2.1_@react-email+code-inline@0.0.6_@react-email+container@0.0.16_@react-email+heading@0.0.16_@react-email+hr@0.0.12_@react-email+img@0.0.12_@react-email+link@0.0.13_@react-email+preview@0.0.14_@react-email+text@0.1.6_react@19.3.1": {
-      "integrity": "sha512-3PgL/GYWmgS+puLPQ2aLlsplHSOFztRl70fowBkbLIb8ZUIgvx5YId6zYCCHeM2+DQ/EG3iXXqLNTahVztuMqQ==",
+    "@react-email/tailwind@2.0.7_@react-email+body@0.3.0_@react-email+button@0.2.1_@react-email+code-block@0.2.1_@react-email+code-inline@0.0.6_@react-email+container@0.0.16_@react-email+heading@0.0.16_@react-email+hr@0.0.12_@react-email+img@0.0.12_@react-email+link@0.0.13_@react-email+preview@0.0.14_@react-email+text@0.1.6_react@19.3.1": {
+      "integrity": "sha512-kGw80weVFXikcnCXbigTGXGWQ0MRCSYNCudcdkWxebkWYd0FG6/NPoN3V1p/u68/4+NxZwYPVi2fhnp0x23HdA==",
       "dependencies": [
         "@react-email/body",
         "@react-email/button",

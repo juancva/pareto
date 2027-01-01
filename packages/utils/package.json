@@ -10,10 +10,10 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "vitest": "^4.1.0"
+    "vitest": "^4.1.12"
   },
   "dependencies": {
     "clsx": "^2.1.1",
-    "tailwind-merge": "^3.3.0"
+    "tailwind-merge": "^3.7.3"
   }
 }

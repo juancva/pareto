@@ -9,7 +9,7 @@ import {
   Link,
   Preview,
   Text,
-} from "npm:@react-email/components@1.0.10";
+} from "npm:@react-email/components@1.0.12";
 import React from "npm:react@19.3.1";
 
 import { emailCss, looks } from "./email-styles.ts";
