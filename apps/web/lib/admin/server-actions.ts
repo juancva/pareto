@@ -4,7 +4,6 @@ import { z } from "zod/v4";
 import { type AppErrorCode, toAppError } from "@repo/db/errors";
 import { emailSchema, isSameEmail } from "@repo/validators";
 
-import { env } from "@/lib/env";
 import { type ActionError, actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
 import { requireAdminAction } from "@/lib/auth/action-guards";
 import { withAction } from "@/lib/actions/with-action";
@@ -12,7 +11,6 @@ import { failAction, type CodeOverrides } from "@/lib/errors/fail-action";
 import { logAudit, logError, requireAudit } from "@/lib/logging";
 import { createServiceClient } from "@/lib/supabase/service";
 import { recordRefusal, type RefusalReason } from "@/lib/audit/record-refusal";
-import { buildConfirmLink } from "../../../../supabase/functions/_shared/confirm-link.ts";
 
 const ADMIN_AUTH_CODES: CodeOverrides = {
   user_not_found: "not_found",
@@ -20,7 +18,6 @@ const ADMIN_AUTH_CODES: CodeOverrides = {
 };
 
 const ATTEMPTED = {
-  recoveryLink: "admin-users.generate-recovery-link",
   resetEmail: "admin-users.send-password-reset",
   changeEmail: "admin-users.change-email",
 } as const;
@@ -98,49 +95,6 @@ function changeUserAsAdmin<Input extends { userId: AppUserId; expectedUpdatedAt?
 const passwordResetInputSchema = z.object({
   userId: appUserId,
 });
-
-export async function generateRecoveryLinkAction(
-  rawInput: unknown,
-): Promise<ActionResult<{ actionLink: string; email: string }>> {
-  const attempt = {
-    attemptedAction: ATTEMPTED.recoveryLink,
-    schema: passwordResetInputSchema,
-    rawInput,
-  };
-  return changeUserAsAdmin(attempt, async (user, _input, adminId) => {
-    const { data, error } = await createServiceClient().auth.admin.generateLink({
-      type: "recovery",
-      email: user.email,
-    });
-    if (error || !data?.properties?.hashed_token) {
-      return failAction("generateRecoveryLinkAction", error ?? "no_hashed_token", ADMIN_AUTH_CODES);
-    }
-    if (data.user.id !== user.subject) {
-      return failAction("generateRecoveryLinkAction", "link_for_another_user");
-    }
-
-    const stillModifiable = await findModifiableUser({
-      actorId: adminId,
-      attemptedAction: ATTEMPTED.recoveryLink,
-      targetUserId: user.id,
-    });
-    if (stillModifiable.error) return stillModifiable;
-
-    await requireAudit({
-      actorId: adminId,
-      action: "user.password_reset_link_generated_by_admin",
-      entityType: "user",
-      entityId: user.id,
-    });
-
-    const actionLink = buildConfirmLink(
-      "recovery",
-      data.properties.hashed_token,
-      env.NEXT_PUBLIC_SITE_URL,
-    );
-    return { actionLink, email: user.email };
-  });
-}
 
 export async function sendPasswordResetEmailAction(
   rawInput: unknown,
