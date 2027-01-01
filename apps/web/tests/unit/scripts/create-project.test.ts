@@ -203,7 +203,7 @@ describe("a new project", () => {
     expect(existsSync(join(home, "gh-calls"))).toBe(false);
     expect(output).toContain("=== Done! ===");
     expect(output).toMatch(
-      /gh repo create new-app --private --source=\. && git push -u origin main && git push -u origin dev && bash scripts\/setup-security\.sh && bash scripts\/open-first-deploy-issue\.sh/,
+      /gh repo create new-app --private --source=\. && git push -u origin main && git push -u origin dev && git push origin dev:staging && bash scripts\/setup-security\.sh && bash scripts\/open-first-deploy-issue\.sh/,
     );
   });
 });
@@ -348,10 +348,10 @@ describe("the GitHub repo of a new project", () => {
   const pushedBranches = () =>
     git(remote, "branch", "--format=%(refname:short)").split("\n").filter(Boolean);
 
-  it("gets main, dev and the first issue, and the project stays on dev", () => {
+  it("gets main, dev, staging and the first issue, and the project stays on dev", () => {
     expect(create()).not.toContain(HOW_TO_OPEN_THE_ISSUE);
     expect(hasOpenedIssue()).toBe(true);
-    expect(pushedBranches()).toEqual(["dev", "main"]);
+    expect(pushedBranches()).toEqual(["dev", "main", "staging"]);
     expect(readFileSync(join(projectOf("new-app"), ".git/HEAD"), "utf8")).toBe(
       "ref: refs/heads/dev\n",
     );
@@ -372,7 +372,7 @@ describe("the GitHub repo of a new project", () => {
 
   it("says how to finish when GitHub creates the repo and refuses the push", () => {
     expect(() => create({ PUSH_FAILS: "1" })).toThrow(
-      /remote: refused[^]*repo exists but is empty[^]*git push -u origin main && git checkout -b dev && git push -u origin dev && bash scripts\/setup-security\.sh && bash scripts\/open-first-deploy-issue\.sh/,
+      /remote: refused[^]*repo exists but is empty[^]*git push -u origin main && git checkout -b dev && git push -u origin dev && git push origin dev:staging && bash scripts\/setup-security\.sh && bash scripts\/open-first-deploy-issue\.sh/,
     );
   });
 

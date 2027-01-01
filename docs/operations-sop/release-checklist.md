@@ -2,15 +2,15 @@
 
 ## Before
 
-- [ ] CI is green on the commit of `dev` that you release, and the pull request to `main` is open but not merged
+- [ ] CI is green on the commit that you release, and the pull request from `staging` to `main` is open but not merged
 - [ ] Every variable that you use is set in Vercel for production (`vercel env ls production`), and every new Edge Function secret too
-- [ ] The main journey works on a real phone
+- [ ] The main journey works in Staging, on a real phone
 
 ## Deploy
 
-Merging into `main` deploys the web app at once, so the database and the functions go first, from that commit of `dev`. The version that is online keeps using them until the new one is out: a migration or a function that breaks it is split into two releases.
+Merging into `main` deploys the web app at once, so the database and the functions go first, from that commit. The version that is online keeps using them until the new one is out: a migration or a function that breaks it is split into two releases.
 
-Do steps 1 and 2 on the Preview project first, then on Production.
+Do steps 1 and 2 in Dev and in Staging too, before the push to each branch.
 
 1. Migrations: `pnpm -w run supabase db push --remote=<ref>`. It does not run the seed. Never deploy SQL through the dashboard or `execute_sql`: it leaves no history, so no check can see it. Commit the change that it writes in `supabase/deployed-migrations.json`.
 2. Edge Functions, all of them: `pnpm -w run supabase functions deploy --remote=<ref>`, with no function name.

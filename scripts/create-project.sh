@@ -183,11 +183,12 @@ git commit -q -m "chore: initial setup from pareto"
 if $CREATE_GITHUB; then
   if ! gh repo create "$REPO" --private --source=. --push; then
     gh repo view "$REPO" >/dev/null 2>&1 &&
-      fail "The GitHub repo exists but is empty. Fix the error above, then in $TARGET_DIR run: git push -u origin main && git checkout -b dev && git push -u origin dev && bash scripts/setup-security.sh && bash scripts/open-first-deploy-issue.sh"
+      fail "The GitHub repo exists but is empty. Fix the error above, then in $TARGET_DIR run: git push -u origin main && git checkout -b dev && git push -u origin dev && git push origin dev:staging && bash scripts/setup-security.sh && bash scripts/open-first-deploy-issue.sh"
     fail "$TARGET_DIR has no GitHub repo. Fix the error above, delete that folder and run this script again."
   fi
   git checkout -q -b dev
   git push -q -u origin dev
+  git push -q origin dev:staging
   if [[ -t 0 && -t 1 ]]; then
     bash scripts/setup-security.sh || echo "Security setup incomplete. Retry with bash scripts/setup-security.sh." >&2
   else
@@ -200,7 +201,7 @@ if $CREATE_GITHUB; then
 else
   git checkout -q -b dev
   echo "The project has no GitHub repo. To publish it, protect it and open the issue \"Before the first deploy\":"
-  echo "  cd $TARGET_DIR && gh repo create $PROJECT_NAME --private --source=. && git push -u origin main && git push -u origin dev && bash scripts/setup-security.sh && bash scripts/open-first-deploy-issue.sh"
+  echo "  cd $TARGET_DIR && gh repo create $PROJECT_NAME --private --source=. && git push -u origin main && git push -u origin dev && git push origin dev:staging && bash scripts/setup-security.sh && bash scripts/open-first-deploy-issue.sh"
 fi
 
 echo ""

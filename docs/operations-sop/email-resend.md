@@ -10,7 +10,7 @@ In a hosted project set the auth emails per hour in the dashboard, Authenticatio
 
 ## Set it up
 
-1. **Domain.** In Resend add a subdomain such as `mail.yourapp.com`, never the root domain, so a spam problem does not touch the reputation of the main one. Add the DNS records Resend shows and verify. Their names include the subdomain (`resend._domainkey.mail`, `send.mail`). In Cloudflare set them to DNS only; with DNS in Vercel, `vercel dns add` takes them. It usually takes minutes, sometimes two hours. Then add DMARC, or mail lands in spam: a TXT record `_dmarc.mail` with `v=DMARC1; p=none; rua=mailto:<your address>`.
+1. **Domain.** In Resend add a subdomain such as `mail.yourapp.com`, never the root domain, so a spam problem does not touch the reputation of the main one. Add the DNS records Resend shows and verify. Their names include the subdomain (`resend._domainkey.mail`, `send.mail`). In Cloudflare set them to DNS only; with DNS in Vercel, `vercel dns add` takes them. Then add DMARC, or mail lands in spam: a TXT record `_dmarc.mail` with `v=DMARC1; p=none; rua=mailto:<your address>`.
 2. **Key.** Create an API key with "Sending access" only.
 3. **Functions.** They send every email, check the code of a sign-up and store files. In each hosted Supabase project, with its own values:
 
@@ -27,7 +27,7 @@ In a hosted project set the auth emails per hour in the dashboard, Authenticatio
 
    Fill the file in the editor. `NEXT_PUBLIC_SITE_URL` is the address of the app. Keep it and `supportEmail` of `supabase/functions/_shared/brand.ts` on the domain that sends: with another domain in the button, Gmail marked an email as suspicious. `ALLOWED_ORIGINS` lists the origins of the app, separated by commas, with no path and never `*`.
 
-   Nothing is sent until you add a line that says who receives it. In Preview, `EMAIL_REDIRECT_TO=<your inbox>` sends every email there. In Production only, `ENV=production` sends each one to its real recipient. Without one of the two the log says `Nothing was sent`. Then, in the same terminal:
+   Nothing is sent until you add a line that says who receives it. In Dev and Staging, `EMAIL_REDIRECT_TO=<your inbox>` sends every email there. In Production only, `ENV=production` sends each one to its real recipient. Without one of the two the log says `Nothing was sent`. Then, in the same terminal:
 
    ```bash
    pnpm -w run supabase functions deploy --remote=<ref>

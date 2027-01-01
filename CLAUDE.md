@@ -32,7 +32,7 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm test:functions   # before you m
 
 ## Branches
 
-`feat/*` merges into `dev`; only `dev` goes to `main`, through a pull request. After it, merge `main` back into `dev`. There is no staging branch. Never commit to `main`.
+`feat/*` merges into `dev`. To release, `git push origin origin/dev:staging`, people test there, and a pull request takes `staging` to `main`. After it, merge `main` back into `dev`. Never commit to `staging` or `main`.
 
 One commit per task of the plan. Fix the review findings that matter before you merge into `dev`.
 
