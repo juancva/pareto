@@ -143,10 +143,9 @@ Deno.test(
   "says what happened, that nobody got in, and how to get in, with one button",
   async () => {
     const { emails } = await call();
-    const text = emails[0].text.replace(/\s+/g, " ");
     assertEquals(emails[0].subject, EMAIL_CATALOG.password_paused.original.subject);
-    assertStringIncludes(text, "Nobody got in with those attempts");
-    assertStringIncludes(text, "already logged in");
+    assertStringIncludes(emails[0].html, "Nobody got in with those attempts");
+    assertStringIncludes(emails[0].html, "already logged in");
     assertEquals(emails[0].html.match(/<a href="https?:[^"]*"/g), [
       '<a href="https://app.example.com/forgot-password"',
     ]);

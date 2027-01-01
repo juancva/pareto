@@ -8,7 +8,6 @@ type SendEmailParams = {
   to: string;
   subject: string;
   html: string;
-  text: string;
   from: string;
   idempotencyKey?: string;
 };
@@ -33,21 +32,6 @@ const SET_MAILPIT_PORT =
 
 function captureFailed(message: string): SendEmailResult {
   return { data: null, error: { code: "EMAIL_TRANSPORT_LOCAL", message } };
-}
-
-function alternativeParts({ html, text }: AddressedEmail): string {
-  const boundary = `part_${crypto.randomUUID()}`;
-  const part = (type: string, content: string) =>
-    `--${boundary}\n` +
-    `Content-Type: ${type}; charset=utf-8\n` +
-    `Content-Transfer-Encoding: 8bit\n\n` +
-    `${content}\n`;
-  return (
-    `Content-Type: multipart/alternative; boundary="${boundary}"\n\n` +
-    part("text/plain", text) +
-    part("text/html", html) +
-    `--${boundary}--`
-  );
 }
 
 async function rawSmtpSend(host: string, port: number, payload: AddressedEmail): Promise<void> {
@@ -83,14 +67,14 @@ async function rawSmtpSend(host: string, port: number, payload: AddressedEmail):
     await conn.write(enc.encode("DATA\r\n"));
     await readReply();
 
-    const body = alternativeParts(payload)
-      .replace(/\r?\n/g, "\r\n")
-      .replace(/\r\n\./g, "\r\n..");
+    const body = payload.html.replace(/\r?\n/g, "\r\n").replace(/^\./gm, "..");
     const message =
       `From: ${safeFrom}\r\n` +
       `To: ${safeTo}\r\n` +
       `Subject: ${safeSubject}\r\n` +
       `MIME-Version: 1.0\r\n` +
+      `Content-Type: text/html; charset=utf-8\r\n` +
+      `Content-Transfer-Encoding: 8bit\r\n\r\n` +
       body +
       `\r\n.\r\n`;
     await conn.write(enc.encode(message));
@@ -177,7 +161,7 @@ async function sendViaResend(email: SendEmailParams): Promise<SendEmailResult> {
 
 async function sendThroughResend(
   resend: Resend,
-  { to, subject, html, text, from, idempotencyKey }: SendEmailParams,
+  { to, subject, html, from, idempotencyKey }: SendEmailParams,
 ): Promise<SendEmailResult> {
   const startTime = Date.now();
   const logOutcome = (level: "info" | "error", message: string, outcome: Record<string, unknown>) =>
@@ -190,7 +174,7 @@ async function sendThroughResend(
 
   try {
     const { data, error } = await resend.emails.send(
-      { from, to: [to], subject, html, text },
+      { from, to: [to], subject, html },
       { idempotencyKey },
     );
 
@@ -250,8 +234,8 @@ async function deliver(payload: AddressedEmail): Promise<Delivery> {
     );
   }
 
-  const { subject, html, text, from, idempotencyKey } = payload;
-  return { to, result: await sendViaResend({ to, subject, html, text, from, idempotencyKey }) };
+  const { subject, html, from, idempotencyKey } = payload;
+  return { to, result: await sendViaResend({ to, subject, html, from, idempotencyKey }) };
 }
 
 export async function sendViaTransport(payload: TransportPayload): Promise<SendEmailResult> {

@@ -76,7 +76,7 @@ async function readContentInUse(
 export async function prepareEmail<K extends EmailKey>(
   key: K,
   { admin, trackError }: Service,
-): Promise<(values: OnlyTheSenderKnows<K>) => Promise<RenderedEmail>> {
+): Promise<(values: OnlyTheSenderKnows<K>) => RenderedEmail> {
   const template: EmailTemplate = EMAIL_CATALOG[key];
   const reportOriginal = (err: unknown, secret?: string) => {
     const reason = err instanceof Error ? err.message : String(err);
@@ -92,7 +92,7 @@ export async function prepareEmail<K extends EmailKey>(
   } catch (err) {
     reportOriginal(err);
   }
-  return async (values) => {
+  return (values) => {
     const filling: EmailFilling = values;
     try {
       if (edited) return renderEmail(template, edited, filling);
@@ -124,10 +124,7 @@ export async function composeEmail<K extends EmailKey>(
 export const composeDashboardInvitation = async (secret: string): Promise<RenderedEmail> =>
   renderEmail(DASHBOARD_INVITATION, DASHBOARD_INVITATION.original, { secret });
 
-export async function previewEmail(
-  key: EmailKey,
-  written: unknown,
-): Promise<EmailCheck<{ html: string }>> {
+export function previewEmail(key: EmailKey, written: unknown): EmailCheck<{ html: string }> {
   const check = validateEmail(key, written);
   if (!check.ok) return check;
   const template: EmailTemplate = EMAIL_CATALOG[key];

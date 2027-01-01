@@ -24,7 +24,7 @@ An email to an unconfirmed address prints no text that a user wrote: anyone can 
 
 ### Add an email
 
-- Only an invitation or the welcome names the app in its subject, because that person may not know it yet. No other text of an original repeats it: the sender, logo and footer already do.
-- A subject of 60 characters or fewer, and a `preheader` that differs from it.
+- Only an invitation or the welcome names the app in its subject, because that person may not know it yet. No other text repeats it: the sender, logo and footer do.
+- One button at most, a subject of 60 characters or fewer, and a `preheader` that differs from it.
 - Keep Resend click tracking off: it rewrites the link and breaks the one-time token.
 - Send marketing email from another domain, so its complaints never hurt these.

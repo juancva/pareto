@@ -1,6 +1,6 @@
 import React from "npm:react@19.3.1";
 
-import { BUTTON_PADDING } from "./email-styles.ts";
+import { BUTTON_PADDING, looks } from "./email-styles.ts";
 
 interface Look {
   className?: string;
@@ -52,24 +52,25 @@ const outlookOnly = (html: string) => (
 );
 
 function Preview({ text }: { text: string }) {
-  const shown = text.slice(0, PREVIEW_LENGTH);
+  const shown = [...text].slice(0, PREVIEW_LENGTH);
   return (
-    <div style={HIDDEN}>
-      {shown}
+    <div style={HIDDEN} data-skip-in-text="true">
+      {shown.join("")}
       <div>{INVISIBLE.repeat(PREVIEW_LENGTH - shown.length)}</div>
     </div>
   );
 }
 
-export function Page({ look, preview, children }: WithChildren<{ look: Look; preview: string }>) {
-  const { backgroundColor } = look.style;
+export function Page({ preview, children }: WithChildren<{ preview: string }>) {
+  const { className, style } = looks.body;
+  const { backgroundColor } = style;
   return (
-    <body className={look.className} style={{ backgroundColor, margin: 0, padding: 0 }}>
+    <body className={className} style={{ backgroundColor, margin: 0, padding: 0 }}>
       <Preview text={preview} />
       <table {...TABLE}>
         <tbody>
           <tr>
-            <td style={look.style}>{children}</td>
+            <td style={style}>{children}</td>
           </tr>
         </tbody>
       </table>
@@ -77,9 +78,9 @@ export function Page({ look, preview, children }: WithChildren<{ look: Look; pre
   );
 }
 
-export function Column({ look, children }: WithChildren<{ look: Look }>) {
+export function Column({ children }: WithChildren) {
   return (
-    <table {...TABLE} style={look.style}>
+    <table {...TABLE} style={looks.container.style}>
       <tbody>
         <tr>
           <td>{children}</td>
@@ -97,9 +98,9 @@ export function Link({ href, look, children }: WithChildren<{ href: string; look
   );
 }
 
-export function Button({ href, look, children }: WithChildren<{ href: string; look: Look }>) {
+export function Button({ href, children }: WithChildren<{ href: string }>) {
   return (
-    <Link href={href} look={look}>
+    <Link href={href} look={looks.button}>
       {outlookOnly(
         `<i style="mso-font-width:${OUTLOOK_SPACE_WIDTH}%;mso-text-raise:${2 * OUTLOOK_RAISE}" hidden>${OUTLOOK_SPACES}</i>`,
       )}

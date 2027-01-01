@@ -11,27 +11,6 @@ export type EmailLayoutProps = EmailBrand & {
   children?: React.ReactNode;
 };
 
-const footerStart = ({ appName, postalAddress }: Pick<EmailBrand, "appName" | "postalAddress">) =>
-  `${appName}${postalAddress ? `, ${postalAddress}` : ""} · Need help? `;
-
-const PARAGRAPH_BREAK = "\n\n";
-const LINE = "-".repeat(40);
-
-export function layoutText(
-  { appName, title, supportEmail, postalAddress, privateLink }: Omit<EmailLayoutProps, "preview">,
-  body: string,
-): string {
-  return [
-    title.toUpperCase(),
-    body,
-    LINE,
-    privateLink && `Button not working? Open this link: ${privateLink}`,
-    footerStart({ appName, postalAddress }) + supportEmail,
-  ]
-    .filter(Boolean)
-    .join(PARAGRAPH_BREAK);
-}
-
 export function EmailLayout({
   appName,
   title,
@@ -52,8 +31,8 @@ export function EmailLayout({
         <meta name="supported-color-schemes" content="light dark" />
         <style>{emailCss(fontUrl)}</style>
       </head>
-      <Page look={looks.body} preview={preview}>
-        <Column look={looks.container}>
+      <Page preview={preview}>
+        <Column>
           {logoUrl ? (
             <img src={logoUrl} height={40} alt={appName} {...looks.logo} />
           ) : (
@@ -71,7 +50,7 @@ export function EmailLayout({
             </p>
           )}
           <p {...looks.footer}>
-            {footerStart({ appName, postalAddress })}
+            {`${appName}${postalAddress ? `, ${postalAddress}` : ""} · Need help? `}
             <Link href={`mailto:${supportEmail}`} look={looks.footerLink}>
               {supportEmail}
             </Link>

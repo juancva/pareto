@@ -20,7 +20,7 @@ export async function prepareInvitationSender<K extends InvitationKey>(
   return async (invitation: InvitationToSend<K>): Promise<Response | null> => {
     const acceptUrl = new URL(invitationUrl);
     acceptUrl.searchParams.set("token", invitation.code);
-    const composed = await fill({ ...invitation, secret: acceptUrl.href });
+    const composed = fill({ ...invitation, secret: acceptUrl.href });
     const { error } = await sendViaTransport({
       to: invitation.email,
       ...composed,

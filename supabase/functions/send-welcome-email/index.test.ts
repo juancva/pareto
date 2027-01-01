@@ -126,8 +126,7 @@ Deno.test("the welcome has one button to the app, and no link printed below it",
   assertEquals(emails[0].html.match(/<a href="https?:[^"]*"/g), [
     '<a href="https://app.example.com/portal"',
   ]);
-  assertStringIncludes(emails[0].text, "https://app.example.com/portal");
-  assertEquals(/\{\{|\}\}/.test(emails[0].text), false);
+  assertEquals(/\{\{|\}\}/.test(emails[0].html), false);
 });
 
 for (const [saved, sent] of [

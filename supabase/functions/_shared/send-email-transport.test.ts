@@ -15,7 +15,6 @@ const message = {
   to: "sarah@example.test",
   subject: "Reset your password",
   html: "<p>Hello</p>",
-  text: "Hello",
   template: "recovery",
 };
 
@@ -156,7 +155,7 @@ Deno.test("a sent email is recorded without its content", async () => {
     withStubbedFetch(
       { "/emails": sent, [LOG_EMAIL_PATH]: recorded },
       async (requests, backgroundWork) => {
-        await sendViaTransport({ ...message, html: `<a href="${link}">Go</a>`, text: link });
+        await sendViaTransport({ ...message, html: `<a href="${link}">Go</a>` });
         await backgroundWork();
         const records = requests.filter(({ path }) => path === LOG_EMAIL_PATH);
         assertEquals(

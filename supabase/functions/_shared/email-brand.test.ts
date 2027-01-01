@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "npm:react-dom@19.3.1/server";
 
 import { brand } from "./brand.ts";
 import { emailBrand } from "./email-brand.ts";
-import { EmailLayout, layoutText } from "./email-layout.tsx";
+import { EmailLayout } from "./email-layout.tsx";
 import { EMAIL_FONT } from "./email-styles.ts";
 import { withoutLinks } from "./without-links.ts";
 
@@ -15,7 +15,7 @@ function brandOnSite(siteUrl: string) {
 
 const PRIVATE_LINK = "https://app.example.com/confirm?token_hash=abc";
 
-function partsOfEmailWith(postalAddress: string, privateLink?: string): string[] {
+function emailWith(postalAddress: string, privateLink?: string): string {
   const layout = {
     ...brandOnSite("https://app.example.com"),
     postalAddress,
@@ -23,8 +23,7 @@ function partsOfEmailWith(postalAddress: string, privateLink?: string): string[]
     title: "Title",
     preview: "Preview",
   };
-  const html = renderToStaticMarkup(React.createElement(EmailLayout, layout));
-  return [html, layoutText(layout, "Body")];
+  return renderToStaticMarkup(React.createElement(EmailLayout, layout));
 }
 
 Deno.test("the logo and the font come from the site", () => {
@@ -45,16 +44,13 @@ Deno.test("an environment without a site URL shows the name in place of the logo
   }
 });
 
-Deno.test("the footer leaves an empty postal address out, in both parts", () => {
-  for (const part of partsOfEmailWith("")) {
-    assertStringIncludes(part, `${withoutLinks(brand.appName)} · Need help?`);
-  }
+Deno.test("the footer leaves an empty postal address out", () => {
+  assertStringIncludes(emailWith(""), `${withoutLinks(brand.appName)} · Need help?`);
 });
 
-Deno.test("an email with a private link prints it and the postal address, in both parts", () => {
-  for (const part of partsOfEmailWith("123 Main St", PRIVATE_LINK)) {
-    assertStringIncludes(part, `Button not working? Open this link: `);
-    assertStringIncludes(part, PRIVATE_LINK);
-    assertStringIncludes(part, `${withoutLinks(brand.appName)}, 123 Main St ·`);
-  }
+Deno.test("an email with a private link prints it and the postal address", () => {
+  const html = emailWith("123 Main St", PRIVATE_LINK);
+  assertStringIncludes(html, "Button not working? Open this link: ");
+  assertStringIncludes(html, `href="${PRIVATE_LINK}"`);
+  assertStringIncludes(html, `${withoutLinks(brand.appName)}, 123 Main St ·`);
 });

@@ -85,7 +85,7 @@ const save = (content: unknown, changes: Record<string, unknown> = {}, routes?: 
   );
 
 async function send(content: unknown, secret: string) {
-  let email = { subject: "", html: "", text: "" };
+  let email = { subject: "", html: "" };
   await withStubbedFetch(
     { "/rest/v1/email_template_versions": () => Response.json([content]) },
     async () => {

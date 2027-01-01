@@ -25,11 +25,11 @@ export function valuesOfSubject(
 export const fillSubject = (subject: string, template: EmailTemplate, appUrl: string) =>
   fillVariables(subject, valuesOfSubject(template, appUrl)).replace(/\p{Cc}+/gu, " ");
 
-const LINE_BREAKS = /[\p{Cc}\p{Zl}\p{Zp}]+/gu;
-const DIRECTION_OVERRIDES = /[\u202a-\u202e\u2066-\u2069]/g;
+const LINE_BREAKS_AND_CONTROLS = /[\p{Cc}\p{Zl}\p{Zp}]+/gu;
+const DIRECTION_MARKS = /\p{Bidi_Control}/gu;
 
-const inPlainOrder = (value: string) =>
-  value.replace(LINE_BREAKS, " ").replace(DIRECTION_OVERRIDES, "");
+const onOneLineInOrder = (value: string) =>
+  value.replace(LINE_BREAKS_AND_CONTROLS, " ").replace(DIRECTION_MARKS, "");
 
 export function valuesOfText(
   template: EmailTemplate,
@@ -39,7 +39,7 @@ export function valuesOfText(
   const values = valuesOfSubject(template, appUrl);
   const writtenByPeople = Object.entries(filling)
     .filter(([name]) => isWrittenByPeople(name))
-    .map(([name, value]) => [name, withoutLinks(inPlainOrder(value))]);
+    .map(([name, value]) => [name, withoutLinks(onOneLineInOrder(value))]);
   return {
     ...values,
     app_name: withoutLinks(values.app_name),

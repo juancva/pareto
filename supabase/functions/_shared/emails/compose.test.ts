@@ -11,14 +11,7 @@ import { composeEmail } from "./compose.ts";
 const { createServiceClient } = await import("../supabase-client.ts");
 
 const SECRET = "https://app.example.com/confirm?token_hash=aB";
-const GUIDE = "https://example.com/Guide?Id=aB";
-
-const text = (written: string, ...marks: unknown[]) => ({ type: "text", text: written, marks });
-const linkTo = (href: string) => ({ type: "link", attrs: { href } });
 const block = (type: string, ...content: unknown[]) => ({ type, content });
-const heading = (...content: unknown[]) => ({ type: "heading", attrs: { level: 2 }, content });
-const item = (...content: unknown[]) => block("listItem", ...content);
-const BREAK = { type: "hardBreak" };
 const BUTTON = { type: "emailButton" };
 
 const saved = (...blocks: unknown[]) => ({
@@ -53,77 +46,28 @@ const invitation = (written: { organization_name: string; inviter_email: string 
     composeEmail("organization_invitation", { secret: SECRET, ...written }, service),
   );
 
-Deno.test(
-  "the text part keeps the blocks, the lines and the addresses of a saved text",
-  async () => {
-    const { text: sent } = await resetEmail(
-      saved(
-        heading(text("Read the "), text("guide", linkTo(GUIDE))),
-        block(
-          "paragraph",
-          text("Our ", linkTo(GUIDE)),
-          text("guide", { type: "bold" }, linkTo(GUIDE)),
-          text("today "),
-          BREAK,
-          text(" or write to "),
-          text("us", linkTo("mailto:{{support_email}}")),
-          text("."),
-        ),
-        BUTTON,
-        block(
-          "bulletList",
-          item(block("paragraph", text("one"))),
-          item(
-            block("paragraph", text("two")),
-            block("orderedList", item(block("paragraph", text("inside")))),
-          ),
-        ),
-        block("blockquote", block("paragraph", text("first")), block("paragraph", text("second"))),
-        block("paragraph", text(GUIDE, linkTo(GUIDE))),
-      ),
-    );
-    assertEquals(
-      sent.split("\n\n-----")[0]!.replace(/to us \S+\.$/m, "to us <support>."),
-      `CHOOSE A NEW PASSWORD
-
-READ THE GUIDE ${GUIDE}
-
-Our guide ${GUIDE} today
-or write to us <support>.
-
-Choose it ${SECRET}
-
-* one
-* two
-${"  "}
-  1. inside
-
-> first
->${" "}
-> second
-
-${GUIDE}`,
-    );
-  },
-);
-
-Deno.test("what a person wrote stays on its line and in its order, in both parts", async () => {
-  const email = await invitation({
-    organization_name: "Acme\r\n\u2028\u2029\u0085Your account\u202e is\u2066 locked",
+Deno.test("what a person wrote stays on its line and in its order", async () => {
+  const { html } = await invitation({
+    organization_name:
+      "Acme\r\n\u2028\u2029\u0085Your\u200e\u200f\u061c account\u202e is\u2066 locked",
     inviter_email: "ada@example.com",
   });
-  for (const part of [email.html, email.text]) {
-    assertStringIncludes(part, "Acme Your account is locked");
-  }
+  assertStringIncludes(html, "Acme Your account is locked");
 });
 
-Deno.test("the preview of an email ends at 150 characters", async () => {
+Deno.test("the text that Resend writes skips the hidden preview", async () => {
+  const { html } = await resetEmail(saved(BUTTON));
+  const [hidden = ""] = html.match(/<div [^>]*max-width:0[^>]*>/) ?? [];
+  assertStringIncludes(hidden, 'data-skip-in-text="true"');
+});
+
+Deno.test("the preview of an email ends at 150 characters, and never inside one", async () => {
   const { html } = await invitation({
     organization_name: "Acme",
-    inviter_email: `${"a".repeat(200)}@example.com`,
+    inviter_email: `${"😀".repeat(200)}@example.com`,
   });
   const [, preview = ""] = html.match(/max-width:0[^>]*>([^<]*)</) ?? [];
-  assertEquals(preview.length, 150);
+  assertEquals([preview.isWellFormed(), [...preview].length], [true, 150]);
 });
 
 Deno.test(
@@ -140,6 +84,8 @@ Deno.test(
       const spaces = side.split("&#8202;").length - 1;
       assertEquals((Number(percent) / 100) * 2 * spaces, Number(horizontal));
     }
+    const [, labelRaisedPoints] = button.match(/<span style="[^"]*mso-text-raise:(\d+)/) ?? [];
+    assertEquals((Number(labelRaisedPoints) * 4) / 3, Number(vertical));
     const [, raisedPoints] = before.match(/mso-text-raise:(\d+)/) ?? [];
     assertEquals((Number(raisedPoints) * 4) / 3, Number(vertical) * 2);
   },
