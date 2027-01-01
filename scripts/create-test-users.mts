@@ -10,7 +10,7 @@ interface UserOutOfItsCase {
   is_missing: boolean;
 }
 
-const USAGE = "Usage: pnpm test-users:create <ref of the Preview project> <address of the Preview>";
+const USAGE = "Usage: pnpm test-users:create <ref of the Staging project> <address of Staging>";
 const PROJECT_REF = /^[a-z0-9]{20}$/;
 const SUPABASE = fileURLToPath(new URL("supabase.sh", import.meta.url));
 const CONFIG = new URL("../supabase/config.toml", import.meta.url);

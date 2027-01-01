@@ -10,18 +10,20 @@ A write about a workspace starts with `lock_workspace_as_member()` or `lock_work
 
 An audit row names the changed fields, not their values, when the values are personal data: audit rows are never deleted. It keeps a role or a status.
 
+Support that enters as a person is not built. An expired session must refuse, and each audit row must name both people, also in writes with the secret key. Never use a recovery link for it.
+
 A permission never reads `audit_logs`: it keeps its own column.
 
 Never grant a function that counts tries to `anon` or `authenticated`: the caller can make the request fail afterwards and undo the count. For the same reason it answers with a status, never an error. `api_gate.limit_calls()` is the exception: it limits saved rows, and a call that fails saves none.
 
-**A bulk action is a single call with a cap of rows**, such as an import or an edit of many records. One call per row stops halfway, at the limit.
+**A bulk action is a single call with a cap of rows**. One call per row stops halfway, at the limit.
 
 In a `userEndpoint()`, when the person should see why the database said no, answer with `call.refuse()`, or a person over the limit gets a 500 instead of a 429.
 
 ## RLS policy rules
 
 - **A policy names its operation**, never `FOR ALL`, and an operation has one policy unless two groups of people need different rules. Postgres joins them with `OR`, so each one opens the table alone.
-- In a policy, wrap each helper call in a `SELECT`, such as `(SELECT public.get_my_actor_id())`, so it runs once for each statement and not for each row.
+- In a policy, wrap each helper call in a `SELECT`, such as `(SELECT public.get_my_actor_id())`, so it runs once per statement, not per row.
 
 ### Workspaces
 
@@ -31,7 +33,7 @@ In a `userEndpoint()`, when the person should see why the database said no, answ
 
 ### Profiles and files
 
-- Nothing is stored in the `files` bucket without a `user_files` row, or the daily cleanup job deletes it after a day. A `CHECK` keeps that row inside the folder of its owner.
+- Nothing is stored in the `files` bucket without a `user_files` row, or the daily cleanup job deletes it after a day.
 
 ### Accepted risks
 

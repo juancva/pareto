@@ -11,7 +11,7 @@ import { writeFile } from "../../utils/script-sandbox";
 
 const HOOK = ".claude/hooks/ask-owner-for-hosted-supabase.mjs";
 const RULE = ".claude/rules/supabase-project.md";
-const PREVIEW = "p".repeat(20);
+const STAGING = "p".repeat(20);
 const PRODUCTION = "q".repeat(20);
 const PINNED = "pnpm -w run supabase";
 
@@ -20,7 +20,7 @@ let sandbox: string;
 beforeAll(() => {
   sandbox = mkdtempSync(join(tmpdir(), "hosted-supabase-"));
   cpSync(join(REPO_ROOT, HOOK), join(sandbox, HOOK));
-  const table = `| Preview | \`${PREVIEW}\` |\n| Production  | \`${PRODUCTION}\` |\n`;
+  const table = `| Staging | \`${STAGING}\` |\n| Production  | \`${PRODUCTION}\` |\n`;
   writeFile(join(sandbox, RULE), table);
 });
 afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
@@ -42,25 +42,25 @@ const run = (command: string) => answerTo("Bash", { command });
 describe.concurrent("the owner answers for each write to a hosted Supabase project", () => {
   it.each([
     [`${PINNED} db push --remote=${PRODUCTION}`, `Production (${PRODUCTION})`],
-    [`cd supabase && ${PINNED} functions deploy --remote=${PREVIEW}`, `Preview (${PREVIEW})`],
+    [`cd supabase && ${PINNED} functions deploy --remote=${STAGING}`, `Staging (${STAGING})`],
     [`FOO=1 ${PINNED} secrets set A=b --remote=${PRODUCTION}`, "secrets set writes to Production"],
-    [`bash scripts/supabase.sh db reset --remote=${PREVIEW}`, "db reset writes to Preview"],
-    [`pnpm supabase:reset --remote=${PREVIEW}`, "db reset writes to Preview"],
+    [`bash scripts/supabase.sh db reset --remote=${STAGING}`, "db reset writes to Staging"],
+    [`pnpm supabase:reset --remote=${STAGING}`, "db reset writes to Staging"],
     [`bash -c "${PINNED} db push --remote=${PRODUCTION}"`, "Production"],
     [`${PINNED} db query --remote=${PRODUCTION} "delete from x"`, "Production"],
     [`${PINNED} db push --remote=other`, "other, which is not in .claude/rules"],
     [`${PINNED} projects delete ${PRODUCTION}`, "projects delete writes to Production"],
     [`${PINNED} db pull --remote=${PRODUCTION}`, "db pull writes to Production"],
-    [`pnpm -C /repo -w run supabase db push --remote=${PREVIEW}`, "Preview"],
-    [`npm --prefix . run supabase -- db push --remote=${PREVIEW}`, "Preview"],
-    [`./scripts/supabase.sh db push --remote=${PREVIEW}`, "Preview"],
-    [`bash -x scripts/supabase.sh db push --remote=${PREVIEW}`, "Preview"],
-    [`timeout 600 ${PINNED} db push --remote=${PREVIEW}`, "Preview"],
-    [`sudo -E ${PINNED} db push --remote=${PREVIEW}`, "Preview"],
-    [`X="$(${PINNED} db push --remote=${PREVIEW})"`, "Preview"],
-    [`bash <<'E'\n${PINNED} db push --remote=${PREVIEW}\nE`, "Preview"],
-    [`pnpm -w run \\\n supabase db push --remote=${PREVIEW}`, "Preview"],
-    [`${PINNED} db push --remote=${PREVIEW} # --dry-run`, "Preview"],
+    [`pnpm -C /repo -w run supabase db push --remote=${STAGING}`, "Staging"],
+    [`npm --prefix . run supabase -- db push --remote=${STAGING}`, "Staging"],
+    [`./scripts/supabase.sh db push --remote=${STAGING}`, "Staging"],
+    [`bash -x scripts/supabase.sh db push --remote=${STAGING}`, "Staging"],
+    [`timeout 600 ${PINNED} db push --remote=${STAGING}`, "Staging"],
+    [`sudo -E ${PINNED} db push --remote=${STAGING}`, "Staging"],
+    [`X="$(${PINNED} db push --remote=${STAGING})"`, "Staging"],
+    [`bash <<'E'\n${PINNED} db push --remote=${STAGING}\nE`, "Staging"],
+    [`pnpm -w run \\\n supabase db push --remote=${STAGING}`, "Staging"],
+    [`${PINNED} db push --remote=${STAGING} # --dry-run`, "Staging"],
     [`${PINNED} db push --db-url postgresql://u@db.example.test/x`, "a database URL"],
   ])("asks before %s", async (command, project) => {
     const answer = await run(command);
@@ -77,14 +77,14 @@ describe.concurrent("the owner answers for each write to a hosted Supabase proje
     "echo $(supabase projects list)",
     'OUT="$(supabase db push)"',
     "npx -p supabase@2 supabase db push",
-    `pnpm supabase db push --remote=${PREVIEW}`,
+    `pnpm supabase db push --remote=${STAGING}`,
   ])("refuses a CLI that may not be the pinned one: %s", async (command) => {
     expect(await run(command)).toMatch(/^deny: .*pnpm -w run supabase/);
   });
 
   it("refuses two hosted writes in one command", async () => {
-    const push = `${PINNED} db push --remote=${PREVIEW}`;
-    const deploy = `${PINNED} functions deploy --remote=${PREVIEW}`;
+    const push = `${PINNED} db push --remote=${STAGING}`;
+    const deploy = `${PINNED} functions deploy --remote=${STAGING}`;
     expect(await run(`${push} && ${deploy}`)).toMatch(/^deny: Run one hosted write at a time/);
   });
 
@@ -135,7 +135,7 @@ describe.concurrent("the owner answers for each write to a hosted Supabase proje
     }
     expect("Bash").toMatch(matcher);
     expect(readFileSync(join(REPO_ROOT, RULE), "utf8")).toMatch(
-      /^\| Preview +\| `[^`]+` +\|\n\| Production +\| `[^`]+` +\|$/m,
+      /^\| Dev +\| `[^`]+` +\|\n\| Staging +\| `[^`]+` +\|\n\| Production +\| `[^`]+` +\|$/m,
     );
   });
 });

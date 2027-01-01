@@ -46,6 +46,8 @@ const DARK_CSS = `@media (prefers-color-scheme: dark) {
   .${CLASSES.button} { background-color: ${DARK.button} !important; color: ${DARK.onButton} !important; }
 }`;
 
+export const BUTTON_PADDING = { vertical: 12, horizontal: 24 };
+
 export const emailCss = (fontUrl: string | undefined) =>
   [fontUrl && FONT_CSS(fontUrl), PHONE_CSS, DARK_CSS].filter(Boolean).join("\n");
 
@@ -82,7 +84,15 @@ export const looks = {
 
   container: { style: { margin: "0 auto", maxWidth: "520px" } },
 
-  logo: { style: { borderRadius: "8px", margin: "0 0 28px" } },
+  logo: {
+    style: {
+      display: "block",
+      outline: "none",
+      border: "none",
+      borderRadius: "8px",
+      margin: "0 0 28px",
+    },
+  },
 
   nameInPlaceOfLogo: withItsDarkColor("title", { ...heading, margin: "0 0 28px" }),
 
@@ -128,8 +138,10 @@ export const looks = {
     textDecoration: "none",
     textAlign: "center" as const,
     display: "inline-block",
+    maxWidth: "100%",
+    msoPaddingAlt: "0px",
     margin: "8px 0 24px",
-    padding: "12px 24px",
+    padding: `${BUTTON_PADDING.vertical}px ${BUTTON_PADDING.horizontal}px`,
     boxSizing: "border-box" as const,
   }),
 
@@ -142,7 +154,12 @@ export const looks = {
     margin: "8px 0 24px",
   }),
 
-  hr: withItsDarkColor("line", { borderColor: LIGHT.line, margin: "24px 0 20px" }),
+  hr: withItsDarkColor("line", {
+    width: "100%",
+    border: "none",
+    borderTop: `1px solid ${LIGHT.line}`,
+    margin: "24px 0 20px",
+  }),
 
   footer: withItsDarkColor("quiet", {
     fontSize: "13px",

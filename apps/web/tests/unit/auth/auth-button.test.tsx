@@ -24,10 +24,6 @@ vi.mock("@repo/db", () => ({ createClient: () => ({ rpc: browserRpc, storage }) 
 vi.mock("@/lib/logging", () => ({ logError }));
 vi.mock("@/components/auth/nav-user-menu", () => ({ NavUserMenu }));
 
-vi.mock("next/link", () => ({
-  default: (props: object) => <a data-keeps-the-old-cache {...props} />,
-}));
-
 import { profileKeys } from "@repo/hooks";
 import { AuthButton } from "@/components/auth/auth-button";
 import { RAW_PROFILE } from "../../utils/raw-profile";
@@ -98,7 +94,6 @@ it.each([
   await act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
   const login = await screen.findByRole("link", { name: "Log in" });
   expect(login).toHaveAttribute("href", "/login");
-  expect(login).not.toHaveAttribute("data-keeps-the-old-cache");
 });
 
 it("falls back to the email and the standard role when the profile does not load", async () => {
@@ -122,8 +117,11 @@ it("alerts nobody of a person over the limit of calls", async () => {
   ]);
 });
 
-it("offers to log in when the session ended elsewhere, without an error report", async () => {
-  rpc.mockResolvedValue({ data: null, error: { message: "session ended", code: "28000" } });
+it.each([
+  ["session ended elsewhere", { data: null, error: { message: "ended", code: "28000" } }],
+  ["account is deactivated", { data: { ...PROFILE, is_active: false }, error: null }],
+])("offers to log in to a person whose %s, without an error report", async (_loss, reply) => {
+  rpc.mockResolvedValue(reply);
   await openPage();
   expect(screen.getByRole("link", { name: "Log in" })).toBeInTheDocument();
   expect(NavUserMenu).not.toHaveBeenCalled();

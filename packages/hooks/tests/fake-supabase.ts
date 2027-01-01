@@ -118,10 +118,14 @@ export class FakeSupabase {
     this.sockets.forEach((socket) => socket.drop());
   }
 
+  returnToTab() {
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  }
+
   returnFromFrozenTab() {
     const closed = this.sockets.filter((socket) => socket.readyState === 1);
     closed.forEach((socket) => socket.loseConnection());
-    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    this.returnToTab();
     closed.forEach((socket) => socket.reportClose());
   }
 

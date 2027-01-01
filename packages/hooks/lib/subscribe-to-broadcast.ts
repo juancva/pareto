@@ -75,7 +75,7 @@ class TopicConnection {
   }
 
   private readonly doubtChannelOfClosedSocket = (): void => {
-    if (this.isListening && !this.client.realtime.isConnected()) this.expectConfirmation();
+    if (this.isListening && !this.client.realtime.isConnected()) this.giveUpOnOpening();
   };
 
   private noticeUser(userId: string | null): void {

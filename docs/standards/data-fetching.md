@@ -35,6 +35,6 @@ Lint does not see these, so review checks them:
 
 - A live value copied into local state, or the result of a write shown as live.
 - A value that expires with no write: read the clock with `useHasPassed()`.
-- A screen whose role, membership or session can end while it is open: copy `AdminGate`.
+- A screen whose access can end: wrap it in `AdminGate`, `WorkspaceGate` or `DeactivationGuard`.
 
 Never read `cookies()`, `headers()` or the client bound to cookies inside `serverCache()` or `"use cache"`: Next.js throws only when the page runs.

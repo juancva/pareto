@@ -76,7 +76,7 @@ async function readContentInUse(
 export async function prepareEmail<K extends EmailKey>(
   key: K,
   { admin, logError }: Service,
-): Promise<(values: OnlyTheSenderKnows<K>) => Promise<RenderedEmail>> {
+): Promise<(values: OnlyTheSenderKnows<K>) => RenderedEmail> {
   const template: EmailTemplate = EMAIL_CATALOG[key];
   const reportOriginal = (err: unknown, secret?: string) => {
     const reason = err instanceof Error ? err.message : String(err);
@@ -92,15 +92,15 @@ export async function prepareEmail<K extends EmailKey>(
   } catch (err) {
     reportOriginal(err);
   }
-  return async (values) => {
+  return (values) => {
     const filling: EmailFilling = values;
     try {
-      if (edited) return await renderEmail(template, edited, filling);
+      if (edited) return renderEmail(template, edited, filling);
     } catch (err) {
       reportOriginal(err, filling.secret);
     }
     try {
-      return await renderEmail(template, template.original, filling);
+      return renderEmail(template, template.original, filling);
     } catch (err) {
       if (template.action !== "own" || !(err instanceof UnsafeLinkError)) throw err;
       logError("the original email went out without its button", {
@@ -121,19 +121,16 @@ export async function composeEmail<K extends EmailKey>(
   return fill(values);
 }
 
-export const composeDashboardInvitation = (secret: string): Promise<RenderedEmail> =>
+export const composeDashboardInvitation = async (secret: string): Promise<RenderedEmail> =>
   renderEmail(DASHBOARD_INVITATION, DASHBOARD_INVITATION.original, { secret });
 
-export async function previewEmail(
-  key: EmailKey,
-  written: unknown,
-): Promise<EmailCheck<{ html: string }>> {
+export function previewEmail(key: EmailKey, written: unknown): EmailCheck<{ html: string }> {
   const check = validateEmail(key, written);
   if (!check.ok) return check;
   const template: EmailTemplate = EMAIL_CATALOG[key];
   const example = { ...SAMPLES_OF_WRITTEN_BY_PEOPLE, ...EXAMPLES[template.action] };
   try {
-    const { html } = await renderEmail(template, check.content, example);
+    const { html } = renderEmail(template, check.content, example);
     return { ok: true, content: { html } };
   } catch (err) {
     if (!(err instanceof UnsafeLinkError)) throw err;

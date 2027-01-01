@@ -149,10 +149,21 @@ describe.skipIf(!RUN)("one person in several workspaces (integration)", () => {
     expect(renamed.error?.code).toBe(DENIED);
   });
 
-  it("keeps the closed membership as history when a person comes back", async () => {
-    await setMembership(service, benWorkspace, ana.id, "admin");
-    expect((await remove(ben, benWorkspace, ana)).error).toBeNull();
+  it("never reads or changes the closed membership of a person who comes back", async () => {
+    const admin = await createUser("admin");
+    await setMembership(service, benWorkspace, admin.id, "admin");
     await setMembership(service, benWorkspace, ana.id, "member");
+    expect((await remove(ben, benWorkspace, ana)).error).toBeNull();
+    expect(await visibleMembers(ben, benWorkspace)).toEqual([admin.id, ben.id].sort());
+
+    await setMembership(service, benWorkspace, ana.id, "owner");
+    const twice = await service
+      .from("workspace_members")
+      .insert({ workspace_id: benWorkspace, user_id: ana.id, workspace_role: "owner" });
+    expect(twice.error?.code).toBe("23505");
+    expect((await changeRole(admin, benWorkspace, ana, "member")).error?.code).toBe(DENIED);
+    expect((await changeRole(ben, benWorkspace, ana, "admin")).error).toBeNull();
+    expect((await remove(ana, benWorkspace, ana)).error).toBeNull();
 
     const { data } = await service
       .from("workspace_members")
@@ -160,13 +171,9 @@ describe.skipIf(!RUN)("one person in several workspaces (integration)", () => {
       .match({ workspace_id: benWorkspace, user_id: ana.id })
       .order("created_at");
     expect(data).toEqual([
-      { workspace_role: "admin", deleted_by: ben.id },
-      { workspace_role: "member", deleted_by: null },
+      { workspace_role: "member", deleted_by: ben.id },
+      { workspace_role: "admin", deleted_by: ana.id },
     ]);
-    const twice = await service
-      .from("workspace_members")
-      .insert({ workspace_id: benWorkspace, user_id: ana.id, workspace_role: "owner" });
-    expect(twice.error?.code).toBe("23505");
   });
 
   it("records who removed a person, and who left", async () => {
@@ -325,21 +332,29 @@ describe.skipIf(!RUN)("one person in several workspaces (integration)", () => {
     expect((await reactivate(member)).error).toBeNull();
   });
 
-  it("refuses a rename that waited while its author was removed", async () => {
-    await setMembership(service, benWorkspace, ana.id, "admin");
-    const removal = commitOnceSomeoneWaits(`
+  it.each([
+    {
+      attempt: "a rename",
+      role: "admin",
+      act: () => renameWorkspace(service, ana.client, benWorkspace, "Too late"),
+    },
+    { attempt: "the exit of a member", role: "member", act: () => remove(ana, benWorkspace, ana) },
+  ] as const)(
+    "refuses $attempt that waited while its author was removed",
+    async ({ role, act }) => {
+      await setMembership(service, benWorkspace, ana.id, role);
+      const removal = commitOnceSomeoneWaits(`
       select 1 from public.workspaces where id = '${benWorkspace}' for no key update;
       update public.workspace_members set deleted_at = now()
       where workspace_id = '${benWorkspace}' and user_id = '${ana.id}' and deleted_at is null
     `);
-    const [rename] = await Promise.all([
-      vi
-        .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
-        .then(() => renameWorkspace(service, ana.client, benWorkspace, "Too late")),
-      removal,
-    ]);
-    expect(rename.error?.code).toBe(DENIED);
-  });
+      const [late] = await Promise.all([
+        vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(act),
+        removal,
+      ]);
+      expect(late.error?.code).toBe(DENIED);
+    },
+  );
 
   it.each(["reactivate_user", "deactivate_user"])(
     "%s refuses an admin who lost access while it waited",

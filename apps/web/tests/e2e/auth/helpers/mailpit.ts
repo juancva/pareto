@@ -15,7 +15,6 @@ export interface MailpitMessage {
   Subject: string;
   Created: string;
   HTML?: string;
-  Text?: string;
 }
 
 interface MailpitListResponse {
@@ -78,7 +77,7 @@ export function extractLink(
   message: MailpitMessage,
   pattern: RegExp = DEFAULT_LINK_PATTERN,
 ): string {
-  const raw = (message.Text || message.HTML || "").replace(/&amp;/g, "&");
+  const raw = (message.HTML ?? "").replace(/&amp;/g, "&");
   const match = raw.match(pattern);
   if (!match) {
     throw new Error(
@@ -102,7 +101,7 @@ export async function getEmailLink(
 
 export async function getEmailCode(address: string, opts: WaitForEmailOptions): Promise<string> {
   const message = await waitForEmailTo(address, opts);
-  const code = message.Text?.match(/\b\d{6}\b/)?.[0];
+  const code = message.HTML?.match(/>\s*(\d{6})\s*</)?.[1];
   if (!code) throw new Error(`getEmailCode: no six-digit code in message ID=${message.ID}`);
   return code;
 }
