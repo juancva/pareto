@@ -46,12 +46,12 @@ export function ToolbarStep({
   children,
 }: ToolbarStepProps) {
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col gap-3 pt-5">
+    <section aria-label={title} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 pt-5">
       <div className="flex min-h-9 items-center gap-2 px-5">
         <p className="min-w-0 flex-1 truncate text-base font-semibold">{title}</p>
         {filter}
       </div>
-      <div className="flex min-w-0 flex-col gap-3" onKeyDown={moveWithArrows}>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" onKeyDown={moveWithArrows}>
         <div className="relative mx-5">
           <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
           <Input
@@ -63,9 +63,7 @@ export function ToolbarStep({
             onChange={(event) => onSearch(event.target.value)}
           />
         </div>
-        <ul className="flex h-120 max-h-[60dvh] flex-col gap-1 overflow-y-auto px-3 pb-4">
-          {children}
-        </ul>
+        <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4">{children}</ul>
       </div>
     </section>
   );

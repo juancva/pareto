@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
+import { cn } from "@repo/utils";
 import { FormAlert } from "@/components/form-alert";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 interface ToolbarPanelProps {
   label: string;
+  heightClassName: string;
   button: ReactNode;
   isModal: boolean;
   isOpen: boolean;
@@ -16,6 +18,7 @@ interface ToolbarPanelProps {
 
 export function ToolbarPanel({
   label,
+  heightClassName,
   button,
   isModal,
   isOpen,
@@ -34,9 +37,12 @@ export function ToolbarPanel({
         side="top"
         align="end"
         collisionPadding={16}
-        className="max-h-(--radix-popover-content-available-height) w-120 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto p-0"
+        className={cn(
+          "max-h-(--radix-popover-content-available-height) w-120 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto p-0",
+          heightClassName,
+        )}
       >
-        <fieldset disabled={isChanging} className="min-w-0">
+        <fieldset disabled={isChanging} className="flex min-h-64 min-w-0 flex-1 flex-col">
           {children}
         </fieldset>
         {problem && (

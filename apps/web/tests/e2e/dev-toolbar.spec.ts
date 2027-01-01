@@ -357,6 +357,21 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
   afterEach(() => close());
 
   it(
+    "gives the screens the full height of the window",
+    async () => {
+      await openPanel(SCREEN);
+      expect(
+        await evalJs(`(() => {
+          const panel = document.querySelector('${PANEL}').getBoundingClientRect();
+          const button = document.querySelector('${SCREEN}').getBoundingClientRect();
+          return [Math.round(panel.top), button.top - panel.bottom < 16].join();
+        })()`),
+      ).toBe("16,true");
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
     "opens a screen of a member from an admin page, and the other tab forgets the App Admin",
     async () => {
       await openAs(RACHEL, "/portal/account");

@@ -54,6 +54,7 @@ export function UserAndScreen({
       <ToolbarPanel
         {...panel("users")}
         label="Test users"
+        heightClassName="h-152"
         button={
           <UserButton email={email} isChanging={isChanging} className={opensInOneClick("users")} />
         }
@@ -63,6 +64,7 @@ export function UserAndScreen({
       <ToolbarPanel
         {...panel("screens")}
         label="Screens"
+        heightClassName="h-(--radix-popover-content-available-height)"
         button={<ScreenButton address={address} className={opensInOneClick("screens")} />}
         footer={<ToolbarFooter />}
       >
