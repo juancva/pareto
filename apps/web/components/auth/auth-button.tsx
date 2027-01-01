@@ -21,6 +21,7 @@ async function getAuthSession(): Promise<AuthSession | null> {
 
   const result = await loadMyProfile(supabase);
   if (!result.ok && SESSION_ENDED.has(toAppError(result.error).code)) return null;
+  if (result.ok && !result.profile.is_active) return null;
   if (!result.ok) logFailure("auth/auth-button", result.error, { user_id: claims.sub });
 
   const queryClient = getQueryClient();
