@@ -79,7 +79,7 @@ WHERE (
   AND (wanted.code IS NULL OR EXISTS (
     SELECT 1 FROM public.organization_invitations i
     JOIN public.organizations o ON o.id = i.organization_id
-    WHERE i.code_hash = sha256(convert_to(wanted.code, 'UTF8')) AND public.can_be_used(i)
+    WHERE i.code_hash = sha256(convert_to(wanted.code, 'UTF8')) AND private.can_be_used(i)
       AND i.email = wanted.email AND i.org_role = wanted.invited_as AND o.public_id = wanted.invited_to
   ))
 ) IS NOT TRUE`;
