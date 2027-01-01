@@ -33,9 +33,13 @@ function openLogin(search = "") {
   render(<LoginForm supportEmail="help@example.test" shownVersions={null} />);
 }
 
-function logIn() {
+function typeCredentials() {
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria@example.test" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Str0ngPass!" } });
+}
+
+function logIn() {
+  typeCredentials();
   fireEvent.click(screen.getByRole("button", { name: "Login" }));
 }
 
@@ -61,6 +65,7 @@ describe("the reason in the address", () => {
   it("says that the session ended, above a form that works", () => {
     openLogin("reason=session-ended");
     expect(screen.getByRole("alert")).toHaveTextContent("Your session ended");
+    typeCredentials();
     expect(screen.getByRole("button", { name: "Login" })).toBeEnabled();
   });
 
@@ -104,9 +109,19 @@ describe("an accepted login", () => {
 describe("a refused login", () => {
   it("announces the empty password", async () => {
     openLogin();
-    fireEvent.click(screen.getByRole("button", { name: "Login" }));
-    const refusals = await screen.findAllByRole("alert");
-    expect(refusals.map(({ textContent }) => textContent)).toContain("Password is required");
+    expect(screen.getByRole("button", { name: "Login" })).toBeDisabled();
+    fireEvent.blur(screen.getByLabelText("Password"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Password is required");
+  });
+
+  it("keeps the email and asks only for the password again", async () => {
+    await logInRefusedWith(
+      new AuthApiError("Invalid login credentials", 400, "invalid_credentials"),
+    );
+    expect(screen.getByLabelText("Email")).toHaveValue("maria@example.test");
+    expect(screen.getByLabelText("Password")).toHaveValue("");
+    expect(screen.getByLabelText("Password")).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Login" })).toBeDisabled();
   });
 
   it("reports a banned account and still answers like a wrong password", async () => {

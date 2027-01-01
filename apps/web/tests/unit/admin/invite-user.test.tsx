@@ -94,7 +94,8 @@ function openDialog(searchParams = "") {
 
 const write = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const send = () => fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
+const sendButton = () => screen.getByRole("button", { name: "Send invitation" });
+const send = () => fireEvent.click(sendButton());
 
 function chooseAdmin() {
   fireEvent.keyDown(screen.getByRole("combobox", { name: "Role" }), { key: "Enter" });
@@ -129,8 +130,10 @@ describe("Invite a user", () => {
 
   it("sends the name when the admin writes one, and refuses a single letter", async () => {
     openDialog();
+    write("Email", GUEST);
     write("First name", "A");
-    invite();
+    expect(sendButton()).toBeDisabled();
+    fireEvent.blur(screen.getByLabelText("First name"));
     expect(await screen.findByText("First name must be at least 2 characters")).toBeVisible();
     write("First name", " Ana ");
     write("Last name", "Ruiz");
@@ -148,14 +151,15 @@ describe("Invite a user", () => {
   it("invites an Admin only after a warning and the same address twice", async () => {
     openDialog();
     write("Email", GUEST);
+    expect(sendButton()).toBeEnabled();
     chooseAdmin();
     expect(screen.getByRole("alert")).toHaveTextContent(
       "An Admin can change every user and setting of the app.",
     );
-    send();
-    expect(await screen.findByText("Repeat the same address to invite an Admin")).toBeVisible();
+    expect(sendButton()).toBeDisabled();
     write("Repeat the email", "gest@example.test");
-    send();
+    fireEvent.blur(screen.getByLabelText("Repeat the email"));
+    expect(sendButton()).toBeDisabled();
     expect(await screen.findByText("Repeat the same address to invite an Admin")).toBeVisible();
     expect(callFunction).not.toHaveBeenCalled();
 
@@ -495,9 +499,7 @@ describe("Pending invitations", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Send invitation again" }));
     expect(dialog.getByLabelText("Email")).toHaveValue(GUEST);
     expect(dialog.getByLabelText("Email")).toHaveAttribute("readonly");
-    fireEvent.click(dialog.getByRole("button", { name: "Send again" }));
-    expect(await screen.findByText("Repeat the same address to invite an Admin")).toBeVisible();
-    expect(callFunction).not.toHaveBeenCalled();
+    expect(dialog.getByRole("button", { name: "Send again" })).toBeDisabled();
     write("Repeat the email", GUEST);
     fireEvent.click(dialog.getByRole("button", { name: "Send again" }));
     await waitFor(() =>
@@ -583,11 +585,10 @@ describe("Pending invitations", () => {
     );
     expect(withdraw).not.toHaveBeenCalled();
     fireEvent.click(question.getByRole("button", { name: "Withdraw" }));
-    await waitFor(() => expect(success).toHaveBeenCalledWith("Invitation withdrawn"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(withdraw).toHaveBeenCalledExactlyOnceWith({
       p_invitation_id: `invitation of ${GUEST}`,
     });
-    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("stops asking to withdraw an invitation that another admin replaced, and does not ask about the new one", async () => {

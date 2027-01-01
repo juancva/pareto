@@ -43,7 +43,7 @@ it("an email without a domain gets the message of the app, not of the browser", 
   render(<ForgotPasswordForm />);
   const email = screen.getByLabelText("Email");
   fireEvent.change(email, { target: { value: "maria" } });
-  fireEvent.click(screen.getByRole("button", { name: "Send reset email" }));
+  fireEvent.blur(email);
   expect(await screen.findByText("Please enter a valid email")).toBeInTheDocument();
   expect(email).toHaveAttribute("aria-invalid", "true");
 });

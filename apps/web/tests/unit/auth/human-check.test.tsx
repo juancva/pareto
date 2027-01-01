@@ -184,6 +184,7 @@ describe("with a Turnstile site key", () => {
     await screen.findByText(NOT_HUMAN);
     expect(renderWidget).toHaveBeenCalledTimes(2);
 
+    type("Password", PASSWORD);
     press("Login");
     await act(async () => widget().callback("proof-2"));
     await waitFor(() => expect(auth.signInWithPassword).toHaveBeenCalledTimes(2));

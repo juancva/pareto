@@ -4,15 +4,15 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AdminUser } from "@repo/hooks";
 
-const { rpc, changeEmail, uploadAvatar, removeUnusedAvatars, removeUnsavedAvatar, toastSuccess } =
-  vi.hoisted(() => ({
+const { rpc, changeEmail, uploadAvatar, removeUnusedAvatars, removeUnsavedAvatar } = vi.hoisted(
+  () => ({
     rpc: vi.fn(),
     changeEmail: vi.fn(),
     uploadAvatar: vi.fn(),
     removeUnusedAvatars: vi.fn(),
     removeUnsavedAvatar: vi.fn(),
-    toastSuccess: vi.fn(),
-  }));
+  }),
+);
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
@@ -36,7 +36,7 @@ vi.mock("@repo/storage", async (importOriginal) => ({
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({
-  toast: { success: toastSuccess, error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+  toast: { error: vi.fn(), warning: vi.fn() },
 }));
 import { ERROR_TEXT } from "@repo/db/errors";
 import { toast } from "@/components/ui/sonner";
@@ -123,7 +123,6 @@ describe("EditUserDialog", () => {
       expect.objectContaining({ p_first_name: "Grace", p_expected_updated_at: "version-1" }),
     ]);
     expect(changeEmail).not.toHaveBeenCalled();
-    expect(toastSuccess).toHaveBeenCalledOnce();
   });
 
   it("locks the email and the role on the admin's own account, and says why", () => {
@@ -237,7 +236,7 @@ describe("EditUserDialog", () => {
       rpc.mockClear();
 
       type("First name", "");
-      save();
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
       expect(
         await screen.findByText("First name must be at least 2 characters"),
       ).toBeInTheDocument();
@@ -533,7 +532,6 @@ describe("EditUserDialog", () => {
       expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
       expect(screen.getByText(ERROR_TEXT.email_exists)).toBeInTheDocument();
       expect(onClose).not.toHaveBeenCalled();
-      expect(toastSuccess).not.toHaveBeenCalled();
 
       type("Email", "grace@example.test");
       save();
@@ -579,12 +577,18 @@ describe("EditUserDialog", () => {
     });
   });
 
-  it("says that there is nothing to save when nothing changed", async () => {
-    const { onClose } = renderDialog();
-    save();
-    expect(toast.info).toHaveBeenCalledExactlyOnceWith("No changes to save.");
-    expect(rpc).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
+  it("can be saved only with a change that is valid", () => {
+    renderDialog();
+    const button = screen.getByRole("button", { name: "Save changes" });
+    expect(button).toBeDisabled();
+    type("First name", "G");
+    expect(button).toBeDisabled();
+    type("First name", "Grace");
+    expect(button).toBeEnabled();
+    type("First name", user.firstName ?? "");
+    expect(button).toBeDisabled();
+    stagePhoto();
+    expect(button).toBeEnabled();
   });
 
   it("promotes a user whose email only got other capital letters", async () => {

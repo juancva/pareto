@@ -15,6 +15,7 @@ interface FormDialogProps<T extends FieldValues>
   title: string;
   description: ReactNode;
   isSubmitting: boolean;
+  canSubmit: boolean;
   submitLabel: string;
   submittingLabel: string;
   isDone?: boolean;
@@ -29,6 +30,7 @@ export function FormDialog<T extends FieldValues>({
   form,
   submit,
   isSubmitting,
+  canSubmit,
   submitLabel,
   submittingLabel,
   isDone,
@@ -60,7 +62,7 @@ export function FormDialog<T extends FieldValues>({
             <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
+            <Button type="submit" disabled={!canSubmit} aria-busy={isSubmitting}>
               {isSubmitting ? submittingLabel : submitLabel}
             </Button>
           </TaskFooter>

@@ -70,7 +70,7 @@ function RequestMagicLink({
 }) {
   const returnUrl = useReturnUrl();
   const { humanCheck, asHuman } = useHumanCheck();
-  const { form, isSubmitting, submit } = useSubmitForm<EmailOnlyValues>({
+  const { form, isSubmitting, canSubmit, submit } = useSubmitForm<EmailOnlyValues>({
     source: "magic-link",
     schema: emailOnlySchema,
     defaultValues: { email: initialEmail },
@@ -93,7 +93,7 @@ function RequestMagicLink({
           <EmailField control={form.control} name="email" autoFocus />
           {humanCheck}
           <AuthFormError form={form} />
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
+          <Button type="submit" className="w-full" disabled={!canSubmit}>
             {isSubmitting ? "Sending..." : "Send magic link"}
           </Button>
         </div>
