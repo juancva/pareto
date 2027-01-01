@@ -160,7 +160,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   c_recorded_per_minute constant integer := 10;
-  c_reasons constant jsonb := '{"42501": "forbidden", "ACC03": "cannot_modify_self", "P0002": "target_not_found"}';
+  c_reasons constant jsonb := '{"42501": "forbidden", "ACC03": "cannot_modify_self", "P0002": "target_not_found"}'::jsonb;
   v_actor_id             uuid := (SELECT public.get_my_actor_id());
   v_is_answered_by_http  boolean := current_setting('request.method', true) = 'POST';
   v_recorded_last_minute integer;
