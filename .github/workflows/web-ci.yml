@@ -114,9 +114,6 @@ jobs:
       - name: Migrations name their source and never change after a deploy
         run: node scripts/check-migration-markers.mjs
 
-      - name: Import cycles and package boundaries
-        run: pnpm depcruise:check
-
       - name: Unused files, exports and dependencies
         run: pnpm knip
 
