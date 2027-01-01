@@ -304,7 +304,6 @@ describe("changeUserEmailAction", () => {
         "changeUserEmailAction",
         expect.stringContaining("Credential revocation could not be verified"),
         { code: "XX000", userId: STANDARD_TARGET, expectedSubject: SUPABASE_SUBJECT },
-        { alert: true },
       );
       expect(
         mockRpc.mock.calls.filter(([name]) => name === "close_supabase_login_sessions"),

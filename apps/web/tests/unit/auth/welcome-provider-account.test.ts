@@ -47,7 +47,6 @@ const expectOneAlert = (error: string) =>
     "auth/callback",
     "The welcome email was not sent",
     { error },
-    { alert: true },
   );
 
 describe("welcomeProviderAccount", () => {

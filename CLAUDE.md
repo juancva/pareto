@@ -48,7 +48,7 @@ One commit per task of the plan. Fix the review findings that matter before you 
 - Every permission is checked in the RPC, the Edge Function or RLS; hiding a button is only courtesy.
 - A rule on `UPDATE` must also be on `INSERT`, or a user escalates privileges.
 - Redirect targets go through `validateRedirectUrl()` (`apps/web/lib/auth/redirect.ts`).
-- Webhooks verify the signature and reject replays.
+- Webhooks verify the signature; one that changes data rejects replays.
 
 ## Issues
 

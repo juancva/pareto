@@ -5,7 +5,7 @@ import { seedMyProfile } from "@/lib/auth/profile-cache";
 import { getQueryClient } from "@/lib/get-query-client";
 import { LoggedOutLinks } from "@/components/auth/logged-out-links";
 import { SessionMenu } from "@/components/auth/session-menu";
-import { logError } from "@/lib/logging";
+import { logFailure } from "@/lib/errors/log-failure";
 import { SESSION_ENDED, toAppError } from "@repo/db/errors";
 
 interface AuthSession {
@@ -21,12 +21,7 @@ async function getAuthSession(): Promise<AuthSession | null> {
 
   const result = await loadMyProfile(supabase);
   if (!result.ok && SESSION_ENDED.has(toAppError(result.error).code)) return null;
-  if (!result.ok) {
-    void logError("auth/auth-button", result.error.message, {
-      code: result.error.code,
-      user_id: claims.sub,
-    });
-  }
+  if (!result.ok) logFailure("auth/auth-button", result.error, { user_id: claims.sub });
 
   const queryClient = getQueryClient();
   if (result.ok) await seedMyProfile(queryClient, result.profile);

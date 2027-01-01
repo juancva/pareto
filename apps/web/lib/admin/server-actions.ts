@@ -187,7 +187,6 @@ async function removeOldAccess(
     "changeUserEmailAction",
     `Credential revocation could not be verified after an administrator changed an email: ${error.message}`,
     { code: error.code, userId: targetUserId, expectedSubject },
-    { alert: true },
   );
   return false;
 }

@@ -10,3 +10,19 @@ export async function captureConsole(run: () => Promise<void> | void): Promise<s
   }
   return lines.join("\n");
 }
+
+export interface LoggedError {
+  source: string;
+  message: string;
+  context: Record<string, unknown>;
+}
+
+export function errorsIn(logged: string): LoggedError[] {
+  return logged
+    .split("\n")
+    .filter((line) => line.startsWith('{"level":"error"'))
+    .map((line) => {
+      const { source, message, context } = JSON.parse(line);
+      return { source, message, context };
+    });
+}

@@ -15,7 +15,6 @@ function alertOfProbing(request: NextRequest): Response {
       ip: getClientIp(request.headers),
       user_agent: request.headers.get("user-agent")?.slice(0, LONGEST_VALUE),
     },
-    { alert: true },
   );
   return new Response(null, { status: 404 });
 }

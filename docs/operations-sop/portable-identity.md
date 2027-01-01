@@ -41,8 +41,8 @@ No screen does this. The database operator does it, only with approved proof tha
 
 ## Finish an email change by an admin
 
-`system_logs` has the error of `changeUserEmailAction` with `userId` and `expectedSubject`.
+In the Audit Log, `user.email_changed_by_admin` has `old_access_removed: false`, or `user.email_change_requested_by_admin` has no second row.
 
-1. Check the address in Supabase Auth, and that `expectedSubject` is still the live binding of that UUID in `private.logins`.
-2. If it is, call `close_supabase_login_sessions` again with the service role, with `p_user_id` and `p_expected_subject` from that error.
+1. Check the address in Supabase Auth. Find the UUID in `profiles` by the public ID of the row, and the expected subject in `private.logins`: the binding that was live at the time of the row (`linked_at` before it, `retired_at` null or after it), not the one live now.
+2. If that binding is still live, call `close_supabase_login_sessions` with the service role, with `p_user_id` and `p_expected_subject`.
 3. If the binding changed, check that the old subject is retired and leave the new login alone.

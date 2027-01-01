@@ -20,7 +20,7 @@ async function deleteFile(call: UserCall): Promise<Response> {
 
   const { deleted, bucket, storage_path } = isRecord(data) ? data : {};
   if (deleted !== true || !isFilled(bucket) || !isFilled(storage_path)) {
-    call.trackError("soft_delete_user_file returned unexpected payload", {
+    call.logError("soft_delete_user_file returned unexpected payload", {
       ...call.errorContext,
       data,
     });
@@ -29,7 +29,7 @@ async function deleteFile(call: UserCall): Promise<Response> {
 
   const { error: storageError } = await call.admin.storage.from(bucket).remove([storage_path]);
   if (storageError) {
-    call.trackError("storage cleanup failed post-soft_delete (orphan_storage)", {
+    call.logError("storage cleanup failed post-soft_delete (orphan_storage)", {
       ...call.errorContext,
       bucket,
       storage_path,

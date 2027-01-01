@@ -7,7 +7,7 @@ import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { envelopeOk } from "./envelope.ts";
 import {
-  answerWithStubbedLogs,
+  answerWithLogs,
   type FetchRoutes,
   fakeUserJwt,
   refusedByTheCallLimit,
@@ -53,7 +53,7 @@ Deno.test({
   sanitizeResources: false,
   async fn() {
     const answerWith = async (actor: Response) => {
-      const { response, logs } = await answerWithStubbedLogs(endpoint("actor"), signedIn(), {
+      const { response, logs } = await answerWithLogs(endpoint("actor"), signedIn(), {
         "/auth/v1/user": () => Response.json({ id: USER_ID, aud: "authenticated" }),
         "/rest/v1/rpc/get_my_actor_id": () => actor,
       });
@@ -75,7 +75,7 @@ Deno.test(
       method: "POST",
       headers: { authorization, origin: "http://localhost:3000" },
     });
-    const { response, logs } = await answerWithStubbedLogs(endpoint("over-limit"), request, {
+    const { response, logs } = await answerWithLogs(endpoint("over-limit"), request, {
       "/auth/v1/user": () => Response.json({ id: USER_ID, aud: "authenticated" }),
       "/rest/v1/rpc/get_my_actor_id": () => refusedByTheCallLimit(17),
     });
@@ -92,7 +92,7 @@ Deno.test({
   sanitizeResources: false,
   async fn() {
     const broken = userEndpoint("broken", () => Promise.reject(new Error("raw sql text")));
-    const { response, logs } = await answerWithStubbedLogs(broken, signedIn(), activeUser);
+    const { response, logs } = await answerWithLogs(broken, signedIn(), activeUser);
     assertEquals(response.status, 500);
     assertEquals((await response.text()).includes("raw sql text"), false);
     assertEquals(logs.length, 1);
@@ -115,7 +115,7 @@ for (const [what, user] of Object.entries(outages)) {
     async fn() {
       const handler = endpoint(what);
       for (const records of [1, 0]) {
-        const answer = await answerWithStubbedLogs(handler, signedIn(), { "/auth/v1/user": user });
+        const answer = await answerWithLogs(handler, signedIn(), { "/auth/v1/user": user });
         assertEquals(answer.response.status, 503);
         assertEquals((await answer.response.json()).error.code, "unavailable");
         assertEquals(answer.logs.length, records);
@@ -129,7 +129,7 @@ Deno.test({
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
-    const { response, logs } = await answerWithStubbedLogs(endpoint("refused"), signedIn(), {
+    const { response, logs } = await answerWithLogs(endpoint("refused"), signedIn(), {
       "/auth/v1/user": () =>
         Response.json({ code: "bad_jwt", message: "expired" }, { status: 403 }),
     });
@@ -151,7 +151,7 @@ for (const [what, body, status, code] of [
       isReached = true;
       return envelopeOk(null);
     });
-    const { response } = await answerWithStubbedLogs(handler, signedIn(body), activeUser);
+    const { response } = await answerWithLogs(handler, signedIn(body), activeUser);
     assertEquals([response.status, isReached], [status, false]);
     assertEquals((await response.json()).error.code, code);
   });
@@ -161,12 +161,12 @@ async function refusalOf(error: { code: string; message: string; details: string
   const handler = userEndpoint(`refusal ${error.code}`, async ({ refuse }) =>
     refuse(error, "it was not saved", { OWN01: 409, OWN02: 429 }),
   );
-  const { response, logs } = await answerWithStubbedLogs(handler, signedIn(), activeUser);
+  const { response, logs } = await answerWithLogs(handler, signedIn(), activeUser);
   const { code, message } = (await response.json()).error;
   return {
     answer: [response.status, code, message],
     retryAfter: response.headers.get("retry-after"),
-    logs: logs.map(({ p_message, p_context }) => [p_message, p_context]),
+    logs: logs.map(({ message, context }) => [message, context]),
   };
 }
 
@@ -205,7 +205,7 @@ Deno.test("tells a rule that says no from a grant that is missing", async () => 
     const handler = userEndpoint("grants", ({ refuse }) =>
       Promise.resolve(refuse({ code: "42501", message, details: "" }, "the call failed")),
     );
-    const { response, logs } = await answerWithStubbedLogs(handler, signedIn(), activeUser);
+    const { response, logs } = await answerWithLogs(handler, signedIn(), activeUser);
     return [response.status, (await response.json()).error.code, logs.length];
   };
   assertEquals(await answerTo("Access denied"), [403, "42501", 0]);

@@ -53,8 +53,8 @@ export const AUTHORIZATION_CALLERS: readonly AuthorizationCaller[] = [
   },
   {
     file: "apps/web/lib/logging/index.ts",
-    functions: ["log_event", "log_audit_event"],
-    reason: "The server logger. It passes the function name in a variable.",
+    functions: ["log_audit_event"],
+    reason: "Writes the Audit Log.",
     ...APPROVED,
   },
 ];

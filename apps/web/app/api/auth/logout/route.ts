@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { logAudit, logError } from "@/lib/logging";
 import { logVisitorError } from "@/lib/logging/log-visitor-error";
+import { logFailure } from "@/lib/errors/log-failure";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 
 function originOf(address: string | null): string | null {
@@ -14,7 +15,7 @@ async function endSession(): Promise<void> {
   const supabase = await createClient();
   const result = await loadMyProfile(supabase);
   if (!result.ok && !["42501", "28000"].includes(result.error.code ?? "")) {
-    void logError("auth.logout", result.error.message, { code: result.error.code });
+    logFailure("auth.logout", result.error);
   }
 
   const { error } = await supabase.auth.signOut({ scope: "local" });
@@ -36,9 +37,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const thisSite = originOf(env.NEXT_PUBLIC_SITE_URL);
 
   if ((origin || referer) && origin !== thisSite && referer !== thisSite) {
-    void logVisitorError(request.headers, "auth.logout", "origin_mismatch", {
-      origin,
-      referer,
+    const context = { origin, referer };
+    void logVisitorError(request.headers, "auth.logout", "origin_mismatch", context, {
+      alert: false,
     });
     return NextResponse.json({ ok: false, error: "origin_mismatch" }, { status: 403 });
   }

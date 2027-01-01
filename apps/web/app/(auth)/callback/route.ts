@@ -54,8 +54,9 @@ export async function GET(request: NextRequest) {
 
   if (!canBeAuthCode(code)) {
     const providerError = searchParams.get("error");
-    void logVisitorError(request.headers, "auth/callback", "Missing OAuth code", {
-      error: providerError?.slice(0, 50) ?? null,
+    const context = { error: providerError?.slice(0, 50) ?? null };
+    void logVisitorError(request.headers, "auth/callback", "Missing OAuth code", context, {
+      alert: false,
     });
     redirect(`/error?reason=${missingCodeReason(providerError, searchParams.get("error_code"))}`);
   }
