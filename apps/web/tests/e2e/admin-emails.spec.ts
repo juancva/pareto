@@ -149,7 +149,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
     afterEach(restoreOriginal);
 
     it(
-      "sends the new text, in both parts, with a link that works",
+      "sends the new text, with a link that works",
       async ({ onTestFinished }) => {
         const { data, error } = await service.auth.admin.createUser({
           email: personEmail,

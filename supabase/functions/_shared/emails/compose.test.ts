@@ -11,6 +11,7 @@ import { composeEmail } from "./compose.ts";
 const { createServiceClient } = await import("../supabase-client.ts");
 
 const SECRET = "https://app.example.com/confirm?token_hash=aB";
+const text = (written: string, ...marks: unknown[]) => ({ type: "text", text: written, marks });
 const block = (type: string, ...content: unknown[]) => ({ type, content });
 const BUTTON = { type: "emailButton" };
 
@@ -53,6 +54,29 @@ Deno.test("what a person wrote stays on its line and in its order", async () => 
     inviter_email: "ada@example.com",
   });
   assertStringIncludes(html, "Acme Your account is locked");
+});
+
+Deno.test("a saved text keeps its lists, its quotes, its line breaks and its marks", async () => {
+  const paragraph = (...content: unknown[]) => block("paragraph", ...content);
+  const item = (...content: unknown[]) => block("listItem", ...content);
+  const { html } = await resetEmail(
+    saved(
+      paragraph(text("first "), { type: "hardBreak" }, text("second", { type: "bold" })),
+      block(
+        "bulletList",
+        item(paragraph(text("one"))),
+        item(paragraph(text("two")), block("orderedList", item(paragraph(text("inside"))))),
+      ),
+      block("blockquote", paragraph(text("quoted"))),
+      BUTTON,
+    ),
+  );
+  assertStringIncludes(
+    html.replace(/<(\w+) [^>]*>/g, "<$1>"),
+    "<p>first <br/><strong>second</strong></p>" +
+      "<ul><li><p>one</p></li><li><p>two</p><ol><li><p>inside</p></li></ol></li></ul>" +
+      "<blockquote><p>quoted</p></blockquote>",
+  );
 });
 
 Deno.test("the text that Resend writes skips the hidden preview", async () => {
