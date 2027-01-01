@@ -22,6 +22,7 @@ import { RowMenu } from "@/components/row-menu";
 import { PersonCell } from "@/components/person-cell";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { statusLabel } from "@/lib/admin/utils";
+import { MEMBERS_TOOLBAR } from "@/lib/data-table/toolbar-shapes";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 import { managesOrganization, rolesManagedBy } from "@/lib/organizations/org-roles";
 
@@ -46,16 +47,20 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <SearchInput
-        key={searchBoxKey}
-        onChange={(text) => {
-          changeSearch(text);
-          void setFilters({ page: null });
-        }}
-        placeholder="Search members"
-        aria-label="Search members"
-        className="lg:max-w-sm"
-      />
+      <div className="@container">
+        <div className={MEMBERS_TOOLBAR.row}>
+          <SearchInput
+            key={searchBoxKey}
+            onChange={(text) => {
+              changeSearch(text);
+              void setFilters({ page: null });
+            }}
+            placeholder="Search members"
+            aria-label="Search members"
+            className={MEMBERS_TOOLBAR.slots.search}
+          />
+        </div>
+      </div>
       <LoadedContent name="the members" query={query}>
         <DataTable
           columns={columns}

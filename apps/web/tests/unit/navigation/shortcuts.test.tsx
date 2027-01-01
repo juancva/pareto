@@ -135,12 +135,12 @@ it("lets the app hear a key of the editor that is no shortcut", async () => {
   const textbox = await screen.findByRole("textbox", { name: "Terms" }, { timeout: 10_000 });
   const heardByTheApp = vi.fn();
   window.addEventListener("keydown", heardByTheApp, { once: true });
-  fireEvent.keyDown(textbox, { key: "Escape" });
+  fireEvent.keyDown(textbox, { key: "s", metaKey: true });
   expect(heardByTheApp).toHaveBeenCalledOnce();
 });
 
-it("takes no key that edits text, or acts on the tab, the window or the page", () => {
-  const owned = [..."acfghlmnopqrstvwxz0123456789-=+"];
+it("takes no key that the browser, the system or the clipboard owns", () => {
+  const owned = [..."acdefghijlmnopqrstuvwxyz0123456789,.`-=+[] "];
   const keys = Object.keys(SHORTCUT_OF_KEY).map((key) => key.toLowerCase());
   expect(keys.filter((key) => owned.includes(key))).toEqual([]);
 });

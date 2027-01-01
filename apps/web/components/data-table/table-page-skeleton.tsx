@@ -6,31 +6,26 @@ import { cn } from "@repo/utils";
 import { TableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { LateSkeleton } from "@/components/late-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { ToolbarShape } from "@/lib/data-table/toolbar-shapes";
 
 interface TablePageSkeletonProps<TData, TValue> {
   hasTabs?: boolean;
-  controlCount?: number;
+  toolbar: ToolbarShape;
   columns: ColumnDef<TData, TValue>[];
 }
 
 export function TablePageSkeleton<TData, TValue>({
   hasTabs = false,
-  controlCount = 1,
+  toolbar,
   columns,
 }: TablePageSkeletonProps<TData, TValue>) {
   return (
     <LateSkeleton label="Loading page">
       {hasTabs && <Skeleton className="h-9 w-64" />}
       <div className="@container">
-        <div className="grid grid-cols-2 gap-2 @min-[28rem]:flex @min-[28rem]:flex-wrap">
-          <Skeleton
-            className={cn(
-              "col-span-2 h-9 w-full @min-[44rem]:w-40 @min-[44rem]:max-w-sm @min-[44rem]:grow",
-              controlCount === 1 && "@min-[28rem]:w-40 @min-[28rem]:max-w-sm @min-[28rem]:grow",
-            )}
-          />
-          {Array.from({ length: controlCount }, (_, control) => (
-            <Skeleton key={control} className="h-9 @min-[28rem]:w-36" />
+        <div className={toolbar.row}>
+          {Object.entries(toolbar.slots).map(([slot, className]) => (
+            <Skeleton key={slot} className={cn("h-9 w-full", className)} />
           ))}
         </div>
       </div>

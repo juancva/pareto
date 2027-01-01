@@ -23,6 +23,7 @@ import { byLastEdit } from "@/lib/emails/by-last-edit";
 import { localPage } from "@/lib/data-table/local-page";
 import { parseAsPage, parseAsPageSize } from "@/lib/data-table/page-size";
 import { parseAsSortDirection } from "@/lib/data-table/sort-direction";
+import { EMAILS_TOOLBAR } from "@/lib/data-table/toolbar-shapes";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 
 const CATEGORY_OPTIONS = EMAIL_CATEGORIES.map((value) => ({ value, label: value }));
@@ -87,14 +88,14 @@ export function EmailList() {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="@container">
-        <div className="flex min-w-0 flex-col gap-2 @min-[28rem]:flex-row @min-[28rem]:items-start">
+        <div className={EMAILS_TOOLBAR.row}>
           <SearchInput
             key={filters.searchBoxKey}
             onChange={filters.changeSearch}
             minLength={1}
             placeholder="Search by name..."
             aria-label="Search emails"
-            className="@min-[28rem]:max-w-sm"
+            className={EMAILS_TOOLBAR.slots.search}
           />
           <OptionFilter
             label="Filter by category"
@@ -102,7 +103,7 @@ export function EmailList() {
             value={filters.category}
             options={CATEGORY_OPTIONS}
             onChange={filters.changeCategory}
-            className="@min-[28rem]:w-56"
+            className={EMAILS_TOOLBAR.slots.category}
           />
         </div>
       </div>
