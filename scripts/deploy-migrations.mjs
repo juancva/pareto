@@ -23,8 +23,8 @@ const runCli = (args, options) =>
   spawnSync("npx", ["--yes", "--loglevel=error", cli, ...args], options);
 const versionOf = ({ name }) => name.split("_")[0];
 
-function askProject(args) {
-  const { status, stdout } = runCli([...args, "--output-format", "json"], {
+function askProject(args, login = []) {
+  const { status, stdout } = runCli([...args, ...login, "--output-format", "json"], {
     encoding: "utf8",
     maxBuffer: Infinity,
     stdio: ["inherit", "pipe", "inherit"],
@@ -34,7 +34,7 @@ function askProject(args) {
 }
 
 const readAppliedVersions = () =>
-  askProject(["migration", "list", ...target, ...password])
+  askProject(["migration", "list", ...target], password)
     .migrations.map(({ remote }) => remote)
     .filter(Boolean);
 

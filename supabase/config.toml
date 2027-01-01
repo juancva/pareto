@@ -1,4 +1,4 @@
-project_id = "pareto-ws"
+project_id = "pareto"
 
 [api]
 enabled = true

@@ -27,9 +27,6 @@ const ACCESS: Record<string, Access> = {
       expectedUpdatedAt: "2026-01-01T00:00:00Z",
     },
   },
-  "apps/web/lib/admin/server-actions.ts generateRecoveryLinkAction": {
-    validInput: { userId: "00000000-0000-4000-8000-000000000001" },
-  },
   "apps/web/lib/admin/server-actions.ts sendPasswordResetEmailAction": {
     validInput: { userId: "00000000-0000-4000-8000-000000000001" },
   },

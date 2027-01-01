@@ -475,7 +475,7 @@ function assertKeepsItsSecret(
   if (what === "password change" || what === "email changed") return;
   const secret = { signup: "384206", reauthentication: email_data.token }[what];
   const link = `http://x/confirm?token_hash=${email_data.token_hash}&type=${email_data.email_action_type}`;
-  assertStringIncludes(html, secret ?? link.replace("&", "&amp;"));
+  assertStringIncludes(html, secret ?? link.replaceAll("&", "&amp;"));
 }
 
 for (const [what, payload] of Object.entries(everyEmail).filter(([key]) => key in TEMPLATE_OF)) {

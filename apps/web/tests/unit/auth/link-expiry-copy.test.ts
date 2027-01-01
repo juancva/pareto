@@ -8,10 +8,7 @@ import {
 } from "../../../../../supabase/functions/_shared/emails/catalog";
 
 const ROOT = resolve(__dirname, "../../../../..");
-const SCREENS_THAT_SEND_A_LINK = [
-  "apps/web/components/auth/magic-link-form.tsx",
-  "apps/web/components/admin/recovery-link-view.tsx",
-];
+const SCREEN_THAT_SENDS_A_LINK = "apps/web/components/auth/magic-link-form.tsx";
 const MIGRATIONS = "supabase/migrations";
 const SECONDS = { minute: 60, hour: 3600, day: 86400 };
 
@@ -98,9 +95,7 @@ it("says on every screen how long a link of Supabase Auth lasts", () => {
       .filter((path) => !(path in LIFE_IN_INVITE_DIALOG))
       .flatMap(promisesOf),
   );
-  expect(screens).toEqual(
-    SCREENS_THAT_SEND_A_LINK.map((path) => ({ path, seconds: lifeInSupabaseAuth() })),
-  );
+  expect(screens).toEqual([{ path: SCREEN_THAT_SENDS_A_LINK, seconds: lifeInSupabaseAuth() }]);
 });
 
 it.each(Object.entries(LIFE_IN_INVITE_DIALOG))(
