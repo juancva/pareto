@@ -11,7 +11,7 @@ import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { FakeTime } from "jsr:@std/testing@1/time";
 
 import { EMAIL_CATALOG } from "../_shared/emails/catalog.ts";
-import { captureConsole } from "../_shared/tests/capture-console.ts";
+import { captureConsole, errorsIn } from "../_shared/tests/capture-console.ts";
 import {
   type CapturedRequest,
   type FetchRoutes,
@@ -50,7 +50,6 @@ async function call({
   const healthyRoutes: FetchRoutes = {
     [RECIPIENT]: () => Response.json([{ user_id: USER_ID, email: EMAIL }]),
     "/rest/v1/email_template_versions": () => Response.json([]),
-    "/rest/v1/rpc/log_e": () => new Response(null, { status: 204 }),
     "/emails": () => Response.json({ id: "email_1" }),
     "/batch/": () => Response.json({ status: 1 }),
   };
@@ -77,8 +76,7 @@ async function call({
     requests,
     asked: to(RECIPIENT).map((request) => JSON.parse(request.body)),
     emails: to("/emails").map((request) => JSON.parse(request.body)),
-    records: to("/rest/v1/rpc/log_email").map((request) => JSON.parse(request.body)),
-    systemLogs: to("/rest/v1/rpc/log_event").map((request) => JSON.parse(request.body)),
+    errors: errorsIn(logged),
     alerts: to("/batch/").map((request) => request.body),
     logged,
   };
@@ -113,7 +111,7 @@ Deno.test("alerts once a minute, without the key, when it refuses a secret key",
   const [first, second] = [await call(oldKey), await call(oldKey)];
   assertEquals([first.alerts.length, second.alerts.length], [1, 0]);
   assertStringIncludes(first.alerts[0]!, "if the database sent it, check secret_key in the Vault");
-  assertEquals(JSON.stringify([first.systemLogs, first.alerts]).includes("revoked"), false);
+  assertEquals(JSON.stringify([first.errors, first.alerts]).includes("revoked"), false);
 });
 
 Deno.test("refuses other methods", async () => {
@@ -123,7 +121,7 @@ Deno.test("refuses other methods", async () => {
 
 Deno.test("writes to the address of the Login, whatever address the request names", async () => {
   const stranger = { email: "x@example.test", to: "x@example.test", user_id: "x" };
-  const { status, answer, asked, emails, records, logged, alerts } = await call({
+  const { status, answer, asked, emails, logged, alerts } = await call({
     body: { ...PAUSED, ...stranger },
   });
   assertEquals([status, answer], [200, SENT]);
@@ -131,10 +129,6 @@ Deno.test("writes to the address of the Login, whatever address the request name
   assertEquals(
     emails.map(({ to }) => to),
     [[EMAIL]],
-  );
-  assertEquals(
-    records.map(({ p_template, p_user_id }) => [p_template, p_user_id]),
-    [["password_paused", USER_ID]],
   );
   assertEquals([logged.includes("example.test"), alerts], [false, []]);
 });
@@ -160,17 +154,20 @@ Deno.test("sends nothing when the Login has nobody to tell", async () => {
 });
 
 Deno.test("a failed send alerts, without the address", async () => {
-  const { status, systemLogs, alerts } = await call({
+  const { status, errors, alerts } = await call({
     routes: { "/emails": () => Response.json({ message: `${EMAIL} is down` }, { status: 500 }) },
   });
   assertEquals(status, 502);
   assertEquals(
-    systemLogs.map(({ p_source, p_message }) => [p_source, p_message]),
-    [["send-security-notice", "a security notice was not sent"]],
+    errors.map(({ source, message }) => [source, message]),
+    [
+      ["integration:resend", "outbound email failed"],
+      ["send-security-notice", "a security notice was not sent"],
+    ],
   );
   assertEquals(alerts.length, 1);
   assertStringIncludes(alerts[0]!, "a security notice was not sent");
-  assertEquals(JSON.stringify([systemLogs, alerts]).includes(EMAIL), false);
+  assertEquals(JSON.stringify([errors, alerts]).includes(EMAIL), false);
 });
 
 Deno.test("alerts when an error leaves the notice without an email", async () => {
@@ -197,23 +194,32 @@ Deno.test("alerts when it cannot read who to tell", async () => {
   assertEquals([status, emails, alerts.length], [500, [], 1]);
 });
 
-Deno.test("alerts that a part of the password pause failed, and writes to nobody", async () => {
-  const { status, asked, emails, alerts } = await call({
-    body: { alert: "password_pause_failed", auth_user_id: AUTH_USER_ID },
-  });
-  assertEquals([status, asked, emails, alerts.length], [200, [], [], 1]);
-  assertStringIncludes(
-    alerts[0]!,
-    "a part of the password pause failed, and the System Log says which",
-  );
-});
+const FAILURE = {
+  source: "background.cron",
+  message: "The scheduled job purge-expired-rows failed",
+  cause: "P0001",
+};
 
-Deno.test("alerts that background work failed, and writes to nobody", async () => {
-  const { status, asked, emails, alerts } = await call({
-    body: { alert: "background_work_failed" },
-  });
-  assertEquals([status, asked, emails, alerts.length], [200, [], [], 1]);
-  assertStringIncludes(alerts[0]!, "a scheduled job or a call to an Edge Function failed");
+Deno.test(
+  "alerts of a failure in the database under its own name, and writes to nobody",
+  async () => {
+    const { status, asked, emails, alerts, errors } = await call({ body: { failure: FAILURE } });
+    assertEquals([status, asked, emails, alerts.length], [200, [], [], 1]);
+    const { properties } = JSON.parse(alerts[0]!).batch[0];
+    assertEquals(
+      [properties.$exception_fingerprint, properties.cause],
+      [`${FAILURE.source}: ${FAILURE.message}`, FAILURE.cause],
+    );
+    assertEquals(errors, [
+      { source: FAILURE.source, message: FAILURE.message, context: { cause: FAILURE.cause } },
+    ]);
+  },
+);
+
+Deno.test("answers an error when PostHog does not take the alert of the database", async () => {
+  const refuse = () => Response.json({ type: "authentication_error" }, { status: 401 });
+  const { status } = await call({ body: { failure: FAILURE }, routes: { "/batch/": refuse } });
+  assertEquals(status, 500);
 });
 
 Deno.test("alerts for a notice that it does not know, or without a Login", async () => {
@@ -221,11 +227,12 @@ Deno.test("alerts for a notice that it does not know, or without a Login", async
     { ...PAUSED, notice: "welcome" },
     { ...PAUSED, notice: "password_pause_failed" },
     { notice: "password_paused" },
+    { failure: { ...FAILURE, message: 1 } },
     "text",
     null,
   ];
   for (const body of bodies) {
-    const { status, asked, emails, systemLogs } = await call({ body });
-    assertEquals([status, asked, emails, systemLogs.length], [400, [], [], 1]);
+    const { status, asked, emails, errors } = await call({ body });
+    assertEquals([status, asked, emails, errors.length], [400, [], [], 1]);
   }
 });

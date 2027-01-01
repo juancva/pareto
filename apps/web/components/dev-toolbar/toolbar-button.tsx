@@ -1,9 +1,10 @@
 import type { ComponentProps } from "react";
 import { ChevronsUpDownIcon, MonitorSmartphoneIcon } from "lucide-react";
 import { useProfile } from "@repo/hooks";
+import { cn } from "@repo/utils";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { screenAt } from "@/lib/dev-toolbar/screens";
+import { nameOf, screenAt } from "@/lib/dev-toolbar/screens";
 import { SIGNED_OUT } from "@/lib/dev-toolbar/test-user-choice";
 
 function NameOfCurrentUser({ email }: { email: string }) {
@@ -11,32 +12,53 @@ function NameOfCurrentUser({ email }: { email: string }) {
   return profile?.firstName || email;
 }
 
-interface ToolbarButtonProps extends ComponentProps<typeof Button> {
+const PILL = "h-10 gap-2 rounded-full pr-3 pl-4 shadow-lg";
+
+interface UserButtonProps extends ComponentProps<typeof Button> {
   email: string | null;
-  address: string;
   isChanging: boolean;
 }
 
-export function ToolbarButton({ email, address, isChanging, ...props }: ToolbarButtonProps) {
-  const screen = screenAt(address);
+export function UserButton({ email, isChanging, className, ...props }: UserButtonProps) {
   return (
-    <Button
-      variant="outline"
-      className="h-10 min-w-0 shrink gap-2 rounded-full pr-3 pl-4 shadow-lg"
-      {...props}
-    >
-      <span className="sr-only">Change user or screen:</span>
+    <Button variant="outline" className={cn(PILL, "max-w-1/2", className)} {...props}>
+      <span className="sr-only">User:</span>
       <span className="truncate">
         {email === null ? SIGNED_OUT : <NameOfCurrentUser email={email} />}
-      </span>
-      <span className="text-muted-foreground hidden truncate font-normal sm:inline-block">
-        {screen ? `${screen.area} › ${screen.label}` : address.split("?")[0]}
       </span>
       {isChanging ? (
         <Spinner aria-label="Changing user" className="text-muted-foreground" />
       ) : (
         <ChevronsUpDownIcon className="text-muted-foreground" />
       )}
+    </Button>
+  );
+}
+
+interface ScreenButtonProps extends ComponentProps<typeof Button> {
+  address: string;
+}
+
+export function ScreenButton({ address, className, ...props }: ScreenButtonProps) {
+  const screen = screenAt(address);
+  const name = screen ? nameOf(screen) : address.split("?")[0];
+  return (
+    <Button
+      variant="outline"
+      title={name}
+      className={cn(
+        PILL,
+        "text-muted-foreground aria-expanded:text-foreground min-w-0 shrink font-normal",
+        className,
+      )}
+      {...props}
+    >
+      <span className="sr-only">Screen:</span>
+      <span className="truncate">
+        {screen && <span className="max-sm:hidden">{screen.area} › </span>}
+        {screen?.label ?? name}
+      </span>
+      <ChevronsUpDownIcon />
     </Button>
   );
 }
@@ -48,7 +70,7 @@ export function DevicesButton(props: ComponentProps<typeof Button>) {
       size="icon-lg"
       aria-label="Devices"
       title="Devices"
-      className="aria-pressed:bg-muted rounded-full shadow-lg"
+      className="aria-pressed:bg-muted rounded-full shadow-lg max-sm:hidden"
       {...props}
     >
       <MonitorSmartphoneIcon />

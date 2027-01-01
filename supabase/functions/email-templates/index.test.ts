@@ -8,7 +8,7 @@ Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://app.example.com");
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { brand } from "../_shared/brand.ts";
-import { captureConsole } from "../_shared/tests/capture-console.ts";
+import { captureConsole, errorsIn } from "../_shared/tests/capture-console.ts";
 import { EMAIL_CATALOG, type EmailKey, isEmailKey } from "../_shared/emails/catalog.ts";
 import { composeEmail } from "../_shared/emails/compose.ts";
 import { type EmailProblem, validateEmail } from "../_shared/emails/validate.ts";
@@ -51,12 +51,11 @@ async function call(body: unknown, routes: FetchRoutes = {}) {
     "/rest/v1/rpc/get_my_actor_id": () => Response.json(userId),
     "/auth/v1/user": () => Response.json({ id: userId, email: "ada@example.test" }),
     "/rest/v1/rpc/is_admin": () => Response.json(true),
-    "/rest/v1/rpc/log_event": () => new Response(null, { status: 204 }),
     [SAVE]: () => Response.json({ version: 4 }),
   };
   let response = new Response();
   let requests: CapturedRequest[] = [];
-  await captureConsole(() =>
+  const logged = await captureConsole(() =>
     withStubbedFetch({ ...healthyRoutes, ...routes }, async (captured) => {
       response = await handler(
         new Request("http://localhost/email-templates", {
@@ -70,7 +69,7 @@ async function call(body: unknown, routes: FetchRoutes = {}) {
   );
   const { data, error } = await response.json();
   const saves = requests.filter(({ path }) => path === SAVE).map(({ body }) => JSON.parse(body));
-  const alerts = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
+  const alerts = errorsIn(logged);
   const { status, headers } = response;
   return { userId, status, headers, data, error, saves, alerts };
 }
@@ -89,13 +88,13 @@ async function send(content: unknown, secret: string) {
   await withStubbedFetch(
     { "/rest/v1/email_template_versions": () => Response.json([content]) },
     async () => {
-      const trackError = (message: string) => {
+      const logError = (message: string) => {
         throw new Error(message);
       };
       email = await composeEmail(
         "reset_password",
         { secret },
-        { admin: createServiceClient(), trackError },
+        { admin: createServiceClient(), logError },
       );
     },
   );

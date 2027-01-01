@@ -27,11 +27,8 @@ export async function welcomeProviderAccount(
     const { error } = await requestWelcomeEmail(supabase);
     if (error) throw error;
   } catch (error) {
-    void logError(
-      "auth/callback",
-      "The welcome email was not sent",
-      { error: errorDetail(error).message },
-      { alert: true },
-    );
+    void logError("auth/callback", "The welcome email was not sent", {
+      error: errorDetail(error).message,
+    });
   }
 }

@@ -65,12 +65,18 @@ class TopicConnection {
       if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") void this.check();
     });
     this.stopHearingAuth = () => data.subscription.unsubscribe();
+    document.addEventListener("visibilitychange", this.doubtChannelOfClosedSocket);
   }
 
   stop(): void {
+    document.removeEventListener("visibilitychange", this.doubtChannelOfClosedSocket);
     this.stopHearingAuth();
     this.close();
   }
+
+  private readonly doubtChannelOfClosedSocket = (): void => {
+    if (this.isListening && !this.client.realtime.isConnected()) this.expectConfirmation();
+  };
 
   private noticeUser(userId: string | null): void {
     const isAnotherUser = this.userId !== undefined && this.userId !== userId;

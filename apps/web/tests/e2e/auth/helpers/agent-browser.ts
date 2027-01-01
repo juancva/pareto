@@ -9,6 +9,9 @@ const TRANSIENT_DAEMON_RE =
 const LOCATION = "location.pathname + location.search";
 const OPERATIONS_WITHOUT_SECRETS = new Set(["check", "click", "close", "find", "tab", "wait"]);
 
+const awayFromTheDevToolbar = (selector: string) =>
+  `document.querySelector(${JSON.stringify(selector)})?.scrollIntoView({ block: "center" })`;
+
 const withoutQueries = (text: string) => text.replace(/[?#][^\s"'<>]+/g, "");
 
 interface RunOptions {
@@ -132,6 +135,7 @@ export async function fill(selector: string, text: string, opts?: RunOptions): P
 }
 
 export async function click(selector: string, opts?: RunOptions): Promise<void> {
+  await evalJs(awayFromTheDevToolbar(selector), opts);
   await run(["click", selector], opts);
 }
 

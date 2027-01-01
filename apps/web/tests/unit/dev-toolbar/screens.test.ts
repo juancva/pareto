@@ -3,7 +3,15 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { expectedOf, mayOpen, screenAt, screensFor, whoMayOpen } from "@/lib/dev-toolbar/screens";
+import {
+  expectedOf,
+  firstScreenOf,
+  isRefused,
+  mayOpen,
+  screenAt,
+  screensFor,
+  whoMayOpen,
+} from "@/lib/dev-toolbar/screens";
 import { SIGNED_OUT } from "@/lib/dev-toolbar/test-user-choice";
 import { PENDING_INVITATION_CODE, TEST_USERS } from "@/lib/dev-toolbar/test-users";
 
@@ -106,7 +114,7 @@ describe("the screens that a user may open", () => {
     expect(namesFor(RACHEL).filter((name) => name.startsWith("Admin"))).toEqual([
       "Admin: Dashboard",
       "Admin: Users",
-      "Admin: Audit logs",
+      "Admin: Audit log",
       "Admin: Emails",
       "Admin: Email editor",
       "Admin: Settings",
@@ -139,7 +147,7 @@ describe("the screens that a user may open", () => {
     expect(lockedFor(MAYA)).toEqual([
       "Admin: Dashboard /admin/dashboard",
       "Admin: Users /admin/users",
-      "Admin: Audit logs /admin/audit-logs",
+      "Admin: Audit log /admin/audit-log",
       "Admin: Emails /admin/emails",
       "Admin: Email editor /admin/emails/confirm_email",
       "Admin: Settings /admin/settings",
@@ -208,7 +216,7 @@ describe("search", () => {
 
   it("finds a screen that the user may not open, with its lock", () => {
     expect(screensFor(MAYA, { search: "audit" })).toMatchObject([
-      { label: "Audit logs", isLocked: true },
+      { label: "Audit log", isLocked: true },
     ]);
   });
 });
@@ -303,6 +311,30 @@ describe("whether a user may open an address", () => {
   });
 });
 
+describe("changing the user on the page that is open", () => {
+  it.each([
+    [RACHEL, "/login?return-url=%2Fportal", false],
+    [ETHAN, "/login", true],
+    [ETHAN, "/legal/terms", true],
+    [MAYA, "/portal/account/security", false],
+    [MAYA, "/admin/users", true],
+    [MAYA, "/a-page-that-is-not-in-the-list", false],
+    [SIGNED_OUT, "/admin/users", true],
+  ])("%o at %s is refused: %s", (choice, address, expected) => {
+    expect(isRefused(choice, address)).toBe(expected);
+  });
+
+  it.each([
+    [RACHEL, "/admin/dashboard"],
+    [MAYA, NORTHWIND],
+    [SOFIA, "/portal/account"],
+    [SIGNED_OUT, "/"],
+    [ETHAN, undefined],
+  ])("offers %o the screen %s instead", (choice, path) => {
+    expect(firstScreenOf(choice)?.path).toBe(path);
+  });
+});
+
 describe("a page that refuses", () => {
   it.each([
     ["/admin/users", RACHEL],
@@ -315,17 +347,17 @@ describe("a page that refuses", () => {
   });
 
   it.each([
-    [MAYA, "/admin/users", "Maya has no access. The app should refuse."],
+    [MAYA, "/admin/users", "Maya has no access to Admin › Users. The app should refuse."],
     [MAYA, "/login", "With Maya logged in, the app should skip this page."],
     [
       MAYA,
       `${NORTHWIND}/organization?people=pending`,
-      "Maya has no access. The app should hide this tab.",
+      "Maya has no access to Portal › Pending invitations. The app should hide this tab.",
     ],
     [
       ANDREW,
       `${NORTHWIND}/organization?people=pending`,
-      "Andrew has no access. The app should refuse.",
+      "Andrew has no access to Portal › Pending invitations. The app should refuse.",
     ],
     [
       ETHAN,

@@ -226,7 +226,7 @@ describe("GET /callback", () => {
     it("never takes the versions from the address", async () => {
       await arrive({ consent: "3,2", "shown-terms": "3,2" });
       expect(recorded()).toEqual([]);
-      expect(alerts()).toEqual([["auth/callback", LOST, expect.anything(), { alert: true }]]);
+      expect(alerts()).toEqual([["auth/callback", LOST, expect.anything()]]);
     });
 
     it.each([
@@ -315,9 +315,14 @@ describe("GET /callback", () => {
       ["anything_else", "oauth-failed"],
     ])("explains the refusal %s of the provider", async (error, reason) => {
       await expect(GET(makeRequest({ error }))).rejects.toThrow(`/error?reason=${reason}`);
-      expect(mockLogError).toHaveBeenLastCalledWith("auth/callback", "Missing OAuth code", {
-        error,
-      });
+      expect(mockLogError).toHaveBeenLastCalledWith(
+        "auth/callback",
+        "Missing OAuth code",
+        { error },
+        {
+          alert: false,
+        },
+      );
     });
 
     it("never sends Supabase a code that no code can be", async () => {

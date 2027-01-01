@@ -12,6 +12,7 @@ DECLARE
   v_id      text := gen_random_uuid();
   v_topics  text[];
   v_unsent  int;
+  v_cause   text;
   v_problem text;
   v_nobody_connected_for_days constant boolean :=
     to_regclass('realtime.messages_' || to_char(timezone('utc', now()), 'YYYY_MM_DD')) IS NULL;
@@ -42,15 +43,17 @@ BEGIN
         AND m.inserted_at >= timezone('utc', now()) AND m.payload->>'id' = v_id
     );
     IF v_unsent > 0 AND NOT v_nobody_connected_for_days THEN
+      v_cause := 'notices dropped';
       v_problem := format('realtime.send dropped %s of %s notices', v_unsent, cardinality(v_topics));
     END IF;
   EXCEPTION WHEN OTHERS THEN
-    v_problem := SQLSTATE || ' ' || SQLERRM;
+    v_cause := SQLSTATE;
+    v_problem := SQLERRM;
   END;
 
-  IF v_problem IS NOT NULL THEN
-    PERFORM private.log_failure(
-      'trigger.announce_change', 'A change was saved without telling everyone who sees it',
+  IF v_cause IS NOT NULL THEN
+    PERFORM private.report_failure(
+      'trigger.announce_change', 'A change was saved without telling everyone who sees it', v_cause,
       jsonb_build_object('table', TG_TABLE_NAME, 'operation', TG_OP, 'error', v_problem)
     );
   END IF;

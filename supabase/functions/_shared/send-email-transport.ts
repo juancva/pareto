@@ -2,7 +2,6 @@ import { Resend } from "npm:resend@6.51.2";
 
 import { buildFrom } from "./build-from.ts";
 import { logger } from "./logger.ts";
-import { recordSentEmail } from "./record-sent-email.ts";
 
 type SendEmailParams = {
   to: string;
@@ -18,7 +17,7 @@ type SendEmailResult = {
   error: { code: string; message: string; providerError?: string } | null;
 };
 
-type AddressedEmail = SendEmailParams & { template: string; userId?: string };
+type AddressedEmail = SendEmailParams & { template: string };
 
 export type TransportPayload = Omit<AddressedEmail, "from">;
 
@@ -203,16 +202,14 @@ async function sendThroughResend(
   }
 }
 
-type Delivery = { to: string; result: SendEmailResult };
-
 function allowedRecipient(intended: string): string | null {
   if (Deno.env.get("ENV") === "production") return intended;
   return Deno.env.get("EMAIL_REDIRECT_TO")?.trim() || null;
 }
 
-async function deliver(payload: AddressedEmail): Promise<Delivery> {
+async function deliver(payload: AddressedEmail): Promise<SendEmailResult> {
   if (Deno.env.get("LOCAL_EMAIL_CAPTURE") === "true") {
-    return { to: payload.to, result: await sendViaMailpit(payload) };
+    return await sendViaMailpit(payload);
   }
 
   const to = allowedRecipient(payload.to);
@@ -222,8 +219,7 @@ async function deliver(payload: AddressedEmail): Promise<Delivery> {
       "Nothing was sent: outside production (ENV=production) email goes only to EMAIL_REDIRECT_TO, and it is not set.",
       { subject: payload.subject },
     );
-    const error = { code: "EMAIL_005", message: "Email could not be sent. Please try again." };
-    return { to: payload.to, result: { data: null, error } };
+    return failure("EMAIL_005", NOT_SENT);
   }
 
   if (to !== payload.to) {
@@ -235,14 +231,9 @@ async function deliver(payload: AddressedEmail): Promise<Delivery> {
   }
 
   const { subject, html, from, idempotencyKey } = payload;
-  return { to, result: await sendViaResend({ to, subject, html, from, idempotencyKey }) };
+  return await sendViaResend({ to, subject, html, from, idempotencyKey });
 }
 
 export async function sendViaTransport(payload: TransportPayload): Promise<SendEmailResult> {
-  const { to, result } = await deliver({ ...payload, from: buildFrom() });
-  if (result.data) {
-    const { subject, template, userId } = payload;
-    recordSentEmail({ to, subject, template, userId, providerId: result.data.id });
-  }
-  return result;
+  return await deliver({ ...payload, from: buildFrom() });
 }

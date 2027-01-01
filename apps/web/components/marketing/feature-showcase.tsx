@@ -25,7 +25,7 @@ const FEATURES: Feature[] = [
   {
     id: "admin-audit",
     title: "Admin & audit",
-    description: "User management, audit logs, and role-based access for admin surfaces.",
+    description: "User management, audit log, and role-based access for admin surfaces.",
     icon: UserCog,
   },
   {
@@ -46,7 +46,7 @@ const FEATURES: Feature[] = [
     id: "logging",
     title: "Logging",
     description:
-      "Errors and audit entries are kept in the database, with the logError() and logAudit() helpers.",
+      "Errors alert a person through PostHog, and the Audit Log keeps every sensitive action.",
     icon: FileText,
   },
 ];

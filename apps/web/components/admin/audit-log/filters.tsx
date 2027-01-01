@@ -22,7 +22,7 @@ export function AuditLogFilters({ filterState }: { filterState: AuditLogFilterSt
       <div className={AUDIT_LOG_TOOLBAR.row}>
         <SearchInput
           placeholder="Search by user, action, or ID..."
-          aria-label="Search audit logs"
+          aria-label="Search the audit log"
           key={filterState.searchBoxKey}
           onChange={filterState.changeSearch}
           className={AUDIT_LOG_TOOLBAR.slots.search}

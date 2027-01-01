@@ -4,7 +4,7 @@ import { envelopeError, envelopeUnexpected } from "./envelope.ts";
 import { isOutage } from "./is-outage.ts";
 import { checkRateLimit } from "./rate-limit.ts";
 import { createAuthClient } from "./supabase-client.ts";
-import { trackOncePerMinute } from "./track-error.ts";
+import { logOncePerMinute } from "./log-error.ts";
 
 const MAX_BODY_BYTES = 32_000;
 
@@ -44,7 +44,7 @@ async function openCall(
   { source, maxRequestsPerMinute }: { source: string; maxRequestsPerMinute: number },
   call: EndpointCall,
 ): Promise<UserCall | Response> {
-  const { trackError, errorContext } = call;
+  const { logError, errorContext } = call;
   const authHeader = req.headers.get("Authorization");
   if (!authHeader?.startsWith("Bearer ")) {
     return envelopeError("unauthorized", "Missing or invalid Authorization header", 401);
@@ -52,7 +52,7 @@ async function openCall(
   const supabase = createAuthClient(authHeader);
   const { data, error } = await supabase.auth.getUser();
   if (error && isOutage(error)) {
-    trackOncePerMinute(`${source}:auth-outage`, trackError, "Auth could not check the session", {
+    logOncePerMinute(`${source}:auth-outage`, logError, "Auth could not check the session", {
       status: error.status,
       error: error.message,
     });
@@ -63,7 +63,7 @@ async function openCall(
   const { data: userId, error: actorError } = await supabase.rpc("get_my_actor_id");
   if (actorError) {
     if (actorError.code === OVER_CALL_LIMIT) return refusalFor(actorError, 429);
-    trackError("App actor could not be checked", { code: actorError.code });
+    logError("App actor could not be checked", { code: actorError.code });
     return unavailable();
   }
   if (!userId) return envelopeError("forbidden", "Not authorized.", 403);
@@ -90,7 +90,7 @@ async function openCall(
   const refuse: UserCall["refuse"] = (refused, whatFailed, ownCodes = {}) => {
     const status = ownCodes[refused.code] ?? STATUS_OF_REFUSAL[refused.code];
     if (status && !isMissingGrant(refused)) return refusalFor(refused, status);
-    trackError(whatFailed, { ...errorContext, code: refused.code, error: refused.message });
+    logError(whatFailed, { ...errorContext, code: refused.code, error: refused.message });
     return envelopeUnexpected();
   };
   const confirmedEmail = (email_confirmed_at && email) || null;

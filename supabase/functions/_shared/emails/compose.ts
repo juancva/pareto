@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.121.0";
 
 import type { Database } from "../database.types.ts";
-import type { makeTrackError } from "../track-error.ts";
+import type { LogError } from "../log-error.ts";
 import {
   DASHBOARD_INVITATION,
   EMAIL_CATALOG,
@@ -33,7 +33,7 @@ type OnlyTheSenderKnows<K extends EmailKey> = WrittenValues<K> & Record<PrivateP
 
 interface Service {
   admin: SupabaseClient<Database>;
-  trackError: ReturnType<typeof makeTrackError>;
+  logError: LogError;
 }
 
 const withoutButton = ({ body, ...original }: EmailContent): EmailContent => ({
@@ -75,12 +75,12 @@ async function readContentInUse(
 
 export async function prepareEmail<K extends EmailKey>(
   key: K,
-  { admin, trackError }: Service,
+  { admin, logError }: Service,
 ): Promise<(values: OnlyTheSenderKnows<K>) => RenderedEmail> {
   const template: EmailTemplate = EMAIL_CATALOG[key];
   const reportOriginal = (err: unknown, secret?: string) => {
     const reason = err instanceof Error ? err.message : String(err);
-    trackError("the original email was used because the saved text could not be", {
+    logError("the original email was used because the saved text could not be", {
       template_key: key,
       reason: secret ? reason.replaceAll(secret, "[private]") : reason,
     });
@@ -103,7 +103,7 @@ export async function prepareEmail<K extends EmailKey>(
       return renderEmail(template, template.original, filling);
     } catch (err) {
       if (template.action !== "own" || !(err instanceof UnsafeLinkError)) throw err;
-      trackError("the original email went out without its button", {
+      logError("the original email went out without its button", {
         template_key: key,
         reason: err.message,
       });

@@ -3,8 +3,8 @@ export const USERS_PAGE = {
   description: "Manage user accounts, roles, and access.",
 };
 
-export const AUDIT_LOGS_PAGE = {
-  title: "Audit logs",
+export const AUDIT_LOG_PAGE = {
+  title: "Audit log",
   description: "Review recorded account, organization and administration changes.",
 };
 

@@ -6,11 +6,8 @@ Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 import { assertEquals, assertMatch } from "jsr:@std/assert@1";
 
 import { FILE_UPLOAD_MAX_SIZE_BYTES } from "../_shared/storage-constants.ts";
-import {
-  answerWithStubbedLogs,
-  fakeUserJwt,
-  withStubbedFetch,
-} from "../_shared/tests/stub-fetch.ts";
+import { captureConsole, errorsIn } from "../_shared/tests/capture-console.ts";
+import { answerWithLogs, fakeUserJwt, withStubbedFetch } from "../_shared/tests/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
 
@@ -89,27 +86,27 @@ Deno.test({
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
-    await withStubbedFetch(
-      {
-        "/auth/v1/user": signedInUser,
-        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
-        "/rest/v1/rpc/create_user_file": () => Response.json({ file_id: FILE_ID }),
-        "/storage/v1/object/upload/sign/": () =>
-          Response.json({ message: "storage is down" }, { status: 500 }),
-        "/rest/v1/rpc/log_event": () => Response.json(null),
-      },
-      async (requests, backgroundWork) => {
-        const res = await handler(signedInRequest(PNG));
-        await backgroundWork();
+    const logged = await captureConsole(() =>
+      withStubbedFetch(
+        {
+          "/auth/v1/user": signedInUser,
+          "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
+          "/rest/v1/rpc/create_user_file": () => Response.json({ file_id: FILE_ID }),
+          "/storage/v1/object/upload/sign/": () =>
+            Response.json({ message: "storage is down" }, { status: 500 }),
+        },
+        async (requests, backgroundWork) => {
+          const res = await handler(signedInRequest(PNG));
+          await backgroundWork();
 
-        assertEquals(res.status, 500);
-        assertEquals((await res.json()).error.code, "signed_url_failed");
-        const records = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
-        assertEquals(
-          records.map(({ body }) => body.includes(FILE_ID)),
-          [true],
-        );
-      },
+          assertEquals(res.status, 500);
+          assertEquals((await res.json()).error.code, "signed_url_failed");
+        },
+      ),
+    );
+    assertEquals(
+      errorsIn(logged).map((error) => JSON.stringify(error).includes(FILE_ID)),
+      [true],
     );
   },
 });
@@ -157,7 +154,7 @@ Deno.test({
 });
 
 Deno.test("an account deactivated before the row is created is unauthorized", async () => {
-  const { response, logs } = await answerWithStubbedLogs(handler, signedInRequest(PNG), {
+  const { response, logs } = await answerWithLogs(handler, signedInRequest(PNG), {
     "/auth/v1/user": signedInUser,
     "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
     "/rest/v1/rpc/create_user_file": () =>

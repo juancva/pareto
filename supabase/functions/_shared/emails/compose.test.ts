@@ -27,13 +27,13 @@ async function withSavedText<T>(
   compose: (service: Parameters<typeof composeEmail>[2]) => Promise<T>,
 ): Promise<T> {
   const sent: T[] = [];
-  const trackError = (message: string) => {
+  const logError = (message: string) => {
     throw new Error(message);
   };
   await withStubbedFetch(
     { "/rest/v1/email_template_versions": () => Response.json(content ? [content] : []) },
     async () => {
-      sent.push(await compose({ admin: createServiceClient(), trackError }));
+      sent.push(await compose({ admin: createServiceClient(), logError }));
     },
   );
   return sent[0]!;

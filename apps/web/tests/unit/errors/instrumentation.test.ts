@@ -33,7 +33,6 @@ describe("an error that no code on the server handled", () => {
       "raw detail",
       { reference: "3141592653", route: "/portal/account", method: "GET" },
       {
-        alert: true,
         fingerprint: expect.stringContaining("next/render /portal/account TypeError"),
       },
     );

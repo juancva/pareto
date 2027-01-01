@@ -27,15 +27,15 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
     const { data, error } = await service
       .from("audit_logs")
       .select("entity_type, entity_id, before_data, after_data")
-      .eq("user_id", ofUser)
+      .eq("actor_id", ofUser)
       .eq("action", action);
     expect(error).toBeNull();
     return data;
   };
 
   const ROW_WITHOUT_VALUES = {
-    entity_type: "auth",
-    entity_id: null,
+    entity_type: "user",
+    entity_id: expect.stringMatching(/^user_/),
     before_data: null,
     after_data: null,
   };
@@ -56,19 +56,22 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
 
   it("records one row per password change, whoever makes it, and none for a sign-in", async () => {
     const client = await signIn(FIRST_PASSWORD);
-    expect(await recorded("password_changed")).toEqual([]);
+    expect(await recorded("user.password_changed")).toEqual([]);
 
     const changed = await client.auth.updateUser({
       password: SECOND_PASSWORD,
       current_password: FIRST_PASSWORD,
     });
     expect(changed.error).toBeNull();
-    expect(await recorded("password_changed")).toEqual([ROW_WITHOUT_VALUES]);
+    expect(await recorded("user.password_changed")).toEqual([ROW_WITHOUT_VALUES]);
 
     const byAdmin = await service.auth.admin.updateUserById(userId, { password: THIRD_PASSWORD });
     expect(byAdmin.error).toBeNull();
     await signIn(THIRD_PASSWORD);
-    expect(await recorded("password_changed")).toEqual([ROW_WITHOUT_VALUES, ROW_WITHOUT_VALUES]);
+    expect(await recorded("user.password_changed")).toEqual([
+      ROW_WITHOUT_VALUES,
+      ROW_WITHOUT_VALUES,
+    ]);
   });
 
   it("records the request for an email change, and the change once the person confirms it", async () => {
@@ -79,8 +82,8 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
       newEmail,
     });
     expect(error).toBeNull();
-    expect(await recorded("email_change_requested")).toEqual([ROW_WITHOUT_VALUES]);
-    expect(await recorded("email_changed")).toEqual([]);
+    expect(await recorded("user.email_change_requested")).toEqual([ROW_WITHOUT_VALUES]);
+    expect(await recorded("user.email_changed")).toEqual([]);
 
     const confirmed = await visitorClient().auth.verifyOtp({
       type: "email_change",
@@ -89,15 +92,15 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
     });
     expect(confirmed.error).toBeNull();
     email = newEmail;
-    expect(await recorded("email_changed")).toEqual([ROW_WITHOUT_VALUES]);
-    expect(await recorded("email_change_requested")).toEqual([ROW_WITHOUT_VALUES]);
+    expect(await recorded("user.email_changed")).toEqual([ROW_WITHOUT_VALUES]);
+    expect(await recorded("user.email_change_requested")).toEqual([ROW_WITHOUT_VALUES]);
   });
 
   it("adds no second row when an admin changes the email, which the admin action records", async () => {
-    const before = await recorded("email_changed");
+    const before = await recorded("user.email_changed");
     const { error } = await service.auth.admin.updateUserById(userId, { email: newAddress() });
     expect(error).toBeNull();
-    expect(await recorded("email_changed")).toEqual(before);
+    expect(await recorded("user.email_changed")).toEqual(before);
   });
 
   describe("an invited person", () => {
@@ -122,29 +125,29 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
       const client = visitorClient();
       const accepted = await client.auth.verifyOtp({ type: "invite", token_hash: inviteTokenHash });
       expect(accepted.error).toBeNull();
-      expect(await recorded("password_changed", invitedId)).toEqual([]);
+      expect(await recorded("user.password_changed", invitedId)).toEqual([]);
 
       expect((await client.auth.updateUser({ password: SECOND_PASSWORD })).error).toBeNull();
-      expect(await recorded("password_changed", invitedId)).toEqual([]);
+      expect(await recorded("user.password_changed", invitedId)).toEqual([]);
 
       const changed = await client.auth.updateUser({
         password: THIRD_PASSWORD,
         current_password: SECOND_PASSWORD,
       });
       expect(changed.error).toBeNull();
-      expect(await recorded("password_changed", invitedId)).toEqual([ROW_WITHOUT_VALUES]);
+      expect(await recorded("user.password_changed", invitedId)).toEqual([ROW_WITHOUT_VALUES]);
     });
 
     it("leaves a row for the first password of someone who joined without the invite link", async () => {
       const joined = await service.auth.admin.updateUserById(invitedId, { email_confirm: true });
       expect(joined.error).toBeNull();
-      expect(await recorded("password_changed", invitedId)).toEqual([]);
+      expect(await recorded("user.password_changed", invitedId)).toEqual([]);
 
       const first = await service.auth.admin.updateUserById(invitedId, {
         password: FIRST_PASSWORD,
       });
       expect(first.error).toBeNull();
-      expect(await recorded("password_changed", invitedId)).toEqual([ROW_WITHOUT_VALUES]);
+      expect(await recorded("user.password_changed", invitedId)).toEqual([ROW_WITHOUT_VALUES]);
     });
   });
 });

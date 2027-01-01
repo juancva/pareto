@@ -133,10 +133,10 @@ const SCREENS: readonly ScreenRow[] = [
     ],
   },
   {
-    route: "/admin/audit-logs",
+    route: "/admin/audit-log",
     area: "Admin",
-    label: "Audit logs",
-    pathFor: forAppAdmin(ADMIN_ROUTES.auditLogs),
+    label: "Audit log",
+    pathFor: forAppAdmin(ADMIN_ROUTES.auditLog),
   },
   {
     route: "/admin/emails",
@@ -294,6 +294,19 @@ export function mayOpen(choice: TestUserChoice, address: string): boolean | unde
   return !item || !row.insideIsForManagers || managesOrganization(membership.orgRole);
 }
 
+export function isRefused(choice: TestUserChoice, address: string): boolean {
+  if (choice !== SIGNED_OUT && choice.isDeactivated) return true;
+  const isLoggingIn = placeAt(address)?.row.route === LOGIN;
+  return !isLoggingIn && mayOpen(choice, address) === false;
+}
+
+export function firstScreenOf(choice: TestUserChoice): Screen | undefined {
+  if (choice !== SIGNED_OUT && choice.isDeactivated) return undefined;
+  return screensFor(choice).find(({ isLocked }) => !isLocked);
+}
+
+export const nameOf = ({ area, label }: Pick<Screen, "area" | "label">) => `${area} › ${label}`;
+
 const WHO_CAN_ENTER: readonly TestUserChoice[] = [
   ...TEST_USERS.filter(({ isDeactivated }) => !isDeactivated),
   SIGNED_OUT,
@@ -308,11 +321,13 @@ export function expectedOf(choice: TestUserChoice, address: string): string {
     return `The account of ${choice.firstName} is deactivated. The app should refuse the login.`;
   }
   const place = placeAt(address);
+  const screen = screenAt(address);
   if (place?.row.route === LOGIN) {
     return `With ${choice.firstName} logged in, the app should skip this page.`;
   }
   const opensWithoutTheTab = place?.item && mayOpen(choice, place.root);
-  return `${choice.firstName} has no access. The app should ${opensWithoutTheTab ? "hide this tab" : "refuse"}.`;
+  const access = screen ? `access to ${nameOf(screen)}` : "access";
+  return `${choice.firstName} has no ${access}. The app should ${opensWithoutTheTab ? "hide this tab" : "refuse"}.`;
 }
 
 function rootsFor(choice: TestUserChoice, row: ScreenRow, address: string): string[] {
@@ -334,7 +349,7 @@ export function screensFor(
   choice: TestUserChoice,
   { search = "", address = "" }: ScreensQuery = {},
 ): Screen[] {
-  const here = placeAt(address);
+  const here = address ? placeAt(address) : undefined;
   const placeOf = (label: string, path: string, isHere: boolean): Place => {
     const destination = isHere ? address : path;
     return { label, path: destination, isHere, isLocked: mayOpen(choice, destination) === false };
