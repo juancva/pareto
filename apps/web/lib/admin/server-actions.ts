@@ -9,7 +9,7 @@ import { type ActionError, actionFail, actionOk, type ActionResult } from "@/lib
 import { requireAdminAction } from "@/lib/auth/action-guards";
 import { withAction } from "@/lib/actions/with-action";
 import { failAction, type CodeOverrides } from "@/lib/errors/fail-action";
-import { logAudit, logError } from "@/lib/logging";
+import { logAudit, logError, requireAudit } from "@/lib/logging";
 import { createServiceClient } from "@/lib/supabase/service";
 import { recordRefusal, type RefusalReason } from "@/lib/audit/record-refusal";
 import { buildConfirmLink } from "../../../../supabase/functions/_shared/confirm-link.ts";
@@ -126,7 +126,7 @@ export async function generateRecoveryLinkAction(
     });
     if (stillModifiable.error) return stillModifiable;
 
-    await logAudit({
+    await requireAudit({
       userId: adminId,
       action: "user.password_reset_link_generated_by_admin",
       entityType: "user",
@@ -203,6 +203,13 @@ export async function changeUserEmailAction(
   return changeUserAsAdmin(attempt, async (user, input, adminId) => {
     const { id, subject, email } = user;
     if (isSameEmail(input.newEmail, email)) return actionFail("email_exists");
+
+    await requireAudit({
+      userId: adminId,
+      action: "user.email_change_requested_by_admin",
+      entityType: "user",
+      entityId: id,
+    });
     const { error } = await createServiceClient().auth.admin.updateUserById(subject, {
       email: input.newEmail,
     });
@@ -215,7 +222,7 @@ export async function changeUserEmailAction(
       action: "user.email_changed_by_admin",
       entityType: "user",
       entityId: id,
-      afterData: { changed_fields: ["email"] },
+      afterData: { changed_fields: ["email"], old_access_removed: oldAccessRemoved },
     });
     return { oldAccessRemoved };
   });

@@ -20,7 +20,7 @@ vi.mock("@/lib/observability", () => ({
   reportError: mockReportError,
 }));
 
-import { logError, logAudit } from "@/lib/logging/index";
+import { logError, logAudit, requireAudit } from "@/lib/logging/index";
 
 describe("logError", () => {
   beforeEach(() => {
@@ -187,6 +187,28 @@ describe("logAudit", () => {
         p_ip_address: null,
       }),
     );
+  });
+});
+
+describe("requireAudit", () => {
+  const row = {
+    userId: "admin-1",
+    action: "user.email_changed_by_admin",
+    afterData: { changed_fields: ["email"], old_access_removed: false },
+  } as const;
+
+  it("writes the same row as logAudit", async () => {
+    vi.clearAllMocks();
+    await requireAudit(row);
+    await logAudit(row);
+    const [strict, usual] = mockRpc.mock.calls;
+    expect(strict).toEqual(usual);
+    expect(strict?.[1].p_after_data).toEqual(row.afterData);
+  });
+
+  it("throws when the database refuses the row", async () => {
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "down", code: "42501" } });
+    await expect(requireAudit(row)).rejects.toThrow("The audit row was not written: down");
   });
 });
 

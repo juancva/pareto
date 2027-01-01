@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const {
   mockRequireAdminAction,
   mockLogAudit,
+  mockRequireAudit,
   mockLogError,
   mockGenerateLink,
   mockUpdateUserById,
@@ -13,6 +14,7 @@ const {
 } = vi.hoisted(() => ({
   mockRequireAdminAction: vi.fn(),
   mockLogAudit: vi.fn(),
+  mockRequireAudit: vi.fn(),
   mockLogError: vi.fn(),
   mockGenerateLink: vi.fn(),
   mockUpdateUserById: vi.fn(),
@@ -26,6 +28,7 @@ vi.mock("@/lib/auth/action-guards", () => ({
 
 vi.mock("@/lib/logging", () => ({
   logAudit: mockLogAudit,
+  requireAudit: mockRequireAudit,
   logError: mockLogError,
 }));
 
@@ -80,6 +83,7 @@ beforeEach(() => {
   );
   mockRequireAdminAction.mockResolvedValue(ADMIN_CTX);
   mockLogAudit.mockResolvedValue(undefined);
+  mockRequireAudit.mockResolvedValue(undefined);
   mockLogError.mockResolvedValue(undefined);
   mockGenerateLink.mockResolvedValue({
     data: {
@@ -127,7 +131,16 @@ describe("generateRecoveryLinkAction", () => {
       data: null,
       error: { code: "unexpected", reference: expect.any(String) },
     });
-    expect(mockLogAudit).not.toHaveBeenCalled();
+    expect(mockRequireAudit).not.toHaveBeenCalled();
+  });
+
+  it("withholds the link when its audit row cannot be written", async () => {
+    mockRequireAudit.mockRejectedValue(new Error("down"));
+
+    expect(await generateRecoveryLinkAction({ userId: STANDARD_TARGET })).toEqual({
+      data: null,
+      error: { code: "unexpected", reference: expect.any(String) },
+    });
   });
 
   it("withholds the link when the person became an App Admin while it was made", async () => {
@@ -164,7 +177,7 @@ describe("generateRecoveryLinkAction", () => {
         type: "recovery",
         email: "old@example.test",
       });
-      expect(mockLogAudit).toHaveBeenCalledWith(
+      expect(mockRequireAudit).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: ADMIN_ACTOR,
           action: "user.password_reset_link_generated_by_admin",
@@ -296,6 +309,23 @@ describe("changeUserEmailAction", () => {
         mockRpc.mock.calls.filter(([name]) => name === "close_supabase_login_sessions"),
       ).toHaveLength(2);
       expect(res).toEqual({ data: { oldAccessRemoved: false }, error: null });
+      expect(mockLogAudit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "user.email_changed_by_admin",
+          afterData: { changed_fields: ["email"], old_access_removed: false },
+        }),
+      );
+    });
+
+    it("leaves the email alone when the request cannot be recorded", async () => {
+      mockRequireAudit.mockRejectedValue(new Error("down"));
+      const res = await changeUserEmailAction({
+        userId: STANDARD_TARGET,
+        newEmail: "new@example.test",
+        expectedUpdatedAt: LOADED_VERSION,
+      });
+      expect(res.error?.code).toBe("unexpected");
+      expect(mockUpdateUserById).not.toHaveBeenCalled();
     });
 
     it("calls updateUserById and writes the audit row without the addresses", async () => {
@@ -314,7 +344,7 @@ describe("changeUserEmailAction", () => {
         action: "user.email_changed_by_admin",
         entityType: "user",
         entityId: STANDARD_TARGET,
-        afterData: { changed_fields: ["email"] },
+        afterData: { changed_fields: ["email"], old_access_removed: true },
       });
     });
   });
@@ -365,6 +395,12 @@ describe("changeUserEmailAction", () => {
       });
 
       expect(res.error?.code).toBe("email_exists");
+      expect(mockRequireAudit).toHaveBeenCalledExactlyOnceWith({
+        userId: ADMIN_ACTOR,
+        action: "user.email_change_requested_by_admin",
+        entityType: "user",
+        entityId: STANDARD_TARGET,
+      });
       expect(mockLogAudit).not.toHaveBeenCalled();
     });
 
