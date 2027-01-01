@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
-export function LoggedOutLinks() {
+export function LoggedOutLinks({ as: Anchor = Link }: { as?: typeof Link | "a" }) {
   return (
     <div className="flex items-center gap-2">
       <Button asChild size="sm" variant="outline">
-        <Link href="/login">Log in</Link>
+        <Anchor href="/login">Log in</Anchor>
       </Button>
       <Button asChild size="sm">
-        <Link href="/sign-up">Sign up</Link>
+        <Anchor href="/sign-up">Sign up</Anchor>
       </Button>
     </div>
   );

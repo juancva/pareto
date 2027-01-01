@@ -126,7 +126,7 @@ enabled = false
 
 The hook that pauses a password after repeated wrong tries is on in local. A hosted project needs the Team or Enterprise plan of Supabase for it, so it stays off until you turn it on.
 
-These steps were not yet proved on a hosted project, because none on the Team plan was available.
+Nobody has proved these steps on a hosted project yet.
 
 **Turn it off.** Read this first: while the hook is on, a missing function or a lost permission stops every login with a password. In the dashboard open Authentication, Hooks, "Password Verification Attempt", and disable it. It works at once and needs no deploy.
 
@@ -156,4 +156,4 @@ Once you are the [first admin](operations-sop/first-deploy-checklist.md#first-ad
 
 1. Go through [first-deploy-checklist.md](operations-sop/first-deploy-checklist.md), all but the alerts.
 2. In Vercel set Deployment Protection back to Standard Protection. From here anyone can open the production address.
-3. Test the [alerts](operations-sop/first-deploy-checklist.md#alerts), which need the open address, and run the [smoke test](operations-sop/release-checklist.md#smoke-test). Then share the address.
+3. Test the [alerts](operations-sop/first-deploy-checklist.md#alerts), which need the open address, and run the [smoke test](operations-sop/release-checklist.md#smoke-test).

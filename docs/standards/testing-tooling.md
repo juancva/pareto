@@ -28,7 +28,7 @@ Merge `main` into `dev`, wait for green there, and then open the PR to `main`, w
 - Runners of your own must be new for each job, with no access to a private network, because a pull request runs its code there.
 - Dependabot does not see the Edge Functions: once a month run `deno audit` in `supabase/functions`, raise the `npm:` versions by hand with `deno.lock`, and run `pnpm test:functions`.
 - A test that passes only on retry is a failure. Find the cause: do not add `retry`.
-- A gated suite uses `requireSuiteEnv()` with `describe.skipIf`. It throws in CI when the flag is missing, so a badly configured job fails instead of passing with nothing run.
+- A gated suite uses `requireSuiteEnv()` with `describe.skipIf`.
 
 ## Speed
 

@@ -51,3 +51,18 @@ it("lets in a person whose new role this tab has not read yet", async () => {
   expect(rpc).toHaveBeenCalledTimes(2);
   expect(replace).not.toHaveBeenCalled();
 });
+
+it("waits for an answer before it takes anyone out", async () => {
+  rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "down" } });
+  act(() =>
+    client.setQueryData<object>(profileKeys.mine(), (mine) => ({ ...mine, appRole: "standard" })),
+  );
+  await waitFor(() => expect(client.getQueryState(profileKeys.mine())?.status).toBe("error"));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(rpc.mock.calls.length).toBeLessThan(5);
+  expect(replace).not.toHaveBeenCalled();
+
+  serverSays("standard");
+  await hearChange();
+  await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/portal"));
+});

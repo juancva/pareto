@@ -9,7 +9,7 @@ const NAMELESS_USER = { firstName: null, lastName: null, avatarUrl: null };
 
 export function SessionMenu({ email }: { email: string }) {
   const { data: profile } = useProfile();
-  if (useLostAccess()) return <LoggedOutLinks />;
+  if (useLostAccess()) return <LoggedOutLinks as="a" />;
 
   return (
     <NavUserMenu
