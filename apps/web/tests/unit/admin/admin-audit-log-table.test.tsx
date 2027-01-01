@@ -494,9 +494,7 @@ describe("AdminAuditLogTable detail", () => {
     answerWith({ ...auditRow("page.one"), workspace_public_id });
     await renderFirstPage();
     openEntryOf(screen.getByRole("row", { name: /page\.one/ }));
-    expect(await screen.findByRole("dialog")).toHaveTextContent(
-      `Workspace${workspace_public_id}`,
-    );
+    expect(await screen.findByRole("dialog")).toHaveTextContent(`Workspace${workspace_public_id}`);
   });
 
   it("names a workspace that was changed only once", async () => {

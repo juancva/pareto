@@ -72,14 +72,16 @@ describe.skipIf(!RUN)("the Audit Log of one Workspace, found by ID (integration)
       p_expected_role: "owner",
     });
     expect(refused.error?.code).toBe("42501");
-    await call(member, "remove_workspace_member", { p_workspace_id: north.id, p_user_id: member.id });
-    await call(owner, "remove_workspace_member", { p_workspace_id: south.id, p_user_id: member.id });
+    await call(member, "remove_workspace_member", {
+      p_workspace_id: north.id,
+      p_user_id: member.id,
+    });
+    await call(owner, "remove_workspace_member", {
+      p_workspace_id: south.id,
+      p_user_id: member.id,
+    });
 
-    const inNorth = [
-      "workspace.member_left",
-      "access.refused",
-      "workspace.invitation_created",
-    ];
+    const inNorth = ["workspace.member_left", "access.refused", "workspace.invitation_created"];
     const inSouth = ["workspace.member_removed", "workspace.member_role_changed"];
     expect(await actionsOf(north.publicId)).toEqual(inNorth);
     expect(await actionsOf(south.publicId)).toEqual(inSouth);
