@@ -83,7 +83,7 @@ _Avoid_: Standard User, or Member for anyone who belongs to the Organization
 ## Records and settings
 
 **Audit Log**:
-The permanent record of who did what to whom, including logins and refusals.
+The permanent record of sensitive actions, logins and refused attempts.
 _Avoid_: Activity log, history
 
 **System Log**:

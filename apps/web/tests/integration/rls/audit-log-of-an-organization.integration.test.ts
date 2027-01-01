@@ -8,7 +8,7 @@ import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-describe.skipIf(!RUN)("the audit history of one Organization, found by ID (integration)", () => {
+describe.skipIf(!RUN)("the Audit Log of one Organization, found by ID (integration)", () => {
   const service = serviceClient();
   let admin: TestPerson;
   let owner: TestPerson;
@@ -39,9 +39,9 @@ describe.skipIf(!RUN)("the audit history of one Organization, found by ID (integ
 
   beforeAll(async () => {
     [admin, owner, member] = await Promise.all([
-      createSignedInPerson(service, "history-reader"),
-      createSignedInPerson(service, "history-owner"),
-      createSignedInPerson(service, "history-member"),
+      createSignedInPerson(service, "audited-reader"),
+      createSignedInPerson(service, "audited-owner"),
+      createSignedInPerson(service, "audited-member"),
     ]);
     await setProfile(service, admin.id, { app_role: "admin" });
     north = await createSharedOrganization("North");
@@ -56,7 +56,7 @@ describe.skipIf(!RUN)("the audit history of one Organization, found by ID (integ
   it("holds everything that happened in it and nothing of another, also once it is deleted", async () => {
     await call(owner, "invite_to_organization", {
       p_org_id: north.id,
-      p_email: `history-${randomUUID()}@example.test`,
+      p_email: `audited-${randomUUID()}@example.test`,
       p_org_role: "member",
     });
     await call(owner, "update_member_role", {

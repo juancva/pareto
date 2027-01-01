@@ -24,6 +24,7 @@ vi.mock("@repo/db", () => ({
 }));
 
 import { ERROR_TEXT } from "@repo/db/errors";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { AdminAuditLogTable } from "@/components/admin/admin-audit-log-table";
 import { AUDIT_ACTION_OPTIONS } from "@/lib/audit/types";
 
@@ -90,7 +91,9 @@ function renderTable(searchParams: string) {
       defaultOptions={{ history: "push" }}
     >
       <QueryClientProvider client={queryClient}>
-        <AdminAuditLogTable />
+        <TooltipProvider>
+          <AdminAuditLogTable />
+        </TooltipProvider>
         <AddressBar />
       </QueryClientProvider>
     </NuqsTestingAdapter>,
@@ -297,9 +300,9 @@ describe("AdminAuditLogTable paging", () => {
       error: null,
     });
     renderTable("");
-    expect(await screen.findByRole("row", { name: /ana@example\.test.*Login/ })).toBeVisible();
+    expect(await screen.findByRole("row", { name: /ana@example\.test.*Logged in/ })).toBeVisible();
     expect(screen.getAllByRole("cell", { name: "ana@example.test" })).toHaveLength(1);
-    expect(screen.getByRole("row", { name: /leo@example\.test.*Login/ })).toBeVisible();
+    expect(screen.getByRole("row", { name: /leo@example\.test.*Logged in/ })).toBeVisible();
   });
 
   it("starts a changed filter at its first page, never at the old cursor", async () => {
@@ -498,6 +501,16 @@ describe("AdminAuditLogTable detail", () => {
     expect(await screen.findByRole("dialog")).toHaveTextContent(
       `Organization${organization_public_id}`,
     );
+  });
+
+  it("names an organization that was changed only once", async () => {
+    const organization_public_id = "org_7YWHMfk9JZe1LMQ5";
+    const entity = { entity_type: "organization", entity_id: organization_public_id };
+    answerWith({ ...auditRow("page.one"), ...entity, organization_public_id });
+    await renderFirstPage();
+    openEntryOf(screen.getByRole("row", { name: /page\.one/ }));
+    const { textContent } = await screen.findByRole("dialog");
+    expect(textContent?.split(organization_public_id)).toHaveLength(2);
   });
 
   it("labels both snapshots and lets the keyboard scroll them", async () => {

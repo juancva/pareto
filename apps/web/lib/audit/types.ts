@@ -1,7 +1,7 @@
 const AUDIT_ACTION_LABELS = {
-  "user.logged_in": "Login",
-  "user.signed_up": "Signup",
-  "user.logged_out": "Logout",
+  "user.logged_in": "Logged in",
+  "user.signed_up": "Signed up",
+  "user.logged_out": "Logged out",
   "user.password_changed": "Password changed",
   "user.password_paused": "Password paused",
   "user.email_change_requested": "Email change requested",

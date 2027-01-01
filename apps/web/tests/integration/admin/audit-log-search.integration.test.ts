@@ -76,6 +76,10 @@ describe.skipIf(!RUN)("search in the Audit Log (integration)", () => {
     expect(await found({ p_search: other.email, p_entity_type: "door" })).toEqual(["4"]);
   });
 
+  it("finds an action by the words that the screen shows for it", async () => {
+    expect(await found({ p_search: `${TAG} 50%` })).toEqual(["4"]);
+  });
+
   it("reads the wildcards of a search as text", async () => {
     expect(await found({ p_search: `${TAG}_50%` })).toEqual(["4"]);
     expect(await found({ p_search: `${TAG}%closed` })).toEqual([]);

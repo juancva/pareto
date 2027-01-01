@@ -255,7 +255,7 @@ BEGIN
     FROM public.audit_logs al
     WHERE (
         v_pattern IS NULL
-        OR private.immutable_unaccent(al.action) ILIKE v_pattern
+        OR private.immutable_unaccent(al.action) ILIKE replace(v_pattern, ' ', '\_')
         OR private.immutable_unaccent(al.entity_type) ILIKE v_pattern
         OR private.immutable_unaccent(al.entity_id) ILIKE v_pattern
         OR al.actor_public_id = TRIM(p_search)

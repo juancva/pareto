@@ -58,20 +58,11 @@ describe.skipIf(!RUN)("an App Invitation older than the last role change (integr
 
   async function expectClosed(answer: PromiseLike<{ error: { code: string } | null }>) {
     expect((await answer).error?.code).toBe(CLOSED);
-    const { data } = await service.from("profiles").select("app_role").eq("id", guest.id).single();
+    const { data } = await guest.client.rpc("get_my_profile").single<{ app_role: string }>();
     expect(data?.app_role).toBe("standard");
   }
 
-  it("does not raise again a person whose role was changed and changed back", async () => {
-    const email = `moved-${randomUUID()}@example.test`;
-    const { code } = await inviteAsAdmin(email);
-    runSqlLocally(raiseAndLower());
-    await moveTo(email);
-    expect((await guest.client.rpc("get_my_invitation", { p_code: code })).error).toBeNull();
-    await expectClosed(accept(code));
-  });
-
-  it("sees a role change that commits while the acceptance waits", async () => {
+  it("raises nobody whose role was changed and changed back while the acceptance waited", async () => {
     const email = `waiting-${randomUUID()}@example.test`;
     const { id, code } = await inviteAsAdmin(email);
     await moveTo(email);

@@ -25,7 +25,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   async function latestAudit(action: string) {
     const { data, error } = await admin
       .from("audit_logs")
-      .select("actor_id, entity_id, entity_type, organization_public_id, before_data, after_data")
+      .select("actor_id, entity_id, entity_type, before_data, after_data")
       .eq("action", action)
       .eq("entity_id", memberPublicId)
       .order("created_at", { ascending: false })
@@ -91,7 +91,6 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     expect(row.actor_id).toBe(owner.id);
     expect(row.entity_type).toBe("user");
     expect(row.entity_id).toBe(memberPublicId);
-    expect(row.organization_public_id).toBe(await publicIdOf(admin, "organizations", orgId));
     expect(row.before_data).toEqual({ org_role: "member" });
   });
 

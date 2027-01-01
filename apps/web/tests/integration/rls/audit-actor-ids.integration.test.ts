@@ -75,6 +75,7 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
           { actor_public_id: publicIds.actor },
         ],
       });
+      expect(JSON.stringify(both.page)).not.toContain(people.actor.id);
     }
   });
 

@@ -518,15 +518,14 @@ BEGIN
     PERFORM private.clear_login_tokens(private.supabase_subject(p_user_id));
   END IF;
 
-  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, before_data, after_data, created_at)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, before_data, after_data)
   VALUES (
     p_actor_id,
     'user.role_changed',
     'user',
     p_user_id::text,
     jsonb_build_object('app_role', v_old_role),
-    jsonb_strip_nulls(jsonb_build_object('app_role', p_new_role, 'invitation_id', p_invitation_id)),
-    clock_timestamp()
+    jsonb_strip_nulls(jsonb_build_object('app_role', p_new_role, 'invitation_id', p_invitation_id))
   );
 
   WITH withdrawn AS (

@@ -156,6 +156,7 @@ describe("generateRecoveryLinkAction", () => {
 
     expect(res.data).toBeNull();
     expect(res.error?.code).toBe("cannot_modify_admin");
+    expect(mockRequireAudit).not.toHaveBeenCalled();
   });
 
   describe("happy path", () => {
@@ -362,7 +363,7 @@ describe("changeUserEmailAction", () => {
           "close_supabase_login_sessions",
           expect.anything(),
         );
-        expect(mockLogAudit).not.toHaveBeenCalled();
+        expect(mockRequireAudit).not.toHaveBeenCalled();
       },
     );
 
