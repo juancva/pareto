@@ -6,13 +6,15 @@ AS $$
 $$;
 GRANT EXECUTE ON FUNCTION private.app_roles() TO service_role;
 
+CREATE DOMAIN private.person_name AS text CHECK (char_length(VALUE) BETWEEN 2 AND 100);
+
 CREATE TABLE public.profiles (
   id               uuid        CONSTRAINT profiles_pkey PRIMARY KEY,
   public_id        text        NOT NULL DEFAULT private.new_public_id('user')
                                CONSTRAINT profiles_public_id_format CHECK (public_id ~ '^user_[123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz]{16}$'),
   email            text        NOT NULL,
-  first_name       text        CHECK (char_length(first_name) BETWEEN 2 AND 100),
-  last_name        text        CHECK (char_length(last_name) BETWEEN 2 AND 100),
+  first_name       private.person_name,
+  last_name        private.person_name,
   avatar_url       text        CHECK (char_length(avatar_url) <= 2048),
   theme_preference text        NOT NULL DEFAULT 'light' CHECK (theme_preference IN ('light', 'dark', 'system')),
   app_role         text        NOT NULL DEFAULT 'standard' CONSTRAINT profiles_app_role_check CHECK (app_role = ANY (private.app_roles())),

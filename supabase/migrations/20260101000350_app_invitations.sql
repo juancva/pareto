@@ -1,12 +1,8 @@
 CREATE TABLE public.app_invitations (
   id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
-  email       text        NOT NULL CHECK (
-                            email = lower(trim(email))
-                            AND length(email) <= 254
-                            AND email ~ '^[^@[:space:]<>,;"]+@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$'
-                          ),
-  first_name  text        CHECK (char_length(first_name) BETWEEN 2 AND 100),
-  last_name   text        CHECK (char_length(last_name) BETWEEN 2 AND 100),
+  email       private.email_address NOT NULL,
+  first_name  private.person_name,
+  last_name   private.person_name,
   app_role    text        NOT NULL CHECK (app_role = ANY (private.app_roles())),
   invited_by  uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
   code_hash   bytea       NOT NULL UNIQUE,

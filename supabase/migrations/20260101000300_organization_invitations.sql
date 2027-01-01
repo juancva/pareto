@@ -1,11 +1,13 @@
+CREATE DOMAIN private.email_address AS text CHECK (
+  VALUE = lower(trim(VALUE))
+  AND length(VALUE) <= 254
+  AND VALUE ~ '^[^@[:space:]<>,;"]+@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$'
+);
+
 CREATE TABLE public.organization_invitations (
   id              uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid        NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-  email           text        NOT NULL CHECK (
-                                email = lower(trim(email))
-                                AND length(email) <= 254
-                                AND email ~ '^[^@[:space:]<>,;"]+@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$'
-                              ),
+  email           private.email_address NOT NULL,
   org_role        text        NOT NULL CHECK (org_role = ANY (private.org_roles_managed_by('owner'))),
   invited_by      uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
   code_hash       bytea       NOT NULL UNIQUE,
