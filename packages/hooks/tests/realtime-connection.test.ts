@@ -228,7 +228,7 @@ describe("when the connection drops", () => {
   it("hears changes again when a frozen tab returns before its close event", async () => {
     const { shown } = await openListening();
     supabase.returnFromFrozenTab();
-    await wait(10 * SECOND);
+    await wait(2 * SECOND);
     expect(supabase.isJoined(ADA)).toBe(true);
     expect(supabase.isJoined(PUBLIC)).toBe(true);
     supabase.settingValue = "second";
@@ -302,6 +302,7 @@ describe("who is signed in", () => {
 
   it("keeps a healthy channel when the same person returns to the tab", async () => {
     await openListening();
+    supabase.returnToTab();
     await signIn();
     await wait(MINUTE);
     expect(joins()).toHaveLength(1);

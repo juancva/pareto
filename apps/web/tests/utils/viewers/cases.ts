@@ -125,10 +125,10 @@ const PROFILE_CASES: ViewerCase[] = [
       {
         as: "service",
         do: `update public.profiles set
-               theme_preference = case when id = ${id("outsider")} then 'dark' else theme_preference end,
+               theme_preference = case when id = ${id("member")} then 'dark' else theme_preference end,
                last_name = case when id = ${id("southMember")} then 'Zed' else last_name end
-             where id in (${id("southMember")}, ${id("outsider")})`,
-        hears: { profiles: ["outsider", ...SOUTH, ...ADMINS] },
+             where id in (${id("southMember")}, ${id("member")})`,
+        hears: { profiles: [...SOUTH, ...ADMINS] },
       },
     ],
   },

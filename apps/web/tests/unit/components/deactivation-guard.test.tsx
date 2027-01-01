@@ -25,10 +25,10 @@ Object.defineProperty(window, "location", {
   writable: true,
 });
 
-function setProfile(isActive: boolean | undefined) {
-  useProfileMock.mockReturnValue({
-    data: isActive === undefined ? undefined : { isActive },
-  });
+let readAt = 0;
+function serverAnswers(isActive: boolean | undefined, error: Error | null = null) {
+  const data = isActive === undefined ? undefined : { isActive };
+  useProfileMock.mockReturnValue({ data, error, dataUpdatedAt: ++readAt, errorUpdatedAt: 0 });
 }
 
 describe("DeactivationGuard", () => {
@@ -38,10 +38,10 @@ describe("DeactivationGuard", () => {
   });
 
   it("does not kick while the profile is loading or active", () => {
-    setProfile(undefined);
+    serverAnswers(undefined);
     const { rerender } = render(<DeactivationGuard />);
 
-    setProfile(true);
+    serverAnswers(true);
     rerender(<DeactivationGuard />);
 
     expect(signOut).not.toHaveBeenCalled();
@@ -49,13 +49,10 @@ describe("DeactivationGuard", () => {
   });
 
   it("hides stale content and ends only this session after revocation", async () => {
-    setProfile(true);
+    serverAnswers(true);
     const { rerender, queryByText } = render(<DeactivationGuard>Private</DeactivationGuard>);
     expect(queryByText("Private")).toBeInTheDocument();
-    useProfileMock.mockReturnValue({
-      data: { isActive: true },
-      error: toAppError({ code: "28000" }),
-    });
+    serverAnswers(true, toAppError({ code: "28000" }));
     rerender(<DeactivationGuard>Private</DeactivationGuard>);
     expect(queryByText("Private")).toBeNull();
     expect(signOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
@@ -68,17 +65,19 @@ describe("DeactivationGuard", () => {
   });
 
   it("keeps a session during a transient profile failure", () => {
-    useProfileMock.mockReturnValue({ data: { isActive: true }, error: toAppError({ code: "" }) });
-    const { getByText } = render(<DeactivationGuard>Private</DeactivationGuard>);
+    serverAnswers(true);
+    const { rerender, getByText } = render(<DeactivationGuard>Private</DeactivationGuard>);
+    serverAnswers(true, toAppError({ code: "" }));
+    rerender(<DeactivationGuard>Private</DeactivationGuard>);
     expect(getByText("Private")).toBeInTheDocument();
     expect(signOut).not.toHaveBeenCalled();
   });
 
   it("hides the content and ends the session once when the person is deactivated", async () => {
-    setProfile(true);
+    serverAnswers(true);
     const { rerender, queryByText } = render(<DeactivationGuard>Private</DeactivationGuard>);
     for (const isActive of [false, true, false]) {
-      setProfile(isActive);
+      serverAnswers(isActive);
       rerender(<DeactivationGuard>Private</DeactivationGuard>);
       expect(queryByText("Private") !== null).toBe(isActive);
     }
@@ -90,10 +89,22 @@ describe("DeactivationGuard", () => {
     expect(toastError).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["deactivated", false, null],
+    ["whose session ended", true, toAppError({ code: "28000" })],
+  ])("keeps a new login after an earlier page saw the person %s", (_loss, isActive, error) => {
+    serverAnswers(isActive, error);
+    const { getByText } = render(<DeactivationGuard>Private</DeactivationGuard>);
+    expect(getByText("Private")).toBeInTheDocument();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
   it("redirects even when signOut rejects (server boundary still denies access)", async () => {
     signOut.mockRejectedValueOnce(new Error("network down"));
-    setProfile(false);
-    render(<DeactivationGuard />);
+    serverAnswers(true);
+    const { rerender } = render(<DeactivationGuard />);
+    serverAnswers(false);
+    rerender(<DeactivationGuard />);
 
     await vi.waitFor(() => expect(locationReplace).toHaveBeenCalledTimes(1));
   });

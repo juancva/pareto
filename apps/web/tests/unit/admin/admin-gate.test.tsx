@@ -1,6 +1,12 @@
-import { beforeEach, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  dehydrate,
+  HydrationBoundary,
+  QueryClient,
+  QueryClientProvider,
+  type DehydratedState,
+} from "@tanstack/react-query";
 
 const { rpc, replace } = vi.hoisted(() => ({ rpc: vi.fn(), replace: vi.fn() }));
 
@@ -23,46 +29,76 @@ const serverSays = (app_role: AppRole) =>
 const hearChange = () => act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
 const people = () => screen.queryByText("The people of the app");
 
-beforeEach(async () => {
-  vi.clearAllMocks();
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  serverSays("admin");
+async function openAdmin(fromServer?: DehydratedState) {
   render(
     <QueryClientProvider client={client}>
-      <AdminGate>The people of the app</AdminGate>
+      <HydrationBoundary state={fromServer}>
+        <AdminGate>The people of the app</AdminGate>
+      </HydrationBoundary>
     </QueryClientProvider>,
   );
-  await act(async () => {});
+  await settle();
+}
+
+const settle = () => act(() => vi.advanceTimersByTimeAsync(100));
+const earlierPageReadStandard = () =>
+  client.setQueryData<object>(profileKeys.mine(), { appRole: "standard" });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers();
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 it("hides the page of an App Admin who loses the role, and takes them to the app", async () => {
+  serverSays("admin");
+  await openAdmin();
   expect(people()).toBeInTheDocument();
   serverSays("standard");
   await hearChange();
-  await waitFor(() => expect(people()).not.toBeInTheDocument());
-  await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/portal"));
+  await settle();
+  expect(people()).not.toBeInTheDocument();
+  expect(replace).toHaveBeenCalledExactlyOnceWith("/portal");
+  expect(rpc).toHaveBeenCalledTimes(2);
 });
 
 it("lets in a person whose new role this tab has not read yet", async () => {
-  act(() =>
-    client.setQueryData<object>(profileKeys.mine(), (mine) => ({ ...mine, appRole: "standard" })),
-  );
-  await waitFor(() => expect(people()).toBeInTheDocument());
-  expect(rpc).toHaveBeenCalledTimes(2);
+  earlierPageReadStandard();
+  serverSays("admin");
+  await openAdmin();
+  expect(people()).toBeInTheDocument();
+  expect(rpc).toHaveBeenCalledTimes(1);
   expect(replace).not.toHaveBeenCalled();
 });
 
-it("waits for an answer before it takes anyone out", async () => {
+it("takes nobody out without an answer, and offers to ask again", async () => {
+  earlierPageReadStandard();
   rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "down" } });
-  act(() =>
-    client.setQueryData<object>(profileKeys.mine(), (mine) => ({ ...mine, appRole: "standard" })),
-  );
-  await waitFor(() => expect(client.getQueryState(profileKeys.mine())?.status).toBe("error"));
-  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-  expect(rpc.mock.calls.length).toBeLessThan(5);
+  await openAdmin();
+  expect(people()).not.toBeInTheDocument();
+  expect(rpc).toHaveBeenCalledTimes(1);
   expect(replace).not.toHaveBeenCalled();
 
   serverSays("standard");
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await settle();
+  expect(replace).toHaveBeenCalledExactlyOnceWith("/portal");
+  expect(rpc).toHaveBeenCalledTimes(2);
+});
+
+it("takes out an App Admin of a tab that read the role many times before", async () => {
+  for (const updatedAt of [1, 2, 3, 4]) {
+    client.setQueryData<object>(profileKeys.mine(), { appRole: "admin" }, { updatedAt });
+  }
+  const server = new QueryClient();
+  server.setQueryData<object>(profileKeys.mine(), { appRole: "admin" });
+  serverSays("admin");
+  await openAdmin(dehydrate(server));
+  serverSays("standard");
   await hearChange();
-  await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/portal"));
+  await settle();
+  expect(replace).toHaveBeenCalledExactlyOnceWith("/portal");
 });
