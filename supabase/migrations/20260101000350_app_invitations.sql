@@ -166,8 +166,6 @@ DECLARE
   v_pending    public.app_invitations;
   v_invitation public.app_invitations;
 BEGIN
-  PERFORM private.assert_profile_fields(NULL, v_first_name, v_last_name, NULL);
-
   SELECT * INTO v_pending
   FROM public.app_invitations
   WHERE email = v_email AND accepted_at IS NULL AND revoked_at IS NULL
@@ -205,7 +203,7 @@ BEGIN
     'expires_at', v_invitation.expires_at
   );
 EXCEPTION WHEN check_violation OR not_null_violation THEN
-  RAISE EXCEPTION 'Invalid email or role' USING ERRCODE = '22023';
+  RAISE EXCEPTION 'Invalid email, name or role' USING ERRCODE = '22023';
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.invite_to_app(text, text, uuid, text, text) TO authenticated;

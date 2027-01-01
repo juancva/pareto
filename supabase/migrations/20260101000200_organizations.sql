@@ -299,11 +299,7 @@ DECLARE
 BEGIN
   PERFORM private.lock_organization_as_manager(p_org_id);
 
-  p_name := NULLIF(TRIM(p_name), '');
-  IF p_name IS NULL OR length(p_name) < 2 OR length(p_name) > 100 THEN
-    RAISE EXCEPTION 'Organization name must be between 2 and 100 characters'
-      USING ERRCODE = '22023';
-  END IF;
+  p_name := TRIM(p_name);
 
   SELECT name, updated_at INTO v_old_name, v_updated_at
   FROM public.organizations
@@ -313,7 +309,7 @@ BEGIN
     RAISE EXCEPTION 'concurrent_modification' USING ERRCODE = '40001';
   END IF;
 
-  IF v_old_name <> p_name THEN
+  IF v_old_name IS DISTINCT FROM p_name THEN
     UPDATE public.organizations
     SET name = p_name,
         updated_by = v_caller_id
@@ -331,6 +327,8 @@ BEGIN
   END IF;
 
   RETURN json_build_object('id', p_org_id, 'name', p_name, 'updated_at', v_updated_at);
+EXCEPTION WHEN check_violation OR not_null_violation THEN
+  RAISE EXCEPTION 'Invalid name' USING ERRCODE = '22023';
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.update_organization_name(uuid, text, timestamptz) TO authenticated;

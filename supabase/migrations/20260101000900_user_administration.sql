@@ -109,7 +109,6 @@ DECLARE
 BEGIN
   p_first_name := TRIM(p_first_name);
   p_last_name  := TRIM(p_last_name);
-  PERFORM private.assert_profile_fields(p_user_id, p_first_name, p_last_name, p_avatar_url);
 
   SELECT * INTO v_before
   FROM public.profiles
@@ -159,6 +158,8 @@ BEGIN
     'avatar_url', v_after.avatar_url,
     'updated_at', v_after.updated_at
   );
+EXCEPTION WHEN check_violation THEN
+  RAISE EXCEPTION 'Invalid name or photo' USING ERRCODE = '22023';
 END;
 $$;
 COMMENT ON FUNCTION public.admin_update_user_profile(uuid, timestamptz, text, text, text, boolean) IS 'A call with no field must still move updated_at: it claims the profile before a role, email or avatar file is written.';

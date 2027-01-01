@@ -44,7 +44,7 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
       const { data } = await client.rpc("get_my_organizations");
       return data.find(({ id }: { id: string }) => id === organizationId);
     };
-    const rename = ({ client }: TestPerson, name: string, seen: string | null) =>
+    const rename = ({ client }: TestPerson, name: string | null, seen: string | null) =>
       client.rpc("update_organization_name", {
         p_org_id: organizationId,
         p_name: name,
@@ -83,6 +83,12 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
           after_data: { changed_fields: ["name"] },
         },
       ]);
+    });
+
+    it.each(["", "  ", " A ", "a".repeat(101), null])("refuses the name %j", async (name) => {
+      const before = await open(ada);
+      expect((await rename(ada, name, before.updated_at)).error?.code).toBe(INVALID);
+      expect(await open(ada)).toEqual(before);
     });
 
     it("refuses the person whose save waited for another one", async () => {
@@ -175,6 +181,10 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
     it.each(refused)("refuses %j from the person and from an admin", async (fields) => {
       expect((await saveOwn(fields)).error?.code).toBe(INVALID);
       expect((await saveAsAdmin(fields)).error?.code).toBe(INVALID);
+    });
+
+    it("refuses a theme that does not exist", async () => {
+      expect((await saveOwn({ p_theme_preference: "neon" })).error?.code).toBe(INVALID);
     });
 
     it.each([

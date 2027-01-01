@@ -11,9 +11,9 @@ CREATE TABLE public.profiles (
   public_id        text        NOT NULL DEFAULT private.new_public_id('user')
                                CONSTRAINT profiles_public_id_format CHECK (public_id ~ '^user_[123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz]{16}$'),
   email            text        NOT NULL,
-  first_name       text        CONSTRAINT profiles_first_name_max_length CHECK (first_name IS NULL OR char_length(first_name) <= 100),
-  last_name        text        CONSTRAINT profiles_last_name_max_length CHECK (last_name IS NULL OR char_length(last_name) <= 100),
-  avatar_url       text        CONSTRAINT profiles_avatar_url_max_length CHECK (avatar_url IS NULL OR char_length(avatar_url) <= 2048),
+  first_name       text        CHECK (char_length(first_name) BETWEEN 2 AND 100),
+  last_name        text        CHECK (char_length(last_name) BETWEEN 2 AND 100),
+  avatar_url       text        CHECK (char_length(avatar_url) <= 2048),
   theme_preference text        NOT NULL DEFAULT 'light' CHECK (theme_preference IN ('light', 'dark', 'system')),
   app_role         text        NOT NULL DEFAULT 'standard' CONSTRAINT profiles_app_role_check CHECK (app_role = ANY (private.app_roles())),
   is_active        boolean     NOT NULL DEFAULT true,
@@ -26,6 +26,7 @@ CREATE TABLE public.profiles (
   updated_by       uuid        CONSTRAINT profiles_updated_by_fkey REFERENCES public.profiles(id) ON DELETE SET NULL,
   deleted_at       timestamptz,
   deleted_by       uuid        CONSTRAINT profiles_deleted_by_fkey REFERENCES public.profiles(id) ON DELETE SET NULL,
+  CONSTRAINT profiles_avatar_in_own_folder CHECK (avatar_url ~ ('^' || id::text || '/[^/?]+$')),
   CONSTRAINT profiles_active_state_agrees CHECK (is_active = (deactivated_at IS NULL))
 );
 
@@ -537,26 +538,6 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.get_my_profile() TO authenticated;
 
-CREATE FUNCTION private.assert_profile_fields(p_user_id uuid, p_first_name text, p_last_name text, p_avatar_url text)
-RETURNS void
-LANGUAGE plpgsql STABLE SET search_path = ''
-AS $$
-BEGIN
-  IF length(p_first_name) NOT BETWEEN 2 AND 100 THEN
-    RAISE EXCEPTION 'first_name must be between 2 and 100 characters' USING ERRCODE = '22023';
-  END IF;
-
-  IF length(p_last_name) NOT BETWEEN 2 AND 100 THEN
-    RAISE EXCEPTION 'last_name must be between 2 and 100 characters' USING ERRCODE = '22023';
-  END IF;
-
-  IF length(p_avatar_url) > 2048 OR p_avatar_url !~ ('^' || p_user_id || '/[^/?]+$') THEN
-    RAISE EXCEPTION 'avatar_url must be a path in the folder of the person, such as <user id>/photo.webp'
-      USING ERRCODE = '22023';
-  END IF;
-END;
-$$;
-
 CREATE FUNCTION public.update_my_profile(
   p_expected_updated_at timestamptz,
   p_first_name text DEFAULT NULL,
@@ -577,13 +558,6 @@ BEGIN
   p_first_name       := TRIM(p_first_name);
   p_last_name        := TRIM(p_last_name);
   p_theme_preference := NULLIF(TRIM(p_theme_preference), '');
-
-  PERFORM private.assert_profile_fields(v_uid, p_first_name, p_last_name, p_avatar_url);
-
-  IF p_theme_preference IS NOT NULL AND p_theme_preference NOT IN ('light', 'dark', 'system') THEN
-    RAISE EXCEPTION 'theme_preference must be one of: light, dark, system'
-      USING ERRCODE = '22023';
-  END IF;
 
   SELECT updated_at INTO v_updated_at
   FROM public.profiles
@@ -612,6 +586,8 @@ BEGIN
   WHERE id = v_uid;
 
   RETURN public.get_my_profile();
+EXCEPTION WHEN check_violation THEN
+  RAISE EXCEPTION 'Invalid name, photo or theme' USING ERRCODE = '22023';
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.update_my_profile(timestamptz, text, text, text, text, boolean) TO authenticated;

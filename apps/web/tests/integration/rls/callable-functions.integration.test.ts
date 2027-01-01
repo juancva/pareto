@@ -142,7 +142,7 @@ const FUNCTIONS: Record<string, Row> = {
   },
   update_organization_name: {
     allowed: ORG_OWNER,
-    stopsAt: "22023",
+    stopsAt: "40001",
     args: ({ orgId }) => ({ p_org_id: orgId, p_name: "x", p_expected_updated_at: LONG_AGO }),
   },
   update_user_app_role: {
