@@ -50,7 +50,6 @@ interface DataTableProps<TData extends { id: string }, TValue> {
   isShowingPreviousRows?: boolean;
   emptyStates: TableEmptyStates;
   hasActiveFilters?: boolean;
-  onClearFilters?: () => void;
   pageCount: number;
   totalCount: number | undefined;
   shownByCursor?: ShownByCursor;
@@ -68,7 +67,6 @@ export function DataTable<TData extends { id: string }, TValue>({
   isShowingPreviousRows = false,
   emptyStates,
   hasActiveFilters = false,
-  onClearFilters,
   pageCount,
   totalCount,
   shownByCursor,
@@ -108,7 +106,6 @@ export function DataTable<TData extends { id: string }, TValue>({
         columns={columns}
         emptyStates={emptyStates}
         hasActiveFilters={hasActiveFilters}
-        onClearFilters={onClearFilters}
       >
         {table.getRowModel().rows.map((row) => (
           <TableRow key={row.id} className="relative">

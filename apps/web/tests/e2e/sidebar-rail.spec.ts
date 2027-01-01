@@ -125,7 +125,7 @@ describe.skipIf(!RUN)("The rail of the sidebar (E2E)", () => {
       const focused = () => evalJs("document.activeElement.textContent");
       const first = await focused();
       await press("ArrowDown");
-      expect(await focused()).not.toBe(first);
+      await expect.poll(focused, WAIT).not.toBe(first);
       expect(await evalJs("document.activeElement.role")).toBe("menuitem");
       await press("Escape");
       await menuIsOpen("false");

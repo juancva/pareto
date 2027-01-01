@@ -18,8 +18,21 @@ interface EmptyText {
 }
 
 export interface TableEmptyStates {
-  filtered?: EmptyText & { action?: ReactNode };
+  filtered?: EmptyText & ({ action: ReactNode } | { onClear: () => void });
   empty: EmptyText & { icon: LucideIcon; action?: ReactNode };
+}
+
+function nothingFound(filtered: NonNullable<TableEmptyStates["filtered"]>) {
+  const { title, description } = filtered;
+  const action =
+    "action" in filtered ? (
+      filtered.action
+    ) : (
+      <Button variant="outline" size="sm" onClick={filtered.onClear}>
+        Clear filters
+      </Button>
+    );
+  return { icon: SearchIcon, title, description, action };
 }
 
 interface ResultsTableProps<TData, TValue> {
@@ -29,7 +42,6 @@ interface ResultsTableProps<TData, TValue> {
   isShowingPreviousRows: boolean;
   emptyStates: TableEmptyStates;
   hasActiveFilters: boolean;
-  onClearFilters?: () => void;
   children: ReactNode;
 }
 
@@ -40,19 +52,13 @@ export function ResultsTable<TData, TValue>({
   isShowingPreviousRows,
   emptyStates: { filtered, empty },
   hasActiveFilters,
-  onClearFilters,
   children,
 }: ResultsTableProps<TData, TValue>) {
   const showsSkeleton = useHasLasted(isShowingPreviousRows, SHOW_SKELETON_AFTER_MS);
   const couldBeADoubleTap = useJustChanged(pageIndex, DOUBLE_TAP_MS);
   const rowCount = Children.count(children);
-  const clearFilters = (
-    <Button variant="outline" size="sm" onClick={onClearFilters}>
-      Clear filters
-    </Button>
-  );
-  const nothingFound = { ...empty, icon: SearchIcon, action: clearFilters, ...filtered };
-  const { icon, title, description, action } = hasActiveFilters ? nothingFound : empty;
+  const { icon, title, description, action } =
+    hasActiveFilters && filtered ? nothingFound(filtered) : empty;
   const announcement = rowCount === 0 ? `${title}. ${description}` : "";
 
   return (

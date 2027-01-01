@@ -15,8 +15,7 @@ export function cellClassOf<TData, TValue>({ meta }: ColumnDef<TData, TValue>) {
 }
 
 export function isSortable<TData, TValue>(column: ColumnDef<TData, TValue>) {
-  const readsAValue = "accessorKey" in column || "accessorFn" in column;
-  return readsAValue && column.enableSorting !== false;
+  return "accessorKey" in column || "accessorFn" in column;
 }
 
 export function cellClassesOf<TData, TValue>(columns: ColumnDef<TData, TValue>[]) {

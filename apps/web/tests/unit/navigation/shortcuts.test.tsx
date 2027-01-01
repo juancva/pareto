@@ -7,10 +7,16 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SidebarToggle } from "@/components/sidebar-toggle";
 import { TaskDialog } from "@/components/task-dialog";
 import { RichTextEditor } from "@/components/rich-text-editor";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Sidebar, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { SHORTCUT_OF_KEY } from "@/lib/shortcuts";
+import { SHORTCUT_OF_KEY, useShortcutScope } from "@/lib/shortcuts";
 import { stubEditorLayout } from "@/tests/utils/stub-editor-layout";
 
 beforeAll(() => {
@@ -29,10 +35,16 @@ afterEach(() => {
 
 const SidebarState = () => <output>{useSidebar().state}</output>;
 
+function ShortcutScope() {
+  useShortcutScope();
+  return null;
+}
+
 const renderApp = (content?: ReactNode) =>
   render(
     <TooltipProvider>
       <SidebarProvider>
+        <ShortcutScope />
         <SidebarToggle />
         <SidebarState />
         {content}
@@ -53,6 +65,10 @@ it.each(["metaKey", "ctrlKey"])(
 );
 
 const close = () => undefined;
+const expectSidebarOpenAfterKeyOn = (element: Element) => {
+  fireEvent.keyDown(element, { key: "b", metaKey: true });
+  expect(screen.getByText("expanded")).toBeInTheDocument();
+};
 
 it.each([
   [
@@ -70,9 +86,8 @@ it.each([
   ["dialog", <AuditLogDetailSheet key="sheet" open entry={null} isOnPage onOpenChange={close} />],
 ])("leaves the sidebar behind an open %s as it was", (role, overlay) => {
   renderApp(overlay);
-  fireEvent.keyDown(screen.getByRole(role), { key: "b", metaKey: true });
-  fireEvent.keyDown(document.body, { key: "b", metaKey: true });
-  expect(screen.getByRole("status", { hidden: true })).toHaveTextContent("expanded");
+  expectSidebarOpenAfterKeyOn(screen.getByRole(role));
+  expectSidebarOpenAfterKeyOn(document.body);
 });
 
 it("leaves the sidebar as it was while a list of options is open", () => {
@@ -84,8 +99,19 @@ it("leaves the sidebar as it was while a list of options is open", () => {
       </SelectContent>
     </Select>,
   );
-  fireEvent.keyDown(screen.getByRole("option"), { key: "b", metaKey: true });
-  expect(screen.getByRole("status", { hidden: true })).toHaveTextContent("expanded");
+  expectSidebarOpenAfterKeyOn(screen.getByRole("option"));
+});
+
+it("leaves the sidebar as it was while a menu is open", () => {
+  renderApp(
+    <DropdownMenu open>
+      <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuItem>Edit</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>,
+  );
+  expectSidebarOpenAfterKeyOn(screen.getByRole("menu"));
 });
 
 it("closes the sidebar of a phone with the key that opened it", () => {
@@ -99,12 +125,18 @@ it("closes the sidebar of a phone with the key that opened it", () => {
 it("leaves the sidebar as it was while someone works in an editor", async () => {
   renderApp(<RichTextEditor label="Terms" content="" onChange={close} placeholder="" />);
   const textbox = await screen.findByRole("textbox", { name: "Terms" }, { timeout: 10_000 });
-  fireEvent.keyDown(textbox, { key: "b", ctrlKey: true });
+  expectSidebarOpenAfterKeyOn(textbox);
   const lists = screen.getByRole("button", { name: "Lists" });
-  fireEvent.keyDown(lists, { key: "b", metaKey: true });
-  fireEvent.keyDown(lists, { key: "Enter" });
-  fireEvent.keyDown(await screen.findByRole("menu"), { key: "b", metaKey: true });
-  expect(screen.getByText("expanded")).toBeInTheDocument();
+  expectSidebarOpenAfterKeyOn(lists);
+});
+
+it("lets the app hear a key of the editor that is no shortcut", async () => {
+  renderApp(<RichTextEditor label="Terms" content="" onChange={close} placeholder="" />);
+  const textbox = await screen.findByRole("textbox", { name: "Terms" }, { timeout: 10_000 });
+  const heardByTheApp = vi.fn();
+  window.addEventListener("keydown", heardByTheApp, { once: true });
+  fireEvent.keyDown(textbox, { key: "s", metaKey: true });
+  expect(heardByTheApp).toHaveBeenCalledOnce();
 });
 
 it("takes no key that the browser, the system or the clipboard owns", () => {

@@ -2,13 +2,11 @@
 
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { describeShortcut, useShortcutScope } from "@/lib/shortcuts";
+import { describeShortcut } from "@/lib/shortcuts";
 
 const { label, ariaKeyShortcuts, keysOn } = describeShortcut("b");
 
 export function SidebarToggle() {
-  useShortcutScope();
-
   return (
     <Tooltip>
       <TooltipTrigger asChild>

@@ -2,23 +2,22 @@ import { createLoader, parseAsStringLiteral, type inferParserType } from "nuqs/s
 import type { AdminUsersParams, AppInvitationsParams } from "@repo/hooks";
 import { APP_ROLES } from "@repo/types/auth";
 import { parseAsPage, parseAsPageSize } from "@/lib/data-table/page-size";
+import { parseAsSortDirection } from "@/lib/data-table/sort-direction";
 
-export const SORT_FIELD_OF_COLUMN: Record<string, string> = {
+export const SORT_FIELD_OF_COLUMN = {
   user: "first_name",
   role: "app_role",
   status: "is_active",
   joined: "created_at",
-};
+} as const;
 
 export const adminUsersSearchParams = {
   role: parseAsStringLiteral(APP_ROLES),
   status: parseAsStringLiteral(["active", "deactivated"]),
   page: parseAsPage,
   "page-size": parseAsPageSize,
-  "sort-by": parseAsStringLiteral<string>(Object.values(SORT_FIELD_OF_COLUMN)).withDefault(
-    "created_at",
-  ),
-  "sort-dir": parseAsStringLiteral(["asc", "desc"]).withDefault("desc"),
+  "sort-by": parseAsStringLiteral(Object.values(SORT_FIELD_OF_COLUMN)).withDefault("created_at"),
+  "sort-dir": parseAsSortDirection,
 };
 
 export const appInvitationsSearchParams = {

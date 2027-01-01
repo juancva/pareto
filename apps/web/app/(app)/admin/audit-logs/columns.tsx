@@ -41,13 +41,11 @@ export const columnsFor = (onOpen: OnOpen): ColumnDef<AuditLogEntry>[] => [
   {
     id: "timestamp",
     header: "Timestamp",
-    enableSorting: false,
     cell: ({ row }) => <OpeningCell entry={row.original} onOpen={onOpen} />,
   },
   {
     id: "user",
     meta: { showsFrom: "table" },
-    enableSorting: false,
     header: "User",
     cell: ({ row }) => (
       <div className="min-w-40">
@@ -58,14 +56,12 @@ export const columnsFor = (onOpen: OnOpen): ColumnDef<AuditLogEntry>[] => [
   {
     id: "action",
     meta: { showsFrom: "table" },
-    enableSorting: false,
     header: "Action",
     cell: ({ row }) => auditActionLabel(row.original.action),
   },
   {
     id: "entity",
     meta: { showsFrom: "wide-table" },
-    enableSorting: false,
     header: "Entity",
     cell: ({ row }) => {
       const { entityType, entityId } = row.original;
@@ -93,7 +89,6 @@ export const columnsFor = (onOpen: OnOpen): ColumnDef<AuditLogEntry>[] => [
   },
   {
     id: "actions",
-    enableSorting: false,
     header: () => <span className="sr-only">Actions</span>,
     cell: () => <ChevronRight className="text-muted-foreground size-4" />,
   },

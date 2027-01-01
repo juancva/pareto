@@ -20,8 +20,9 @@ import { OrgRoleBadge } from "@/components/organizations/org-role-badge";
 import { RemoveMemberDialog } from "@/components/organizations/remove-member-dialog";
 import { RowMenu } from "@/components/row-menu";
 import { PersonCell } from "@/components/person-cell";
-import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { statusLabel } from "@/lib/admin/utils";
+import { MEMBERS_TOOLBAR } from "@/lib/data-table/toolbar-shapes";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 import { managesOrganization, rolesManagedBy } from "@/lib/organizations/org-roles";
 
@@ -46,16 +47,20 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <SearchInput
-        key={searchBoxKey}
-        onChange={(text) => {
-          changeSearch(text);
-          void setFilters({ page: null });
-        }}
-        placeholder="Search members"
-        aria-label="Search members"
-        className="lg:max-w-sm"
-      />
+      <div className="@container">
+        <div className={MEMBERS_TOOLBAR.row}>
+          <SearchInput
+            key={searchBoxKey}
+            onChange={(text) => {
+              changeSearch(text);
+              void setFilters({ page: null });
+            }}
+            placeholder="Search members"
+            aria-label="Search members"
+            className={MEMBERS_TOOLBAR.slots.search}
+          />
+        </div>
+      </div>
       <LoadedContent name="the members" query={query}>
         <DataTable
           columns={columns}
@@ -66,6 +71,7 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
             filtered: {
               title: "No matching members",
               description: "Try another name or email.",
+              onClear: clearSearch,
             },
             empty: {
               icon: UsersIcon,
@@ -74,7 +80,6 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
             },
           }}
           hasActiveFilters={search !== ""}
-          onClearFilters={clearSearch}
           pageCount={data?.totalPages ?? 0}
           totalCount={data?.total}
           pagination={{ pageIndex: filters.page - 1, pageSize: filters["page-size"] }}
@@ -96,9 +101,9 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
 
 function MemberBadges({ member }: { member: OrganizationMember }) {
   return (
-    <span className="inline-flex flex-wrap gap-1.5">
+    <span className="inline-flex flex-wrap items-center gap-1.5">
       <OrgRoleBadge orgRole={member.orgRole} />
-      {!member.isActive && <Badge variant="destructive">Deactivated</Badge>}
+      {!member.isActive && <span className="text-sm">{statusLabel(false)}</span>}
     </span>
   );
 }
@@ -117,7 +122,6 @@ export function memberColumns(
     {
       id: "member",
       header: "Member",
-      enableSorting: false,
       cell: ({ row: { original } }) => (
         <PersonCell person={original} isViewer={original.id === viewerId}>
           <ListDetails>
@@ -130,7 +134,6 @@ export function memberColumns(
       id: "role",
       header: "Role",
       meta: { showsFrom: "table" },
-      enableSorting: false,
       cell: ({ row: { original } }) => <MemberBadges member={original} />,
     },
   ];
@@ -141,7 +144,6 @@ export function memberColumns(
     {
       id: "actions",
       header: () => <span className="sr-only">Actions</span>,
-      enableSorting: false,
       cell: ({ row: { original: member } }) =>
         canManage(viewerRole, viewerId, member) && (
           <RowMenu about={member.email}>

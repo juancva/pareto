@@ -72,6 +72,7 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
               filtered: {
                 title: "No matching invitations",
                 description: "Try another name or email, or clear the search.",
+                onClear: clearSearch,
               },
               empty: {
                 icon: MailOpenIcon,
@@ -81,7 +82,6 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
               },
             }}
             hasActiveFilters={search !== ""}
-            onClearFilters={clearSearch}
             pageCount={data?.totalPages ?? 0}
             totalCount={data?.total}
             pagination={{

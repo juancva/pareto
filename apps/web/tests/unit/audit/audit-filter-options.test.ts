@@ -1,9 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import type { ReactNode } from "react";
-import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { columnsFor } from "@/app/(app)/admin/audit-logs/columns";
 import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
 
 const MIGRATIONS_DIR = join(__dirname, "../../../../../supabase/migrations");
@@ -33,22 +30,7 @@ const auditRowsWrittenBySql = [...newestFunctionBodies()].flatMap(([name, body])
   ...[...body.matchAll(AUTH_EVENT)].map(([, action]) => ({ name, action, entityType: "auth" })),
 ]);
 
-function renderAction(action: string) {
-  const cell = columnsFor(() => undefined).find(({ id }) => id === "action")?.cell as (
-    context: unknown,
-  ) => ReactNode;
-  render(cell({ row: { original: { action } } }));
-}
-
 describe("audit log filters", () => {
-  it("shows every action as plain text, without a chip", () => {
-    AUDIT_ACTION_OPTIONS.forEach(({ value, label }) => {
-      renderAction(value);
-      expect(screen.getAllByText(label)).not.toHaveLength(0);
-    });
-    expect(document.querySelector("[data-slot=badge]")).toBeNull();
-  });
-
   it("finds the database functions that write audit rows", () => {
     expect(auditRowsWrittenBySql.map(({ name }) => name)).toEqual(
       expect.arrayContaining(["deactivate_user", "reactivate_user", "change_app_role"]),
@@ -77,9 +59,4 @@ describe("audit log filters", () => {
       expect(ENTITY_TYPE_OPTIONS.map(({ value }) => value)).toContain(entityType);
     },
   );
-
-  it("still names an old row whose action nothing writes any more", () => {
-    renderAction("user.signup");
-    expect(screen.getByText("user.signup")).toBeInTheDocument();
-  });
 });

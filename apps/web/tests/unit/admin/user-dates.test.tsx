@@ -35,11 +35,8 @@ function showUser(dates: Partial<AdminUser>) {
         isLoading={false}
         isShowingPreviousRows={false}
         emptyStates={{
-          filtered: { title: "", description: "" },
           empty: { icon: UsersIcon, title: "", description: "" },
         }}
-        hasActiveFilters={false}
-        onClearFilters={ignore}
         pageCount={1}
         totalCount={1}
         pagination={{ pageIndex: 0, pageSize: 10 }}

@@ -12,11 +12,12 @@ import { env } from "@/lib/env";
 
 type ListedEmail = EmailInUse & { id: string };
 
+export const LAST_EDITED_COLUMN = "last-edited";
+
 export const EMAIL_COLUMNS: ColumnDef<ListedEmail>[] = [
   {
     id: "email",
     header: "Email",
-    enableSorting: false,
     cell: ({ row: { original } }) => (
       <div className="grid justify-items-start gap-1 wrap-anywhere whitespace-normal">
         <EmailLink
@@ -41,7 +42,6 @@ export const EMAIL_COLUMNS: ColumnDef<ListedEmail>[] = [
     id: "subject",
     header: "Subject",
     meta: { showsFrom: "table" },
-    enableSorting: false,
     cell: ({ row: { original } }) => (
       <div className="wrap-anywhere whitespace-normal">
         {subjectAsSent(original.key, original.written.subject, env.NEXT_PUBLIC_SITE_URL)}
@@ -52,20 +52,18 @@ export const EMAIL_COLUMNS: ColumnDef<ListedEmail>[] = [
     id: "category",
     header: "Category",
     meta: { showsFrom: "wide-table" },
-    enableSorting: false,
     cell: ({ row: { original } }) => emailTemplate(original.key).category,
   },
   {
-    id: "last-edited",
+    id: LAST_EDITED_COLUMN,
     header: "Last edited",
     accessorFn: ({ lastEdit }) => lastEdit?.at,
-    meta: { showsFrom: "wide-table" },
+    meta: { showsFrom: "table" },
     cell: ({ row: { original } }) => <EditedBy lastEdit={original.lastEdit} />,
   },
   {
     id: "status",
     header: () => <span className="block text-right">Status</span>,
-    enableSorting: false,
     cell: ({ row: { original } }) => (
       <div className="relative z-10 flex justify-end">
         <SendSwitch email={original} />

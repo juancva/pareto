@@ -24,6 +24,7 @@ vi.mock("@repo/db", () => ({
 
 import { ERROR_TEXT } from "@repo/db/errors";
 import { AdminAuditLogTable } from "@/components/admin/admin-audit-log-table";
+import { AUDIT_ACTION_OPTIONS } from "@/lib/audit/types";
 
 Element.prototype.scrollTo = vi.fn();
 window.scrollTo = vi.fn();
@@ -96,10 +97,36 @@ it("shows an empty history for a filter that nothing matches, and a way out of i
   expect(await screen.findByRole("cell")).toHaveTextContent("No matching logs");
   expect(screen.getByText(/^No matching logs/, { selector: "[role=status]" })).toBeInTheDocument();
   mockRpc.mockImplementation((name: string, args: RpcArgs) => whenAsked?.(name, args));
-  fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[0]!);
+  fireEvent.click(within(screen.getByRole("cell")).getByRole("button", { name: "Clear filters" }));
   await vi.waitFor(() => expect(answerPending).toHaveLength(1));
   await answerAll();
   await screen.findByRole("row", { name: /page\.one/ });
+});
+
+it("shows each action as plain text, and offers no sort that it cannot do", async () => {
+  const actions = [...AUDIT_ACTION_OPTIONS, { value: "user.signup", label: "user.signup" }];
+  mockRpc.mockResolvedValue({
+    data: {
+      data: actions.map(({ value }) => auditRow(value)),
+      has_more: false,
+      next_cursor: null,
+      total_count: actions.length,
+    },
+    error: null,
+  });
+  renderTable("");
+  const [, ...rows] = await vi.waitFor(() => {
+    const found = screen.getAllByRole("row");
+    expect(found).toHaveLength(actions.length + 1);
+    return found;
+  });
+  rows.forEach((row, index) => {
+    const { label } = actions[index]!;
+    expect(within(row).getByRole("button")).toHaveTextContent(label);
+    expect(within(row).getByRole("cell", { name: label })).toBeInTheDocument();
+    expect(row.querySelector("[data-slot=badge]")).toBeNull();
+  });
+  expect(screen.queryByRole("combobox", { name: "Sort by" })).toBeNull();
 });
 
 it("says why the log does not load", async () => {

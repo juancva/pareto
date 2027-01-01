@@ -68,7 +68,7 @@ const EVERY_EMAIL = "?page-size=20";
 function openList(searchParams = EVERY_EMAIL) {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <NuqsTestingAdapter searchParams={searchParams}>
+    <NuqsTestingAdapter searchParams={searchParams} hasMemory>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <EmailList />
@@ -95,9 +95,10 @@ describe("the list of emails", () => {
     emails.data = [savedEmail()];
     openList();
     const edited = await rowOf("Forgotten key");
-    expect(listedNames()).toEqual(
-      CATALOG_NAMES.map((name) => (name === "Reset password" ? "Forgotten key" : name)),
-    );
+    expect(listedNames()).toEqual([
+      "Forgotten key",
+      ...CATALOG_NAMES.filter((name) => name !== "Reset password"),
+    ]);
     expect(edited.getAllByText("Choose a new password")).not.toHaveLength(0);
     expect(edited.getAllByText("Login and account")).not.toHaveLength(0);
     expect(edited.getAllByText(/Dec 30, 2026/)).not.toHaveLength(0);
@@ -143,6 +144,7 @@ describe("the list of emails", () => {
       ["clave de recuperacion", code],
       ["RESET pass", key],
       ["recuperación", code],
+      ["ey", key],
     ] as const) {
       searchFor(text);
       expect(listedNames()).toEqual([found]);
@@ -170,7 +172,7 @@ describe("the list of emails", () => {
     );
   });
 
-  it("sorts by the last edit, and keeps the emails nobody edited at the end", async () => {
+  it("lists the latest edit first, and sorts from the first page with the emails nobody edited at the end", async () => {
     emails.data = [
       savedEmail(),
       savedEmail({
@@ -179,8 +181,11 @@ describe("the list of emails", () => {
         published_at: "2026-12-31T10:00:00Z",
       }),
     ];
-    openList();
+    openList("");
     const sort = await screen.findByRole("button", { name: "Last edited" });
+    expect(listedNames().slice(0, 2)).toEqual(["Welcome", "Forgotten key"]);
+    fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
+    await waitFor(() => expect(listedNames()).not.toContain("Welcome"));
     fireEvent.click(sort);
     await waitFor(() => expect(listedNames().slice(0, 2)).toEqual(["Forgotten key", "Welcome"]));
     expect(screen.getByRole("columnheader", { name: "Last edited" })).toHaveAttribute(
@@ -189,7 +194,6 @@ describe("the list of emails", () => {
     );
     fireEvent.click(sort);
     await waitFor(() => expect(listedNames().slice(0, 2)).toEqual(["Welcome", "Forgotten key"]));
-    expect(listedNames()).toHaveLength(CATALOG_NAMES.length);
   });
 
   it("says that nothing matches, and clears the search and the category", async () => {

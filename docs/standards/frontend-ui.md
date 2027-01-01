@@ -64,7 +64,7 @@ Tabs of settings are routes, with `route-tabs.tsx`; only tabs nested inside one 
 
 WCAG 2.2 AA.
 
-A shortcut lives in `lib/shortcuts.ts` and never reaches the app from a dialog or an editor.
+A shortcut lives in `lib/shortcuts.ts` and never reaches the app from an editor or while a dialog, menu or list is open.
 
 `globals.css` gives the shared controls 44px on touch, so never size them for it at a call site. A custom target adds `pointer-coarse:min-h-11`.
 
