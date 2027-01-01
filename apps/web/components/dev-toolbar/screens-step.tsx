@@ -14,7 +14,7 @@ import {
 } from "@/lib/dev-toolbar/screens";
 import { SIGNED_OUT, type TestUserChoice } from "@/lib/dev-toolbar/test-user-choice";
 import { type OpenAs, Refusal, REFUSED_ROW, TOGGLE_OF_A_REFUSED_ROW } from "./refusal";
-import { changeInView, NothingFound, StepRow, ToolbarStep } from "./toolbar-step";
+import { changeInView, NothingFound, StepRow, StepSearch, ToolbarStep } from "./toolbar-step";
 
 const AREAS = (["Admin", "Portal", "Public"] as const).map((area) => ({
   value: area,
@@ -240,42 +240,45 @@ export function ScreensStep({ choice, address, onOpen }: ScreensStepProps) {
     choice === SIGNED_OUT ? "Open a screen signed out" : `Open a screen as ${choice.firstName}`;
 
   return (
-    <ToolbarStep
-      title={title}
-      filter={<AreaFilter value={area} onChange={setArea} />}
-      searchLabel="Find a screen"
-      search={search}
-      onSearch={(text) => {
-        setSearch(text);
-        folding.showAllPages();
-      }}
-    >
-      {areas.length === 0 && <NothingFound>No screen with that name.</NothingFound>}
-      {areas.map((name) => {
-        const inArea = screens.filter((screen) => screen.area === name);
-        const isAlwaysOpen = isSearching || area !== null;
-        return (
-          <Area
-            key={name}
-            name={name}
-            screens={inArea}
-            isSearching={isSearching}
-            isAlwaysOpen={isAlwaysOpen}
-            isOpen={isAlwaysOpen || folding.openArea === name}
-            onToggle={() => folding.toggleArea(name)}
-          >
-            {inArea.map((screen) => (
-              <Page
-                key={screen.path}
-                screen={screen}
-                isExpanded={!folding.foldedPages.includes(screen.path)}
-                onToggle={() => folding.togglePage(screen.path)}
-                rowOf={rowOf}
-              />
-            ))}
-          </Area>
-        );
-      })}
+    <ToolbarStep title={title} filter={<AreaFilter value={area} onChange={setArea} />}>
+      <StepSearch
+        autoFocus
+        label="Find a screen"
+        search={search}
+        onSearch={(text) => {
+          setSearch(text);
+          folding.showAllPages();
+        }}
+        className="mx-5 mb-3"
+      />
+      <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4">
+        {areas.length === 0 && <NothingFound>No screen with that name.</NothingFound>}
+        {areas.map((name) => {
+          const inArea = screens.filter((screen) => screen.area === name);
+          const isAlwaysOpen = isSearching || area !== null;
+          return (
+            <Area
+              key={name}
+              name={name}
+              screens={inArea}
+              isSearching={isSearching}
+              isAlwaysOpen={isAlwaysOpen}
+              isOpen={isAlwaysOpen || folding.openArea === name}
+              onToggle={() => folding.toggleArea(name)}
+            >
+              {inArea.map((screen) => (
+                <Page
+                  key={screen.path}
+                  screen={screen}
+                  isExpanded={!folding.foldedPages.includes(screen.path)}
+                  onToggle={() => folding.togglePage(screen.path)}
+                  rowOf={rowOf}
+                />
+              ))}
+            </Area>
+          );
+        })}
+      </ul>
     </ToolbarStep>
   );
 }

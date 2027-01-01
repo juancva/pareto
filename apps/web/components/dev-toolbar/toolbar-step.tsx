@@ -7,10 +7,7 @@ import { Input } from "@/components/ui/input";
 
 interface ToolbarStepProps {
   title: string;
-  filter: ReactNode;
-  searchLabel: string;
-  search: string;
-  onSearch: (search: string) => void;
+  filter?: ReactNode;
   children: ReactNode;
 }
 
@@ -37,35 +34,41 @@ export function changeInView({ currentTarget }: MouseEvent, change: () => void) 
   currentTarget.parentElement?.scrollIntoView({ block: "nearest" });
 }
 
-export function ToolbarStep({
-  title,
-  filter,
-  searchLabel,
-  search,
-  onSearch,
-  children,
-}: ToolbarStepProps) {
+export function ToolbarStep({ title, filter, children }: ToolbarStepProps) {
   return (
     <section aria-label={title} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 pt-5">
       <div className="flex min-h-9 items-center gap-2 px-5">
         <p className="min-w-0 flex-1 truncate text-base font-semibold">{title}</p>
         {filter}
       </div>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" onKeyDown={moveWithArrows}>
-        <div className="relative mx-5">
-          <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-          <Input
-            autoFocus
-            aria-label={searchLabel}
-            placeholder={searchLabel}
-            className="pl-9"
-            value={search}
-            onChange={(event) => onSearch(event.target.value)}
-          />
-        </div>
-        <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4">{children}</ul>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col" onKeyDown={moveWithArrows}>
+        {children}
       </div>
     </section>
+  );
+}
+
+interface StepSearchProps {
+  label: string;
+  search: string;
+  onSearch: (search: string) => void;
+  autoFocus?: boolean;
+  className?: string;
+}
+
+export function StepSearch({ label, search, onSearch, autoFocus, className }: StepSearchProps) {
+  return (
+    <div className={cn("relative", className)}>
+      <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+      <Input
+        autoFocus={autoFocus}
+        aria-label={label}
+        placeholder={label}
+        className="pl-9"
+        value={search}
+        onChange={(event) => onSearch(event.target.value)}
+      />
+    </div>
   );
 }
 
