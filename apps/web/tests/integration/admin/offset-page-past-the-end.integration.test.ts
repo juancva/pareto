@@ -30,7 +30,7 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
   beforeAll(async () => {
     for (const letter of ["a", "b", "c"]) {
       const person = await createSignedInPerson(service, `${letter}-past-end-${RUN_ID}`);
-      await setProfile(service, person.id, { first_name: letter });
+      await setProfile(service, person.id, { first_name: `${letter}a` });
       people.push(person);
     }
     emails = people.map(({ email }) => email);
@@ -92,9 +92,9 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
     });
 
     it("finds a name with accents when the search has none, and the opposite", async () => {
-      const names = { first_name: `Zoé${RUN_ID}`, last_name: `Pena${RUN_ID}` };
+      const names = { first_name: `Bé${RUN_ID}`, last_name: `Pena${RUN_ID}` };
       await setProfile(service, people[1]!.id, names);
-      for (const search of [`zoe${RUN_ID}`, `PEÑA${RUN_ID}`]) {
+      for (const search of [`be${RUN_ID}`, `PEÑA${RUN_ID}`]) {
         expect((await load(1, search)).emails).toEqual([emails[1]]);
       }
     });

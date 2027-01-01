@@ -110,6 +110,9 @@ BEGIN
   p_first_name := TRIM(p_first_name);
   p_last_name  := TRIM(p_last_name);
 
+  IF p_first_name IS NOT NULL THEN
+    PERFORM private.lock_workspaces_of(p_user_id);
+  END IF;
   SELECT * INTO v_before
   FROM public.profiles
   WHERE id = p_user_id AND deleted_at IS NULL

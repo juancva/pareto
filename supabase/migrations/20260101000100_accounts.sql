@@ -6,7 +6,7 @@ AS $$
 $$;
 GRANT EXECUTE ON FUNCTION private.app_roles() TO service_role;
 
-CREATE DOMAIN private.person_name AS text CHECK (char_length(VALUE) BETWEEN 2 AND 100);
+CREATE DOMAIN private.person_name AS text CHECK (char_length(VALUE) BETWEEN 1 AND 100);
 
 CREATE TABLE public.profiles (
   id               uuid        CONSTRAINT profiles_pkey PRIMARY KEY,
@@ -561,6 +561,9 @@ BEGIN
   p_last_name        := TRIM(p_last_name);
   p_theme_preference := NULLIF(TRIM(p_theme_preference), '');
 
+  IF p_first_name IS NOT NULL THEN
+    PERFORM private.lock_workspaces_of(v_uid);
+  END IF;
   SELECT updated_at INTO v_updated_at
   FROM public.profiles
   WHERE id = v_uid AND deleted_at IS NULL

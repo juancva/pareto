@@ -8,6 +8,7 @@ import {
   click,
   check,
   close,
+  setViewport,
 } from "./helpers/agent-browser";
 import { waitForEmailTo } from "./helpers/mailpit";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
@@ -46,6 +47,7 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
       const startedAt = new Date();
 
       await open(`${APP_URL}/sign-up`);
+      await setViewport(1280, 900);
       await waitForSelector("input[name=password]", 20_000);
 
       await fill("input[name=email]", email);

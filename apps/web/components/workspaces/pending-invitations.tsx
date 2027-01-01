@@ -8,6 +8,7 @@ import { useWorkspaceInvitations, type MyWorkspace, type PendingInvitation } fro
 
 import { pendingInvitationsSearchParams } from "@/app/(app)/portal/w/[workspaceId]/workspace/search-params";
 import { DataTable } from "@/components/data-table/data-table";
+import { SearchInput } from "@/components/data-table/search-input";
 import { invitationColumns } from "@/components/invitation-columns";
 import { LoadedContent } from "@/components/loaded-content";
 import { InvitePersonButton } from "@/components/workspaces/invite-person-button";
@@ -17,8 +18,11 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { toast } from "@/components/ui/sonner";
 import { WithdrawInvitationDialog } from "@/components/withdraw-invitation-dialog";
 import { localPage } from "@/lib/data-table/local-page";
+import { REPLACE_ENTRY } from "@/lib/data-table/replace-entry";
+import { MEMBERS_TOOLBAR } from "@/lib/data-table/toolbar-shapes";
 import { useSendInvitation, useWithdrawInvitation } from "@/lib/hooks/use-manage-workspace";
 import { useOpenRow } from "@/lib/hooks/use-open-row";
+import { useSearchText } from "@/lib/hooks/use-search-text";
 import { rolesManagedBy } from "@/lib/workspaces/workspace-roles";
 
 interface PendingInvitationsProps {
@@ -31,37 +35,65 @@ export function PendingInvitations({ workspace, onInvite }: PendingInvitationsPr
   const [{ "pending-page": page, "pending-page-size": pageSize }, setFilters] = useQueryStates(
     pendingInvitationsSearchParams,
   );
+  const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
+  const wanted = search.trim().toLowerCase();
+  const found = query.data?.filter(({ email }) => email.toLowerCase().includes(wanted));
   const withdrawal = useWithdrawInvitation(workspace.id);
   const [withdrawing, setWithdrawing] = useOpenRow(withdrawal.isIdle ? query.data : undefined);
   const columns = useMemo(() => columnsFor(workspace, setWithdrawing), [workspace, setWithdrawing]);
 
   return (
-    <LoadedContent name="the invitations" query={query}>
-      <DataTable
-        columns={columns}
-        {...localPage(query.data ?? [], { pageIndex: page - 1, pageSize })}
-        rowId={({ email }) => email}
-        isLoading={!query.data}
-        emptyStates={{
-          empty: {
-            icon: MailOpenIcon,
-            title: "No pending invitations",
-            description: "Invitations you send stay here until they are accepted.",
-            action: <InvitePersonButton size="sm" onClick={onInvite} />,
-          },
-        }}
-        onPaginationChange={({ pageIndex, pageSize: wanted }, options) =>
-          void setFilters({ "pending-page": pageIndex + 1, "pending-page-size": wanted }, options)
-        }
-      />
-      {withdrawing && (
-        <WithdrawInvitationDialog
-          invitation={withdrawing}
-          withdrawal={withdrawal}
-          onClose={() => setWithdrawing(null)}
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="@container">
+        <div className={MEMBERS_TOOLBAR.row}>
+          <SearchInput
+            key={searchBoxKey}
+            onChange={(text) => {
+              changeSearch(text);
+              void setFilters({ "pending-page": null }, REPLACE_ENTRY);
+            }}
+            placeholder="Email..."
+            aria-label="Search invitations"
+            className={MEMBERS_TOOLBAR.slots.search}
+          />
+        </div>
+      </div>
+      <LoadedContent name="the invitations" query={query}>
+        <DataTable
+          columns={columns}
+          {...localPage(found ?? [], { pageIndex: page - 1, pageSize })}
+          rowId={({ email }) => email}
+          isLoading={!query.data}
+          hasActiveFilters={search !== ""}
+          emptyStates={{
+            filtered: {
+              title: "No matching invitations",
+              description: "Try another email, or clear the search.",
+              onClear: clearSearch,
+            },
+            empty: {
+              icon: MailOpenIcon,
+              title: "No pending invitations",
+              description: "Invitations you send stay here until they are accepted.",
+              action: <InvitePersonButton size="sm" onClick={onInvite} />,
+            },
+          }}
+          onPaginationChange={({ pageIndex, pageSize: nextSize }, options) =>
+            void setFilters(
+              { "pending-page": pageIndex + 1, "pending-page-size": nextSize },
+              options,
+            )
+          }
         />
-      )}
-    </LoadedContent>
+        {withdrawing && (
+          <WithdrawInvitationDialog
+            invitation={withdrawing}
+            withdrawal={withdrawal}
+            onClose={() => setWithdrawing(null)}
+          />
+        )}
+      </LoadedContent>
+    </div>
   );
 }
 

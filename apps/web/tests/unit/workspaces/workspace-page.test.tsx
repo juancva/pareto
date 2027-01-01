@@ -404,7 +404,9 @@ describe("managing the people of a workspace", () => {
 
   it("opens the role of a person from their row, only where the viewer may change it", async () => {
     await openPageAs("admin");
-    expect(screen.queryByRole("button", { name: "owner@example.test" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "other-owner@example.test" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "other-member@example.test" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("Change role");
   });
@@ -419,6 +421,20 @@ describe("managing the people of a workspace", () => {
     });
     expect(await screen.findByText("Ada Lovelace")).toBeVisible();
     expect(screen.getByLabelText("Search members")).toHaveAttribute("placeholder", "Name...");
+  });
+
+  it("finds a pending invitation by its email", async () => {
+    await openPageAs("owner");
+    openPendingInvitations();
+    await screen.findByText("late@example.test");
+    const box = screen.getByLabelText("Search invitations");
+    fireEvent.change(box, { target: { value: " FUTURE" } });
+    await waitFor(() => expect(screen.queryByText("late@example.test")).not.toBeInTheDocument());
+    expect(screen.getByText("future-owner@example.test")).toBeVisible();
+    fireEvent.change(box, { target: { value: "nobody" } });
+    expect(
+      await screen.findByText(/^No matching invitations/, { selector: "[role=status]" }),
+    ).toBeInTheDocument();
   });
 
   it("keeps the focus on the name while it saves", async () => {

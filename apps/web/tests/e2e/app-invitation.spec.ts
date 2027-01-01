@@ -10,6 +10,7 @@ import {
   fill,
   open,
   setCookie,
+  setViewport,
   waitForSelector,
   waitForText,
   waitForUrlContains,
@@ -56,6 +57,7 @@ describe.skipIf(!RUN)("An invitation to the app by email (E2E)", () => {
   }
 
   async function signUp() {
+    await setViewport(1280, 900);
     await fill("input[name=email]", guest);
     await fill("input[name=password]", PASSWORD);
     await fill("input[name=confirmPassword]", PASSWORD);

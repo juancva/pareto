@@ -47,6 +47,7 @@ Assert through a signed-in user. `service_role` is only for setup and cleanup.
 
 ## Test data
 
+- Gate a suite with `requireSuiteEnv()`. Delete the users of each test.
 - Test addresses end in `@example.test`, never `@test.com`, which is a real domain. An address that receives real mail never goes in committed code.
 - For a signed-in person use `createSignedInPerson`; use `auth.signUp` only when the sign-up is what you test.
 

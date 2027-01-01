@@ -4,7 +4,7 @@ const personName = (label: string) =>
   z
     .string()
     .trim()
-    .min(2, `${label} must be at least 2 characters`)
+    .min(1, `${label} is required`)
     .max(100, `${label} must be 100 characters or fewer`);
 
 const NAME_RULES = {

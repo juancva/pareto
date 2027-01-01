@@ -333,9 +333,9 @@ describe("ProfileForm save", () => {
     );
   });
 
-  it("refuses a name of one letter and a space, without calling the server", async () => {
-    await rename("A ");
-    expect(await screen.findByText(/at least 2 characters/)).toBeInTheDocument();
+  it("refuses a name of only spaces, without calling the server", async () => {
+    await rename("  ");
+    expect(await screen.findByText(/is required/)).toBeInTheDocument();
     expect(screen.getByLabelText("First name")).toHaveFocus();
     expect(mockRpc).not.toHaveBeenCalledWith("update_my_profile", expect.anything());
   });

@@ -54,7 +54,7 @@ In this order, because each step needs values of the one before. Do it twice: on
 2. The block of [Production](#production), with the ref of the production project.
 3. The site key of the captcha: create the widget with [step 1 of Turnstile](operations-sop/first-deploy-checklist.md#turnstile), and leave the other steps for later.
 
-Import the repo with the root directory `apps/web`, the install command `cd ../.. && pnpm install --frozen-lockfile` and the default build command. On the import screen add the required variables of `apps/web/.env.example`, each environment with the values of its own Supabase project, and check that those of Production are not also set for Preview. To use your domain, add it in the settings of the project.
+Import the repo with the root directory `apps/web`, the install command `cd ../.. && pnpm install --frozen-lockfile` and the default build command. On the import screen add the required variables of `apps/web/.env.example`, each environment with the values of its own Supabase project, and check that those of Production are not also set for Preview.
 
 Until the Preview project exists leave its variables empty: a failed build is better than a preview that writes to production data. The build recognizes the production database by its ref, not by a custom Supabase domain.
 

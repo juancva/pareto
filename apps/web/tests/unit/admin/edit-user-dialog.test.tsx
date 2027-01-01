@@ -185,16 +185,14 @@ describe("EditUserDialog", () => {
 
   it("shows the first error when the admin leaves the field, then updates it while typing", async () => {
     renderDialog();
-    type("First name", "G");
-    expect(screen.queryByText("First name must be at least 2 characters")).toBeNull();
+    type("First name", "");
+    expect(screen.queryByText("First name is required")).toBeNull();
     fireEvent.blur(screen.getByLabelText("First name"));
-    expect(await screen.findByText("First name must be at least 2 characters")).toBeInTheDocument();
+    expect(await screen.findByText("First name is required")).toBeInTheDocument();
     expect(screen.getByLabelText("First name")).toBeInvalid();
 
     type("First name", "Grace");
-    await waitFor(() =>
-      expect(screen.queryByText("First name must be at least 2 characters")).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByText("First name is required")).toBeNull());
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -237,9 +235,7 @@ describe("EditUserDialog", () => {
 
       type("First name", "");
       expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
-      expect(
-        await screen.findByText("First name must be at least 2 characters"),
-      ).toBeInTheDocument();
+      expect(await screen.findByText("First name is required")).toBeInTheDocument();
       expect(rpc).not.toHaveBeenCalled();
     });
   });
@@ -581,7 +577,7 @@ describe("EditUserDialog", () => {
     renderDialog();
     const button = screen.getByRole("button", { name: "Save changes" });
     expect(button).toBeDisabled();
-    type("First name", "G");
+    type("First name", "");
     expect(button).toBeDisabled();
     type("First name", "Grace");
     expect(button).toBeEnabled();

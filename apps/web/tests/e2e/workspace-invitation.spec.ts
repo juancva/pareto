@@ -8,6 +8,7 @@ import {
   evalJs,
   fill,
   open,
+  setViewport,
   waitForSelector,
   waitForText,
   waitForUrlContains,
@@ -110,6 +111,7 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
       await seesSignedOutPage();
       await evalJs("window.isStillTheInvitation = true");
       await click("a[href^='/sign-up']");
+      await setViewport(1280, 900);
       await waitForSelector("input[name=confirmPassword]");
       expect(
         await evalJs("window.isStillTheInvitation === true"),

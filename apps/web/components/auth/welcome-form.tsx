@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useEditVersion, useProfile, useUpdateProfile, type Profile } from "@repo/hooks";
+import { useProfile, useUpdateProfile, type Profile } from "@repo/hooks";
 import { fullNameSchema, type FullName } from "@repo/validators";
 
 import { AuthFormError } from "@/components/auth/auth-form-error";
@@ -31,10 +31,9 @@ function NameForm({ profile, isLeaving }: { profile: Profile; isLeaving: boolean
     schema: fullNameSchema,
     defaultValues: { firstName: profile.firstName ?? "", lastName: profile.lastName ?? "" },
     onSubmit: async (names) => {
-      await mutateAsync({ ...names, expectedUpdatedAt: version });
+      await mutateAsync({ ...names, expectedUpdatedAt: profile.updatedAt });
     },
   });
-  const { version } = useEditVersion(profile.updatedAt, form.formState.isDirty);
   const isBusy = isSubmitting || isLeaving;
 
   return (

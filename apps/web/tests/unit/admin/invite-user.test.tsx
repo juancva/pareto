@@ -130,13 +130,13 @@ describe("Invite a user", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("sends the name when the admin writes one, and refuses a single letter", async () => {
+  it("sends the name when the admin writes one, and refuses one that is too long", async () => {
     openDialog();
     write("Email", GUEST);
-    write("First name", "A");
+    write("First name", "A".repeat(101));
     expect(sendButton()).toBeDisabled();
     fireEvent.blur(screen.getByLabelText("First name"));
-    expect(await screen.findByText("First name must be at least 2 characters")).toBeVisible();
+    expect(await screen.findByText("First name must be 100 characters or fewer")).toBeVisible();
     write("First name", " Ana ");
     write("Last name", "Ruiz");
     send();
