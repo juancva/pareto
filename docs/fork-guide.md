@@ -31,7 +31,7 @@ The project needs a GitHub repo, because Vercel imports it: `scripts/create-proj
 
 **Choose the address first**, because the captcha, the emails and the auth settings hold it. Put the app, the sender of the emails and the support email on one domain of yours.
 
-In this order, because each step needs values of the one before. Do it twice: one Supabase project for Production and a second one, without real data, for Preview.
+In this order, because each step needs values of the one before. Do it for Production (`main`), then for Staging (`staging`) and Dev (`dev`), each with its own Supabase project. Only Production holds real data. With the two projects of the [Free plan](https://supabase.com/docs/guides/platform/billing-on-supabase), leave Dev out.
 
 ### Supabase
 
@@ -45,19 +45,19 @@ In this order, because each step needs values of the one before. Do it twice: on
 
 **Keep it private until the end.** A new Vercel project protects its previews and leaves the production address public, and the import publishes `main` at once. So before the import open the settings of the team, Deployment Protection, and make Vercel Authentication for All Deployments the [default of new projects](https://vercel.com/docs/deployment-protection#how-team-default-settings-apply-to-new-projects). Only people with access to the Vercel project can open the app until you [open it](#open-it-to-people). After the import check it in the settings of the project, and give the team its old default back if other projects need it.
 
-**Before the import**, merge a pull request from `dev` to `main` with the first two of these, and have the third at hand, or the first production build fails and names what is missing:
+**Before the import**, merge a pull request from `staging` to `main` with the first two of these, and have the third at hand, or the first production build fails and names what is missing:
 
 1. Your name, support email, logo, favicon, share image and email logo: [Make it yours](#make-it-yours).
 2. The block of [Production](#production), with the ref of the production project.
 3. The site key of the captcha: create the widget with [step 1 of Turnstile](operations-sop/first-deploy-checklist.md#turnstile), and leave the other steps for later.
 
-Import the repo with the root directory `apps/web`, the install command `cd ../.. && pnpm install --frozen-lockfile` and the default build command. On the import screen add the required variables of `apps/web/.env.example`, each environment with the values of its own Supabase project, and check that those of Production are not also set for Preview. To use your domain, add it in the settings of the project.
+Import the repo with the root directory `apps/web`, the install command `cd ../.. && pnpm install --frozen-lockfile` and the default build command. On the import screen add the required variables of `apps/web/.env.example` for Production only. To use your domain, add it in the settings of the project.
 
-Until the Preview project exists leave its variables empty: a failed build is better than a preview that writes to production data. The build recognizes the production database by its ref, not by a custom Supabase domain.
+In Vercel, Staging is Preview for the branch `staging`, and Dev is Preview with no branch. Fill Staging first, or [it uses the values of Dev](https://vercel.com/docs/environment-variables#preview-environment-variables). Until a project exists leave its variables empty: a failed build is better than a preview that writes to production data. The build recognizes the production database by its ref, not by a custom Supabase domain.
 
 **Addresses.** In the Supabase dashboard of each project open Authentication, URL Configuration. Set the Site URL to the `NEXT_PUBLIC_SITE_URL` of that environment and add `<that address>/**` to the redirect URLs, or a sign-in link or button cannot return to the page it started from.
 
-The supported Preview address is the one of the `dev` branch. To support another, add it to the redirect URLs and to `ALLOWED_ORIGINS` of the Preview project.
+For the preview of another branch, add its address to the redirect URLs and to `ALLOWED_ORIGINS` of Dev.
 
 **Sign-in with Apple or GitHub.** Follow the Supabase guide of the provider for each environment, then add its name to `NEXT_PUBLIC_AUTH_PROVIDERS`. The Apple secret expires: generate a new one [every 6 months](operations-sop/secret-rotation.md), or sign-in with Apple stops.
 
@@ -65,21 +65,21 @@ The supported Preview address is the one of the `dev` branch. To support another
 
 Follow [email-resend.md](operations-sop/email-resend.md).
 
-### Test users in the Preview
+### Test users in Staging
 
-Optional. **Whoever can open that Preview can become its App Admin**: accept it only while its Supabase project holds no real data.
+Optional. **Whoever can open Staging can become its App Admin.**
 
 1. Declare the [production project](#production) in `supabase/config.toml` and keep Deployment Protection on in Vercel, or the command below stops.
 2. Create the users, and again when `test-users.ts` gets a new one. An agent cannot run it for you.
 
    ```bash
-   pnpm test-users:create <ref of the Preview project> https://<address of the dev branch>
+   pnpm test-users:create <ref of the Staging project> https://<address of the staging branch>
    ```
 
-3. Turn it on, and deploy `dev` again:
+3. Turn it on, and deploy `staging` again:
 
    ```bash
-   vercel env add TEST_USER_SIGN_IN preview dev --value true --no-sensitive --yes
+   vercel env add TEST_USER_SIGN_IN preview staging --value true --no-sensitive --yes
    ```
 
 Deleting that variable closes only the button: open sessions, new App Admins and earlier deployments stay. Before real data arrives, delete those deployments and use a new Supabase project.
