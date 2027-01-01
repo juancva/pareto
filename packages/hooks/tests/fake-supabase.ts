@@ -118,6 +118,13 @@ export class FakeSupabase {
     this.sockets.forEach((socket) => socket.drop());
   }
 
+  returnFromFrozenTab() {
+    const closed = this.sockets.filter((socket) => socket.readyState === 1);
+    closed.forEach((socket) => socket.loseConnection());
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    closed.forEach((socket) => socket.reportClose());
+  }
+
   isJoined = (topic: string) =>
     this.sockets.some((socket) => socket.readyState === 1 && socket.has(`realtime:${topic}`));
 
@@ -265,11 +272,19 @@ class FakeSocket extends EventTarget {
     this.push([channel.joinRef, null, topic, "phx_close", {}]);
   }
 
-  drop() {
-    if (this.readyState === 3) return;
+  loseConnection() {
     this.readyState = 3;
     this.channels.clear();
+  }
+
+  reportClose() {
     this.onclose?.({ code: 1006, reason: "" });
+  }
+
+  drop() {
+    if (this.readyState === 3) return;
+    this.loseConnection();
+    this.reportClose();
   }
 
   close() {

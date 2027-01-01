@@ -225,6 +225,18 @@ describe("when the connection drops", () => {
     expect(settingsReads()).toBe(1);
   });
 
+  it("hears changes again when a frozen tab returns before its close event", async () => {
+    const { shown } = await openListening();
+    supabase.returnFromFrozenTab();
+    await wait(10 * SECOND);
+    expect(supabase.isJoined(ADA)).toBe(true);
+    expect(supabase.isJoined(PUBLIC)).toBe(true);
+    supabase.settingValue = "second";
+    supabase.notice(ADA, "app_settings");
+    await wait(SECOND);
+    expect(shown()).toBe("second of user-1");
+  });
+
   it("opens again by itself after a long time without a server", async () => {
     const { shown } = await openListening();
     supabase.isRealtimeDown = true;
