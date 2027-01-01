@@ -3,11 +3,6 @@ RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  IF TG_OP = 'DELETE' AND current_setting('app.purge_context', true) = 'true'
-     AND TG_TABLE_NAME = 'system_logs' THEN
-    RETURN OLD;
-  END IF;
-
   IF TG_OP = 'UPDATE' AND TG_TABLE_NAME <> 'audit_logs' AND private.only_unlinks_deleted_users(
        pg_catalog.to_jsonb(OLD), pg_catalog.to_jsonb(NEW),
        ARRAY['user_id', 'published_by']
@@ -19,59 +14,6 @@ BEGIN
     USING ERRCODE = '42501';
 END;
 $$;
-
-CREATE TABLE public.system_logs (
-  id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  level      text        NOT NULL CHECK (level IN ('error', 'warn', 'info', 'debug')),
-  source     text        NOT NULL,
-  message    text        NOT NULL,
-  context    jsonb       NOT NULL DEFAULT '{}',
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE INDEX idx_system_logs_created_at ON public.system_logs (created_at);
-CREATE TRIGGER append_only_system_logs BEFORE DELETE OR UPDATE ON public.system_logs
-  FOR EACH ROW EXECUTE FUNCTION private.enforce_append_only();
-
-ALTER TABLE public.system_logs ENABLE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT ON public.system_logs TO service_role;
-
-CREATE FUNCTION public.log_event(p_level text, p_source text, p_message text, p_context jsonb DEFAULT '{}')
-RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-BEGIN
-  PERFORM private.assert_internal_role();
-
-  IF p_level NOT IN ('info', 'warn', 'error', 'debug') THEN
-    RAISE EXCEPTION 'Invalid log level: %', p_level
-      USING ERRCODE = '22023';
-  END IF;
-
-  IF p_source IS NULL OR TRIM(p_source) = '' THEN
-    RAISE EXCEPTION 'source is required'
-      USING ERRCODE = '22023';
-  END IF;
-
-  IF p_message IS NULL OR TRIM(p_message) = '' THEN
-    RAISE EXCEPTION 'message is required'
-      USING ERRCODE = '22023';
-  END IF;
-
-  IF length(p_message) > 4096 THEN
-    p_message := left(p_message, 4096);
-  END IF;
-
-  IF pg_column_size(p_context) > 65536 THEN
-    RAISE EXCEPTION 'context payload exceeds 64KB limit'
-      USING ERRCODE = '22023';
-  END IF;
-
-  INSERT INTO public.system_logs (level, source, message, context)
-  VALUES (p_level, p_source, p_message, p_context);
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.log_event(text, text, text, jsonb) TO service_role;
 
 CREATE TABLE public.audit_logs (
   id                     uuid        PRIMARY KEY DEFAULT gen_random_uuid(),

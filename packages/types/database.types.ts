@@ -605,34 +605,6 @@ export type Database = {
         };
         Relationships: [];
       };
-      system_logs: {
-        Row: {
-          context: NonNullable<Json>;
-          created_at: string;
-          id: number;
-          level: string;
-          message: string;
-          source: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          context?: NonNullable<Json>;
-          created_at?: string;
-          id?: never;
-          level: string;
-          message: string;
-          source: string;
-        };
-        Update: {
-          context?: NonNullable<Json>;
-          created_at?: string;
-          id?: never;
-          level?: string;
-          message?: string;
-          source?: string;
-        };
-        Relationships: [];
-      };
       user_activity: {
         Row: {
           last_active_at: string;
@@ -937,10 +909,6 @@ export type Database = {
           p_entity_id?: string;
           p_entity_type?: string;
         };
-        Returns: undefined;
-      };
-      log_event: {
-        Args: { p_context?: Json; p_level: string; p_message: string; p_source: string };
         Returns: undefined;
       };
       mark_welcome_sent: { Args: { p_user_id: string }; Returns: undefined };

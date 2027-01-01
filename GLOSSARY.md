@@ -86,10 +86,6 @@ _Avoid_: Standard User, or Member for anyone who belongs to the Organization
 The permanent record of sensitive actions, logins and refused attempts.
 _Avoid_: Activity log, history
 
-**System Log**:
-A record of a technical error or event, kept for a limited time to diagnose problems. It is not evidence of what a User did.
-_Avoid_: Audit Log, error log
-
 **App Settings**:
 Platform-wide values an App Admin can change without a release. The name, logo and contact of the app are not among them: they live in code.
 

@@ -1,14 +1,15 @@
 # Observability and logging
 
-## Two layers
+## Who hears of it
 
-- A browser failure goes only to PostHog. Never grant the log functions to the browser: anyone could flood the tables with a public key.
+- Every error goes to PostHog, which alerts a person; the server also writes it in its log.
 - A mutation hook with its own `onError` calls `reportFailure()` there, or nobody hears of the failure.
 
 ## Logging on the server
 
 - Outside `apps/web/lib/logging/`, pass a PostHog promise to `keepServerAliveUntil()`, or the response can end first and lose the event.
-- An error that a visitor can cause at will goes through `logVisitorError`: `logError` has no limit on rows.
+- An error that a visitor can cause at will goes through `logVisitorError`: `logError` has no limit on lines.
+- Pass `{ alert: false }` only for a failure that is expected.
 
 ## Personal data
 

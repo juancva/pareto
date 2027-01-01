@@ -210,7 +210,7 @@ const callers = {
   },
   inVariable: {
     path: "apps/web/lib/logging/index.ts",
-    code: `${CLIENT}type Log = "log_event" | "log_audit_event";
+    code: `${CLIENT}type Log = "log_audit_event";
 export const write = (name: Log) => createClient().rpc(name);`,
   },
   anotherFunction: {

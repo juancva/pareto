@@ -34,12 +34,8 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
       `insert into public.email_template_versions (template_key, version, name)
         values ('probe', 1, 'probe')`,
     ],
-  ])("a retention purge cannot delete from %s", (table, insert) => {
-    const purge = `begin;
-      set local app.purge_context = 'true';
-      ${insert};
-      delete from public.${table};
-      rollback;`;
-    expect(() => runSqlLocally(purge)).toThrow(`Table ${table} is append-only`);
+  ])("not even the owner of the database can delete from %s", (table, insert) => {
+    const deletion = `begin; ${insert}; delete from public.${table}; rollback;`;
+    expect(() => runSqlLocally(deletion)).toThrow(`Table ${table} is append-only`);
   });
 });
