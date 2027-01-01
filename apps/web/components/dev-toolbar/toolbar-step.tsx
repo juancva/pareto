@@ -52,15 +52,16 @@ interface StepSearchProps {
   label: string;
   search: string;
   onSearch: (search: string) => void;
+  autoFocus?: boolean;
   className?: string;
 }
 
-export function StepSearch({ label, search, onSearch, className }: StepSearchProps) {
+export function StepSearch({ label, search, onSearch, autoFocus, className }: StepSearchProps) {
   return (
     <div className={cn("relative", className)}>
       <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
       <Input
-        autoFocus
+        autoFocus={autoFocus}
         aria-label={label}
         placeholder={label}
         className="pl-9"

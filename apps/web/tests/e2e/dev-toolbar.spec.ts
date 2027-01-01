@@ -648,6 +648,13 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
       await evalJs(`document.querySelector("${TOOLBAR}").focus()`);
       await press("Enter");
       await waitForSelector(PANEL);
+      expect(await evalJs("document.activeElement.innerText")).toBe("Signed out");
+      for (const user of ["admin@example.test", "owner@example.test", "member@example.test"]) {
+        await press("ArrowDown");
+        expect(await focused()).toBe(user);
+      }
+      await press("ArrowDown");
+      expect(await focused()).toBe("Find another user");
       for (const key of "hill") await press(key);
       await press("ArrowDown");
       expect(await focused()).toBe("owner-empty@example.test");

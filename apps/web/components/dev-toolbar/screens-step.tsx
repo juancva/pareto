@@ -242,6 +242,7 @@ export function ScreensStep({ choice, address, onOpen }: ScreensStepProps) {
   return (
     <ToolbarStep title={title} filter={<AreaFilter value={area} onChange={setArea} />}>
       <StepSearch
+        autoFocus
         label="Find a screen"
         search={search}
         onSearch={(text) => {
