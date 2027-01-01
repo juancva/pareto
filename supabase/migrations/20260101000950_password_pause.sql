@@ -1,0 +1,133 @@
+CREATE TABLE private.password_tries (
+  auth_user_id  uuid        PRIMARY KEY REFERENCES auth.users (id) ON DELETE CASCADE,
+  wrong_tries   integer     NOT NULL,
+  pause_ends_at timestamptz
+);
+
+ALTER TABLE private.password_tries ENABLE ROW LEVEL SECURITY;
+
+CREATE FUNCTION public.get_security_notice_recipient(p_auth_user_id uuid)
+RETURNS TABLE(user_id uuid, email text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+BEGIN
+  PERFORM private.assert_internal_role();
+
+  RETURN QUERY
+  SELECT p.id, u.email::text
+  FROM auth.users u
+  JOIN public.profiles p ON p.id = private.user_for_supabase_subject(u.id)
+  WHERE u.id = p_auth_user_id
+    AND u.id = private.usable_supabase_subject(p.id)
+    AND u.email <> ''
+    AND u.email_confirmed_at IS NOT NULL
+    AND p.is_active
+    AND p.deleted_at IS NULL;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.get_security_notice_recipient(uuid) TO service_role;
+
+CREATE FUNCTION public.password_verification_attempt_hook(event jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  c_tries_per_pause constant integer  := 10;
+  c_pause           constant interval := interval '1 hour';
+  c_go_on           constant jsonb    := jsonb '{"decision": "continue"}';
+  c_refuse          constant jsonb    := jsonb '{"decision": "reject", "message": "Invalid login credentials", "should_logout_user": false}';
+  v_auth_user_id    uuid;
+  v_wrong_tries     integer;
+  v_pause_ends_at   timestamptz;
+BEGIN
+  v_auth_user_id := (event->>'user_id')::uuid;
+
+  IF (event->>'valid')::boolean IS NOT TRUE THEN
+    INSERT INTO private.password_tries AS earlier (auth_user_id, wrong_tries)
+    VALUES (v_auth_user_id, 1)
+    ON CONFLICT (auth_user_id) DO UPDATE
+    SET wrong_tries   = earlier.wrong_tries + 1,
+        pause_ends_at = CASE
+          WHEN (earlier.wrong_tries + 1) % c_tries_per_pause = 0 THEN now() + c_pause
+        END
+    WHERE earlier.pause_ends_at IS NULL OR earlier.pause_ends_at <= now()
+    RETURNING wrong_tries, pause_ends_at INTO v_wrong_tries, v_pause_ends_at;
+
+    IF v_pause_ends_at IS NULL THEN
+      RETURN c_go_on;
+    END IF;
+
+    BEGIN
+      INSERT INTO public.audit_logs (action, entity_type, entity_id, after_data)
+      SELECT 'user.password_paused', 'user', account.user_id::text,
+             jsonb_build_object('minutes', (extract(epoch FROM v_pause_ends_at - now()) / 60)::integer)
+      FROM private.user_for_supabase_subject(v_auth_user_id) AS account(user_id)
+      WHERE account.user_id IS NOT NULL;
+    EXCEPTION WHEN OTHERS THEN
+      PERFORM private.report_failure(
+        'auth.password_pause', 'A Password Pause is not in the Audit Log', SQLSTATE,
+        jsonb_build_object('auth_user_id', v_auth_user_id, 'error', SQLERRM)
+      );
+    END;
+
+    IF v_wrong_tries = c_tries_per_pause THEN
+      BEGIN
+        PERFORM private.call_edge_function(
+          'send-security-notice',
+          jsonb_build_object('notice', 'password_paused', 'auth_user_id', v_auth_user_id)
+        );
+      EXCEPTION WHEN OTHERS THEN
+        PERFORM private.report_failure(
+          'auth.password_pause', 'Nobody was told about a Password Pause', SQLSTATE,
+          jsonb_build_object('auth_user_id', v_auth_user_id, 'error', SQLERRM)
+        );
+      END;
+    END IF;
+    RETURN c_go_on;
+  END IF;
+
+  SELECT pause_ends_at INTO v_pause_ends_at
+  FROM private.password_tries
+  WHERE auth_user_id = v_auth_user_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN c_go_on;
+  END IF;
+
+  IF v_pause_ends_at > now() THEN
+    RETURN c_refuse;
+  END IF;
+
+  DELETE FROM private.password_tries WHERE auth_user_id = v_auth_user_id;
+  RETURN c_go_on;
+EXCEPTION WHEN OTHERS THEN
+  PERFORM private.report_failure(
+    'auth.password_pause', 'A password was checked without the pause', SQLSTATE,
+    jsonb_build_object('auth_user_id', v_auth_user_id, 'error', SQLERRM)
+  );
+  RETURN c_go_on;
+END;
+$$;
+COMMENT ON FUNCTION public.password_verification_attempt_hook(jsonb) IS 'Add no lock_timeout: it is an error, an error lets the login go on, and a burst of tries would get a guess in during a pause.';
+GRANT EXECUTE ON FUNCTION public.password_verification_attempt_hook(jsonb) TO supabase_auth_admin;
+
+CREATE FUNCTION private.clear_password_tries()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+BEGIN
+  DELETE FROM private.password_tries WHERE auth_user_id = NEW.id;
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  PERFORM private.report_failure(
+    'auth.password_pause', 'A new password did not end the pause', SQLSTATE,
+    jsonb_build_object('auth_user_id', NEW.id, 'error', SQLERRM)
+  );
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER on_auth_user_password_set AFTER UPDATE OF recovery_token ON auth.users
+  FOR EACH ROW WHEN (OLD.encrypted_password IS DISTINCT FROM NEW.encrypted_password)
+  EXECUTE FUNCTION private.clear_password_tries();

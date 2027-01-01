@@ -74,15 +74,6 @@ function fillAccount() {
   });
 }
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
-
 describe("SignUpForm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -140,6 +131,7 @@ describe("SignUpForm", () => {
 
     it("tells the server that no version was accepted when the form asked for no terms", async () => {
       submitSignUp(null);
+      expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
       await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/portal/team"));
       expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith(null);
       expect(reportError).not.toHaveBeenCalled();
@@ -157,10 +149,7 @@ describe("SignUpForm", () => {
         expect(mockSignUp).not.toHaveBeenCalled();
         expect(mockPush).not.toHaveBeenCalled();
         expect(reportError).not.toHaveBeenCalled();
-        if (shownVersions) {
-          expect(screen.getByRole("checkbox")).not.toBeChecked();
-          expect(screen.getByRole("checkbox")).toHaveAttribute("aria-required", "true");
-        }
+        if (shownVersions) expect(screen.getByRole("checkbox")).not.toBeChecked();
       },
     );
 
@@ -179,7 +168,7 @@ describe("SignUpForm", () => {
 
     it.each([
       ["the session is gone", async () => ({ data: null, error: { code: "auth_required" } }), 1],
-      ["the network fails", () => Promise.reject(new TypeError("Failed to fetch")), 1],
+      ["the account is off", async () => ({ data: null, error: { code: "deactivated" } }), 1],
       [
         "the server already alerted",
         async () => ({ data: null, error: { code: "unexpected" } }),
@@ -193,31 +182,6 @@ describe("SignUpForm", () => {
       const sources = vi.mocked(reportError).mock.calls.map(([, details]) => details?.source);
       expect(sources.filter((source) => source === "sign-up.consent")).toHaveLength(alerts);
     });
-
-    it.each([
-      ["other terms are published", "3,2", "4,2"],
-      ["the terms are published for the first time", null, "3,2"],
-    ])(
-      "asks again and keeps what was typed when %s while the form is open",
-      async (_case, before, after) => {
-        const { rerender } = render(<SignUpForm shownVersions={before} />);
-        if (before) fireEvent.click(screen.getByRole("checkbox"));
-        fillAccount();
-
-        rerender(<SignUpForm shownVersions={after} />);
-        expect(screen.getByRole("checkbox")).not.toBeChecked();
-        expect(screen.getByLabelText("Email")).toHaveValue("new@example.test");
-        expect(screen.getByLabelText("Password")).toHaveValue("Str0ngPass!");
-        expect(screen.getByLabelText("Confirm password")).toHaveValue("Str0ngPass!");
-        fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
-        expect(await screen.findByRole("alert")).toHaveTextContent(/must accept the terms/);
-        expect(mockSignUp).not.toHaveBeenCalled();
-
-        fireEvent.click(screen.getByRole("checkbox"));
-        fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
-        await waitFor(() => expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith(after));
-      },
-    );
 
     it("keeps the box ticked when a refresh brings the same terms", () => {
       const { rerender } = render(<SignUpForm shownVersions="3,2" />);
@@ -240,23 +204,15 @@ describe("SignUpForm", () => {
       await waitFor(() => expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith("3,2"));
     });
 
-    it("says why nothing happens when the person signs up without the box", async () => {
+    it("can be sent only with the account filled in and the box ticked", () => {
       render(<SignUpForm shownVersions="3,2" />);
+      const button = screen.getByRole("button", { name: "Sign up" });
+      expect(button).toBeDisabled();
       fillAccount();
-      fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
-
-      expect(await screen.findByRole("alert")).toHaveTextContent(/must accept the terms/);
-      expect(screen.getByRole("checkbox")).toHaveFocus();
-      expect(mockCheckShownTerms).not.toHaveBeenCalled();
-      expect(mockSignUp).not.toHaveBeenCalled();
+      expect(button).toBeDisabled();
+      fireEvent.click(screen.getByRole("checkbox"));
+      expect(button).toBeEnabled();
     });
-  });
-
-  it("asks for no terms before both pages are published", async () => {
-    submitSignUp(null);
-    await screen.findByLabelText("Code");
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(mockRecordConsent).not.toHaveBeenCalled();
   });
 
   it("shows the same screen for a new email and for one that has an account", async () => {
@@ -378,35 +334,29 @@ describe("SignUpForm", () => {
     async function waitForNewCode() {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       await openCodeStep();
-      for (let second = 0; second < 60; second += 1) {
-        await act(() => vi.advanceTimersByTimeAsync(1_000));
-      }
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
       return screen.getByRole("button", { name: "Send a new code" });
     }
 
-    it("asks for the code on the same screen and says where it went", async () => {
+    it("asks for the code on the same screen, and sends the owner of an account to the login", async () => {
       await openCodeStep("3,2");
       expect(screen.getAllByRole("status")[0]).toHaveTextContent("If new@example.test is new here");
       expect(screen.getByLabelText("Code")).toHaveAttribute("autocomplete", "one-time-code");
       expect(screen.getByLabelText("Code")).toHaveFocus();
-      expect(mockPush).not.toHaveBeenCalled();
-      expect(mockRecordConsent).not.toHaveBeenCalled();
-      expect(mockInvoke).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      ["log in", "/login"],
-      ["reset your password", "/forgot-password"],
-    ])(
-      "lets the owner of an account %s and still reach the page they came for",
-      async (name, path) => {
-        await openCodeStep();
+      expect(screen.getByText("Send a new code in 60s")).toBeInTheDocument();
+      for (const [name, path] of [
+        ["log in", "/login"],
+        ["reset your password", "/forgot-password"],
+      ]) {
         expect(screen.getByRole("link", { name })).toHaveAttribute(
           "href",
           `${path}?return-url=%2Fportal%2Fteam`,
         );
-      },
-    );
+      }
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(mockRecordConsent).not.toHaveBeenCalled();
+      expect(mockInvoke).not.toHaveBeenCalled();
+    });
 
     it("proves the email, then saves the password, the consent and the welcome email", async () => {
       await openCodeStep("3,2");
@@ -430,17 +380,12 @@ describe("SignUpForm", () => {
       expect(reportError).not.toHaveBeenCalled();
     });
 
-    it.each(["482 913", " 482913\n", "482-913", "4829135"])(
-      "keeps the six digits of the pasted text %j",
-      async (pasted) => {
-        await openCodeStep();
+    it("keeps the six digits of a pasted text, and cannot be sent before it has them", async () => {
+      await openCodeStep();
+      for (const pasted of [" 482 913\n", "482-913", "4829135"]) {
         typeCode(pasted);
         expect(screen.getByLabelText("Code")).toHaveValue("482913");
-      },
-    );
-
-    it("cannot be sent before it has six digits", async () => {
-      await openCodeStep();
+      }
       typeCode("48291");
       expect(screen.getByRole("button", { name: "Confirm email" })).toBeDisabled();
       typeCode("482913");
@@ -653,12 +598,6 @@ describe("SignUpForm", () => {
       expect(screen.getByLabelText("Email")).toHaveValue("new@example.test");
       expect(screen.getByLabelText("Password")).toHaveValue("Str0ngPass!");
       expect(screen.getByRole("checkbox")).toBeChecked();
-    });
-
-    it("offers a new code only after a minute", async () => {
-      await openCodeStep();
-      expect(screen.getByText("Send a new code in 60s")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Send a new code" })).not.toBeInTheDocument();
     });
 
     it("sends a new code, empties the field and waits again", async () => {

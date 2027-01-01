@@ -4,6 +4,7 @@ import { MutationCache, QueryClient, QueryCache, QueryClientProvider } from "@ta
 import dynamic from "next/dynamic";
 import { LiveUpdates } from "@repo/hooks";
 import { useState } from "react";
+import { useIsLeavingAsAnotherUser } from "@/lib/auth/leave-as-another-user";
 import { useForgetPreviousUser } from "@/lib/auth/use-forget-previous-user";
 import { defaultQueryOptions } from "@/lib/query-defaults";
 import { reportFailure } from "@/lib/errors/report-failure";
@@ -35,12 +36,17 @@ function QueryProvider({ children }: { children: React.ReactNode }) {
       }),
   );
   useForgetPreviousUser(queryClient);
+  const isLeaving = useIsLeavingAsAnotherUser();
 
   return (
     <QueryClientProvider client={queryClient}>
-      <LiveUpdates />
+      {!isLeaving && <LiveUpdates />}
       {children}
-      {ReactQueryDevtools && <ReactQueryDevtools initialIsOpen={false} />}
+      {ReactQueryDevtools && (
+        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto w-fit max-sm:hidden">
+          <ReactQueryDevtools initialIsOpen={false} buttonPosition="relative" />
+        </div>
+      )}
     </QueryClientProvider>
   );
 }

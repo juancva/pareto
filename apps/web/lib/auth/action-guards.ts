@@ -1,33 +1,15 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-
 import { createClient } from "@/lib/supabase/server";
 import { recordRefusal, type RefusalReason } from "@/lib/audit/record-refusal";
 import { failAction } from "@/lib/errors/fail-action";
 import { isOutage } from "../../../../supabase/functions/_shared/is-outage.ts";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { actionFail, type ActionError } from "@/lib/actions/types";
-import type { UserProfile } from "@repo/types/auth";
-import type { Database } from "@repo/types";
+import type { UserProfile } from "@repo/hooks";
+import type { DbClient } from "@repo/db/types";
 
-type SupabaseServerClient = SupabaseClient<Database>;
-
-export interface AuthContext {
-  supabase: SupabaseServerClient;
-}
-
-export interface ActiveUserContext extends AuthContext {
+export interface ActiveUserContext {
+  supabase: DbClient;
   profile: UserProfile;
-}
-
-export async function requireAuthAction(): Promise<AuthContext | ActionError> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-  if (error && isOutage(error)) return failAction("action-guards/get_user", error);
-  if (!user) return actionFail("auth_required");
-  return { supabase };
 }
 
 async function refuse(
@@ -44,18 +26,20 @@ async function refuse(
 export async function requireActiveUserAction(
   attemptedAdminAction?: string,
 ): Promise<ActiveUserContext | ActionError> {
-  const auth = await requireAuthAction();
-  if ("error" in auth) return auth;
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getUser();
+  if (error && isOutage(error)) return failAction("action-guards/get_user", error);
+  if (!data.user) return actionFail("auth_required");
 
-  const result = await loadMyProfile(auth.supabase);
+  const result = await loadMyProfile(supabase);
   if (!result.ok) {
-    return failAction("action-guards/get_my_profile", result.detail ?? result.reason);
+    return failAction("action-guards/get_my_profile", result.error);
   }
   const profile = result.profile;
   if (!profile.is_active) {
     return refuse(profile.id, attemptedAdminAction, "deactivated");
   }
-  return { ...auth, profile };
+  return { supabase, profile };
 }
 
 export async function requireAdminAction(

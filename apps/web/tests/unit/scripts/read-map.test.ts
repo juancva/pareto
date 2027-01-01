@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import type { ReadExceptions } from "../../../../../packages/hooks/src/reads/exceptions";
+import type { ReadExceptions } from "@repo/hooks/read-exceptions";
 import {
   buildReadMap,
   renderReadMap,
@@ -18,6 +18,7 @@ const ONE_GATE: ReadExceptions = {
 const read = (name: string, changes: Partial<ClientFunction> = {}): ClientFunction => ({
   name,
   writes: false,
+  isVolatile: false,
   readsTables: true,
   tables: ["public.orders"],
   decidesAccess: false,
@@ -28,7 +29,7 @@ const gate = read("is_admin", { decidesAccess: true, tables: ["public.profiles"]
 const scanOf = (...functions: ClientFunction[]) => ({ sessionTables: [], functions });
 
 describe("the read map", () => {
-  it("sorts functions into reads, gates, writes and those that touch no table", () => {
+  it("sorts functions into reads, gates and writes, and leaves out those that touch no table", () => {
     const map = buildReadMap(
       scanOf(
         read("get_orders"),
@@ -42,7 +43,6 @@ describe("the read map", () => {
       reads: { get_orders: { tables: ["orders"], refetchMs: 300_000 } },
       gates: ["is_admin"],
       writes: ["pay_order"],
-      withoutTables: ["format_price"],
     });
   });
 

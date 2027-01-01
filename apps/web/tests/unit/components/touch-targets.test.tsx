@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ReactElement } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { XIcon } from "lucide-react";
 import { expect, it } from "vitest";
@@ -20,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { PaginationLinkButton } from "@/components/ui/pagination";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
-import { SidebarMenuButton, SidebarProvider } from "@/components/ui/sidebar";
+import { Sidebar, SidebarMenuButton, SidebarProvider } from "@/components/ui/sidebar";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toggle } from "@/components/ui/toggle";
@@ -46,6 +45,9 @@ function touchSizeOf(control: Element) {
     isWide: /width: 2\.75rem/.test(declared),
   };
 }
+
+const ROLES_WITH_TEXT = ["button", "link", "menuitem", "textbox", "combobox", "option", "tab"];
+const ROLES_WITHOUT_TEXT = ["checkbox", "radio", "switch"];
 
 function EmailForm() {
   const form = useForm({ defaultValues: { email: "" } });
@@ -78,78 +80,52 @@ const select = (
   </Select>
 );
 
-const text: [string, string, ReactElement][] = [
-  ["a button", "button", <Button key="b">Save</Button>],
-  [
-    "a link that looks like a button",
-    "link",
-    <a key="a" href="https://example.test" className={buttonVariants({ variant: "link" })}>
-      Home
-    </a>,
-  ],
-  ["a button that opens a menu", "button", menu],
-  ["an item of a menu", "menuitem", menu],
-  ["an input", "textbox", <Input key="i" />],
-  ["an input of a form", "textbox", <EmailForm key="f" />],
-  ["a select", "combobox", select],
-  ["an option of a select", "option", select],
-  [
-    "a tab",
-    "tab",
-    <Tabs key="t">
-      <TabsList>
-        <TabsTrigger value="a">A</TabsTrigger>
-      </TabsList>
-    </Tabs>,
-  ],
-  [
-    "an entry of the sidebar",
-    "button",
-    <SidebarProvider key="n">
-      <SidebarMenuButton>Users</SidebarMenuButton>
-    </SidebarProvider>,
-  ],
-  [
-    "a link of the breadcrumbs",
-    "link",
-    <BreadcrumbLink key="l" href="/">
-      Home
-    </BreadcrumbLink>,
-  ],
-];
-
-it.each(text)("%s is 44px tall on a touch screen", (_what, role, ui) => {
-  render(ui);
-  const [control] = screen.getAllByRole(role, { hidden: true });
-  expect(touchSizeOf(control!).isTall).toBe(true);
-});
-
-it.each<[string, string, ReactElement]>([
-  [
-    "a button with only an icon",
-    "button",
-    <Button key="b" size="icon-sm" aria-label="Close">
-      <XIcon />
-    </Button>,
-  ],
-  [
-    "a toggle with only an icon",
-    "button",
-    <Toggle key="t" aria-label="Bold">
-      <XIcon />
-    </Toggle>,
-  ],
-  ["the number of a page", "button", <PaginationLinkButton key="p">2</PaginationLinkButton>],
-  ["a checkbox", "checkbox", <Checkbox key="c" />],
-  [
-    "a radio",
-    "radio",
-    <RadioGroup key="r">
-      <RadioGroupItem value="a" />
-    </RadioGroup>,
-  ],
-  ["a switch", "switch", <Switch key="s" />],
-])("%s is also 44px wide", (_what, role, ui) => {
-  render(ui);
-  expect(touchSizeOf(screen.getByRole(role))).toEqual({ isTall: true, isWide: true });
+it("gives every control 44px on a touch screen, and also in width where it has only an icon", () => {
+  render(
+    <>
+      {menu}
+      {select}
+      <Button>Save</Button>
+      <a href="https://example.test" className={buttonVariants({ variant: "link" })}>
+        Home
+      </a>
+      <Input />
+      <EmailForm />
+      <Tabs>
+        <TabsList>
+          <TabsTrigger value="a">A</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <SidebarProvider>
+        <SidebarMenuButton>Users</SidebarMenuButton>
+      </SidebarProvider>
+      <SidebarProvider defaultOpen={false}>
+        <Sidebar collapsible="icon">
+          <SidebarMenuButton aria-label="Icon of the rail">Users</SidebarMenuButton>
+        </Sidebar>
+      </SidebarProvider>
+      <BreadcrumbLink href="/">Home</BreadcrumbLink>
+      <Button size="icon-sm" aria-label="Icon of a button">
+        <XIcon />
+      </Button>
+      <Toggle aria-label="Icon of a toggle">
+        <XIcon />
+      </Toggle>
+      <PaginationLinkButton aria-label="Icon of a page">2</PaginationLinkButton>
+      <Checkbox />
+      <RadioGroup>
+        <RadioGroupItem value="a" />
+      </RadioGroup>
+      <Switch />
+    </>,
+  );
+  const all = (role: string) => screen.getAllByRole(role, { hidden: true });
+  const small = [...ROLES_WITH_TEXT, ...ROLES_WITHOUT_TEXT]
+    .flatMap(all)
+    .filter((control) => !touchSizeOf(control).isTall);
+  const narrow = [
+    ...ROLES_WITHOUT_TEXT.flatMap(all),
+    ...screen.getAllByLabelText(/^Icon of/),
+  ].filter((control) => !touchSizeOf(control).isWide);
+  expect({ small, narrow }).toEqual({ small: [], narrow: [] });
 });

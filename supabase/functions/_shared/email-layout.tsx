@@ -1,25 +1,13 @@
-import {
-  Body,
-  Container,
-  Head,
-  Heading,
-  Hr,
-  Html,
-  Img,
-  Link,
-  Preview,
-  Section,
-  Text,
-} from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19.3.1";
 
-import { styles } from "./email-styles.ts";
-import type { EmailBrand } from "./get-brand.ts";
+import { Column, Link, Page } from "./email-elements.tsx";
+import { emailCss, looks } from "./email-styles.ts";
+import type { EmailBrand } from "./email-brand.ts";
 
 export type EmailLayoutProps = EmailBrand & {
   title: string;
   preview: string;
-  footer?: React.ReactNode;
+  privateLink?: string;
   children?: React.ReactNode;
 };
 
@@ -28,43 +16,47 @@ export function EmailLayout({
   title,
   preview,
   logoUrl,
+  fontUrl,
   supportEmail,
   postalAddress,
-  footer,
+  privateLink,
   children,
 }: EmailLayoutProps) {
   return (
-    <Html lang="en">
-      <Head />
-      <Preview>{preview}</Preview>
-      <Body style={styles.body}>
-        <Container style={styles.container}>
-          <Section style={styles.header}>
-            {logoUrl ? (
-              <Img src={logoUrl} height={40} alt={appName} />
-            ) : (
-              <Text style={{ ...styles.heading, margin: "0 0 24px" }}>{appName}</Text>
-            )}
-          </Section>
-          <Heading style={styles.heading}>{title}</Heading>
-          {children}
-          <Hr style={styles.hr} />
-          {footer ?? (
-            <Text style={styles.footer}>
-              {appName}
-              {postalAddress ? `, ${postalAddress}` : null}
-              {supportEmail ? (
-                <>
-                  {". Need help? "}
-                  <Link href={`mailto:${supportEmail}`} style={styles.linkMuted}>
-                    {supportEmail}
-                  </Link>
-                </>
-              ) : null}
-            </Text>
+    <html dir="ltr" lang="en">
+      <head>
+        <meta httpEquiv="Content-Type" content="text/html; charset=UTF-8" />
+        <meta name="x-apple-disable-message-reformatting" />
+        <meta name="color-scheme" content="light dark" />
+        <meta name="supported-color-schemes" content="light dark" />
+        <style>{emailCss(fontUrl)}</style>
+      </head>
+      <Page preview={preview}>
+        <Column>
+          {logoUrl ? (
+            <img src={logoUrl} height={40} alt={appName} {...looks.logo} />
+          ) : (
+            <p {...looks.nameInPlaceOfLogo}>{appName}</p>
           )}
-        </Container>
-      </Body>
-    </Html>
+          <h1 {...looks.heading}>{title}</h1>
+          {children}
+          <hr {...looks.hr} />
+          {privateLink && (
+            <p {...looks.footer}>
+              {"Button not working? Open this link: "}
+              <Link href={privateLink} look={looks.footerLink}>
+                {privateLink}
+              </Link>
+            </p>
+          )}
+          <p {...looks.footer}>
+            {`${appName}${postalAddress ? `, ${postalAddress}` : ""} · Need help? `}
+            <Link href={`mailto:${supportEmail}`} look={looks.footerLink}>
+              {supportEmail}
+            </Link>
+          </p>
+        </Column>
+      </Page>
+    </html>
   );
 }

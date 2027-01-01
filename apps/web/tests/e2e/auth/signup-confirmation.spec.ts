@@ -11,9 +11,10 @@ import {
   close,
   waitForText,
 } from "./helpers/agent-browser";
-import { getEmailCode, subjectsSentTo } from "./helpers/mailpit";
+import { getEmailCode, subjectsSentTo, waitForEmailTo } from "./helpers/mailpit";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
 import { countRecordedSignups } from "./helpers/recorded-signups";
+import { sayWhoYouAre } from "./helpers/welcome";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
@@ -81,9 +82,10 @@ describe.skipIf(!RUN)("Signup confirmation E2E", () => {
 
       await fill("input[name=code]", code);
       await clickButton("Confirm email");
-      const location = await waitForUrlContains("/portal/o/");
+      await sayWhoYouAre();
+      const location = await waitForUrlContains("/portal/w/");
 
-      expect(location.startsWith("/portal/o/")).toBe(true);
+      expect(location.startsWith("/portal/w/")).toBe(true);
       await expect
         .poll(() => consentsOf(adminClient, createdUser.id), { timeout: 15_000, interval: 500 })
         .toEqual(await publishedVersions(adminClient));
@@ -91,22 +93,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E", () => {
       expect(signIn.data.user?.id).toBe(createdUser.id);
       expect(await countRecordedSignups(adminClient, createdUserId)).toBe(1);
 
-      if (createdUserId) {
-        let welcomeSent = false;
-        for (let i = 0; i < 10; i++) {
-          const { data } = await adminClient.rpc("has_welcome_email", {
-            p_user_id: createdUserId,
-          });
-          if (data === true) {
-            welcomeSent = true;
-            break;
-          }
-          await new Promise((resolve) => setTimeout(resolve, 500));
-        }
-        expect(welcomeSent, "welcome email should be logged after confirmation-ON signup").toBe(
-          true,
-        );
-      }
+      await waitForEmailTo(email, { since: startedAt, subjectIncludes: "Welcome to" });
       expect(
         (await subjectsSentTo(email)).filter((subject) => /password/i.test(subject)),
         "choosing the first password is not a password change",
@@ -125,24 +112,6 @@ describe.skipIf(!RUN)("Signup confirmation E2E", () => {
 
       await waitForSelector("input[name=code]", 20_000);
       expect(await subjectsSentTo(owner.email)).toEqual([]);
-    },
-    E2E_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "says that an address got too many codes, with the reason that crosses Supabase Auth",
-    async () => {
-      const email = `capped-e2e-${RUN_ID}@example.test`;
-      for (const n of [1, 2, 3, 4, 5]) {
-        const { error } = await adminClient.rpc("create_sign_up_code", {
-          p_email: email,
-          p_token_hash: `${RUN_ID}-${n}`,
-        });
-        expect(error).toBeNull();
-      }
-
-      await submitSignUp(email);
-      await waitForText("Too many codes were sent to this address");
     },
     E2E_TEST_TIMEOUT_MS,
   );

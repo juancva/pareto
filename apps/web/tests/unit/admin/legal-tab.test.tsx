@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -22,13 +22,25 @@ vi.mock("@/lib/legal/server-actions", () => ({ upsertLegalPageAction: upsert }))
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/rich-text-editor", () => ({
-  RichTextEditor: ({ content, onChange }: { content: string; onChange: (v: string) => void }) => (
-    <textarea
-      aria-label="Text"
-      defaultValue={content}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
+  RichTextEditor: ({
+    content,
+    onChange,
+  }: {
+    content: string;
+    onChange: (text: string, before: string) => void;
+  }) => {
+    const before = useRef(content);
+    return (
+      <textarea
+        aria-label="Text"
+        defaultValue={content}
+        onChange={({ target }) => {
+          onChange(target.value, before.current);
+          before.current = target.value;
+        }}
+      />
+    );
+  },
 }));
 
 import { legalKeys } from "@repo/hooks";
@@ -58,8 +70,8 @@ function renderTab() {
       </QueryClientProvider>
     </NuqsTestingAdapter>
   );
-  const { rerender } = render(<LegalTabContent />, { wrapper });
-  return { client, rerender };
+  render(<LegalTabContent />, { wrapper });
+  return { client };
 }
 
 async function saveAndConflict(
@@ -75,15 +87,6 @@ async function saveAndConflict(
   fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>mine</p>" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 }
-
-it("offers the other admin's text after a conflict, without waiting for Realtime", async () => {
-  await saveAndConflict({
-    data: [page("<p>theirs</p>", "2026-05-02T02:00:00Z")],
-    error: null,
-  });
-  fireEvent.click(await screen.findByRole("button", { name: "Load latest" }));
-  await waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue("<p>theirs</p>"));
-});
 
 it("keeps the unsaved text and the version it started from when a live update brings another text", async () => {
   rpc.mockResolvedValue({ data: [page("<p>v1</p>", "2026-05-02T01:00:00Z")], error: null });
@@ -137,7 +140,9 @@ it("publishes the first text of a page that did not exist", async () => {
   rpc.mockResolvedValue({ data: [], error: null });
   upsert.mockResolvedValue({ data: { updatedAt: "2026-05-02T01:00:00Z" }, error: null });
   renderTab();
-  fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>first</p>" } });
+  const text = await screen.findByLabelText("Text");
+  expect(text).toHaveValue("");
+  fireEvent.change(text, { target: { value: "<p>first</p>" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
     expect(upsert).toHaveBeenCalledExactlyOnceWith({
@@ -184,13 +189,71 @@ it("keeps the unsaved text, and the version it started from, after a visit to th
   );
 });
 
-it("keeps the unsaved text after a visit to another tab of the settings", async () => {
+it.each([
+  ["a changed text", "<p>mine</p>"],
+  ["a text without changes", "<p>v1</p>"],
+])("keeps the pending save of %s after a visit to the other page", async (_which, sent) => {
   rpc.mockResolvedValue({ data: [page("<p>v1</p>", "2026-05-02T01:00:00Z")], error: null });
-  const { rerender } = renderTab();
-  fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>mine</p>" } });
+  const saving = Promise.withResolvers<unknown>();
+  upsert.mockReturnValueOnce(saving.promise).mockReturnValue(new Promise(() => {}));
+  renderTab();
+  const write = (value: string) =>
+    fireEvent.change(screen.getByLabelText("Text"), { target: { value } });
+  await screen.findByLabelText("Text");
+  if (sent !== "<p>v1</p>") write(sent);
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(upsert).toHaveBeenCalledOnce());
 
-  rerender(<p>The general settings</p>);
-  expect(screen.queryByLabelText("Text")).toBeNull();
-  rerender(<LegalTabContent />);
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Privacy policy" }));
+  await waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue(""));
+  expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Terms of service" }));
+  await waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue(sent));
+  expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
+
+  write("<p>later</p>");
+  const updatedAt = "2026-05-02T03:00:00Z";
+  rpc.mockResolvedValue({ data: [page(sent, updatedAt)], error: null });
+  await act(async () => saving.resolve({ data: { contentHtml: sent, updatedAt }, error: null }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+  expect(screen.getByLabelText("Text")).toHaveValue("<p>later</p>");
+
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
+  expect(upsert).toHaveBeenLastCalledWith({
+    slug: "terms",
+    contentHtml: "<p>later</p>",
+    expectedUpdatedAt: updatedAt,
+  });
+});
+
+it("still says why a save failed when it ends while the other page is open", async () => {
+  rpc.mockResolvedValue({ data: [page("<p>v1</p>", "2026-05-02T01:00:00Z")], error: null });
+  const saving = Promise.withResolvers<unknown>();
+  upsert.mockReturnValue(saving.promise);
+  renderTab();
+  fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>mine</p>" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(upsert).toHaveBeenCalledOnce());
+
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Privacy policy" }));
+  await act(async () => saving.resolve({ data: null, error: { code: "legal_page_empty" } }));
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Terms of service" }));
+
   await mineIsShown();
+  expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.legal_page_empty);
+  expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+});
+
+it("asks about a conflict once, also after a visit to the other page", async () => {
+  await saveAndConflict({ data: [page("<p>theirs</p>", "2026-05-02T02:00:00Z")], error: null });
+  fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Privacy policy" }));
+  await waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue(""));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Terms of service" }));
+
+  await mineIsShown();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
 });

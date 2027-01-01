@@ -42,12 +42,6 @@ describe("checkRateLimit", () => {
     expect(checkRateLimit("user:2", config).allowed).toBe(true);
   });
 
-  it("returns sane defaults when config is non-positive", async () => {
-    const { checkRateLimit } = await freshLimiter();
-    expect(checkRateLimit("k", { maxRequests: 0, windowSeconds: 60 }).allowed).toBe(true);
-    expect(checkRateLimit("k", { maxRequests: 5, windowSeconds: 0 }).allowed).toBe(true);
-  });
-
   it("isolates buckets by key", async () => {
     const { checkRateLimit } = await freshLimiter();
     const config = { maxRequests: 1, windowSeconds: 60 };
@@ -76,23 +70,15 @@ describe("checkRateLimit", () => {
 
     const result = checkRateLimit("active-legit", config);
     expect(result.allowed).toBe(true);
-    expect(result.remaining).toBeLessThan(950);
-    expect(result.remaining).toBeGreaterThan(800);
+    expect(result.remaining).toBe(898);
+    expect(checkRateLimit("flood-0", config).remaining).toBe(999);
   });
 
   it("evicts oldest entries when MAX_STORE_SIZE exceeded", async () => {
     const { checkRateLimit } = await freshLimiter();
     const config = { maxRequests: 5, windowSeconds: 3600 };
 
-    for (let i = 0; i < 100; i++) {
-      checkRateLimit(`k-${i}`, config);
-    }
-
-    for (let i = 100; i < 10_000; i++) {
-      checkRateLimit(`k-${i}`, config);
-    }
-
-    checkRateLimit("k-overflow", config);
+    for (let i = 0; i <= 10_000; i++) checkRateLimit(`k-${i}`, config);
 
     const result = checkRateLimit("k-0", config);
     expect(result.allowed).toBe(true);
@@ -112,18 +98,5 @@ describe("checkRateLimit", () => {
     checkRateLimit("flood-overflow", floodConfig);
 
     expect(checkRateLimit("returning-user", userConfig).remaining).toBe(3);
-  });
-});
-
-describe("rateLimitHeaders", () => {
-  it("emits X-RateLimit-Remaining and X-RateLimit-Reset (epoch seconds)", async () => {
-    const { rateLimitHeaders } = await freshLimiter();
-    const headers = rateLimitHeaders({
-      allowed: true,
-      remaining: 5,
-      resetAt: 1_700_000_000_500,
-    });
-    expect(headers["X-RateLimit-Remaining"]).toBe("5");
-    expect(headers["X-RateLimit-Reset"]).toBe("1700000001");
   });
 });

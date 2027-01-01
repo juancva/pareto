@@ -10,7 +10,7 @@ const { mockRpc, ADMIN } = vi.hoisted(() => ({
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
-    rpc: mockRpc,
+    rpc: withOnePendingInvitation(mockRpc),
     channel: () => ({ on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() }),
     removeChannel: vi.fn(),
     auth: {
@@ -28,14 +28,8 @@ vi.mock("@/components/ui/sonner", () => ({
 
 import { toast } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AdminUsersTable } from "@/components/admin/admin-users-table";
-import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
-
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
+import { ManagedUsers } from "@/components/admin/managed-users";
+import { RAW_ADMIN_USER, rawUsersPage, withOnePendingInvitation } from "../../utils/raw-admin-user";
 
 const user = (id: string, email: string) => ({
   ...RAW_ADMIN_USER,
@@ -46,39 +40,56 @@ const user = (id: string, email: string) => ({
 
 type Answer = { data: unknown; error: unknown };
 let deactivate: () => Promise<Answer>;
+const reactivate = vi.fn();
 let shownRow: ReturnType<typeof user>;
 let queryClient: QueryClient;
 
-async function anotherAdminChanges(change: { email?: string; is_active?: boolean }) {
+async function anotherAdminChanges(change: {
+  email?: string;
+  is_active?: boolean;
+  updated_at?: string;
+}) {
   shownRow = { ...shownRow, ...change };
   await act(() => queryClient.invalidateQueries());
 }
 
+let leftTheList = false;
+const matches = (args: object) =>
+  !leftTheList || Reflect.get(args, "p_search") === RAW_ADMIN_USER.public_id;
+
 function openTableOf(row: ReturnType<typeof user>) {
   shownRow = row;
   queryClient = new QueryClient();
-  mockRpc.mockImplementation((name: string) => {
+  mockRpc.mockImplementation((name: string, args: object) => {
     if (name === "get_my_actor_id") return Promise.resolve({ data: ADMIN, error: null });
-    return name === "deactivate_user" ? deactivate() : Promise.resolve(rawUsersPage([shownRow]));
+    if (name === "reactivate_user") return reactivate(args);
+    return name === "deactivate_user"
+      ? deactivate()
+      : Promise.resolve(rawUsersPage(matches(args) ? [shownRow] : []));
   });
   render(
     <NuqsTestingAdapter>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <AdminUsersTable currentUserId={ADMIN} />
+          <ManagedUsers currentUserId={ADMIN} />
         </TooltipProvider>
       </QueryClientProvider>
     </NuqsTestingAdapter>,
   );
 }
 
-async function askToDeactivate() {
+async function choose(action: string) {
   const [menu] = await screen.findAllByRole("button", { name: /^Actions for/ });
   if (!menu) throw new Error("the table has no row actions");
   fireEvent.keyDown(menu, { key: "Enter" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Deactivate" }));
-  await screen.findByRole("button", { name: "Deactivate" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: action }));
 }
+
+async function askTo(verb: "Deactivate" | "Reactivate") {
+  await choose(verb);
+  await screen.findByRole("button", { name: verb });
+}
+const askToDeactivate = () => askTo("Deactivate");
 
 const confirm = () => fireEvent.click(screen.getByRole("button", { name: "Deactivate" }));
 
@@ -87,7 +98,7 @@ const refuse = (code: string) => () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+  leftTheList = false;
 });
 
 describe("deactivating a user from the table", () => {
@@ -116,8 +127,7 @@ describe("deactivating a user from the table", () => {
 
     expect(await screen.findByRole("button", { name: "Processing..." })).toBeDisabled();
     await act(async () => answer({ data: { status: "ok", user_id: "u2" }, error: null }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("User deactivated"));
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 
   it("names the current email of the person when it changes meanwhile", async () => {
@@ -128,6 +138,16 @@ describe("deactivating a user from the table", () => {
       expect(screen.getByRole("alertdialog")).toHaveTextContent(
         "Deactivate maria.new@example.test?",
       ),
+    );
+  });
+
+  it("resets the password of the address that the person has now", async () => {
+    openTableOf(user("u2", "maria@example.test"));
+    await choose("Reset password");
+    await screen.findByRole("alertdialog");
+    await anotherAdminChanges({ email: "maria.new@example.test" });
+    await waitFor(() =>
+      expect(screen.getByRole("alertdialog")).toHaveTextContent("(maria.new@example.test)"),
     );
   });
 
@@ -143,7 +163,26 @@ describe("deactivating a user from the table", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  it("still says it is done when the table hears of its own change first", async () => {
+  it("closes without acting when the change took the person out of the filtered list", async () => {
+    openTableOf(user("u2", "maria@example.test"));
+    await askToDeactivate();
+    leftTheList = true;
+    await anotherAdminChanges({ is_active: false });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith("User was already deactivated");
+  });
+
+  it("opens again with the person of the row, not with the one of the last time", async () => {
+    openTableOf(user("u2", "maria@example.test"));
+    await askToDeactivate();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await anotherAdminChanges({ is_active: false, updated_at: "2030-01-01T00:00:00+00:00" });
+    await askTo("Reactivate");
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it("takes its own change for its own when the table hears of it first", async () => {
     let answer!: (value: Answer) => void;
     deactivate = () => new Promise((resolve) => (answer = resolve));
     openTableOf(user("u2", "maria@example.test"));
@@ -151,7 +190,16 @@ describe("deactivating a user from the table", () => {
     confirm();
     await anotherAdminChanges({ is_active: false });
     await act(async () => answer({ data: { status: "ok", user_id: "u2" }, error: null }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("User deactivated"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(toast.info).not.toHaveBeenCalled();
   });
+});
+
+it("reactivates the chosen person", async () => {
+  reactivate.mockResolvedValue({ data: { status: "ok", user_id: "u2" }, error: null });
+  openTableOf({ ...user("u2", "maria@example.test"), is_active: false });
+  await askTo("Reactivate");
+  fireEvent.click(screen.getByRole("button", { name: "Reactivate" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(reactivate).toHaveBeenCalledExactlyOnceWith({ p_user_id: "u2" });
 });

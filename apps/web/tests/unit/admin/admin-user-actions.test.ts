@@ -1,28 +1,21 @@
 // @vitest-environment node
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { AuthRetryableFetchError } from "@supabase/supabase-js";
 
 const {
   mockRequireAdminAction,
   mockLogAudit,
+  mockRequireAudit,
   mockLogError,
-  mockGenerateLink,
   mockUpdateUserById,
-  mockGetUserById,
-  mockProfileSelect,
-  mockVersionSelect,
   mockResetPasswordForEmail,
   mockRpc,
 } = vi.hoisted(() => ({
   mockRequireAdminAction: vi.fn(),
   mockLogAudit: vi.fn(),
+  mockRequireAudit: vi.fn(),
   mockLogError: vi.fn(),
-  mockGenerateLink: vi.fn(),
   mockUpdateUserById: vi.fn(),
-  mockGetUserById: vi.fn(),
-  mockProfileSelect: vi.fn(),
-  mockVersionSelect: vi.fn(),
   mockResetPasswordForEmail: vi.fn(),
   mockRpc: vi.fn(),
 }));
@@ -33,6 +26,7 @@ vi.mock("@/lib/auth/action-guards", () => ({
 
 vi.mock("@/lib/logging", () => ({
   logAudit: mockLogAudit,
+  requireAudit: mockRequireAudit,
   logError: mockLogError,
 }));
 
@@ -46,21 +40,9 @@ vi.mock("@/lib/supabase/service", () => ({
     auth: {
       resetPasswordForEmail: mockResetPasswordForEmail,
       admin: {
-        generateLink: mockGenerateLink,
         updateUserById: mockUpdateUserById,
-        getUserById: mockGetUserById,
       },
     },
-    from: () => ({
-      select: () => ({
-        eq: (wantedColumn: string, wanted: string) => ({
-          is: () => ({ maybeSingle: () => mockProfileSelect(wantedColumn, wanted) }),
-          eq: (_column: string, value: string) => ({
-            maybeSingle: () => mockVersionSelect(value),
-          }),
-        }),
-      }),
-    }),
   }),
 }));
 
@@ -68,6 +50,8 @@ const ADMIN_ACTOR = "11111111-1111-4111-8111-111111111111";
 const STANDARD_TARGET = "22222222-2222-4222-8222-222222222222";
 const SUPABASE_SUBJECT = "44444444-4444-4444-8444-444444444444";
 const ADMIN_TARGET = "33333333-3333-4333-8333-333333333333";
+
+const LOGIN = { subject: SUPABASE_SUBJECT, email: "old@example.test" };
 
 const LOADED_VERSION = "2026-12-22T10:00:00.123456+00:00";
 
@@ -82,224 +66,39 @@ const FORBIDDEN_CTX = {
   error: { code: "forbidden" },
 };
 
+const refusedWith = (code: string) => ({ data: null, error: { code, message: "refused" } });
+
+const loginOf = ({ p_expected_updated_at }: { p_expected_updated_at?: string }) =>
+  p_expected_updated_at === undefined || p_expected_updated_at === LOADED_VERSION
+    ? { data: [LOGIN], error: null }
+    : refusedWith("40001");
+
 beforeEach(() => {
   vi.clearAllMocks();
-  mockRpc.mockImplementation(async (name: string) =>
-    name === "get_supabase_login_subject"
-      ? { data: SUPABASE_SUBJECT, error: null }
-      : { error: null },
+  mockRpc.mockImplementation(async (name: string, args) =>
+    name === "get_supabase_login_subject" ? loginOf(args) : { error: null },
   );
   mockRequireAdminAction.mockResolvedValue(ADMIN_CTX);
   mockLogAudit.mockResolvedValue(undefined);
+  mockRequireAudit.mockResolvedValue(undefined);
   mockLogError.mockResolvedValue(undefined);
-  mockVersionSelect.mockImplementation(async (version) => ({
-    data: version === LOADED_VERSION ? { id: STANDARD_TARGET } : null,
-    error: null,
-  }));
-  mockProfileSelect.mockResolvedValue({
-    data: { id: STANDARD_TARGET, app_role: "standard", email: "old@example.test" },
-    error: null,
-  });
-  mockGenerateLink.mockResolvedValue({
-    data: {
-      user: { id: SUPABASE_SUBJECT },
-      properties: {
-        action_link: "https://auth.example.test/verify?token=abc",
-        hashed_token: "hash+abc",
-      },
-    },
-    error: null,
-  });
   mockUpdateUserById.mockResolvedValue({ data: { user: { id: SUPABASE_SUBJECT } }, error: null });
-  mockGetUserById.mockResolvedValue({
-    data: { user: { id: SUPABASE_SUBJECT, email: "old@example.test" } },
-    error: null,
-  });
   mockResetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
 });
 
-import {
-  generateRecoveryLinkAction,
-  changeUserEmailAction,
-  sendPasswordResetEmailAction,
-} from "@/lib/admin/server-actions";
+import { changeUserEmailAction, sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 import { upsertLegalPageAction } from "@/lib/legal/server-actions";
 import { updateAppSettingAction } from "@/lib/settings/server-actions";
 
-describe("generateRecoveryLinkAction", () => {
-  describe("admin guard", () => {
-    it("returns forbidden when caller is not admin (no audit, no Supabase call)", async () => {
-      mockRequireAdminAction.mockResolvedValue(FORBIDDEN_CTX);
-
-      const res = await generateRecoveryLinkAction({ userId: STANDARD_TARGET });
-
-      expect(res.error?.code).toBe("forbidden");
-      expect(mockGenerateLink).not.toHaveBeenCalled();
-      expect(mockLogAudit).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("admin-on-admin guard", () => {
-    it("blocks an admin from generating a reset link for another admin", async () => {
-      mockProfileSelect.mockResolvedValue({
-        data: { id: ADMIN_TARGET, app_role: "admin" },
-        error: null,
-      });
-
-      const res = await generateRecoveryLinkAction({ userId: ADMIN_TARGET });
-
-      expect(res.error?.code).toBe("cannot_modify_admin");
-      expect(mockGenerateLink).not.toHaveBeenCalled();
-      expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
-        userId: ADMIN_ACTOR,
-        action: "access.refused",
-        entityType: "user",
-        entityId: ADMIN_TARGET,
-        afterData: {
-          attempted_action: "admin-users.generate-recovery-link",
-          reason: "cannot_modify_admin",
-        },
-      });
-    });
-
-    it("fails closed when target profile is missing (auth user with no profile row)", async () => {
-      mockProfileSelect.mockResolvedValue({ data: null, error: null });
-
-      const res = await generateRecoveryLinkAction({ userId: STANDARD_TARGET });
-
-      expect(res.error?.code).toBe("not_found");
-      expect(mockGenerateLink).not.toHaveBeenCalled();
-      expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
-        userId: ADMIN_ACTOR,
-        action: "access.refused",
-        entityType: "user",
-        entityId: STANDARD_TARGET,
-        afterData: {
-          attempted_action: "admin-users.generate-recovery-link",
-          reason: "target_not_found",
-        },
-      });
-    });
-
-    it("fails closed on a profile-lookup DB error (no silent privilege grant)", async () => {
-      mockProfileSelect.mockResolvedValue({
-        data: null,
-        error: { message: "connection_refused" },
-      });
-
-      const res = await generateRecoveryLinkAction({ userId: STANDARD_TARGET });
-
-      expect(res.error?.code).toBe("unexpected");
-      expect(mockGenerateLink).not.toHaveBeenCalled();
-    });
-  });
-
-  it("withholds the link when the email moved to someone else before Auth answered", async () => {
-    mockGenerateLink.mockResolvedValue({
-      data: { user: { id: ADMIN_TARGET }, properties: { hashed_token: "hash" } },
-      error: null,
-    });
-
-    const res = await generateRecoveryLinkAction({ userId: STANDARD_TARGET });
-
-    expect(res).toEqual({
-      data: null,
-      error: { code: "unexpected", reference: expect.any(String) },
-    });
-    expect(mockLogAudit).not.toHaveBeenCalled();
-  });
-
-  describe("happy path", () => {
-    it("returns a /confirm link that opening does not spend, and writes the audit row with the server-resolved entityId", async () => {
-      const res = await generateRecoveryLinkAction({ userId: STANDARD_TARGET });
-
-      expect(res).toEqual({
-        data: {
-          actionLink: "https://example.test/confirm?token_hash=hash%2Babc&type=recovery",
-          email: "old@example.test",
-        },
-        error: null,
-      });
-      expect(mockProfileSelect).toHaveBeenCalledWith("id", STANDARD_TARGET);
-      expect(mockGenerateLink).toHaveBeenCalledWith({
-        type: "recovery",
-        email: "old@example.test",
-      });
-      expect(mockLogAudit).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: ADMIN_ACTOR,
-          action: "user.password_reset_link_generated_by_admin",
-          entityType: "user",
-          entityId: STANDARD_TARGET,
-        }),
-      );
-    });
-  });
-
-  describe("input validation", () => {
-    it("rejects a malformed id without contacting Supabase", async () => {
-      const res = await generateRecoveryLinkAction({ userId: "not-an-id" });
-
-      expect(res.error?.code).toBe("invalid_input");
-      expect(mockGenerateLink).not.toHaveBeenCalled();
-    });
-  });
-});
-
 describe("sendPasswordResetEmailAction", () => {
-  describe("admin guard", () => {
-    it("returns forbidden when caller is not admin (no email sent, no audit)", async () => {
-      mockRequireAdminAction.mockResolvedValue(FORBIDDEN_CTX);
+  it.each([
+    ["the database cannot say if the admin may", STANDARD_TARGET, "unexpected"],
+    ["the id is malformed", "not-an-id", "invalid_input"],
+  ])("sends nothing when %s", async (_case, userId, code) => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: "connection_refused" } });
 
-      const res = await sendPasswordResetEmailAction({ userId: STANDARD_TARGET });
-
-      expect(res.error?.code).toBe("forbidden");
-      expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
-      expect(mockLogAudit).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("admin-on-admin guard", () => {
-    it("blocks an admin from triggering a reset email for another admin", async () => {
-      mockProfileSelect.mockResolvedValue({
-        data: { id: ADMIN_TARGET, app_role: "admin" },
-        error: null,
-      });
-
-      const res = await sendPasswordResetEmailAction({ userId: ADMIN_TARGET });
-
-      expect(res.error?.code).toBe("cannot_modify_admin");
-      expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
-      expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
-        userId: ADMIN_ACTOR,
-        action: "access.refused",
-        entityType: "user",
-        entityId: ADMIN_TARGET,
-        afterData: {
-          attempted_action: "admin-users.send-password-reset",
-          reason: "cannot_modify_admin",
-        },
-      });
-    });
-
-    it("fails closed when target profile is missing", async () => {
-      mockProfileSelect.mockResolvedValue({ data: null, error: null });
-
-      const res = await sendPasswordResetEmailAction({ userId: STANDARD_TARGET });
-
-      expect(res.error?.code).toBe("not_found");
-      expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
-      expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
-        userId: ADMIN_ACTOR,
-        action: "access.refused",
-        entityType: "user",
-        entityId: STANDARD_TARGET,
-        afterData: {
-          attempted_action: "admin-users.send-password-reset",
-          reason: "target_not_found",
-        },
-      });
-    });
+    expect((await sendPasswordResetEmailAction({ userId })).error?.code).toBe(code);
+    expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
   });
 
   describe("happy path", () => {
@@ -307,24 +106,19 @@ describe("sendPasswordResetEmailAction", () => {
       const res = await sendPasswordResetEmailAction({ userId: STANDARD_TARGET });
 
       expect(res).toEqual({ data: { email: "old@example.test" }, error: null });
+      expect(mockRpc).toHaveBeenCalledWith("get_supabase_login_subject", {
+        p_actor_id: ADMIN_ACTOR,
+        p_user_id: STANDARD_TARGET,
+      });
       expect(mockResetPasswordForEmail).toHaveBeenCalledExactlyOnceWith("old@example.test");
       expect(mockLogAudit).toHaveBeenCalledWith(
         expect.objectContaining({
-          userId: ADMIN_ACTOR,
+          actorId: ADMIN_ACTOR,
           action: "user.password_reset_email_sent_by_admin",
           entityType: "user",
           entityId: STANDARD_TARGET,
         }),
       );
-    });
-  });
-
-  describe("input validation", () => {
-    it("rejects a malformed id without contacting Supabase", async () => {
-      const res = await sendPasswordResetEmailAction({ userId: "not-an-id" });
-
-      expect(res.error?.code).toBe("invalid_input");
-      expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
     });
   });
 
@@ -350,99 +144,19 @@ describe("sendPasswordResetEmailAction", () => {
 });
 
 describe("changeUserEmailAction", () => {
-  it.each([null, "not-a-subject"])("stops before Auth for an invalid binding %j", async (data) => {
+  it.each([
+    ["not_found", []],
+    ["unexpected", [{ ...LOGIN, subject: "not-a-subject" }]],
+    ["unexpected", [{ ...LOGIN, email: null }]],
+  ])("answers %s and stops before Auth for the logins %j", async (code, data) => {
     mockRpc.mockResolvedValueOnce({ data, error: null });
     const result = await changeUserEmailAction({
       userId: STANDARD_TARGET,
       newEmail: "new@example.test",
       expectedUpdatedAt: LOADED_VERSION,
     });
-    expect(result.error).toBeTruthy();
-    if (data === null) expect(result.error?.code).toBe("not_found");
-    else
-      expect(mockLogError).toHaveBeenCalledWith(
-        "findLogin",
-        "invalid_login_subject",
-        expect.anything(),
-        expect.anything(),
-      );
-    expect(mockGetUserById).not.toHaveBeenCalled();
+    expect(result.error?.code).toBe(code);
     expect(mockUpdateUserById).not.toHaveBeenCalled();
-  });
-
-  it("refuses a login that does not match the resolved subject", async () => {
-    mockGetUserById.mockResolvedValueOnce({
-      data: { user: { id: STANDARD_TARGET, email: "other@example.test" } },
-      error: null,
-    });
-    const result = await changeUserEmailAction({
-      userId: STANDARD_TARGET,
-      newEmail: "new@example.test",
-      expectedUpdatedAt: LOADED_VERSION,
-    });
-    expect(result.error).toBeTruthy();
-    expect(mockUpdateUserById).not.toHaveBeenCalled();
-  });
-
-  describe("admin guard", () => {
-    it("returns forbidden when caller is not admin", async () => {
-      mockRequireAdminAction.mockResolvedValue(FORBIDDEN_CTX);
-
-      const res = await changeUserEmailAction({
-        userId: STANDARD_TARGET,
-        newEmail: "new@example.test",
-        expectedUpdatedAt: LOADED_VERSION,
-      });
-
-      expect(res.error?.code).toBe("forbidden");
-      expect(mockUpdateUserById).not.toHaveBeenCalled();
-      expect(mockLogAudit).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("admin-on-admin guard", () => {
-    it("blocks an admin from changing another admin's email", async () => {
-      mockProfileSelect.mockResolvedValue({
-        data: { id: ADMIN_TARGET, app_role: "admin" },
-        error: null,
-      });
-
-      const res = await changeUserEmailAction({
-        userId: ADMIN_TARGET,
-        newEmail: "new@example.test",
-        expectedUpdatedAt: LOADED_VERSION,
-      });
-
-      expect(res.error?.code).toBe("cannot_modify_admin");
-      expect(mockUpdateUserById).not.toHaveBeenCalled();
-      expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
-        userId: ADMIN_ACTOR,
-        action: "access.refused",
-        entityType: "user",
-        entityId: ADMIN_TARGET,
-        afterData: { attempted_action: "admin-users.change-email", reason: "cannot_modify_admin" },
-      });
-    });
-
-    it("fails closed when target profile is missing", async () => {
-      mockProfileSelect.mockResolvedValue({ data: null, error: null });
-
-      const res = await changeUserEmailAction({
-        userId: STANDARD_TARGET,
-        newEmail: "new@example.test",
-        expectedUpdatedAt: LOADED_VERSION,
-      });
-
-      expect(res.error?.code).toBe("not_found");
-      expect(mockUpdateUserById).not.toHaveBeenCalled();
-      expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
-        userId: ADMIN_ACTOR,
-        action: "access.refused",
-        entityType: "user",
-        entityId: STANDARD_TARGET,
-        afterData: { attempted_action: "admin-users.change-email", reason: "target_not_found" },
-      });
-    });
   });
 
   describe("version check", () => {
@@ -461,7 +175,7 @@ describe("changeUserEmailAction", () => {
     });
 
     it("changes nothing when the version cannot be read", async () => {
-      mockVersionSelect.mockResolvedValue({ data: null, error: { message: "down" } });
+      mockRpc.mockResolvedValue({ data: null, error: { message: "down" } });
       expect(await change(LOADED_VERSION)).toEqual({
         data: null,
         error: { code: "unexpected", reference: expect.any(String) },
@@ -478,7 +192,7 @@ describe("changeUserEmailAction", () => {
     it("retries and alerts when the email changed but credential revocation failed", async () => {
       mockRpc.mockImplementation(async (name: string) =>
         name === "get_supabase_login_subject"
-          ? { data: SUPABASE_SUBJECT, error: null }
+          ? { data: [LOGIN], error: null }
           : { error: { message: "down", code: "XX000" } },
       );
       const res = await changeUserEmailAction({
@@ -495,15 +209,31 @@ describe("changeUserEmailAction", () => {
         "changeUserEmailAction",
         expect.stringContaining("Credential revocation could not be verified"),
         { code: "XX000", userId: STANDARD_TARGET, expectedSubject: SUPABASE_SUBJECT },
-        { alert: true },
       );
       expect(
         mockRpc.mock.calls.filter(([name]) => name === "close_supabase_login_sessions"),
       ).toHaveLength(2);
       expect(res).toEqual({ data: { oldAccessRemoved: false }, error: null });
+      expect(mockLogAudit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "user.email_changed_by_admin",
+          afterData: { changed_fields: ["email"], old_access_removed: false },
+        }),
+      );
     });
 
-    it("calls updateUserById and writes the audit row with new_email", async () => {
+    it("leaves the email alone when the request cannot be recorded", async () => {
+      mockRequireAudit.mockRejectedValue(new Error("down"));
+      const res = await changeUserEmailAction({
+        userId: STANDARD_TARGET,
+        newEmail: "new@example.test",
+        expectedUpdatedAt: LOADED_VERSION,
+      });
+      expect(res.error?.code).toBe("unexpected");
+      expect(mockUpdateUserById).not.toHaveBeenCalled();
+    });
+
+    it("calls updateUserById and writes the audit row without the addresses", async () => {
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
         newEmail: "new@example.test",
@@ -514,16 +244,13 @@ describe("changeUserEmailAction", () => {
       expect(mockUpdateUserById).toHaveBeenCalledWith(SUPABASE_SUBJECT, {
         email: "new@example.test",
       });
-      expect(mockLogAudit).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: ADMIN_ACTOR,
-          action: "user.email_changed_by_admin",
-          entityType: "user",
-          entityId: STANDARD_TARGET,
-          beforeData: { email: "old@example.test" },
-          afterData: { email: "new@example.test" },
-        }),
-      );
+      expect(mockLogAudit).toHaveBeenCalledWith({
+        actorId: ADMIN_ACTOR,
+        action: "user.email_changed_by_admin",
+        entityType: "user",
+        entityId: STANDARD_TARGET,
+        afterData: { changed_fields: ["email"], old_access_removed: true },
+      });
     });
   });
 
@@ -540,7 +267,7 @@ describe("changeUserEmailAction", () => {
           "close_supabase_login_sessions",
           expect.anything(),
         );
-        expect(mockLogAudit).not.toHaveBeenCalled();
+        expect(mockRequireAudit).not.toHaveBeenCalled();
       },
     );
 
@@ -573,24 +300,17 @@ describe("changeUserEmailAction", () => {
       });
 
       expect(res.error?.code).toBe("email_exists");
+      expect(mockRequireAudit).toHaveBeenCalledExactlyOnceWith({
+        actorId: ADMIN_ACTOR,
+        action: "user.email_change_requested_by_admin",
+        entityType: "user",
+        entityId: STANDARD_TARGET,
+      });
       expect(mockLogAudit).not.toHaveBeenCalled();
     });
 
-    it("reports an Auth outage with the provider's error", async () => {
-      mockUpdateUserById.mockResolvedValue({
-        data: null,
-        error: new AuthRetryableFetchError("Error updating user", 500),
-      });
-      const res = await changeUserEmailAction({
-        userId: STANDARD_TARGET,
-        newEmail: "free@example.test",
-        expectedUpdatedAt: LOADED_VERSION,
-      });
-      expect(res.error?.code).toBe("unavailable");
-    });
-
     it("says the user is gone, not that a password is wrong, when Auth does not know the id", async () => {
-      mockGetUserById.mockResolvedValue({
+      mockUpdateUserById.mockResolvedValue({
         data: null,
         error: { code: "user_not_found", message: "User not found" },
       });
@@ -618,32 +338,10 @@ describe("changeUserEmailAction", () => {
 
       expect(res.error?.code).toBe("invalid_email");
     });
-
-    it("logs an unknown SDK error under the reference it returns", async () => {
-      mockUpdateUserById.mockResolvedValue({
-        data: null,
-        error: { code: "unexpected_thing", message: "boom" },
-      });
-
-      const res = await changeUserEmailAction({
-        userId: STANDARD_TARGET,
-        newEmail: "new@example.test",
-        expectedUpdatedAt: LOADED_VERSION,
-      });
-
-      expect(res.error).toEqual({ code: "unexpected", reference: expect.any(String) });
-      expect(mockLogError).toHaveBeenCalledWith(
-        "changeUserEmailAction",
-        "boom",
-        expect.objectContaining({ reference: res.error?.reference }),
-        { alert: true },
-      );
-    });
   });
 });
 
 it.each([
-  ["generateRecoveryLinkAction", generateRecoveryLinkAction, "admin-users.generate-recovery-link"],
   ["sendPasswordResetEmailAction", sendPasswordResetEmailAction, "admin-users.send-password-reset"],
   ["changeUserEmailAction", changeUserEmailAction, "admin-users.change-email"],
   ["upsertLegalPageAction", upsertLegalPageAction, "legal-pages.upsert"],
@@ -654,31 +352,32 @@ it.each([
   expect(mockRequireAdminAction).toHaveBeenCalledExactlyOnceWith(attempted);
 });
 
-it.each([
-  ["generateRecoveryLinkAction", generateRecoveryLinkAction, "admin-users.generate-recovery-link"],
+describe.each([
   ["sendPasswordResetEmailAction", sendPasswordResetEmailAction, "admin-users.send-password-reset"],
   ["changeUserEmailAction", changeUserEmailAction, "admin-users.change-email"],
-])("%s refuses the admin's own account and records it", async (_name, action, attempted) => {
-  mockProfileSelect.mockResolvedValue({
-    data: { id: ADMIN_ACTOR, app_role: "admin", email: "self-admin@example.test" },
-    error: null,
-  });
+])("%s changes nothing and records the refusal", (_name, action, attempted) => {
+  it.each([
+    ["the admin's own account", ADMIN_ACTOR, "ACC01", ["cannot_modify_self", "cannot_modify_self"]],
+    ["another admin", ADMIN_TARGET, "ACC02", ["cannot_modify_admin", "cannot_modify_admin"]],
+    ["a user without a profile", STANDARD_TARGET, "P0002", ["not_found", "target_not_found"]],
+  ])("for %s", async (_who, userId, refusal, [code, reason]) => {
+    mockRpc.mockResolvedValue(refusedWith(refusal));
 
-  const res = await action({
-    userId: ADMIN_ACTOR,
-    newEmail: "self-new@example.test",
-    expectedUpdatedAt: LOADED_VERSION,
-  });
+    const res = await action({
+      userId,
+      newEmail: "new@example.test",
+      expectedUpdatedAt: LOADED_VERSION,
+    });
 
-  expect(res).toEqual({ data: null, error: { code: "cannot_modify_self" } });
-  expect(mockGenerateLink).not.toHaveBeenCalled();
-  expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
-  expect(mockUpdateUserById).not.toHaveBeenCalled();
-  expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
-    userId: ADMIN_ACTOR,
-    action: "access.refused",
-    entityType: "user",
-    entityId: ADMIN_ACTOR,
-    afterData: { attempted_action: attempted, reason: "cannot_modify_self" },
+    expect(res.error?.code).toBe(code);
+    expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
+    expect(mockUpdateUserById).not.toHaveBeenCalled();
+    expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
+      actorId: ADMIN_ACTOR,
+      action: "access.refused",
+      entityType: "user",
+      entityId: userId,
+      afterData: { attempted_action: attempted, reason },
+    });
   });
 });

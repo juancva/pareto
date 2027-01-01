@@ -5,8 +5,7 @@ VALUES
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   ]),
-  ('avatars', 'avatars', true, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
-  ('app-assets', 'app-assets', true, 5242880, ARRAY['image/png', 'image/jpeg', 'image/webp'])
+  ('avatars', 'avatars', true, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
 ON CONFLICT (id) DO UPDATE
   SET public = EXCLUDED.public,
       file_size_limit = EXCLUDED.file_size_limit,
@@ -48,18 +47,17 @@ CREATE TABLE public.user_files (
 
 CREATE INDEX idx_user_files_user_active ON public.user_files (user_id, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX idx_user_files_unconfirmed ON public.user_files (created_at) WHERE confirmed_at IS NULL;
-
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.user_files
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+  FOR EACH ROW EXECUTE FUNCTION private.set_updated_at();
 
 ALTER TABLE public.user_files ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.user_files FORCE ROW LEVEL SECURITY;
 CREATE POLICY user_files_select ON public.user_files FOR SELECT TO authenticated
   USING (
     user_id = (SELECT public.get_my_actor_id())
     AND deleted_at IS NULL
   );
-GRANT SELECT ON public.user_files TO authenticated;
+GRANT SELECT (id, user_id, bucket, storage_path, file_name, file_size, mime_type, confirmed_at, created_at, updated_at, deleted_at)
+  ON public.user_files TO authenticated;
 GRANT ALL ON public.user_files TO service_role;
 
 CREATE POLICY files_select ON storage.objects FOR SELECT TO authenticated
@@ -90,7 +88,7 @@ AS $$
 DECLARE
   v_file_id uuid;
 BEGIN
-  PERFORM public.assert_internal_role();
+  PERFORM private.assert_internal_role();
 
   IF NOT EXISTS (
     SELECT 1
@@ -114,7 +112,6 @@ BEGIN
   RETURN json_build_object('file_id', v_file_id);
 END;
 $$;
-COMMENT ON FUNCTION public.create_user_file(uuid, text, text, bigint, text) IS 'Registers a file as pending before its upload URL exists. Only the storage-create-upload-url function calls it, after it validates the type, size, name and path.';
 GRANT EXECUTE ON FUNCTION public.create_user_file(uuid, text, text, bigint, text) TO service_role;
 
 CREATE FUNCTION public.confirm_user_file(p_file_id uuid)
@@ -125,7 +122,7 @@ DECLARE
   v_uid  uuid;
   v_file public.user_files;
 BEGIN
-  v_uid := public.require_active_user();
+  v_uid := private.require_active_user();
 
   IF p_file_id IS NULL THEN
     RAISE EXCEPTION 'file_id is required'
@@ -168,7 +165,6 @@ BEGIN
   RETURN json_build_object('confirmed', true);
 END;
 $$;
-COMMENT ON FUNCTION public.confirm_user_file(uuid) IS 'Turns a pending file of the caller into a ready one. Raises 55000 while storage does not hold an object of the announced size and type. The row lock makes two calls at once wait for each other.';
 GRANT EXECUTE ON FUNCTION public.confirm_user_file(uuid) TO authenticated;
 
 CREATE FUNCTION public.soft_delete_user_file(p_file_id uuid)
@@ -180,7 +176,7 @@ DECLARE
   v_bucket  text;
   v_path    text;
 BEGIN
-  v_uid := public.require_active_user();
+  v_uid := private.require_active_user();
 
   IF p_file_id IS NULL THEN
     RAISE EXCEPTION 'file_id is required'
@@ -209,15 +205,14 @@ BEGIN
   );
 END;
 $$;
-COMMENT ON FUNCTION public.soft_delete_user_file(uuid) IS 'Returns the bucket and the path so that the caller can remove the object from Storage.';
 GRANT EXECUTE ON FUNCTION public.soft_delete_user_file(uuid) TO authenticated;
 
-CREATE FUNCTION public.get_leftover_uploads()
+CREATE FUNCTION public.get_leftover_uploads(p_after_bucket text DEFAULT '', p_after_path text DEFAULT '')
 RETURNS TABLE(bucket text, storage_path text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  PERFORM public.assert_internal_role(p_allow_direct => true);
+  PERFORM private.assert_internal_role(p_allow_direct => true);
 
   RETURN QUERY
   SELECT o.bucket_id, o.name
@@ -229,7 +224,7 @@ BEGIN
   ) file ON file.bucket = o.bucket_id AND file.storage_path = o.name
   LEFT JOIN public.profiles p ON p.id = CASE
     WHEN pg_input_is_valid(split_part(o.name, '/', 1), 'uuid') THEN split_part(o.name, '/', 1)::uuid END
-  WHERE (
+  WHERE (o.bucket_id, o.name) > (p_after_bucket, p_after_path) AND ((
     o.bucket_id = 'files'
     AND COALESCE(NOT file.is_live, o.created_at < now() - INTERVAL '24 hours')
   ) OR (
@@ -237,60 +232,31 @@ BEGIN
     AND split_part(o.name, '/', 1) ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
     AND p.avatar_url IS DISTINCT FROM o.name
     AND o.created_at < now() - INTERVAL '24 hours'
-  )
-  ORDER BY o.created_at
+  ))
+  ORDER BY o.bucket_id, o.name
   LIMIT 1000;
 END;
 $$;
-COMMENT ON FUNCTION public.get_leftover_uploads() IS 'Finds expired orphan uploads and avatars no longer referenced by their app profile. Removing a login does not unreference an avatar.';
-GRANT EXECUTE ON FUNCTION public.get_leftover_uploads() TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_leftover_uploads(text, text) TO service_role;
 
-CREATE FUNCTION public.cleanup_orphan_user_files()
-RETURNS TABLE(deleted_count integer)
+CREATE FUNCTION private.cleanup_orphan_user_files()
+RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
-DECLARE
-  v_count       int;
-  v_project_url text;
-  v_key         text;
 BEGIN
-  WITH deleted AS (
-    UPDATE public.user_files uf
-       SET deleted_at = pg_catalog.now(),
-           deleted_by = NULL
-     WHERE uf.deleted_at IS NULL
-       AND uf.confirmed_at IS NULL
-       AND uf.created_at < pg_catalog.now() - INTERVAL '24 hours'
-    RETURNING uf.id
-  )
-  SELECT pg_catalog.count(*) INTO v_count FROM deleted;
+  UPDATE public.user_files
+  SET deleted_at = now()
+  WHERE deleted_at IS NULL AND confirmed_at IS NULL AND created_at < now() - interval '24 hours';
 
   IF EXISTS (SELECT 1 FROM public.get_leftover_uploads()) THEN
-    SELECT decrypted_secret INTO v_project_url
-      FROM vault.decrypted_secrets WHERE name = 'project_url';
-    SELECT decrypted_secret INTO v_key
-      FROM vault.decrypted_secrets WHERE name = 'secret_key';
-
-    IF v_project_url IS NULL OR v_key IS NULL THEN
-      PERFORM public.log_event(
-        'error',
-        'cleanup_orphan_user_files',
-        'Leftover uploads stay in storage: the Vault secrets project_url and secret_key are missing'
+    BEGIN
+      PERFORM private.call_edge_function('storage-remove-leftovers');
+    EXCEPTION WHEN OTHERS THEN
+      PERFORM private.report_failure(
+        'cleanup_orphan_user_files', 'Leftover uploads stay in storage', SQLSTATE,
+        jsonb_build_object('error', SQLERRM)
       );
-    ELSE
-      PERFORM net.http_post(
-        url := v_project_url || '/functions/v1/storage-remove-leftovers',
-        headers := pg_catalog.jsonb_build_object(
-          'Content-Type', 'application/json',
-          'apikey', v_key
-        ),
-        timeout_milliseconds := 60000
-      );
-    END IF;
+    END;
   END IF;
-
-  RETURN QUERY SELECT v_count;
 END;
 $$;
-COMMENT ON FUNCTION public.cleanup_orphan_user_files() IS 'Daily job: marks as deleted the row of an upload that nobody confirmed in 24 hours, which keeps its metadata, then asks the storage-remove-leftovers function to remove what get_leftover_uploads finds, because SQL cannot remove objects from storage.';
-GRANT EXECUTE ON FUNCTION public.cleanup_orphan_user_files() TO service_role;

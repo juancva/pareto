@@ -7,39 +7,47 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@repo/utils";
 
 interface SearchInputProps {
+  initialSearch?: string;
   onChange: (value: string) => void;
+  onPendingChange?: (isPending: boolean) => void;
+  minLength?: number;
   placeholder: string;
   "aria-label": string;
   className?: string;
 }
 
-const MIN_LENGTH = 3;
+type SearchListeners = Pick<SearchInputProps, "onChange" | "onPendingChange">;
 
-function useDebouncedSearch(onChange: SearchInputProps["onChange"]) {
-  const [value, setValue] = useState("");
-  const onChangeRef = useRef(onChange);
+function useDebouncedSearch(initialSearch: string, minLength: number, listeners: SearchListeners) {
+  const [value, setValue] = useState(initialSearch);
+  const listenersRef = useRef(listeners);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const lastFiredRef = useRef("");
+  const lastFiredRef = useRef(initialSearch);
 
   useEffect(() => {
-    onChangeRef.current = onChange;
+    listenersRef.current = listeners;
   });
 
   const fire = useCallback((search: string) => {
-    onChangeRef.current(search);
+    listenersRef.current.onChange(search);
+    listenersRef.current.onPendingChange?.(false);
     lastFiredRef.current = search;
   }, []);
 
   useEffect(() => {
-    const isTooShort = value.length > 0 && value.length < MIN_LENGTH;
-    if (isTooShort && lastFiredRef.current.length < MIN_LENGTH) return;
+    const isTooShort = value.length > 0 && value.length < minLength;
+    if (isTooShort && lastFiredRef.current.length < minLength) return;
 
     const search = isTooShort ? "" : value;
     if (search === lastFiredRef.current) return;
 
+    listenersRef.current.onPendingChange?.(true);
     timerRef.current = setTimeout(() => fire(search), 300);
-    return () => clearTimeout(timerRef.current);
-  }, [value, fire]);
+    return () => {
+      clearTimeout(timerRef.current);
+      listenersRef.current.onPendingChange?.(false);
+    };
+  }, [value, minLength, fire]);
 
   const clear = () => {
     clearTimeout(timerRef.current);
@@ -51,24 +59,31 @@ function useDebouncedSearch(onChange: SearchInputProps["onChange"]) {
 }
 
 export function SearchInput({
+  initialSearch = "",
   onChange,
+  onPendingChange,
+  minLength = 3,
   placeholder,
   "aria-label": ariaLabel,
   className,
 }: SearchInputProps) {
-  const { value, setValue, clear } = useDebouncedSearch(onChange);
+  const { value, setValue, clear } = useDebouncedSearch(initialSearch, minLength, {
+    onChange,
+    onPendingChange,
+  });
   const inputRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
-  const showHint = value.length > 0 && value.length < MIN_LENGTH;
+  const showHint = value.length > 0 && value.length < minLength;
 
   return (
-    <div className={cn("w-full min-w-0 lg:max-w-sm", className)}>
+    <div className={cn("w-full min-w-0", className)}>
       <div className="relative">
         <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
         <Input
           ref={inputRef}
           placeholder={placeholder}
           value={value}
+          maxLength={200}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Escape") clear();
@@ -93,7 +108,7 @@ export function SearchInput({
       </div>
       {showHint && (
         <p id={hintId} className="text-muted-foreground mt-1 text-xs">
-          Type at least {MIN_LENGTH} characters
+          Type at least {minLength} characters
         </p>
       )}
     </div>

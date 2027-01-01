@@ -1,8 +1,7 @@
 // @vitest-environment node
-import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -12,9 +11,11 @@ import {
   REPO_ROOT,
   TEMPLATE_PORTS,
 } from "../../utils/checkout-addresses";
+import { commitAll, fakeCommand, git, pathWith, writeFile } from "../../utils/script-sandbox";
 import { setLocalAddresses } from "../../utils/set-local-addresses";
 
 const CONFIG = "supabase/config.toml";
+const OWN_SUPABASE_URL = `http://127.0.0.1:${TEMPLATE_PORTS.api}`;
 const COPIED = ["scripts/local-ports.sh", "scripts/supabase.sh", ".github/workflows/web-ci.yml"];
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -28,25 +29,14 @@ beforeAll(() => {
   clone = join(sandbox, "clone");
   worktree = join(sandbox, "worktree");
   for (const file of COPIED) cpSync(join(REPO_ROOT, file), join(clone, file));
-  mkdirSync(join(clone, "supabase"));
-  writeFileSync(join(clone, CONFIG), configWith(readCheckout(CONFIG), TEMPLATE_PORTS));
-  const git = (...args: string[]) =>
-    execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.test", ...args], {
-      cwd: clone,
-      stdio: "pipe",
-    });
-  git("init", "-q");
-  git("add", ".");
-  git("commit", "-q", "-m", "config");
-  git("worktree", "add", "-q", "--detach", worktree);
+  writeFile(join(clone, CONFIG), configWith(readCheckout(CONFIG), TEMPLATE_PORTS));
+  commitAll(clone);
+  git(clone, "worktree", "add", "-q", "--detach", worktree);
 });
-const answerOfSupabase = (script: string) => {
-  mkdirSync(join(sandbox, "bin"), { recursive: true });
-  writeFileSync(join(sandbox, "bin/npx"), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
-};
+const answerOfSupabase = (script: string) => fakeCommand(join(sandbox, "bin"), "npx", script);
 beforeEach(() => {
   answerOfSupabase(`printf 'PUBLISHABLE_KEY="public"\\nSECRET_KEY="secret"\\n'`);
-  vi.stubEnv("PATH", `${join(sandbox, "bin")}:${process.env.PATH}`);
+  vi.stubEnv("PATH", pathWith(join(sandbox, "bin")));
 });
 afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
 afterEach(() => {
@@ -80,21 +70,30 @@ it.each(SUITES)("vitest.config.ts gives the addresses to the suite behind %s", a
   expect(mocked).toHaveBeenCalledOnce();
 });
 
-const ownAddresses = () => {
-  const env: Record<string, string> = {};
-  setLocalAddresses(env, clone);
-  return env;
+const messageOf = (start: () => void) => {
+  try {
+    start();
+  } catch (error) {
+    return String(error);
+  }
+  return "no error";
 };
 
-describe.each(["E2E", "SUPABASE_INTEGRATION"])("with %s on", (flag) => {
-  it.each(["SUPABASE_URL", "MAILPIT_URL"])("refuses the %s of another project", (name) => {
-    const own = ownAddresses()[name];
-    for (const other of ["https://other.supabase.co", "http://127.0.0.1:1", `${own}@other.com`]) {
-      const refusal = () => setLocalAddresses({ [flag]: "1", [name]: other }, clone);
-      expect(refusal).toThrow(`${name} is ${other}`);
-      expect(refusal).toThrow(`this checkout uses ${own}`);
-    }
-  });
+it.each([
+  ["E2E", "SUPABASE_URL", "https://other.supabase.co"],
+  ["E2E", "SUPABASE_URL", "http://127.0.0.1:1"],
+  ["E2E", "SUPABASE_URL", `${OWN_SUPABASE_URL}@o.com`],
+  ["E2E", "MAILPIT_URL", "http://127.0.0.1:1"],
+  ["E2E", "APP_URL", "https://other.app"],
+  ["SUPABASE_INTEGRATION", "SUPABASE_URL", "https://other.supabase.co"],
+])("with only %s on, refuses the %s of another project: %s", (flag, name, other) => {
+  expect(() => setLocalAddresses({ [flag]: "1", [name]: other }, clone)).toThrow(
+    `${name} is ${other} in this shell, but this checkout uses http://`,
+  );
+});
+
+describe("a suite that writes", () => {
+  const flag = "E2E";
 
   const keys = { SUPABASE_PUBLISHABLE_KEY: "public", SUPABASE_SERVICE_ROLE_KEY: "secret" };
 
@@ -107,8 +106,7 @@ describe.each(["E2E", "SUPABASE_INTEGRATION"])("with %s on", (flag) => {
 
   it("gives Supabase the secret of the email hook, without which it shows no keys", () => {
     const file = join(clone, "supabase/functions/.env");
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(
+    writeFile(
       file,
       'SEND_EMAIL_HOOK_SECRET="from the file"\nRESEND_FROM_EMAIL=E2E <noreply@example.test>\n',
     );
@@ -122,9 +120,10 @@ describe.each(["E2E", "SUPABASE_INTEGRATION"])("with %s on", (flag) => {
   });
 
   it.each(Object.keys(keys))("refuses the %s of another project, and shows no key", (name) => {
-    const start = () => setLocalAddresses({ [flag]: "1", ...keys, [name]: "hosted" }, clone);
-    expect(start).toThrow(`unset ${name}`);
-    expect(start).not.toThrow(/hosted|public|secret/);
+    const env = { [flag]: "1", ...keys, [name]: "hosted" };
+    const message = messageOf(() => setLocalAddresses(env, clone));
+    expect(message).toContain(`unset ${name}`);
+    expect(message).not.toMatch(/hosted|public|secret/);
   });
 
   it("asks Supabase even when the shell has both keys and CI, except in GitHub Actions", () => {
@@ -139,14 +138,15 @@ describe.each(["E2E", "SUPABASE_INTEGRATION"])("with %s on", (flag) => {
     "says how to start Supabase, and shows no key, when it answers: %s",
     (script) => {
       answerOfSupabase(script);
-      const start = () => setLocalAddresses({ [flag]: "1" }, clone);
-      expect(start).toThrow(/pnpm dev:start/);
-      expect(start).not.toThrow(/secret/);
+      const message = messageOf(() => setLocalAddresses({ [flag]: "1" }, clone));
+      expect(message).toMatch(/pnpm dev:start/);
+      expect(message).not.toMatch(/secret/);
     },
   );
 
   it("accepts its own addresses, written with localhost too", () => {
-    const own = ownAddresses();
+    const own: Record<string, string> = {};
+    setLocalAddresses(own, clone);
     const env = {
       [flag]: "1",
       SUPABASE_URL: `${own.SUPABASE_URL}`,
@@ -156,12 +156,6 @@ describe.each(["E2E", "SUPABASE_INTEGRATION"])("with %s on", (flag) => {
     const before = { ...env };
     setLocalAddresses(env, clone);
     expect(env).toMatchObject(before);
-  });
-
-  it("refuses the app of another project only when a browser writes through it", () => {
-    const start = () => setLocalAddresses({ [flag]: "1", APP_URL: "https://other.app" }, clone);
-    if (flag === "E2E") expect(start).toThrow("APP_URL is https://other.app");
-    else expect(start).not.toThrow();
   });
 
   it("refuses a linked worktree on the ports of the main checkout, until it has a slot", () => {

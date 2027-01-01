@@ -13,19 +13,19 @@ CREATE FUNCTION probe.id(p_name text) RETURNS uuid LANGUAGE sql IMMUTABLE
 AS $$ SELECT md5('viewer test: ' || p_name)::uuid $$;
 GRANT EXECUTE ON FUNCTION probe.id(text) TO authenticated, service_role;
 
-CREATE FUNCTION probe.public_id(p_organization text) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER
-AS $$ SELECT public_id FROM public.organizations WHERE id = probe.id(p_organization) $$;
+CREATE FUNCTION probe.public_id(p_workspace text) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER
+AS $$ SELECT public_id FROM public.workspaces WHERE id = probe.id(p_workspace) $$;
 GRANT EXECUTE ON FUNCTION probe.public_id(text) TO authenticated;
 
 CREATE TABLE probe.person (name text PRIMARY KEY, id uuid, email text);
 INSERT INTO probe.person
 SELECT name, probe.id(name), 'viewer-' || lower(name) || '@example.test'
 FROM unnest(ARRAY[
-  'admin', 'otherAdmin', 'formerAdmin', 'owner', 'member', 'southOwner', 'orgAdmin', 'southMember',
+  'admin', 'otherAdmin', 'formerAdmin', 'owner', 'member', 'southOwner', 'workspaceAdmin', 'southMember',
   'invited', 'otherInvited', 'outsider', 'deactivated', 'former', 'newcomer'
 ]) name;
 
-UPDATE identity_private.issuers SET issuer = 'viewer-test' WHERE key = 'supabase';
+UPDATE private.issuers SET issuer = 'viewer-test' WHERE key = 'supabase';
 
 CREATE FUNCTION probe.sign_up(p_name text) RETURNS void LANGUAGE sql
 AS $$
@@ -49,29 +49,29 @@ SET LOCAL app.bypass_columns = 'app_role,is_active,deactivated_at';
 UPDATE public.profiles SET app_role = 'admin' WHERE id IN (probe.id('admin'), probe.id('otherAdmin'), probe.id('formerAdmin'));
 UPDATE public.profiles SET app_role = 'standard' WHERE id = probe.id('formerAdmin');
 
-INSERT INTO public.organizations (id, name) VALUES (probe.id('north'), 'North'), (probe.id('south'), 'South');
-INSERT INTO public.organization_members (organization_id, user_id, org_role, deleted_at)
-SELECT probe.id(organization), probe.id(person), org_role, deleted_at
+INSERT INTO public.workspaces (id, name) VALUES (probe.id('north'), 'North'), (probe.id('south'), 'South');
+INSERT INTO public.workspace_members (workspace_id, user_id, workspace_role, deleted_at)
+SELECT probe.id(workspace), probe.id(person), workspace_role, deleted_at
 FROM (VALUES
   ('north', 'owner', 'owner', NULL),
   ('north', 'member', 'member', NULL),
   ('south', 'southOwner', 'owner', NULL),
-  ('south', 'orgAdmin', 'admin', NULL),
+  ('south', 'workspaceAdmin', 'admin', NULL),
   ('south', 'member', 'member', NULL),
   ('south', 'southMember', 'member', NULL),
   ('south', 'deactivated', 'member', NULL),
   ('south', 'former', 'member', now())
-) membership (organization, person, org_role, deleted_at);
+) membership (workspace, person, workspace_role, deleted_at);
 UPDATE public.profiles SET is_active = false, deactivated_at = now() WHERE id = probe.id('deactivated');
 SET LOCAL app.bypass_columns = '';
 
-INSERT INTO public.organization_invitations (id, organization_id, email, org_role, invited_by, code_hash, expires_at, created_at)
+INSERT INTO public.workspace_invitations (id, workspace_id, email, workspace_role, invited_by, code_hash, expires_at, created_at)
 SELECT probe.id('invitation of ' || person.name), probe.id('south'), person.email, 'member', probe.id(inviter),
        sha256(convert_to('code of ' || person.name, 'UTF8')), now() + interval '7 days', now() - interval '1 day'
-FROM (VALUES ('invited', 'orgAdmin'), ('otherInvited', 'southOwner')) invitation (name, inviter)
+FROM (VALUES ('invited', 'workspaceAdmin'), ('otherInvited', 'southOwner')) invitation (name, inviter)
 JOIN probe.person USING (name);
 
-INSERT INTO public.audit_logs (user_id, action)
+INSERT INTO public.audit_logs (actor_id, action)
 VALUES (probe.id('member'), 'viewer.test'), (probe.id('outsider'), 'viewer.test');
 DELETE FROM public.legal_pages;
 INSERT INTO public.legal_pages (slug, title, content_html, is_published, updated_by)
@@ -98,11 +98,11 @@ BEGIN
   );
 END $$;
 SELECT probe.plan_once(slow) FROM unnest(ARRAY[
-  'identity_private.session_actor(boolean)', 'identity_private.usable_supabase_subject(uuid)',
-  'identity_private.supabase_subject(uuid)', 'public.has_other_active_owner(uuid, uuid)',
-  'public.can_be_used(public.organization_invitations)', 'public.is_admin()',
-  'public.get_my_actor_id()', 'public.is_org_admin(uuid)', 'public.my_memberships()',
-  'public.get_my_organizations()'
+  'private.usable_supabase_subject(uuid)',
+  'private.supabase_subject(uuid)', 'private.has_other_active_owner(uuid, uuid)',
+  'private.can_be_used(public.workspace_invitations)', 'private.can_app_invitation_be_used(public.app_invitations)', 'public.is_admin()',
+  'public.get_my_actor_id()', 'private.is_workspace_admin(uuid)', 'private.confirmed_email(uuid)', 'public.my_memberships()',
+  'public.get_my_workspaces()'
 ]::regprocedure[]) slow;
 
 INSERT INTO realtime.messages (id, topic, extension, event, private)
@@ -111,7 +111,7 @@ VALUES (probe.id('message'), 'viewer-test', 'broadcast', 'viewer_test', true);
 CREATE FUNCTION probe.rewrite(p_function text, p_from text, p_to text) RETURNS void LANGUAGE plpgsql
 AS $$
 DECLARE v_definition text := (
-  SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname = p_function AND pronamespace = 'public'::regnamespace
+  SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname = p_function AND pronamespace IN ('public'::regnamespace, 'private'::regnamespace)
 );
 BEGIN
   IF position(p_from IN v_definition) = 0 THEN
@@ -123,12 +123,12 @@ END $$;
 CREATE FUNCTION probe.roles_without_person() RETURNS text[] LANGUAGE sql
 AS $$
   WITH missing AS (
-    SELECT role FROM unnest(public.app_roles()) role
+    SELECT role FROM unnest(private.app_roles()) role
     WHERE role NOT IN (SELECT p.app_role FROM probe.person JOIN public.profiles p USING (id))
     UNION
-    SELECT role FROM unnest(public.org_roles_managed_by('owner')) role
+    SELECT role FROM unnest(private.workspace_roles_managed_by('owner')) role
     WHERE role NOT IN (
-      SELECT m.org_role FROM probe.person JOIN public.organization_members m ON m.user_id = person.id AND m.deleted_at IS NULL
+      SELECT m.workspace_role FROM probe.person JOIN public.workspace_members m ON m.user_id = person.id AND m.deleted_at IS NULL
     )
   )
   SELECT coalesce(array_agg(role ORDER BY role), '{}') FROM missing;
@@ -317,6 +317,9 @@ DECLARE
   v_start timestamptz := clock_timestamp();
   v_saved jsonb;
 BEGIN
+  CREATE TEMP TABLE alerted (body jsonb) ON COMMIT DROP;
+  CREATE OR REPLACE FUNCTION private.call_edge_function(p_name text, p_body jsonb DEFAULT '{}') RETURNS void
+    LANGUAGE sql SECURITY DEFINER AS 'INSERT INTO pg_temp.alerted VALUES (p_body)';
   EXECUTE p_plant;
   PERFORM probe.become('member');
   PERFORM public.update_my_profile(now(), p_first_name => 'Zed');
@@ -324,10 +327,7 @@ BEGIN
   v_saved := jsonb_build_object(
     'name', (SELECT first_name FROM public.profiles WHERE id = probe.id('member')),
     'notices', jsonb_array_length(probe.notices_since(v_start)),
-    'logged', (
-      SELECT coalesce(jsonb_agg(context), '[]') FROM public.system_logs
-      WHERE source = 'trigger.announce_change' AND created_at >= now()
-    )
+    'alerted', (SELECT coalesce(jsonb_agg(body->'failure'), '[]') FROM pg_temp.alerted)
   );
   RAISE EXCEPTION 'undo' USING ERRCODE = 'ZZ001';
 EXCEPTION WHEN SQLSTATE 'ZZ001' THEN

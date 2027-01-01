@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Json } from "@repo/types";
 import { CARD_LIKE_RE } from "@/lib/sanitization/regex";
 import { scrub, scrubText, scrubUrls, DB_POLICY } from "@/lib/sanitization/scrub";
 
@@ -17,15 +18,11 @@ export function scrubMessage(text: string): string {
   );
 }
 
-export interface SanitizeOpts {
-  exemptEmail?: boolean;
-}
+type JsonObject = { [key: string]: Json | undefined };
 
-export function sanitize(
-  input: Record<string, unknown>,
-  opts?: SanitizeOpts,
-): Record<string, unknown>;
-export function sanitize(input: unknown, opts?: SanitizeOpts): unknown;
-export function sanitize(input: unknown, opts?: SanitizeOpts): unknown {
-  return scrub(input, { ...DB_POLICY, keepsEmails: opts?.exemptEmail });
+export function sanitize(input: Record<string, unknown>): JsonObject;
+export function sanitize(input: Record<string, unknown> | undefined): JsonObject | undefined;
+export function sanitize(input: unknown): unknown;
+export function sanitize(input: unknown): unknown {
+  return scrub(input, DB_POLICY);
 }

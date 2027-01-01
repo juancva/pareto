@@ -11,7 +11,6 @@ const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const RUN_ID = `${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
 const SETTING_KEY = `concurrent_${RUN_ID}`;
 const CONFLICT = "40001";
-const LONG_AGO = "2001-01-01T00:00:00Z";
 
 describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
   const service = serviceClient();
@@ -25,6 +24,12 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
     created.push(user);
     await setProfile(service, user.id, { app_role: appRole });
     return user;
+  }
+
+  async function answerAfter<T>(sqlOfTheOther: string, save: () => PromiseLike<T>): Promise<T> {
+    const other = commitOnceSomeoneWaits(sqlOfTheOther);
+    const answer = vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(save);
+    return (await Promise.all([answer, other]))[0];
   }
 
   beforeAll(async () => {
@@ -67,7 +72,7 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       return data;
     }
 
-    it("refuses the second save and keeps the first", async () => {
+    it("refuses the second save, keeps the first and audits it without the names", async () => {
       const seenByFirst = await openEditForm(first);
       const seenBySecond = await openEditForm(second);
 
@@ -77,6 +82,20 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       const refused = await save(second, seenBySecond, { p_last_name: "Byron" });
       expect(refused.error?.code).toBe(CONFLICT);
       expect(await savedNames()).toEqual({ first_name: "Ada", last_name: "Lovelace" });
+
+      const { data: audit } = await service
+        .from("audit_logs")
+        .select("actor_id, action, before_data, after_data")
+        .eq("entity_id", await publicIdOf(service, "profiles", target.id))
+        .eq("action", "user.profile_updated");
+      expect(audit).toEqual([
+        {
+          actor_id: first.id,
+          action: "user.profile_updated",
+          before_data: null,
+          after_data: { changed_fields: ["first_name", "last_name"] },
+        },
+      ]);
     });
 
     it("returns the version that the next save needs, also after a role change", async () => {
@@ -119,31 +138,16 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       const leaving = await createTestUser("leaving", "admin");
       const seen = await openEditForm(leaving);
       const before = await savedNames();
-      const demotion = commitOnceSomeoneWaits(`
+      const demotion = `
         select 1 from public.profiles where id = '${target.id}' for no key update;
         set local app.bypass_columns = 'app_role';
         update public.profiles set app_role = 'standard' where id = '${leaving.id}'
-      `);
-      const [late] = await Promise.all([
-        vi
-          .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
-          .then(() => save(leaving, seen, { p_first_name: "Too late" })),
-        demotion,
-      ]);
+      `;
+      const late = await answerAfter(demotion, () =>
+        save(leaving, seen, { p_first_name: "Too late" }),
+      );
       expect(late.error?.code).toBe("42501");
       expect(await savedNames()).toEqual(before);
-    });
-
-    it("lets only one of two simultaneous saves through", async () => {
-      const seen = await openEditForm(first);
-      const results = await Promise.all([
-        save(first, seen, { p_first_name: "From first" }),
-        save(second, seen, { p_first_name: "From second" }),
-      ]);
-      expect(results.map(({ error }) => error?.code ?? "saved").sort()).toEqual([
-        CONFLICT,
-        "saved",
-      ]);
     });
   });
 
@@ -170,20 +174,14 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
         p_expected_updated_at: expected,
       });
 
-    it("refuses the second save and keeps the first", async () => {
+    it("refuses the save that waited for another one", async () => {
       const seen = (await read(second))?.updated_at;
-      expect((await save(first, "from first", seen)).error).toBeNull();
-      expect((await save(second, "from second", seen)).error?.code).toBe(CONFLICT);
-      expect((await read(second))?.value).toBe("from first");
-    });
-
-    it("lets only one of two simultaneous saves through", async () => {
-      const seen = (await read(second))?.updated_at;
-      const results = await Promise.all([save(first, "one", seen), save(second, "two", seen)]);
-      expect(results.map(({ error }) => error?.code ?? "saved").sort()).toEqual([
-        CONFLICT,
-        "saved",
-      ]);
+      const late = await answerAfter(
+        `update public.app_settings set value = '"one"' where key = '${SETTING_KEY}'`,
+        () => save(second, "two", seen),
+      );
+      expect(late.error?.code).toBe(CONFLICT);
+      expect((await read(second))?.value).toBe("one");
     });
   });
 
@@ -233,33 +231,25 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       if (error) throw new Error(`restore failed: ${error.message}`);
     });
 
-    it.each([
-      ["an old version", LONG_AGO],
-      ["an editor that saw no page", undefined],
-    ])("refuses a save based on %s", async (_case, expected) => {
+    it("refuses a save from an editor that saw no page", async () => {
       const before = await read();
-      const { error } = await save(first, "<p>Overwritten</p>", expected);
+      const { error } = await save(first, "<p>Overwritten</p>");
       expect(error?.code).toBe(CONFLICT);
       expect(await read()).toEqual(before);
     });
 
-    it("refuses the second first save and keeps the first", async () => {
+    it("refuses the first save that waited for another first save", async () => {
       await removePage();
-      expect((await save(first, "<p>From first</p>")).error).toBeNull();
-      expect((await save(second, "<p>From second</p>")).error?.code).toBe(CONFLICT);
-      expect((await read())?.content_html).toBe("<p>From first</p>");
-    });
-
-    it("lets only one of two simultaneous first saves through", async () => {
-      await removePage();
-      const results = await Promise.all([
-        save(first, "<p>From first</p>"),
-        save(second, "<p>From second</p>"),
-      ]);
-      expect(results.map(({ error }) => error?.code ?? "saved").sort()).toEqual([
-        CONFLICT,
-        "saved",
-      ]);
+      const late = await answerAfter(
+        `
+          set local role service_role;
+          select public.upsert_legal_page('terms', 'Terms', '<p>One</p>', true, null, '${first.id}');
+          reset role
+        `,
+        () => save(second, "<p>Two</p>"),
+      );
+      expect(late.error?.code).toBe(CONFLICT);
+      expect((await read())?.content_html).toBe("<p>One</p>");
     });
 
     it("lets a deleted page be written again from the empty editor", async () => {

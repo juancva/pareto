@@ -1,52 +1,30 @@
 # Integrations
 
-Email is built. Payments and AI are not.
-
 ## If you add payments or AI
 
-- **Webhook:** signature, replay and repeated deliveries follow [backend-layers.md](backend-layers.md#webhooks). With Stripe in an Edge Function use `constructEventAsync`: the sync version throws in Deno.
 - **Amount:** read the price from your database by product id. Never take an amount or a price id from the request.
-- **Money:** store whole cents.
 - **Retries:** send an idempotency key made from the order with every call that charges, or a retry charges again.
-- **Keys:** live keys only in production, restricted to what each service needs. An AI key is a server secret, never a row of `app_settings`, which browsers can read.
-- **AI spend:** limit the calls of each user in Postgres, because the in-memory limiter resets. The cap at the provider is in the [first deploy checklist](../operations-sop/first-deploy-checklist.md).
+- An AI key is a server secret, never a row of `app_settings`, which browsers can read.
 
 ## Transactional email
 
-Setup, limits and failures: [email-resend.md](../operations-sop/email-resend.md).
+Send every email with `sendViaTransport()`: only it stops email to real people outside production.
 
-| Email                                                                                                                        | Who starts it                               | Function in `supabase/functions/` |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------- |
-| Auth: sign-up code, invitation, recovery, magic link, reauthentication, email change, notices of a changed email or password | Supabase Auth, through the Send Email Hook  | `send-email-hook`                 |
-| Welcome                                                                                                                      | The app, when a sign-up is complete         | `send-welcome-email`              |
-| Invitation to an organization                                                                                                | The app, when an Owner or Org Admin invites | `send-organization-invitation`    |
-
-Every email leaves through `supabase/functions/_shared/send-email-transport.ts`. The web app sends none, and no database trigger does.
-
-Who receives an email in each environment: [email-resend.md](../operations-sop/email-resend.md#set-it-up). In `email_logs` an auth email has no `user_id`, because Supabase Auth calls the hook before it commits the new user.
+The database starts an email only for a Security Notice. Its caller catches the error, so a notice that fails never undoes the change.
 
 ### Auth emails
 
 - Supabase Auth completes a change even when the hook refuses its notification, so add the template before you turn on another one (phone, identity, MFA).
-- To refuse with a reason that the person reads, answer 200 with `{error: {http_code, message}}`. Supabase Auth relays only those two, and `toAppError()` finds the message.
-- With confirmations on, an email change needs a link opened from each address, because the current password is checked only in the browser. A person who lost the old mailbox needs an admin to change the address.
+- An email change needs a link opened from each address. A person who lost the old mailbox needs an admin to change it.
 - A change of address made by an admin sends no notice to the old one.
-- The hook remembers what it sent in memory, so a retry that lands on another instance can send twice. Accepted.
-- `invite` is only for invitations sent from the Supabase dashboard or `auth.admin.inviteUserByEmail`. No screen uses it.
 
 ### Text that a stranger chose
 
-Anyone can sign up with the address of another person, so a name in an email would carry a stranger's message. The welcome email prints no text that a user wrote. The invitation names the inviter by their confirmed address, and keeps the organization name out of the subject and unable to become a link.
+An email to an unconfirmed address prints no text that a user wrote: anyone can sign up with another person's address and send their own message. Exceptions, never in a subject, button or link: an invitation names the workspace and who invites; a change of address prints the new one.
 
-The manager who invites can read the code of the invitation, because `invite_to_organization()` returns it to them. The code alone is not enough: accepting also needs a session with the confirmed address that was invited.
+### Add an email
 
-### Write a template
-
-Copy `supabase/functions/send-email-hook/templates/invite.tsx` next to the function that sends yours. Wrap it in `EmailLayout` (`supabase/functions/_shared/email-layout.tsx`) and take every style from `supabase/functions/_shared/email-styles.ts`: no raw `<table>`, no hex.
-
-- One button at most, a subject of 60 characters or fewer, and a `preview` that differs from the title.
-- Send `text` with `html`, made with `render(element, { plainText: true })`. An email with only HTML looks like spam.
-- Brand values come from `getBrand()`, which reads `app_settings`. The logo is a file in a public bucket, `supabase/storage/app-assets/branding/email-logo.png`, and must be a PNG, because mail clients do not render SVG. Only local loads that file by itself: upload it to each hosted project.
-- The text of an auth email never says whether another account exists.
-- Keep `actionUrl` as it arrives, and keep Resend click tracking off: it rewrites the link and breaks the one-time token.
-- Send marketing email from another domain, so that its complaints do not hurt these emails.
+- Only an invitation or the welcome names the app in its subject, because that person may not know it yet. No other text repeats it: the sender, logo and footer do.
+- One button at most, a subject of 60 characters or fewer, and a `preheader` that differs from it.
+- Keep Resend click tracking off: it rewrites the link and breaks the one-time token.
+- Send marketing email from another domain, so its complaints never hurt these.

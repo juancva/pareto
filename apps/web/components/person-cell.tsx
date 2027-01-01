@@ -1,40 +1,40 @@
-import { personName } from "@repo/utils";
-import { UserAvatar } from "@/components/user-avatar";
+import type { ReactNode } from "react";
+import { personName, type Person } from "@repo/utils";
+import { RowButton } from "@/components/row-button";
+import { UserAvatar, type PersonWithAvatar } from "@/components/user-avatar";
 
-interface PersonCellProps {
-  person: {
-    email: string;
-    firstName: string | null;
-    lastName: string | null;
-    avatarUrl: string | null;
-  };
+interface PersonNameProps {
+  person: Person;
   isViewer?: boolean;
-  badgeBelowSm?: React.ReactNode;
+  onOpen?: () => void;
+  children?: ReactNode;
 }
 
-export function PersonCell({ person, isViewer = false, badgeBelowSm }: PersonCellProps) {
-  const { email, firstName, lastName, avatarUrl } = person;
+export function PersonName({ person, isViewer, onOpen, children }: PersonNameProps) {
+  const { email } = person;
   const name = personName(person);
   return (
-    <div className="flex min-w-0 items-center gap-3 max-sm:whitespace-normal">
-      <UserAvatar
-        src={avatarUrl}
-        firstName={firstName}
-        lastName={lastName}
-        email={email}
-        size="sm"
-        className="shrink-0"
-      />
-      <div className="flex min-w-0 flex-col">
-        <span className="text-sm font-medium wrap-anywhere">
-          {name}
-          {isViewer && <span className="text-muted-foreground font-normal"> (you)</span>}
-        </span>
-        {name !== email && (
-          <span className="text-muted-foreground text-xs wrap-anywhere">{email}</span>
-        )}
-        {badgeBelowSm && <div className="pt-1 sm:hidden">{badgeBelowSm}</div>}
-      </div>
+    <div className="flex min-w-0 flex-col items-start whitespace-normal">
+      <span className="text-sm font-medium wrap-anywhere">
+        {onOpen ? <RowButton onClick={onOpen}>{name}</RowButton> : name}
+        {isViewer && <span className="text-muted-foreground font-normal"> (you)</span>}
+      </span>
+      {email && name !== email && (
+        <span className="text-muted-foreground text-xs wrap-anywhere">{email}</span>
+      )}
+      {children}
+    </div>
+  );
+}
+
+export function PersonCell({
+  person,
+  ...name
+}: Omit<PersonNameProps, "person"> & { person: PersonWithAvatar }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <UserAvatar person={person} size="sm" />
+      <PersonName person={person} {...name} />
     </div>
   );
 }

@@ -24,6 +24,8 @@ import { SubmitForm } from "@/components/submit-form";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { BLOCKING_REASONS, REASON_MESSAGES } from "@/lib/auth/login-reasons";
 
+const SHOWN_AS_A_WRONG_PASSWORD = new Set(["invalid_credentials", "user_banned"]);
+
 function reportIfBanned(error: AuthError): AuthError {
   if (error.code === "user_banned") reportHiddenFailure("login", error);
   return error;
@@ -41,7 +43,13 @@ function useLogin(initialEmail: string, returnUrl: string | null) {
       const { error } = await asHuman((captchaToken) =>
         supabase.auth.signInWithPassword({ email, password, options: { captchaToken } }),
       );
-      if (error) throw reportIfBanned(error);
+      if (error) {
+        if (error.code && SHOWN_AS_A_WRONG_PASSWORD.has(error.code)) {
+          authForm.form.resetField("password");
+          authForm.form.setFocus("password");
+        }
+        throw reportIfBanned(error);
+      }
       const destination = await resolveDestination(supabase, returnUrl, (unread) =>
         reportHiddenFailure("login.destination", unread),
       );
@@ -70,7 +78,7 @@ export function LoginForm({
   const reason = searchParams.get("reason") ?? "";
   const notice = REASON_MESSAGES.get(reason);
 
-  const { form, isSubmitting, submit, humanCheck } = useLogin(initialEmail, returnUrl);
+  const { form, isSubmitting, canSubmit, submit, humanCheck } = useLogin(initialEmail, returnUrl);
 
   if (notice && BLOCKING_REASONS.has(reason)) {
     return (
@@ -98,7 +106,7 @@ export function LoginForm({
           />
           {humanCheck}
           <AuthFormError form={form} />
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
+          <Button type="submit" className="w-full" disabled={!canSubmit}>
             {isSubmitting ? "Logging in..." : "Login"}
           </Button>
         </div>
@@ -111,7 +119,7 @@ export function LoginForm({
               variant="link"
               onClick={() => onUseMagicLink(form.getValues("email").trim())}
             >
-              Sign in without password
+              Log in without a password
             </Button>
           </div>
         )}
@@ -150,7 +158,7 @@ function BlockedNotice({ message, supportEmail }: BlockedNoticeProps) {
         </AlertDescription>
       </Alert>
       <Button variant="outline" asChild>
-        <Link href="/logout">Sign in with a different account</Link>
+        <Link href="/logout">Log in with a different account</Link>
       </Button>
     </>
   );

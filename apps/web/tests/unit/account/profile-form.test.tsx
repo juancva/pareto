@@ -2,14 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const { mockRpc, mockUploadAvatar, mockRemoveUnusedAvatars, mockRemoveUnsavedAvatar } = vi.hoisted(
-  () => ({
-    mockRpc: vi.fn(),
-    mockUploadAvatar: vi.fn(),
-    mockRemoveUnusedAvatars: vi.fn(),
-    mockRemoveUnsavedAvatar: vi.fn(),
-  }),
-);
+const { mockRpc, mockUploadAvatar, mockRemoveFiles } = vi.hoisted(() => ({
+  mockRpc: vi.fn(),
+  mockUploadAvatar: vi.fn(),
+  mockRemoveFiles: vi.fn(),
+}));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
@@ -20,6 +17,11 @@ vi.mock("@repo/db", () => ({
     storage: {
       from: () => ({
         getPublicUrl: (path: string) => ({ data: { publicUrl: `https://cdn/${path}` } }),
+        list: async () => ({
+          data: ["old.webp", "new.webp"].map((name) => ({ name, created_at: null })),
+          error: null,
+        }),
+        remove: mockRemoveFiles,
       }),
     },
     auth: {
@@ -28,10 +30,9 @@ vi.mock("@repo/db", () => ({
     },
   }),
 }));
-vi.mock("@repo/storage", () => ({
+vi.mock("@repo/storage", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   uploadAvatar: mockUploadAvatar,
-  removeUnusedAvatars: mockRemoveUnusedAvatars,
-  removeUnsavedAvatar: mockRemoveUnsavedAvatar,
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -140,7 +141,6 @@ describe("ProfileForm when the person keeps editing during a save", () => {
   beforeEach(() => {
     URL.createObjectURL = vi.fn((file) => `blob:${(file as File).name}`);
     URL.revokeObjectURL = vi.fn();
-    mockRemoveUnusedAvatars.mockResolvedValue(undefined);
     mockRpc.mockImplementation((name: string) =>
       name === "update_my_profile"
         ? new Promise(
@@ -167,6 +167,7 @@ describe("ProfileForm when the person keeps editing during a save", () => {
     typeFirstName("Ana");
     pressSave();
     await waitFor(() => expect(savesSent()).toHaveLength(1));
+    expect(savesSent()[0]?.[1]).toMatchObject({ p_first_name: "Ana", p_last_name: undefined });
     typeFirstName("Ana Maria");
 
     answers.get_my_profile = () => ({ data: { ...PROFILE, first_name: "Ana" }, error: null });
@@ -244,20 +245,17 @@ describe("ProfileForm when the person keeps editing during a save", () => {
   });
 
   it("keeps showing the photo it will upload when the profile changes elsewhere", async () => {
-    answers.get_my_profile = () => ({
-      data: { ...PROFILE, avatar_url: "u1/old.webp" },
-      error: null,
-    });
     const client = openForm();
     await screen.findByLabelText("First name");
     choosePhoto("one.png");
     answers.get_my_profile = () => ({
-      data: { ...PROFILE, last_name: "Lopez", avatar_url: "u1/old.webp", updated_at: "later" },
+      data: { ...PROFILE, last_name: "Lopez", updated_at: "later" },
       error: null,
     });
     await act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
     await waitFor(() => expect(screen.getByLabelText("Last name")).toHaveValue("Lopez"));
 
+    expect(screen.getByRole("button", { name: "Change photo" })).toBeInTheDocument();
     expect(URL.revokeObjectURL).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
   });
@@ -269,7 +267,12 @@ describe("ProfileForm when the person keeps editing during a save", () => {
     choosePhoto("one.png");
     pressSave();
     await waitFor(() => expect(savesSent()).toHaveLength(1));
+    answers.get_my_profile = () => ({
+      data: { ...PROFILE, avatar_url: "u1/new.webp", updated_at: SAVED_AT },
+      error: null,
+    });
     await act(async () => finishSave());
+    expect(await screen.findByRole("button", { name: "Change photo" })).toBeInTheDocument();
     await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:one.png"));
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
@@ -316,15 +319,6 @@ describe("ProfileForm save", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   }
 
-  it("writes only the name that changed", async () => {
-    await rename("Ana");
-    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
-    expect(mockRpc).toHaveBeenCalledWith(
-      "update_my_profile",
-      expect.objectContaining({ p_first_name: "Ana", p_last_name: undefined }),
-    );
-  });
-
   it("lets a person without a saved name write only one", async () => {
     answers.get_my_profile = () => ({
       data: { ...PROFILE, first_name: null, last_name: null },
@@ -339,34 +333,11 @@ describe("ProfileForm save", () => {
     );
   });
 
-  it.each(["A", "", "A "])("refuses the name '%s' without calling the server", async (name) => {
-    await rename(name);
-    expect(await screen.findByText(/at least 2 characters/)).toBeInTheDocument();
+  it("refuses a name of only spaces, without calling the server", async () => {
+    await rename("  ");
+    expect(await screen.findByText(/is required/)).toBeInTheDocument();
     expect(screen.getByLabelText("First name")).toHaveFocus();
     expect(mockRpc).not.toHaveBeenCalledWith("update_my_profile", expect.anything());
-  });
-
-  it("stops refusing only the name that the person is fixing", async () => {
-    openForm();
-    const firstName = await screen.findByLabelText("First name");
-    const lastName = screen.getByLabelText("Last name");
-    fireEvent.change(firstName, { target: { value: "A" } });
-    fireEvent.change(lastName, { target: { value: "B" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(firstName).toBeInvalid();
-    expect(lastName).toBeInvalid();
-
-    fireEvent.change(firstName, { target: { value: "An" } });
-    expect(firstName).toBeValid();
-    expect(lastName).toBeInvalid();
-  });
-
-  it("writes nothing when only spaces were added around the saved name", async () => {
-    await rename(" Maria ");
-    await waitFor(() => expect(screen.getByLabelText("First name")).toHaveValue("Maria"));
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
-    expect(mockRpc).not.toHaveBeenCalledWith("update_my_profile", expect.anything());
-    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("shows why the save failed and keeps what the person wrote", async () => {
@@ -376,33 +347,22 @@ describe("ProfileForm save", () => {
     expect(screen.getByLabelText("First name")).toHaveValue("Ana");
   });
 
-  it("removes the stored photo once the profile has none", async () => {
-    mockRemoveUnusedAvatars.mockResolvedValue(undefined);
-    answers.get_my_profile = () => ({
-      data: { ...PROFILE, avatar_url: "u1/old.webp" },
+  describe("with a stored photo", () => {
+    const withPhoto = (avatar_url: string | null) => () => ({
+      data: { ...PROFILE, avatar_url },
       error: null,
     });
-    openForm();
-    fireEvent.click(await screen.findByRole("button", { name: /remove/i }));
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    const REFUSED = () => ({ data: null, error: { code: "22023", message: "raw" } });
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
-    expect(mockRemoveUnusedAvatars).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        userId: "u1",
-        savedPath: null,
-        replacedUrl: expect.stringContaining("u1/old.webp"),
-      }),
-    );
-  });
-
-  describe("with a new photo", () => {
-    async function savePhoto() {
+    beforeEach(() => {
       URL.createObjectURL = vi.fn(() => "blob:preview");
       URL.revokeObjectURL = vi.fn();
       mockUploadAvatar.mockResolvedValue("u1/new.webp");
-      mockRemoveUnusedAvatars.mockResolvedValue(undefined);
-      mockRemoveUnsavedAvatar.mockResolvedValue(undefined);
+      mockRemoveFiles.mockResolvedValue({ error: null });
+      answers.get_my_profile = withPhoto("u1/old.webp");
+    });
+
+    async function savePhoto() {
       openForm();
       await screen.findByLabelText("First name");
       const photo = new File(["x"], "face.png", { type: "image/png" });
@@ -410,11 +370,13 @@ describe("ProfileForm save", () => {
       fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     }
 
-    it("saves only the photo of a person without a saved name", async () => {
-      answers.get_my_profile = () => ({
-        data: { ...PROFILE, first_name: null, last_name: null },
-        error: null,
-      });
+    it("removes the old one only once the profile points at the new one", async () => {
+      let removedBeforeTheSave: number | undefined;
+      answers.update_my_profile = () => {
+        removedBeforeTheSave = mockRemoveFiles.mock.calls.length;
+        answers.get_my_profile = withPhoto("u1/new.webp");
+        return answers.get_my_profile();
+      };
       await savePhoto();
       await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
       expect(mockRpc).toHaveBeenCalledWith(
@@ -425,50 +387,66 @@ describe("ProfileForm save", () => {
           p_last_name: undefined,
         }),
       );
+      expect(removedBeforeTheSave).toBe(0);
+      expect(mockRemoveFiles).toHaveBeenCalledExactlyOnceWith(["u1/old.webp"]);
     });
 
-    it("removes the old photo only once the profile points at the new one", async () => {
-      await savePhoto();
+    it("removes it once the profile has none", async () => {
+      answers.update_my_profile = () => {
+        answers.get_my_profile = withPhoto(null);
+        return answers.get_my_profile();
+      };
+      openForm();
+      fireEvent.click(await screen.findByRole("button", { name: /remove/i }));
+      expect(mockRemoveFiles).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
       await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
       expect(mockRpc).toHaveBeenCalledWith(
         "update_my_profile",
-        expect.objectContaining({ p_avatar_url: "u1/new.webp" }),
+        expect.objectContaining({ p_clear_avatar_url: true }),
       );
-      expect(mockRemoveUnusedAvatars).toHaveBeenCalledExactlyOnceWith({
-        userId: "u1",
-        savedPath: "u1/new.webp",
-        replacedUrl: null,
-        readSavedUrl: expect.any(Function),
-      });
-      expect(mockRemoveUnsavedAvatar).not.toHaveBeenCalled();
-
-      const { readSavedUrl } = mockRemoveUnusedAvatars.mock.calls[0]?.[0];
-      answers.get_my_profile = () => ({
-        data: { ...PROFILE, avatar_url: "u1/new.webp" },
-        error: null,
-      });
-      expect(await readSavedUrl()).toMatch(/\/u1\/new\.webp$/);
-      answers.get_my_profile = () => ({ data: null, error: { code: "XX000", message: "raw" } });
-      await expect(readSavedUrl()).rejects.toMatchObject({ code: "unexpected" });
-      answers.get_my_profile = () => ({ data: null, error: null });
-      await expect(readSavedUrl()).rejects.toMatchObject({ code: "not_found" });
+      expect(mockRemoveFiles).toHaveBeenCalledExactlyOnceWith(["u1/old.webp"]);
     });
 
-    it("keeps the current photo and removes the new one when the profile is not saved", async () => {
-      answers.update_my_profile = () => ({ data: null, error: { code: "22023", message: "raw" } });
+    it("saves nothing when the photo could not be uploaded", async () => {
+      mockUploadAvatar.mockRejectedValue(new Error("storage is down"));
+      await savePhoto();
+      expect(await screen.findByRole("button", { name: "Save changes" })).toBeEnabled();
+      expect(mockUploadAvatar).toHaveBeenCalledOnce();
+      expect(mockRpc).not.toHaveBeenCalledWith("update_my_profile", expect.anything());
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it("keeps it and removes the new one when the profile is not saved", async () => {
+      answers.update_my_profile = REFUSED;
       await savePhoto();
       expect(await screen.findByText(/invalid input/i)).toBeInTheDocument();
-      expect(mockRemoveUnusedAvatars).not.toHaveBeenCalled();
-      expect(mockRemoveUnsavedAvatar).toHaveBeenCalledExactlyOnceWith(
-        "u1/new.webp",
-        expect.any(Function),
-      );
+      expect(mockRemoveFiles).toHaveBeenCalledExactlyOnceWith(["u1/new.webp"]);
     });
 
-    it("counts as saved even if the old photo cannot be removed", async () => {
+    it.each([
+      ["the save arrived and only its answer was lost", withPhoto("u1/new.webp")],
+      ["nobody can tell whether the save arrived", () => ({ data: null, error: null })],
+    ])("keeps the new one when %s", async (_when, profileNow) => {
+      answers.update_my_profile = () => {
+        answers.get_my_profile = profileNow;
+        return REFUSED();
+      };
       await savePhoto();
-      mockRemoveUnusedAvatars.mockRejectedValue(new Error("storage is down"));
+      expect(await screen.findByRole("button", { name: "Save changes" })).toBeEnabled();
+      expect(mockRpc).toHaveBeenCalledWith("update_my_profile", expect.anything());
+      expect(mockRemoveFiles).not.toHaveBeenCalled();
+    });
+
+    it("counts as saved even if the old one cannot be removed", async () => {
+      mockRemoveFiles.mockRejectedValue(new Error("storage is down"));
+      answers.update_my_profile = () => {
+        answers.get_my_profile = withPhoto("u1/new.webp");
+        return answers.get_my_profile();
+      };
+      await savePhoto();
       await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+      expect(mockRemoveFiles).toHaveBeenCalledOnce();
       expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
     });
   });

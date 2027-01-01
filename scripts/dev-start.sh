@@ -60,25 +60,19 @@ lock_slot_choice() {
   exit 1
 }
 
-slot_in_use_by_other() {
-  local slot="$1"
-  local slot_database volumes
-  slot_database="supabase_db_$(config_project_id "$CONFIG")-${slot}"
+slot_ports_in_use() {
+  local ports pids
+  ports=$(config_all_ports "$CONFIG" | awk -v offset=$(($1 * 10)) '{ printf "%s%d", (NR > 1 ? "," : ""), $1 + offset }')
+  pids=$(lsof -ti:"$ports" 2>/dev/null) || true
+  [ -n "$pids" ]
+}
 
-  volumes=$(docker volume ls --format '{{.Name}}' 2>/dev/null) || {
-    echo -e "${RED}Could not list the Docker volumes, so a free slot cannot be told from a taken one. Check Docker and start again.${NC}" >&2
-    exit 1
-  }
-  if grep -qxF "$slot_database" <<< "$volumes"; then
-    return 0
-  fi
-
-  local p
-  for p in $(config_all_ports "$CONFIG"); do
-    p=$((p + slot * 10))
-    if lsof -ti:"${p}" >/dev/null 2>&1; then
-      return 0
-    fi
+port_stays_busy() {
+  local port="$1" seconds="$2"
+  while lsof -ti:"$port" -sTCP:LISTEN >/dev/null 2>&1; do
+    if [ "$seconds" -eq 0 ]; then return 0; fi
+    seconds=$((seconds - 1))
+    sleep 1
   done
   return 1
 }
@@ -131,11 +125,17 @@ detect_worktree_slot() {
     fi
   fi
 
-  local path_hash i s
+  local path_hash i s volumes database
+  volumes=$(docker volume ls --format '{{.Name}}' 2>/dev/null) || {
+    echo -e "${RED}Could not list the Docker volumes, so a free slot cannot be told from a taken one. Check Docker and start again.${NC}" >&2
+    exit 1
+  }
+  database="supabase_db_$(config_project_id "$CONFIG")"
   path_hash=$(pwd -P | cksum | cut -d' ' -f1)
   for i in $(seq 0 8); do
     s=$(( (path_hash + i) % 9 + 1 ))
-    if ! slot_in_use_by_other "$s" && [ -z "$(sibling_worktree_with_slot "$s")" ]; then
+    if ! grep -qxF "$database-$s" <<< "$volumes" && \
+       [ -z "$(sibling_worktree_with_slot "$s")" ] && ! slot_ports_in_use "$s"; then
       echo "$s"
       return
     fi
@@ -280,7 +280,7 @@ echo ""
 echo -n "  Function env ........... "
 FUNCTIONS_ENV="supabase/functions/.env"
 if [ ! -f "$FUNCTIONS_ENV" ]; then
-  GENERATED_SECRET="v1,whsec_$(openssl rand -base64 32 | tr -d '=+/' | cut -c1-40)"
+  GENERATED_SECRET="v1,whsec_$(openssl rand -base64 30)"
 
   sed "s|v1,whsec_REPLACE_ME|${GENERATED_SECRET}|g" supabase/functions/.env.example > "$FUNCTIONS_ENV"
   echo -e "${GREEN}OK - created (secret generated)${NC}"
@@ -309,10 +309,6 @@ set_local_address_port() {
   sedi -E "s#^(${key}=\"?http://(localhost|127\.0\.0\.1)):[0-9]+(/?\"?)\$#\1:${port}\3#" "$env_file"
 }
 
-if ! grep -q '^LOCAL_API_URL=.' "$FUNCTIONS_ENV"; then
-  set_env LOCAL_API_URL "http://127.0.0.1:${API_PORT}" "$FUNCTIONS_ENV"
-fi
-set_local_address_port LOCAL_API_URL "$API_PORT" "$FUNCTIONS_ENV"
 set_local_address_port NEXT_PUBLIC_SITE_URL "$DEV_PORT" "$FUNCTIONS_ENV"
 set_local_address_port ALLOWED_ORIGINS "$DEV_PORT" "$FUNCTIONS_ENV"
 
@@ -336,8 +332,7 @@ if grep -qxF "supabase_db_${PROJECT_NAME}" <<< "$RUNNING_CONTAINERS"; then
 else
   echo -e "${YELLOW}starting...${NC}"
   pnpm supabase stop --project-id "$PROJECT_NAME" > /dev/null 2>&1 || true
-  sleep 2
-  if lsof -ti:"${API_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
+  if port_stays_busy "$API_PORT" 2; then
     echo -e "    ${RED}FAIL - port ${API_PORT} (Supabase API) is already in use by another process or project.${NC}" >&2
     print_port_conflict_steps
     exit 1
@@ -384,6 +379,20 @@ for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY SUPABA
 done
 echo -e "${GREEN}OK${NC}"
 
+echo -n "  Vault secrets .......... "
+if docker exec -i "supabase_db_${PROJECT_NAME}" psql -U postgres -d postgres -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=terse > /dev/null <<SQL
+begin;
+delete from vault.secrets where name in ('project_url', 'secret_key');
+select vault.create_secret('http://api.supabase.internal:8000', 'project_url');
+select vault.create_secret('${SUPABASE_SERVICE_ROLE_KEY}', 'secret_key');
+commit;
+SQL
+then
+  echo -e "${GREEN}OK${NC}"
+else
+  echo -e "${YELLOW}not saved: the database cannot call Edge Functions, so no one gets the notice of a Password Pause${NC}" >&2
+fi
+
 echo -n "  Port ${DEV_PORT} .............. "
 # Match listeners only, or this also returns the browsers connected to the port.
 PORT_PIDS=$(lsof -ti:"${DEV_PORT}" -sTCP:LISTEN 2>/dev/null || true)
@@ -402,11 +411,7 @@ if [ -n "$PORT_PIDS" ]; then
   PID_COUNT=$(echo "$PORT_PIDS" | wc -l | tr -d ' ')
   echo -e "${YELLOW}occupied (${PID_COUNT} process(es))${NC}"
   echo "$PORT_PIDS" | xargs kill 2>/dev/null || true
-  for _ in $(seq 1 10); do
-    lsof -ti:"${DEV_PORT}" -sTCP:LISTEN >/dev/null 2>&1 || break
-    sleep 1
-  done
-  if lsof -ti:"${DEV_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
+  if port_stays_busy "$DEV_PORT" 10; then
     echo -e "    ${RED}FAIL - port ${DEV_PORT} is still in use. Stop what uses it, then run pnpm dev:start again.${NC}" >&2
     exit 1
   fi

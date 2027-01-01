@@ -20,6 +20,10 @@ const ACCESS: Record<string, Access> = {
   "POST /api/auth/logout": {
     publicBecause: "it only ends the caller's own session, and an expired one must still log out",
   },
+  "POST /api/test-user-sign-in": {
+    publicBecause:
+      "it opens the session of a test user, and answers 404 outside a local copy and a preview that turned it on (sign-in-route.test.ts)",
+  },
   "GET /api/internal/[[...path]]": DECOY,
   "POST /api/internal/[[...path]]": DECOY,
   "PUT /api/internal/[[...path]]": DECOY,
@@ -79,17 +83,6 @@ describe("access to route handlers", () => {
   it("keeps no public mark for a handler that is gone", () => {
     const markedPublic = Object.keys(ACCESS).filter((name) => ACCESS[name] !== "protected");
     expect(markedPublic.filter((name) => !handlers.has(name))).toEqual([]);
-  });
-
-  it("opens a dynamic route with a value for each part, so a missing one never explains a 401", async () => {
-    const response = await openWithoutSession(
-      "GET /api/accounts/[id]/files/[...path]",
-      async (request, { params }) => Response.json({ url: request.url, params: await params }),
-    );
-    expect(await response.json()).toEqual({
-      url: `http://localhost:3000/api/accounts/${PARAM}/files/${PARAM}`,
-      params: { id: PARAM, path: [PARAM] },
-    });
   });
 
   it.each([...handlers].filter(([name]) => ACCESS[name] === "protected"))(

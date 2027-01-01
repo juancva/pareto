@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
-import Link from "next/link";
 
+import { EagerLink } from "@/components/eager-link";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 
 export interface NavLink {
@@ -23,10 +23,10 @@ export function NavItem({ title, url, icon: Icon, isActive, onNavigate }: NavIte
         aria-current={isActive ? "page" : undefined}
         tooltip={title}
       >
-        <Link href={url} onClick={onNavigate}>
+        <EagerLink href={url} onClick={onNavigate}>
           <Icon />
           <span>{title}</span>
-        </Link>
+        </EagerLink>
       </SidebarMenuButton>
     </SidebarMenuItem>
   );

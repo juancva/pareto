@@ -14,7 +14,7 @@ export const CARD_LIKE_RE =
 export const UUID_RE =
   /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g;
 
-export const PUBLIC_ID_RE = /\b(?:user|org)_[1-9A-HJ-NP-Za-km-z]{16}\b/g;
+export const PUBLIC_ID_RE = /\b(?:user|ws)_[1-9A-HJ-NP-Za-km-z]{16}\b/g;
 
 export const IPV4_RE =
   /(?<![\d.]|[a-z]\/)(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\.?\d)/gi;

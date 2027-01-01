@@ -41,6 +41,7 @@ describe("isPublicRoute", () => {
     "/confirm",
     "/callback",
     "/logout",
+    "/invitation",
     "/legal",
     "/legal/terms",
     "/robots.txt",
@@ -59,6 +60,8 @@ describe("isPublicRoute", () => {
     "/sign-up/verify",
     "/callback/oauth",
     "/logout/confirm",
+    "/invitation/details",
+    "/invitations",
     "/error/details",
     "/legality",
     "/robots.txt.bak",
@@ -118,9 +121,9 @@ describe("updateSession", () => {
     });
 
     it("keeps the query of the requested page inside return-url only", async () => {
-      const response = await updateSession(makeRequest("/invitation?token=abc"));
+      const response = await updateSession(makeRequest("/admin/users?page=3"));
       const location = new URL(response.headers.get("location")!);
-      expect(location.search).toBe("?return-url=%2Finvitation%3Ftoken%3Dabc");
+      expect(location.search).toBe("?return-url=%2Fadmin%2Fusers%3Fpage%3D3");
     });
 
     it("tells the page which address was asked for, whatever the visitor sends", async () => {

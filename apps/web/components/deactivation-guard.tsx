@@ -2,10 +2,10 @@
 
 import { type ReactNode, useEffect, useRef } from "react";
 import { createClient } from "@repo/db";
-import { useProfile } from "@repo/hooks";
 import { toast } from "@/components/ui/sonner";
 import { authPageHref } from "@/lib/auth/auth-page-href";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
+import { useLostAccess } from "@/lib/hooks/use-lost-access";
 import { reportError } from "@/lib/observability";
 
 function loginAfterEndedSession(): string {
@@ -14,19 +14,16 @@ function loginAfterEndedSession(): string {
 }
 
 export function DeactivationGuard({ children }: { children?: ReactNode }) {
-  const { data: profile, error } = useProfile();
-  const code = error && "code" in error ? error.code : null;
-  const sessionEnded = code === "auth_required" || code === "not_found" || profile === null;
-  const deactivated = profile?.isActive === false;
+  const lostAccess = useLostAccess();
   const kicked = useRef(false);
 
   useEffect(() => {
-    if (kicked.current) return;
-    if (!deactivated && !sessionEnded) return;
+    if (kicked.current || !lostAccess) return;
     kicked.current = true;
 
+    const deactivated = lostAccess === "deactivated";
     const supabase = createClient();
-    if (deactivated) toast.error("Your account has been deactivated. Signing you out.");
+    if (deactivated) toast.error("Your account has been deactivated. Logging you out.");
 
     void supabase.auth
       .signOut({ scope: "local" })
@@ -41,7 +38,7 @@ export function DeactivationGuard({ children }: { children?: ReactNode }) {
           deactivated ? authPageHref("/login", null, "deactivated") : loginAfterEndedSession(),
         );
       });
-  }, [deactivated, sessionEnded]);
+  }, [lostAccess]);
 
-  return deactivated || sessionEnded ? null : children;
+  return lostAccess ? null : children;
 }

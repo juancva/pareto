@@ -1,12 +1,10 @@
 "use client";
 
 import type { MouseEvent } from "react";
-import { useMutation } from "@tanstack/react-query";
 import { errorText } from "@repo/db/errors";
 import { personName } from "@repo/utils";
 
 import { toast } from "@/components/ui/sonner";
-import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,34 +15,20 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { callAction } from "@/lib/actions/call-action";
-import { generateRecoveryLinkAction } from "@/lib/admin/server-actions";
-import { reportFailure } from "@/lib/errors/report-failure";
 import type { AdminUser } from "@repo/hooks";
 import { useResetUserPassword } from "@/lib/hooks/use-admin-users";
 import { FormAlert } from "@/components/form-alert";
-import { RecoveryLinkView } from "@/components/admin/recovery-link-view";
 
 type Props = {
   user: AdminUser;
   onClose: () => void;
 };
 
-function useRecoveryLink(user: AdminUser) {
-  return useMutation({
-    mutationFn: () => callAction(() => generateRecoveryLinkAction({ userId: user.id })),
-    onError: (err) => reportFailure("admin.recovery-link", err, { userId: user.id }),
-  });
-}
-
 export function ResetPasswordDialog({ user, onClose }: Props) {
   const resetPwd = useResetUserPassword();
-  const recoveryLink = useRecoveryLink(user);
-  const isBusy = resetPwd.isPending || recoveryLink.isPending;
 
   const handleReset = (event: MouseEvent) => {
     event.preventDefault();
-    recoveryLink.reset();
     resetPwd.mutate(user.id, {
       onSuccess: ({ email }) => {
         toast.success(`Password reset email sent to ${email}`);
@@ -53,67 +37,37 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
     });
   };
 
-  const handleGetLink = () => {
-    resetPwd.reset();
-    recoveryLink.mutate();
-  };
-
   return (
     <AlertDialog
       open
       onOpenChange={(next) => {
-        if (!next && !isBusy) onClose();
+        if (!next && !resetPwd.isPending) onClose();
       }}
     >
       <AlertDialogContent>
-        {recoveryLink.data ? (
-          <RecoveryLinkView
-            link={recoveryLink.data.actionLink}
-            email={recoveryLink.data.email}
-            emailOnRow={user.email}
-          />
-        ) : (
-          <>
-            <ResetPasswordHeader user={user} />
-            <FormAlert message={failureText(resetPwd.error ?? recoveryLink.error)} />
-            <AlertDialogFooter className="gap-3 sm:gap-3">
-              <AlertDialogCancel variant="ghost" disabled={isBusy}>
-                Cancel
-              </AlertDialogCancel>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleGetLink}
-                disabled={isBusy}
-                className="min-w-[8rem]"
-              >
-                {recoveryLink.isPending ? "Generating..." : "Get reset link"}
-              </Button>
-              <AlertDialogAction onClick={handleReset} disabled={isBusy} className="min-w-[9rem]">
-                {resetPwd.isPending ? "Sending..." : "Send reset email"}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </>
-        )}
+        <AlertDialogHeader>
+          <AlertDialogTitle>Reset password</AlertDialogTitle>
+          <AlertDialogDescription>
+            Email <span className="text-foreground font-medium">{personName(user)}</span>
+            {" ("}
+            <span className="text-foreground font-medium">{user.email}</span>
+            {") a link to set a new password."}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <FormAlert message={resetPwd.error && errorText(resetPwd.error)} />
+        <AlertDialogFooter>
+          <AlertDialogCancel variant="ghost" disabled={resetPwd.isPending}>
+            Cancel
+          </AlertDialogCancel>
+          <AlertDialogAction
+            onClick={handleReset}
+            disabled={resetPwd.isPending}
+            className="min-w-[9rem]"
+          >
+            {resetPwd.isPending ? "Sending..." : "Send reset email"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  );
-}
-
-function failureText(error: Error | null): string | null {
-  return error && errorText(error);
-}
-
-function ResetPasswordHeader({ user }: { user: AdminUser }) {
-  return (
-    <AlertDialogHeader>
-      <AlertDialogTitle>Reset password</AlertDialogTitle>
-      <AlertDialogDescription>
-        Reset password for <span className="text-foreground font-medium">{personName(user)}</span>
-        {" ("}
-        <span className="text-foreground font-medium">{user.email}</span>
-        {"). Either send them a reset email or copy a one-time link to share manually."}
-      </AlertDialogDescription>
-    </AlertDialogHeader>
   );
 }

@@ -28,8 +28,8 @@ enabled = true
 schema_paths = []
 
 [db.seed]
-enabled = true
-sql_paths = ["./seed.sql"]
+enabled = false
+sql_paths = []
 
 [db.network_restrictions]
 enabled = false
@@ -53,12 +53,6 @@ smtp_port = 54325
 [storage]
 enabled = true
 file_size_limit = "50MiB"
-
-[storage.buckets.app-assets]
-public = true
-file_size_limit = "5MiB"
-allowed_mime_types = ["image/png", "image/jpeg", "image/webp"]
-objects_path = "./storage/app-assets"
 
 [storage.s3_protocol]
 enabled = true
@@ -133,6 +127,10 @@ inactivity_timeout = "8h"
 enabled = true
 uri = "pg-functions://postgres/public/custom_access_token_hook"
 
+[auth.hook.password_verification_attempt]
+enabled = true
+uri = "pg-functions://postgres/public/password_verification_attempt_hook"
+
 [auth.mfa]
 max_enrolled_factors = 10
 
@@ -167,15 +165,18 @@ policy = "per_worker"
 inspector_port = 8083
 deno_version = 2
 
-# WHY: Resend sends no JWT; the function verifies the Svix signature instead.
+# Resend sends no JWT; the function verifies the Svix signature instead.
 [functions.resend-webhook]
 verify_jwt = false
 
-# WHY: GoTrue sends no JWT; the function verifies the webhook signature instead.
+# GoTrue sends no JWT; the function verifies the webhook signature instead.
 [functions.send-email-hook]
 verify_jwt = false
 
 [functions.storage-remove-leftovers]
+verify_jwt = false
+
+[functions.send-security-notice]
 verify_jwt = false
 
 [functions.redeem-sign-up-code]

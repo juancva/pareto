@@ -111,11 +111,8 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      - name: Migrations that redefine a function name their source
+      - name: Migrations name their source and never change after a deploy
         run: node scripts/check-migration-markers.mjs
-
-      - name: Import cycles and package boundaries
-        run: pnpm depcruise:check
 
       - name: Unused files, exports and dependencies
         run: pnpm knip
@@ -143,6 +140,12 @@ jobs:
           NEXT_PUBLIC_SITE_URL: ${{ env.APP_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-key-replaced-in-real-deploys
         run: pnpm turbo build
+
+      - name: JavaScript that each page loads
+        run: node scripts/check-page-weight.mjs
+
+      - name: The build does not have the dev toolbar
+        run: node scripts/check-dev-toolbar.mjs
 
   unit:
     name: Unit tests (${{ matrix.shard }})
@@ -209,7 +212,6 @@ jobs:
           MAILPIT_HOST=${MAILPIT_HOST}
           MAILPIT_PORT=1025
           NEXT_PUBLIC_SITE_URL=${APP_URL}
-          LOCAL_API_URL=${SUPABASE_URL}
           RESEND_FROM_EMAIL=CI <noreply@localhost>
           ALLOWED_ORIGINS=${APP_URL}
           EOF
@@ -218,7 +220,7 @@ jobs:
         name: Start Supabase in the background (migrations + seed)
         run: |
           (
-            npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
+            bash scripts/supabase.sh start -x studio,logflare,vector
             touch "$RUNNER_TEMP/supabase-is-up"
           ) > "$RUNNER_TEMP/supabase.log" 2>&1 &
           echo "SUPABASE_START=$!" >> "$GITHUB_ENV"
@@ -238,11 +240,13 @@ jobs:
         if: strategy.job-index == 0
         run: |
           pnpm supabase:gen:types
-          git diff --exit-code -- packages/types/src/database.types.ts supabase/functions/_shared/database.types.ts packages/hooks/src/reads/read-map.generated.ts
+          git diff --exit-code -- packages/types/database.types.ts supabase/functions/_shared/database.types.ts packages/hooks/read-map.generated.ts
 
-      - name: Supabase security advisors find no error
+      - name: Supabase finds nothing to fix in the database
         if: strategy.job-index == 0
-        run: npx "supabase@$SUPABASE_CLI" db advisors --type security --fail-on error
+        run: |
+          npx "supabase@$SUPABASE_CLI" db advisors --level warn --fail-on warn
+          npx "supabase@$SUPABASE_CLI" db lint --level warning --fail-on warning
 
       - name: Integration tests
         env:

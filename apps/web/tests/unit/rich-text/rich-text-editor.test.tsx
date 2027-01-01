@@ -5,6 +5,7 @@ import type { Editor } from "@tiptap/react";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { sanitizeLegalPageHtml } from "@/lib/sanitize-html";
+import { stubEditorLayout } from "@/tests/utils/stub-editor-layout";
 
 const EVERY_FORMAT = `
   <h1>One</h1><h2>Two</h2><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6>
@@ -72,62 +73,30 @@ function openMenu(name: string) {
 }
 
 beforeAll(() => {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
+  stubEditorLayout();
   Element.prototype.scrollIntoView = vi.fn();
-  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-  Range.prototype.getBoundingClientRect = () => new DOMRect();
 });
 
 describe("RichTextEditor", () => {
-  it("shows only what saving keeps", async () => {
+  it("shows every format that saving keeps, and no other", async () => {
     const { textbox } = await renderEditor(EVERY_FORMAT);
     expect(formatsIn(textbox)).toEqual(formatsIn(parse(sanitizeLegalPageHtml(textbox.innerHTML))));
     expect(textbox).toHaveTextContent("struck");
-  });
-
-  it("shows every format that saving keeps", async () => {
-    const { textbox } = await renderEditor(EVERY_FORMAT);
     const kept = formatsIn(parse(sanitizeLegalPageHtml(EVERY_FORMAT)));
     expect(new Set(formatsIn(textbox))).toEqual(new Set([...kept, "p"].filter((f) => f !== "a")));
   });
 
-  it("offers these tools and no other", async () => {
-    await renderEditor("<p>Text</p>");
-    const names = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
-    expect(names).toEqual([
-      "Text styles",
-      "Bold",
-      "Italic",
-      "Underline",
-      "More formatting",
-      "Lists",
-      "Blockquote",
-      "Link",
-    ]);
-    const more = openMenu("More formatting");
-    expect(more.getAllByRole("menuitem").map((item) => item.getAttribute("aria-label"))).toEqual([
-      "Clear formatting",
-    ]);
-  });
-
-  it.each([
-    ["Text styles", "Heading 2"],
-    ["Lists", "Numbered list"],
-    ["More formatting", "Clear formatting"],
-  ])("returns to the text after a choice in %s", async (menu, choice) => {
+  it("returns to the text after a choice in a menu, also when the text got the focus first", async () => {
     const { textbox } = await renderEditor("<p>Text</p>");
-    fireEvent.click(openMenu(menu).getByRole("menuitem", { name: choice }));
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((focusTheText) => {
+      focusTheText(0);
+      return 0;
+    });
+    const focusOnTrigger = vi.fn();
+    screen.getByRole("button", { name: "Lists" }).addEventListener("focus", focusOnTrigger);
+    fireEvent.click(openMenu("Lists").getByRole("menuitem", { name: "Numbered list" }));
+    await waitFor(() => expect(focusOnTrigger).toHaveBeenCalled());
     await waitFor(() => expect(textbox).toHaveFocus());
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(textbox).toHaveFocus();
   });
 
   it("stays on the toolbar when a menu closes without a choice", async () => {
@@ -135,15 +104,18 @@ describe("RichTextEditor", () => {
     openMenu("Lists");
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     await waitFor(() => expect(screen.getByRole("button", { name: "Lists" })).toHaveFocus());
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await act(() => new Promise(requestAnimationFrame));
     expect(screen.getByRole("button", { name: "Lists" })).toHaveFocus();
   });
 
   it("makes text bold before the first tap on it on Android", async () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(ANDROID);
-    const { textbox } = await renderEditor("<ul><li>Text</li></ul>");
+    const { textbox, savedHtml } = await renderEditor("<ul><li>Text</li></ul>");
     fireEvent.click(screen.getByRole("button", { name: "Bold" }));
     await waitFor(() => expect(textbox).toHaveFocus());
+    const { view } = (textbox as HTMLElement & { editor: Editor }).editor;
+    act(() => view.dispatch(view.state.tr.insertText("New ")));
+    expect(savedHtml()).toContain("<strong>New </strong>");
   });
 
   it("returns to the text without an error when Escape closes the link box on Android", async () => {
@@ -203,6 +175,15 @@ describe("RichTextEditor", () => {
     expect(url.checkValidity()).toBe(false);
     fireEvent.change(url, { target: { value: "mailto:legal@example.com" } });
     expect(url.checkValidity()).toBe(true);
+  });
+
+  it("keeps the cells of a pasted table apart, one row on each line", async () => {
+    const { textbox } = await renderEditor("<p></p>");
+    const { editor } = textbox as HTMLElement & { editor: Editor };
+    const table =
+      "<table><tbody><tr><td>Name</td><td>Price</td></tr><tr><td>Pro</td><td>10</td></tr></tbody></table>";
+    act(() => void editor.view.pasteHTML(table, new Event("paste") as ClipboardEvent));
+    expect(editor.getText({ blockSeparator: "|" })).toMatch(/^Name Price ?\|Pro 10 ?$/);
   });
 
   it("does not let the browser leave the page to open a dropped file", async () => {

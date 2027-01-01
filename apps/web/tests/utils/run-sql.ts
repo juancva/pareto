@@ -1,20 +1,56 @@
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const CONFIG = resolve(__dirname, "../../../../supabase/config.toml");
-const OPTIONS = { encoding: "utf8", timeout: 20_000 } as const;
+const OPTIONS = { encoding: "utf8", timeout: 20_000, maxBuffer: 16 * 1024 * 1024 } as const;
+
+function databaseContainer(): string {
+  return `supabase_db_${/^project_id = "([^"]+)"/m.exec(readFileSync(CONFIG, "utf8"))?.[1]}`;
+}
 
 function psqlArguments(): string[] {
-  const projectId = /^project_id = "([^"]+)"/m.exec(readFileSync(CONFIG, "utf8"))?.[1];
   return [
-    ...["exec", "-i", `supabase_db_${projectId}`],
+    ...["exec", "-i", databaseContainer()],
     ...["psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-At"],
   ];
 }
 
 export function runSqlLocally(sql: string): string {
   return execFileSync("docker", psqlArguments(), { ...OPTIONS, input: sql }).trim();
+}
+
+export const databaseTime = () =>
+  runSqlLocally(
+    `select to_char(clock_timestamp() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+  );
+
+export function warningsSince(time: string): string[] {
+  const { stdout, stderr } = spawnSync(
+    "docker",
+    ["logs", "--since", time, databaseContainer()],
+    OPTIONS,
+  );
+  return [...`${stdout}\n${stderr}`.matchAll(/ WARNING: {2}(.+)$/gm)].map(([, text = ""]) => text);
+}
+
+export async function holdInTransaction(sql: string): Promise<() => Promise<void>> {
+  const holding = Promise.withResolvers<void>();
+  const ended = Promise.withResolvers<void>();
+  const session = execFile("docker", psqlArguments(), OPTIONS, (error) => {
+    if (error) ended.reject(error);
+    else ended.resolve();
+  });
+  ended.promise.catch(holding.reject);
+  session.stdout?.on("data", (output: string) => {
+    if (output.includes("is holding")) holding.resolve();
+  });
+  session.stdin?.write(`begin;\n${sql};\n\\echo is holding\n`);
+  await holding.promise;
+  return () => {
+    session.stdin?.end("rollback;\n");
+    return ended.promise;
+  };
 }
 
 export function commitOnceSomeoneWaits(sql: string, sqlOnceTheyWait = ""): Promise<void> {

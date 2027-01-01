@@ -1,4 +1,6 @@
-type AuthPage = "/login" | "/sign-up" | "/forgot-password";
+import type { WELCOME_ROUTE } from "@/lib/routes";
+
+type AuthPage = "/login" | "/sign-up" | "/forgot-password" | typeof WELCOME_ROUTE;
 
 export function authPageHref(
   path: AuthPage,

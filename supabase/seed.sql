@@ -1,12 +1,46 @@
-INSERT INTO organizations (id, name)
+INSERT INTO workspaces (id, public_id, name)
 VALUES
-  ('00000000-0000-0000-0000-000000000001', 'Northwind'),
-  ('00000000-0000-0000-0000-000000000002', 'Acme');
-
-INSERT INTO app_settings (key, value, description, value_type, is_public)
-VALUES ('support_email', '"support@example.test"'::jsonb, 'Support contact email', 'string', true);
+  ('00000000-0000-0000-0000-000000000001', 'ws_NorthwindSeed111', 'Northwind'),
+  ('00000000-0000-0000-0000-000000000002', 'ws_AcmeSeed11111111', 'Acme'),
+  ('00000000-0000-0000-0000-000000000003', 'ws_JuniperSeed11111', 'Juniper Studio');
 
 SET session_replication_role = 'replica';
+
+INSERT INTO profiles (
+  id, email, first_name, last_name, app_role,
+  is_active, deactivated_at, deactivated_by, updated_by
+)
+VALUES
+  (
+    '00000000-0000-0000-0000-000000000010',
+    'admin@example.test', 'Rachel', 'Peterson', 'admin',
+    true, NULL, NULL, NULL
+  ),
+  (
+    '00000000-0000-0000-0000-000000000011',
+    'owner@example.test', 'Andrew', 'Philips', 'standard',
+    true, NULL, NULL, NULL
+  ),
+  (
+    '00000000-0000-0000-0000-000000000012',
+    'member@example.test', 'Maya', 'Scott', 'standard',
+    true, NULL, NULL, NULL
+  ),
+  (
+    '00000000-0000-0000-0000-000000000013',
+    'owner-empty@example.test', 'Marcus', 'Hill', 'standard',
+    true, NULL, NULL, NULL
+  ),
+  (
+    '00000000-0000-0000-0000-000000000014',
+    'invited@example.test', 'Sofia', 'Turner', 'standard',
+    true, NULL, NULL, NULL
+  ),
+  (
+    '00000000-0000-0000-0000-000000000015',
+    'deactivated@example.test', 'Ethan', 'Brooks', 'standard',
+    false, now(), '00000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000010'
+  );
 
 INSERT INTO auth.users (
   id, instance_id, email, encrypted_password, email_confirmed_at,
@@ -19,102 +53,32 @@ INSERT INTO auth.users (
   reauthentication_token,
   is_sso_user, is_anonymous
 )
-VALUES
-  (
-    '00000000-0000-0000-0000-000000000010',
-    '00000000-0000-0000-0000-000000000000',
-    'admin@example.test',
-    extensions.crypt('Password123!', extensions.gen_salt('bf')),
-    now(),
-    '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "Rachel", "last_name": "Peterson"}'::jsonb,
-    'authenticated', 'authenticated',
-    now(), now(),
-    '', '',
-    '', '', '',
-    0,
-    NULL, '', '',
-    '',
-    false, false
-  ),
-  (
-    '00000000-0000-0000-0000-000000000011',
-    '00000000-0000-0000-0000-000000000000',
-    'owner@example.test',
-    extensions.crypt('Password123!', extensions.gen_salt('bf')),
-    now(),
-    '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "Andrew", "last_name": "Philips"}'::jsonb,
-    'authenticated', 'authenticated',
-    now(), now(),
-    '', '',
-    '', '', '',
-    0,
-    NULL, '', '',
-    '',
-    false, false
-  ),
-  (
-    '00000000-0000-0000-0000-000000000012',
-    '00000000-0000-0000-0000-000000000000',
-    'member@example.test',
-    extensions.crypt('Password123!', extensions.gen_salt('bf')),
-    now(),
-    '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "Maya", "last_name": "Scott"}'::jsonb,
-    'authenticated', 'authenticated',
-    now(), now(),
-    '', '',
-    '', '', '',
-    0,
-    NULL, '', '',
-    '',
-    false, false
-  );
+SELECT
+  id,
+  '00000000-0000-0000-0000-000000000000',
+  email,
+  extensions.crypt('Password123!', extensions.gen_salt('bf')),
+  now(),
+  '{"provider": "email", "providers": ["email"]}',
+  jsonb_build_object('first_name', first_name, 'last_name', last_name),
+  'authenticated', 'authenticated',
+  now(), now(),
+  '', '',
+  '', '', '',
+  0,
+  NULL, '', '',
+  '',
+  false, false
+FROM profiles;
 
 INSERT INTO auth.identities (
   id, user_id, identity_data, provider, provider_id,
   last_sign_in_at, created_at, updated_at
 )
-VALUES
-  (
-    '00000000-0000-0000-0000-000000000010',
-    '00000000-0000-0000-0000-000000000010',
-    '{"sub": "00000000-0000-0000-0000-000000000010", "email": "admin@example.test"}'::jsonb,
-    'email', '00000000-0000-0000-0000-000000000010',
-    now(), now(), now()
-  ),
-  (
-    '00000000-0000-0000-0000-000000000011',
-    '00000000-0000-0000-0000-000000000011',
-    '{"sub": "00000000-0000-0000-0000-000000000011", "email": "owner@example.test"}'::jsonb,
-    'email', '00000000-0000-0000-0000-000000000011',
-    now(), now(), now()
-  ),
-  (
-    '00000000-0000-0000-0000-000000000012',
-    '00000000-0000-0000-0000-000000000012',
-    '{"sub": "00000000-0000-0000-0000-000000000012", "email": "member@example.test"}'::jsonb,
-    'email', '00000000-0000-0000-0000-000000000012',
-    now(), now(), now()
-  );
-
-INSERT INTO profiles (
-  id, email, first_name, last_name, app_role
-)
-VALUES
-  (
-    '00000000-0000-0000-0000-000000000010',
-    'admin@example.test', 'Rachel', 'Peterson', 'admin'
-  ),
-  (
-    '00000000-0000-0000-0000-000000000011',
-    'owner@example.test', 'Andrew', 'Philips', 'standard'
-  ),
-  (
-    '00000000-0000-0000-0000-000000000012',
-    'member@example.test', 'Maya', 'Scott', 'standard'
-  );
+SELECT
+  id, id, jsonb_build_object('sub', id, 'email', email), 'email', id::text,
+  now(), now(), now()
+FROM profiles;
 
 INSERT INTO auth.users (
   id, instance_id, email, encrypted_password, email_confirmed_at,
@@ -160,14 +124,28 @@ SELECT
 FROM auth.users u
 WHERE u.email LIKE 'bulk-%@example.test';
 
-INSERT INTO organization_members (organization_id, user_id, org_role)
+INSERT INTO workspace_members (workspace_id, user_id, workspace_role)
 VALUES
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000010', 'owner'),
   ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000011', 'owner'),
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000012', 'member'),
-  ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000012', 'admin');
+  ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000012', 'admin'),
+  ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000013', 'owner'),
+  ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000015', 'member');
 
-INSERT INTO organization_members (organization_id, user_id, org_role)
+INSERT INTO workspace_invitations (
+  workspace_id, email, workspace_role, invited_by, code_hash, expires_at
+)
+VALUES
+  (
+    '00000000-0000-0000-0000-000000000001',
+    'invited@example.test', 'member',
+    '00000000-0000-0000-0000-000000000010',
+    sha256(convert_to('invitation-of-sofia-turner', 'UTF8')),
+    now() + interval '10 years'
+  );
+
+INSERT INTO workspace_members (workspace_id, user_id, workspace_role)
 SELECT
   CASE WHEN substr(p.email, 6, 5)::int % 2 = 0
     THEN '00000000-0000-0000-0000-000000000001'::uuid
@@ -178,11 +156,9 @@ SELECT
 FROM profiles p
 WHERE p.email LIKE 'bulk-%@example.test';
 
-INSERT INTO identity_private.logins (issuer_key, subject, user_id)
-SELECT 'supabase', u.id::text, p.id
-FROM auth.users u JOIN public.profiles p ON p.id = u.id
-WHERE u.email IN ('admin@example.test', 'owner@example.test', 'member@example.test')
-   OR u.email LIKE 'bulk-%@example.test';
+INSERT INTO private.logins (issuer_key, subject, user_id)
+SELECT 'supabase', id::text, id
+FROM profiles;
 
 SET session_replication_role = 'origin';
 

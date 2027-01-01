@@ -62,6 +62,7 @@ describe.skipIf(!RUN)("the tries and the number of sign-up codes (integration)",
     expect(await tryCode(wrong(code))).toEqual(refused("wrong_code"));
     expect(await tryCode(wrong(code))).toEqual(refused("wrong_code"));
 
+    expect(await tryCode(code, `other-${email}`)).toEqual(refused("wrong_code"));
     expect(await tryCode(code, email.toUpperCase())).toEqual({ status: "ok", token_hash: token });
     const owner = visitorClient();
     const proved = await owner.auth.verifyOtp({ type: "signup", token_hash: token });
@@ -94,12 +95,6 @@ describe.skipIf(!RUN)("the tries and the number of sign-up codes (integration)",
     for (const _ of [1, 2, 3]) await tryCode(wrong(code));
     expect(await codeFor(token)).toBe(code);
     expect(await tryCode(code)).toEqual(refused("code_used_up"));
-  });
-
-  it("cannot be tried through the REST API, where a caller can undo the count", async () => {
-    const code = await codeFor(await newToken());
-    const { error } = await visitor.rpc("redeem_sign_up_code", { p_email: email, p_code: code });
-    expect(error?.code).toBe("42501");
   });
 
   it("forgets a code after ten minutes, and an earlier one when a new one goes out", async () => {

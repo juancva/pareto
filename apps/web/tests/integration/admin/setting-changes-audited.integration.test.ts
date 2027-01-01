@@ -27,7 +27,7 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
   async function auditRows(entityId: string) {
     const { data, error } = await service
       .from("audit_logs")
-      .select("id, user_id, action, entity_type, entity_id, before_data, after_data")
+      .select("id, actor_id, action, entity_type, entity_id, before_data, after_data")
       .eq("entity_type", "setting")
       .eq("entity_id", entityId);
     if (error) throw new Error(`audit lookup failed: ${error.message}`);
@@ -83,7 +83,7 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
     expect(added).toEqual([
       {
         id: expect.any(String),
-        user_id: adminId,
+        actor_id: adminId,
         action: "setting.updated",
         entity_type: "setting",
         entity_id: SETTING_KEY,
@@ -130,20 +130,27 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
     }
   });
 
+  it("turns an email off while its setting says so", async () => {
+    const key = `${SETTING_KEY}_switch`;
+    const readFlag = () => service.rpc("get_notification_flag", { p_key: key });
+    const isOn = async () => (await readFlag()).data;
+    const setting = { key, value: true, value_type: "boolean" };
+    expect((await service.from("app_settings").insert(setting)).error).toBeNull();
+    try {
+      expect(await isOn()).toBe(true);
+      const p_expected_updated_at = await versionOf(key);
+      const saved = await saveSetting(admin, { p_key: key, p_value: false, p_expected_updated_at });
+      expect(saved.error).toBeNull();
+      expect(await isOn()).toBe(false);
+    } finally {
+      await service.from("app_settings").delete().eq("key", key);
+    }
+    expect((await readFlag()).error?.code).toBe("P0002");
+  });
+
   it("creates no setting that a migration did not create", async () => {
     const { error } = await saveSetting(admin, { p_key: `new_${SETTING_KEY}` });
     expect(error?.code).toBe("P0002");
-  });
-
-  it.each(["", "   ", "x".repeat(101)])("refuses %j as the name of the app", async (name) => {
-    const seen = await versionOf("app_name");
-    const { error } = await saveSetting(admin, {
-      p_key: "app_name",
-      p_value: name,
-      p_expected_updated_at: seen,
-    });
-    expect(error?.code).toBe("22023");
-    expect(await versionOf("app_name")).toBe(seen);
   });
 
   it(

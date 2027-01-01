@@ -19,7 +19,9 @@ function requireKeys(name: string): { current: string; all: string[] } {
   const named = isRecord(keys) ? keys : {};
   const all = Object.values(named).filter((key) => typeof key === "string");
   const current = typeof named.default === "string" ? named.default : all[0];
-  if (!current) throw new Error(`${name} has no key. Create one in Settings > API Keys.`);
+  if (!current || all.some((key) => !key.trim())) {
+    throw new Error(`${name} has no key or a blank one. Check Settings > API Keys.`);
+  }
   return { current, all };
 }
 

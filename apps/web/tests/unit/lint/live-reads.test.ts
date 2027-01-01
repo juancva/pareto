@@ -18,6 +18,12 @@ const mistakes = plant("mistake", [
   `${CLIENT}const client = createClient();\nexport const load = client.rpc.bind(client);`,
   `${CLIENT}export const load = () => createClient().from("profiles").select("*");`,
   `${CLIENT}const table = createClient();\nexport const load = () => table.from("profiles");`,
+  `import { Supabase } from "./supabase";\nexport const load = () => Supabase.from("profiles");`,
+  `${CLIENT}const client = createClient();\nexport const load = client.from.bind(client);`,
+  `${CLIENT}export const read = createClient().from;`,
+  `${CLIENT}export const { from } = createClient();`,
+  `import type { DbClient } from "@repo/db/types";
+export const load = ({ from }: DbClient) => from("profiles");`,
   `${CLIENT}export const load = () => createClient().rpc("is_admin");`,
   "export const load = (url: string) => fetch(`${url}/rest/v1/profiles`);",
   'export const load = () => fetch("http://localhost/rest/v1/rpc/get_admin_users");',
@@ -55,13 +61,18 @@ export const useUsers = (usersQueryOptions: () => never) => useQuery(usersQueryO
   "export function usersQueryOptions() {\n  return { queryKey: ['users'], queryFn: () => 1 };\n}",
   "const plain = () => ({ queryKey: ['users'] });\nexport const usersQueryOptions = plain;",
   "const plain = () => ({ queryKey: ['users'] });\nexport { plain as usersQueryOptions };",
+  'import { unstable_cache } from "next/cache";\nexport const read = unstable_cache(async () => 1);',
+  'import { updateTag as clear } from "next/cache";\nexport const save = () => clear("users");',
+  'import * as cache from "next/cache";\nexport const save = () => cache.updateTag("users");',
+  'export { unstable_cache } from "next/cache";',
 ]);
 
 const approved = plant("approved", [
   `import { useQuery } from ${TANSTACK};
 import { profileQueryOptions } from "@repo/hooks";
 export const useName = (client: never) => useQuery(profileQueryOptions(client));`,
-  `import type { QueryClient } from ${TANSTACK};
+  `"use client";
+import type { QueryClient } from ${TANSTACK};
 import { profileQueryOptions as mine } from "@repo/hooks";
 export async function load(queryClient: QueryClient, client: never) {
   const profile = mine(client);
@@ -69,10 +80,10 @@ export async function load(queryClient: QueryClient, client: never) {
   return queryClient.fetchQuery(profile);
 }`,
   `import { useQueries } from ${TANSTACK};
-import { organizationInvitationsQueryOptions, profileQueryOptions } from "@repo/hooks";
+import { workspaceInvitationsQueryOptions, profileQueryOptions } from "@repo/hooks";
 export const useBoth = (client: never, ids: string[]) => [
   useQueries({ queries: [profileQueryOptions(client)] }),
-  useQueries({ queries: ids.map((id) => organizationInvitationsQueryOptions(client, id)) }),
+  useQueries({ queries: ids.map((id) => workspaceInvitationsQueryOptions(client, id)) }),
 ];`,
   `import { liveQueryOptions } from "../reads/live-query";
 export const ordersQueryOptions = () => liveQueryOptions();
@@ -83,8 +94,46 @@ export function openOrdersQueryOptions() {
   "export const list = Array.from([1]);\nexport const bytes = Buffer.from('a');",
   `${CLIENT}const files = createClient().storage;
 export const all = [createClient().storage.from("avatars"), files.from("files")];`,
+  `export const copies = [[1]].map(Array.from);
+export const start = (range: { from: Date }) => range.from;
+export const length = ({ from, to }: { from: number; to: number }) => to - from;`,
+  'import { revalidatePath } from "next/cache";\nexport const save = () => revalidatePath("/");',
 ]);
 
+const SERVER_PAGE = `import type { QueryClient } from ${TANSTACK};
+import { myWorkspacesQueryOptions } from "@repo/hooks";
+export async function load(queryClient: QueryClient, client: never) {
+  const mine = myWorkspacesQueryOptions(client);`;
+const inServerPage = (body: string) => `${SERVER_PAGE}\n  ${body}\n}`;
+const drawnByTheServer = plant(
+  "drawn-by-the-server",
+  [
+    "return queryClient.fetchQuery(mine);",
+    "const [first] = await queryClient.ensureQueryData(mine);\n  return first?.name;",
+    "await queryClient.prefetchQuery(mine);\n  return queryClient.getQueryData(mine.queryKey);",
+    "await queryClient.prefetchQuery(mine);\n  return queryClient.getQueriesData({ queryKey: mine.queryKey });",
+    "const load = () => queryClient.fetchQuery(mine);\n  return load();",
+    `const [first] = await queryClient.fetchQuery(mine);
+  if (!first) return "You have no workspace";`,
+    `const [first] = await queryClient.fetchQuery(mine);
+  const name = first?.name;
+  return name;`,
+  ].map(inServerPage),
+);
+const drawnByTheBrowser = plant("drawn-by-the-browser", [
+  inServerPage("await queryClient.fetchQuery(mine);"),
+  `import { workspaceInvitationsQueryOptions as invitationsQueryOptions } from "@repo/hooks";
+${inServerPage(`const all = await queryClient.fetchQuery(mine);
+  const first = queryClient.getQueryData(mine.queryKey)?.find(({ name }) => name);
+  if (first) {
+    await Promise.all([
+      queryClient.prefetchQuery(invitationsQueryOptions(client, first.id)),
+      all.length > 1 && queryClient.prefetchQuery(mine),
+    ]);
+  }`)}`,
+]);
+
+const CHECKED = 'import { succeed } from "@repo/db/call-function";\n';
 const WRITE = 'createClient().rpc("update_my_profile")';
 const misplacedWrites = plant("misplaced-write", [
   `${CLIENT}export const load = () => ${WRITE};`,
@@ -92,27 +141,65 @@ const misplacedWrites = plant("misplaced-write", [
   `import { useEffect } from "react";
 ${CLIENT}export const useSave = () => useEffect(() => void ${WRITE}, []);`,
 ]);
-const placedWrites: Planted[] = [
-  {
-    path: "apps/web/lib/use-save.ts",
-    code: `import { useMutation } from ${TANSTACK};
+const uncheckedWrites: Planted[] = [
+  ...plant("unchecked-write", [
+    `import { useMutation } from ${TANSTACK};
 ${CLIENT}export const useSave = () => useMutation({ mutationFn: async () => ${WRITE} });`,
+    `import { useMutation } from ${TANSTACK};
+${CLIENT}const succeed = (reply: unknown) => reply;
+export const useSave = () => useMutation({ mutationFn: async () => succeed(${WRITE}) });`,
+    `import { useMutation } from ${TANSTACK};
+${CLIENT}${CHECKED}export const useSave = () =>
+  useMutation({ mutationFn: () => succeed(${WRITE}.then(() => ({ data: 1, error: null }))) });`,
+  ]),
+  {
+    path: "packages/storage/lib/file.ts",
+    code: `${CLIENT}export const uploadFile = () => ${WRITE};`,
+  },
+  {
+    path: "apps/web/components/activity-heartbeat.tsx",
+    code: `"use client";\n${CLIENT}export const beat = () => createClient().rpc("touch_user_activity");`,
   },
   {
     path: "apps/web/lib/save-action.ts",
     code: `"use server";\n${CLIENT}export async function saveAction() {\n  await ${WRITE};\n}`,
   },
   {
+    path: "apps/web/lib/half-read-action.ts",
+    code: `"use server";\n${CLIENT}export async function saveAction() {
+  const { data } = await ${WRITE};
+  return data;\n}`,
+  },
+  {
     path: "apps/web/app/save-form.tsx",
     code: `${CLIENT}export async function save() {\n  "use server";\n  await ${WRITE};\n}`,
+  },
+];
+const placedWrites: Planted[] = [
+  {
+    path: "apps/web/lib/use-save.ts",
+    code: `import { useMutation } from ${TANSTACK};
+${CLIENT}${CHECKED}export const useSave = () => useMutation({ mutationFn: () => succeed(${WRITE}) });`,
+  },
+  {
+    path: "apps/web/lib/use-slow-save.ts",
+    code: `import { useMutation } from ${TANSTACK};
+${CLIENT}${CHECKED}export const useSave = (signal: AbortSignal) =>
+  useMutation({ mutationFn: () => succeed(${WRITE}.abortSignal(signal)) });`,
+  },
+  {
+    path: "apps/web/lib/checked-action.ts",
+    code: `"use server";\n${CLIENT}export async function saveAction() {
+  const { error } = await ${WRITE};
+  return error;\n}`,
   },
   {
     path: "apps/web/app/api/save/route.ts",
     code: `${CLIENT}export const POST = () => ${WRITE};`,
   },
   {
-    path: "packages/storage/src/file.ts",
-    code: `${CLIENT}export const uploadFile = () => ${WRITE};`,
+    path: "apps/web/lib/server-cache.ts",
+    code: 'import { unstable_cache } from "next/cache";\nexport const read = unstable_cache(async () => 1);',
   },
 ];
 
@@ -122,12 +209,12 @@ const callers = {
     code: `${CLIENT}export const load = () => createClient().rpc("get_my_profile");`,
   },
   inVariable: {
-    path: "apps/web/lib/logging/index.ts",
-    code: `${CLIENT}type Log = "log_event" | "log_audit_event";
-export const write = (name: Log) => createClient().rpc(name);`,
+    path: "apps/web/lib/auth/record-oauth-consent.ts",
+    code: `${CLIENT}type Check = "check_user_consent" | "get_my_actor_id";
+export const check = (name: Check) => createClient().rpc(name);`,
   },
   anotherFunction: {
-    path: "apps/web/lib/auth/record-oauth-consent.ts",
+    path: "apps/web/components/activity-heartbeat.tsx",
     code: `${CLIENT}export const load = () => createClient().rpc("get_my_profile");`,
   },
   widerVariable: {
@@ -139,17 +226,13 @@ export const write = (name: Any) => createClient().rpc(name);`,
     path: "apps/web/lib/admin/server-actions.ts",
     code: `"use server";\n${CLIENT}export const load = async () => createClient().from("profiles");`,
   },
-  anotherTable: {
-    path: "packages/storage/src/_internal/log-storage-operation.ts",
-    code: `${CLIENT}export const load = () => createClient().from("profiles");`,
-  },
 };
 
 const elsewhere: Planted[] = [
   ...[
     "apps/second/app/users.tsx",
     "apps/web/components/ui/users.tsx",
-    "packages/utils/src/a.ts",
+    "packages/utils/lib/a.ts",
   ].map((path) => ({
     path,
     code: 'export const load = (c: { rpc: (name: string) => void }) => c.rpc("get_admin_users");',
@@ -160,8 +243,14 @@ const elsewhere: Planted[] = [
   },
 ];
 
-const forbidden = [...mistakes, ...misplacedWrites, ...elsewhere];
-const allowed = [...approved, ...placedWrites];
+const forbidden = [
+  ...mistakes,
+  ...drawnByTheServer,
+  ...misplacedWrites,
+  ...uncheckedWrites,
+  ...elsewhere,
+];
+const allowed = [...approved, ...drawnByTheBrowser, ...placedWrites];
 const broken = lintPlanted([...forbidden, ...allowed, ...Object.values(callers)]);
 
 it.each(forbidden)("rejects in $path: $code", ({ path }) => {
@@ -172,13 +261,9 @@ it.each(allowed)("accepts in $path: $code", ({ path }) => {
   expect(broken.get(path)).toEqual([]);
 });
 
-it("lets a named caller use only the functions and tables of its entry", () => {
+it("lets a named caller use only the functions of its entry", () => {
   const rejected = Object.entries(callers).filter(([, { path }]) => broken.get(path)?.length);
-  expect(rejected.map(([name]) => name)).toEqual([
-    "anotherFunction",
-    "widerVariable",
-    "anotherTable",
-  ]);
+  expect(rejected.map(([name]) => name)).toEqual(["anotherFunction", "widerVariable", "table"]);
 });
 
 it("names the function to use instead", () => {

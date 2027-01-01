@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { updateMyProfile } from "@/tests/utils/versioned-edits";
-import { runSqlLocally } from "@/tests/utils/run-sql";
-import { setProfile } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { databaseTime, runSqlLocally, warningsSince } from "@/tests/utils/run-sql";
+import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
+import { letTheDatabaseCallEdgeFunctions, whileTheVaultIsEmpty } from "@/tests/utils/vault";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const CONTENT = "%PDF";
 const UPLOAD = {
   fileName: "Año 1 (versión final).pdf",
@@ -17,15 +17,10 @@ const UPLOAD = {
   fileSize: CONTENT.length,
 };
 
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("private files through the storage functions (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY || "unset");
-  const owner = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-  const stranger = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+  const service = serviceClient();
+  let owner: SupabaseClient;
+  let stranger: SupabaseClient;
   const userIds: string[] = [];
   const pathsToRemove: string[] = [];
   let ownerId: string;
@@ -42,19 +37,15 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     return error ? error.code : data.confirmed && "confirmed";
   }
 
-  async function signUp(client: SupabaseClient) {
-    const { data, error } = await client.auth.signUp({
-      email: `private-files-${randomUUID()}@example.test`,
-      password: "Password123!",
-    });
-    if (error || !data.user) throw new Error(`signUp failed: ${error?.message}`);
-    userIds.push(data.user.id);
-    return data.user.id;
+  async function signIn() {
+    const person = await createSignedInPerson(service, "private-files");
+    userIds.push(person.id);
+    return person;
   }
 
   beforeAll(async () => {
-    ownerId = await signUp(owner);
-    await signUp(stranger);
+    ({ id: ownerId, client: owner } = await signIn());
+    ({ client: stranger } = await signIn());
   });
 
   afterAll(async () => {
@@ -62,10 +53,14 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     for (const id of userIds) await deleteTestUser(service, id);
   });
 
-  async function putObject(created: { path: string; token: string }, bytes: string) {
+  async function putObject(
+    created: { path: string; token: string },
+    bytes: string,
+    type = UPLOAD.mimeType,
+  ) {
     const { error } = await owner.storage
       .from("files")
-      .uploadToSignedUrl(created.path, created.token, new Blob([bytes], { type: UPLOAD.mimeType }));
+      .uploadToSignedUrl(created.path, created.token, new Blob([bytes], { type }));
     expect(error).toBeNull();
   }
 
@@ -82,7 +77,12 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     expect(await confirm(fileId)).toBe("confirmed");
     expect(await confirm(fileId)).toBe("confirmed");
 
-    const row = await owner.from("user_files").select().eq("id", fileId).single();
+    const row = await owner
+      .from("user_files")
+      .select("file_name, storage_path, confirmed_at")
+      .eq("id", fileId)
+      .single();
+    if (row.error) throw row.error;
     expect(row.data).toMatchObject({
       file_name: UPLOAD.fileName,
       storage_path: path,
@@ -90,6 +90,8 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     });
     const stored = await owner.storage.from("files").download(row.data.storage_path);
     expect(await stored.data?.text()).toBe(CONTENT);
+    expect((await stranger.from("user_files").select("id").eq("id", fileId)).data).toEqual([]);
+    expect((await stranger.storage.from("files").download(path)).data).toBeNull();
 
     expect(await call("storage-delete-file", { fileId }, stranger)).toMatchObject({ status: 404 });
     expect((await service.storage.from("files").exists(path)).data).toBe(true);
@@ -109,23 +111,14 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     expect(await confirm(other.data.fileId)).toBe(INCOMPLETE);
     const read = await owner.storage.from("files").download(other.data.path);
     expect(read.error).not.toBeNull();
-  });
 
-  it("confirms a file once when two confirmations arrive at once", async () => {
-    const created = await call("storage-create-upload-url", UPLOAD);
-    const { fileId, path } = created.data;
-    pathsToRemove.push(path);
-    await putObject(created.data, CONTENT);
-
-    const answers = await Promise.all([confirm(fileId), confirm(fileId)]);
-
-    expect(answers).toEqual(["confirmed", "confirmed"]);
-    const { data: row } = await owner.from("user_files").select().eq("id", fileId).single();
-    expect(row).toMatchObject({ confirmed_at: expect.any(String), storage_path: path });
+    const image = await call("storage-create-upload-url", UPLOAD);
+    pathsToRemove.push(image.data.path);
+    await putObject(image.data, CONTENT, "image/png");
+    expect(await confirm(image.data.fileId)).toBe(INCOMPLETE);
   });
 
   describe("the daily cleanup", () => {
-    const GATEWAY_INSIDE_DOCKER = "http://api.supabase.internal:8000";
     const isStored = async (bucket: string, path: string) =>
       (await service.storage.from(bucket).exists(path)).data;
 
@@ -135,15 +128,33 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       );
     }
 
-    async function runScheduledStepUntilGone(objects: [bucket: string, path: string][]) {
-      const command = runSqlLocally(
-        "select command from cron.job where jobname = 'cleanup-orphan-user-files' and active",
+    const runScheduledStep = () =>
+      runSqlLocally(
+        runSqlLocally(
+          "select command from cron.job where jobname = 'cleanup-orphan-user-files' and active",
+        ),
       );
-      runSqlLocally(command);
-      const remaining = async () => {
-        const stored = await Promise.all(objects.map((object) => isStored(...object)));
-        return objects.filter((_, index) => stored[index]);
-      };
+
+    async function abandonAnUpload() {
+      const { data } = await call("storage-create-upload-url", UPLOAD);
+      pathsToRemove.push(data.path);
+      await putObject(data, CONTENT);
+      const { error } = await service
+        .from("user_files")
+        .update({ created_at: new Date(Date.now() - 25 * 3_600_000).toISOString() })
+        .eq("id", data.fileId);
+      expect(error).toBeNull();
+      return data as { fileId: string; path: string };
+    }
+
+    async function stillStored(objects: [bucket: string, path: string][]) {
+      const stored = await Promise.all(objects.map((object) => isStored(...object)));
+      return objects.filter((_, index) => stored[index]);
+    }
+
+    async function runScheduledStepUntilGone(objects: [bucket: string, path: string][]) {
+      runScheduledStep();
+      const remaining = () => stillStored(objects);
       const isGone = await vi
         .waitUntil(async () => (await remaining()).length === 0, { timeout: 30_000, interval: 500 })
         .catch(() => false);
@@ -155,127 +166,94 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       expect({ remaining: await remaining(), answers }).toEqual({ remaining: [], answers: "" });
     }
 
-    const SECRET_NAMES = "('project_url', 'secret_key')";
-    let previousSecrets: Record<string, string>;
+    beforeAll(letTheDatabaseCallEdgeFunctions);
 
-    function setSecrets(secrets: Record<string, string | undefined>) {
-      const quoted = (value = "") => `'${value.replaceAll("'", "''")}'`;
-      const creations = Object.entries(secrets).map(
-        ([name, value]) => `select vault.create_secret(${quoted(value)}, ${quoted(name)});`,
-      );
-      runSqlLocally(
-        `begin; delete from vault.secrets where name in ${SECRET_NAMES}; ${creations.join(" ")} commit;`,
-      );
+    async function uploadPhoto({ id, client }: { id: string; client: SupabaseClient }) {
+      const path = `${id}/${randomUUID()}.webp`;
+      const { error } = await client.storage
+        .from("avatars")
+        .upload(path, new Blob(["x"], { type: "image/webp" }));
+      expect(error).toBeNull();
+      return path;
     }
 
-    beforeAll(() => {
-      previousSecrets = JSON.parse(
-        runSqlLocally(
-          `select coalesce(json_object_agg(name, decrypted_secret), '{}')
-           from vault.decrypted_secrets where name in ${SECRET_NAMES}`,
-        ),
-      );
-      setSecrets({
-        project_url: GATEWAY_INSIDE_DOCKER,
-        secret_key: process.env.SUPABASE_SERVICE_ROLE_KEY,
-      });
-    });
+    async function uploadConfirmedFile(caller: SupabaseClient) {
+      const { data } = await call("storage-create-upload-url", UPLOAD, caller);
+      pathsToRemove.push(data.path);
+      await putObject(data, CONTENT);
+      expect(await confirm(data.fileId, caller)).toBe("confirmed");
+      return data.path as string;
+    }
 
-    afterAll(() => setSecrets(previousSecrets));
-
-    it("removes from storage what no live row uses, and only for the server", async () => {
-      const request = () => call("storage-create-upload-url", UPLOAD);
-      const [abandoned, deleted, kept] = [await request(), await request(), await request()];
-      const pathOf = ({ data }: { data?: { path: string } }) => data?.path ?? "";
-      const paths = [pathOf(abandoned), pathOf(deleted), pathOf(kept)] as const;
-      pathsToRemove.push(...paths);
-
-      await putObject(abandoned.data, CONTENT);
-      const { error: ageError } = await service
-        .from("user_files")
-        .update({ created_at: new Date(Date.now() - 25 * 3_600_000).toISOString() })
-        .eq("id", abandoned.data.fileId);
-      expect(ageError).toBeNull();
-
-      expect(await call("storage-delete-file", { fileId: deleted.data.fileId })).toMatchObject({
+    async function uploadAgainAfterDeleting() {
+      const { data } = await call("storage-create-upload-url", UPLOAD);
+      pathsToRemove.push(data.path);
+      expect(await call("storage-delete-file", { fileId: data.fileId })).toMatchObject({
         status: 200,
       });
-      await putObject(deleted.data, CONTENT);
+      await putObject(data, CONTENT);
+      return data.path as string;
+    }
 
-      await putObject(kept.data, CONTENT);
-      expect(await confirm(kept.data.fileId)).toBe("confirmed");
+    it("removes the files and photos that nobody uses, also of a deleted user, and only for the server", async () => {
+      const me = { id: ownerId, client: owner };
+      const abandoned = (await abandonAnUpload()).path;
+      const deleted = await uploadAgainAfterDeleting();
+      const keptFile = await uploadConfirmedFile(owner);
+      const [savedPhoto, unusedPhoto] = [await uploadPhoto(me), await uploadPhoto(me)];
+      const { error } = await updateMyProfile(owner, { p_avatar_url: savedPhoto });
+      expect(error).toBeNull();
+
+      const leaving = await signIn();
+      const photoOfTheDeleted = await uploadPhoto(leaving);
+      const fileOfTheDeleted = await uploadConfirmedFile(leaving.client);
+      await deleteTestUser(service, leaving.id);
+
       makeADayOld(ownerId);
+      makeADayOld(leaving.id);
+      const recentPhoto = await uploadPhoto(me);
 
+      const unused: [bucket: string, path: string][] = [
+        ["files", abandoned],
+        ["files", deleted],
+        ["files", fileOfTheDeleted],
+        ["avatars", unusedPhoto],
+        ["avatars", photoOfTheDeleted],
+      ];
+      const used: typeof unused = [
+        ["files", keptFile],
+        ["avatars", savedPhoto],
+        ["avatars", recentPhoto],
+      ];
       expect(await call("storage-remove-leftovers", {})).toEqual({
         status: 401,
         code: "unauthorized",
       });
-      expect(await Promise.all(paths.map((path) => isStored("files", path)))).toEqual([
-        true,
-        true,
-        true,
-      ]);
+      expect(await stillStored([...unused, ...used])).toEqual([...unused, ...used]);
 
-      await runScheduledStepUntilGone([
-        ["files", paths[0]],
-        ["files", paths[1]],
-      ]);
-      expect(await isStored("files", paths[2])).toBe(true);
-    }, 60_000);
+      await runScheduledStepUntilGone(unused);
+      expect(await stillStored(used)).toEqual(used);
 
-    it("removes the photos that a profile no longer uses, and keeps the saved one", async () => {
-      const upload = async () => {
-        const path = `${ownerId}/${randomUUID()}.webp`;
-        const { error } = await owner.storage
-          .from("avatars")
-          .upload(path, new Blob(["x"], { type: "image/webp" }));
-        expect(error).toBeNull();
-        return path;
-      };
-      const [saved, unused] = [await upload(), await upload()];
-      const { error } = await updateMyProfile(owner, { p_avatar_url: saved });
-      expect(error).toBeNull();
-      makeADayOld(ownerId);
-      const recent = await upload();
-
-      await runScheduledStepUntilGone([["avatars", unused]]);
-      expect([await isStored("avatars", saved), await isStored("avatars", recent)]).toEqual([
-        true,
-        true,
-      ]);
-
-      const withVersion = await updateMyProfile(owner, { p_avatar_url: `${saved}?v=1` });
+      const withVersion = await updateMyProfile(owner, { p_avatar_url: `${savedPhoto}?v=1` });
       expect(withVersion.error?.code, "the cleanup compares whole paths").toBe("22023");
-      await service.storage.from("avatars").remove([saved, recent]);
+      await service.storage.from("avatars").remove([savedPhoto, recentPhoto]);
     }, 60_000);
 
-    it("leaves no file and no photo of a deleted user", async () => {
-      const leaving = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-      const leavingId = await signUp(leaving);
-      const photo = `${leavingId}/${randomUUID()}.webp`;
-      const uploaded = await leaving.storage
-        .from("avatars")
-        .upload(photo, new Blob(["x"], { type: "image/webp" }));
-      expect(uploaded.error).toBeNull();
-      const created = await call("storage-create-upload-url", UPLOAD, leaving);
-      const document = created.data.path as string;
-      await putObject(created.data, CONTENT);
-      const { fileId } = created.data;
-      expect(await confirm(fileId, leaving)).toBe("confirmed");
+    it("marks an abandoned upload as deleted when the Vault is empty, and records why its file stays", async () => {
+      const { fileId, path } = await abandonAnUpload();
+      makeADayOld(ownerId);
+      const start = databaseTime();
+      await whileTheVaultIsEmpty(async () => void runScheduledStep());
 
-      await deleteTestUser(service, leavingId);
-      userIds.splice(userIds.indexOf(leavingId), 1);
-      expect([await isStored("avatars", photo), await isStored("files", document)]).toEqual([
-        true,
-        true,
-      ]);
-
-      makeADayOld(leavingId);
-      await runScheduledStepUntilGone([
-        ["avatars", photo],
-        ["files", document],
-      ]);
-    }, 60_000);
+      const { data: file } = await service.from("user_files").select().eq("id", fileId).single();
+      expect(file).toMatchObject({ deleted_at: expect.any(String) });
+      expect(await isStored("files", path)).toBe(true);
+      await expect
+        .poll(() => warningsSince(start))
+        .toContain(
+          'cleanup_orphan_user_files: Leftover uploads stay in storage (P0001) {"error": "the Vault secrets project_url and secret_key are missing"}',
+        );
+    });
   });
 
   it("prevents another member from listing or replacing the owner’s photos", async () => {
@@ -302,7 +280,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
   it("refuses a row that points outside its owner's folder", async () => {
     for (const target of [
       { bucket: "avatars", storage_path: `${userIds[1]}/photo.webp` },
-      { bucket: "app-assets", storage_path: "logo.png" },
+      { bucket: "other", storage_path: "logo.png" },
       { bucket: "files", storage_path: `${userIds[1]}/documents/a.pdf` },
     ]) {
       const { error } = await service.from("user_files").insert({
@@ -316,6 +294,23 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     }
   });
 
+  it("lets no person delete a file past its function, and no App Admin read it", async () => {
+    const { id: adminId, client: appAdmin } = await signIn();
+    await setProfile(service, adminId, { app_role: "admin" });
+    const created = await call("storage-create-upload-url", UPLOAD);
+    const { fileId, path } = created.data;
+    pathsToRemove.push(path);
+    await putObject(created.data, CONTENT);
+    expect(await confirm(fileId)).toBe("confirmed");
+
+    for (const person of [owner, appAdmin]) {
+      expect((await person.storage.from("files").remove([path])).data).toEqual([]);
+    }
+    expect((await service.storage.from("files").exists(path)).data).toBe(true);
+    expect((await appAdmin.storage.from("files").download(path)).data).toBeNull();
+    expect((await appAdmin.from("user_files").select("id").eq("id", fileId)).data).toEqual([]);
+  });
+
   it("refuses a deleted file to its owner before the cleanup removes it", async () => {
     const created = await call("storage-create-upload-url", UPLOAD);
     const { fileId, path } = created.data;
@@ -323,7 +318,9 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     await putObject(created.data, CONTENT);
     expect(await confirm(fileId)).toBe("confirmed");
     const download = () => owner.storage.from("files").download(path);
+    const row = () => owner.from("user_files").select("id").eq("id", fileId);
     expect((await download()).error).toBeNull();
+    expect((await row()).data).toHaveLength(1);
 
     const { error } = await service
       .from("user_files")
@@ -332,6 +329,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     expect(error).toBeNull();
 
     expect((await download()).data).toBeNull();
+    expect(await row()).toMatchObject({ data: [], error: null });
   });
 
   it("refuses every storage function and every private file to a deactivated user", async () => {

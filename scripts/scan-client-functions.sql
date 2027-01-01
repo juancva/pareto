@@ -2,7 +2,7 @@ SET search_path = '';
 
 WITH RECURSIVE
 session_stop AS (
-  SELECT 'identity_private.session_actor(boolean)'::regprocedure::oid AS function_oid
+  SELECT 'private.session_actor(boolean)'::regprocedure::oid AS function_oid
 ),
 schema_names AS (
   SELECT string_agg(nspname, '|' ORDER BY length(nspname) DESC) AS alternatives
@@ -124,6 +124,7 @@ SELECT json_build_object(
     SELECT json_agg(json_build_object(
       'name', r.name,
       'writes', (SELECT bool_or(f.writes) FROM reached_functions f WHERE f.root = r.oid),
+      'isVolatile', p.provolatile = 'v',
       'readsTables', EXISTS (SELECT FROM reached_tables t WHERE t.root = r.oid),
       'tables', (
         SELECT coalesce(json_agg(t.name ORDER BY t.name), '[]'::json)

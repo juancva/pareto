@@ -1,7 +1,6 @@
 "use server";
 
 import { z } from "zod/v4";
-import { updateTag } from "next/cache";
 import { parseReply } from "@repo/db/parse-reply";
 import { hasVisibleText } from "@repo/validators";
 import { legalPageSchema, toLegalPage } from "@repo/hooks";
@@ -10,9 +9,7 @@ import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import { sanitizeLegalPageHtml } from "@/lib/sanitize-html";
 import { createServiceClient } from "@/lib/supabase/service";
-import { logAudit } from "@/lib/logging";
-import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
-import { LEGAL_PAGES_TAG } from "@/lib/legal/get-legal-page";
+import { legalPagesCache } from "@/lib/legal/get-legal-page";
 import { LEGAL_PAGES, LEGAL_SLUGS } from "@/lib/legal/legal-pages";
 
 const upsertLegalPageSchema = z.object({
@@ -44,15 +41,7 @@ export async function upsertLegalPageAction(raw: unknown) {
     const { data, error } = await service.rpc("upsert_legal_page", rpcArgs);
     if (error) throw error;
 
-    updateTag(LEGAL_PAGES_TAG);
-
-    void logAudit({
-      userId: profile.id,
-      action: AUDIT_ACTIONS.LEGAL_PAGE_UPDATED,
-      entityType: ENTITY_TYPES.LEGAL_PAGE,
-      entityId: input.slug,
-      afterData: { slug: input.slug, title },
-    });
+    legalPagesCache.clear();
 
     return toLegalPage(parseReply(legalPageSchema, data, "upsert_legal_page"));
   });

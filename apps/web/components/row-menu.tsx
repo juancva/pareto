@@ -14,7 +14,7 @@ export function RowMenu({ about, children }: { about: string; children: React.Re
         <Button
           variant="ghost"
           size="icon"
-          className="ml-auto flex"
+          className="relative z-10 ml-auto flex"
           aria-label={`Actions for ${about}`}
         >
           <MoreHorizontal aria-hidden="true" />

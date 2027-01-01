@@ -1,24 +1,30 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-interface CursorPages {
-  resetKey: string;
-  cursors: string[];
+import { REPLACE_ENTRY, type UrlEntryOptions } from "@/lib/data-table/replace-entry";
+
+interface ShownPage {
+  page: number;
+  onPageChange: (page: number, options?: UrlEntryOptions) => void;
 }
 
-export function useCursorPages(resetKey: string) {
-  const [stored, setStored] = useState<CursorPages>({ resetKey, cursors: [] });
-  const pages = stored.resetKey === resetKey ? stored : { resetKey, cursors: [] };
-  if (pages !== stored) setStored(pages);
+export function useCursorPages(listKey: string, { page, onPageChange }: ShownPage) {
+  const [cursorsOf, setCursorsOf] = useState<Record<string, string[]>>({});
+  const cursors = cursorsOf[listKey] ?? [];
+  const pageIndex = Math.min(page - 1, cursors.length);
 
-  const { cursors } = pages;
+  useEffect(() => {
+    if (pageIndex !== page - 1) onPageChange(pageIndex + 1, REPLACE_ENTRY);
+  }, [pageIndex, page, onPageChange]);
 
   return {
-    cursor: cursors.at(-1) ?? null,
-    depth: cursors.length,
-    goToNext: (nextCursor: string | null) => {
-      if (nextCursor) setStored({ resetKey, cursors: [...cursors, nextCursor] });
+    cursor: cursors[pageIndex - 1] ?? null,
+    pageIndex,
+    goToPage: (wanted: number, nextCursor: string | null = null) => {
+      if (wanted > pageIndex) {
+        if (!nextCursor) return;
+        setCursorsOf({ ...cursorsOf, [listKey]: cursors.toSpliced(pageIndex, 1, nextCursor) });
+      }
+      onPageChange(wanted + 1);
     },
-    goToPrevious: () => setStored({ ...pages, cursors: cursors.slice(0, -1) }),
-    goToFirst: () => setStored({ resetKey, cursors: [] }),
   };
 }

@@ -2,72 +2,105 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
+import {
+  DASHBOARD_INVITATION,
+  EMAIL_CATALOG,
+} from "../../../../../supabase/functions/_shared/emails/catalog";
 
 const ROOT = resolve(__dirname, "../../../../..");
-const TEMPLATES = "supabase/functions/send-email-hook/templates";
-const SIGN_UP_CODE = `${TEMPLATES}/confirmation.tsx`;
-const INVITATION = [
-  "supabase/functions/send-organization-invitation/invitation.tsx",
-  "apps/web/components/organizations/invite-dialog.tsx",
-];
+const SCREEN_THAT_SENDS_A_LINK = "apps/web/components/auth/magic-link-form.tsx";
 const MIGRATIONS = "supabase/migrations";
 const SECONDS = { minute: 60, hour: 3600, day: 86400 };
 
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
-const filesThatMayPromiseATime = [
-  ...INVITATION,
-  ...readdirSync(join(ROOT, TEMPLATES)).map((name) => `${TEMPLATES}/${name}`),
-  ...["auth", "admin"].flatMap((folder) =>
-    readdirSync(join(ROOT, "apps/web/components", folder))
-      .filter((name) => name.endsWith(".tsx"))
-      .map((name) => `apps/web/components/${folder}/${name}`),
-  ),
-];
+const inSeconds = (time: string) => {
+  const [, amount, unit] = /^(\d+) (minute|hour|day)s?$/.exec(time) ?? [];
+  if (!unit) throw new Error(`"${time}" is not a time`);
+  return Number(amount) * SECONDS[unit as keyof typeof SECONDS];
+};
 
-const promises = filesThatMayPromiseATime.flatMap((path) =>
-  [...read(path).matchAll(/expires in\s+(\S+)\s+(minute|hour|day)s?/g)].map(
-    ([text, amount, unit]) => ({
-      path,
-      where: `${path}: ${text}`,
-      seconds: Number(amount) * SECONDS[unit as keyof typeof SECONDS],
-    }),
-  ),
-);
-
-it("says how long a link lasts exactly as Supabase is configured", () => {
-  const configured = Number(
-    /^\[auth\.email\][^[]*^otp_expiry = (\d+)/m.exec(read("supabase/config.toml"))?.[1],
+const promisesOf = (path: string) =>
+  [...read(path).matchAll(/expires in\s+(\d+)\s+((?:minute|hour|day)s?)/g)].map(
+    ([, amount, unit]) => ({ path, seconds: inSeconds(`${amount} ${unit}`) }),
   );
-  expect(configured).toBeGreaterThan(0);
-  expect(promises.length).toBeGreaterThanOrEqual(4);
-  const links = promises.filter(({ path }) => ![SIGN_UP_CODE, ...INVITATION].includes(path));
-  expect(links.filter(({ seconds }) => seconds !== configured)).toEqual([]);
-});
 
-function lastInMigrations(lifetime: RegExp): number {
-  const found = readdirSync(join(ROOT, MIGRATIONS))
+const lifeInSupabaseAuth = () =>
+  Number(/^\[auth\.email\][^[]*^otp_expiry = (\d+)/m.exec(read("supabase/config.toml"))?.[1]);
+
+function intervalInForce(name: string, lifetime: RegExp): number {
+  const definition = new RegExp(
+    `CREATE (?:OR REPLACE )?FUNCTION public\\.${name}\\([\\s\\S]*?\\n\\$\\$;`,
+    "g",
+  );
+  const inForce = readdirSync(join(ROOT, MIGRATIONS))
     .sort()
-    .flatMap((name) => [...read(`${MIGRATIONS}/${name}`).matchAll(lifetime)]);
-  return Number(found.at(-1)?.[1]);
+    .flatMap((file) => read(`${MIGRATIONS}/${file}`).match(definition) ?? [])
+    .at(-1);
+  return inSeconds(lifetime.exec(inForce ?? "")?.[1] ?? "");
 }
 
-it("says how long a sign-up code lasts exactly as the database does", () => {
-  const minutes = lastInMigrations(
-    /redeem_sign_up_code[\s\S]*?c_lifetime\s+constant interval := interval '(\d+) minutes'/g,
-  );
-  expect(minutes).toBeGreaterThan(0);
-  const code = promises.filter(({ path }) => path === SIGN_UP_CODE);
-  expect(code.map(({ seconds }) => seconds)).toEqual([minutes * SECONDS.minute]);
+const lifeOfAnInvitationFrom = (issuer: string) => () =>
+  intervalInForce(issuer, /now\(\) \+ interval '([^']+)'/);
+const lifeOfAWorkspaceInvitation = lifeOfAnInvitationFrom("invite_to_workspace");
+const lifeOfAnAppInvitation = lifeOfAnInvitationFrom("invite_to_app");
+
+const LIFE_IN_INVITE_DIALOG: Record<string, () => number> = {
+  "apps/web/components/workspaces/invite-dialog.tsx": lifeOfAWorkspaceInvitation,
+  "apps/web/components/admin/invite-user-dialog.tsx": lifeOfAnAppInvitation,
+};
+
+const LIFE_AT_ITS_SOURCE: Record<string, () => number> = {
+  confirm_email: () =>
+    intervalInForce("redeem_sign_up_code", /c_lifetime\s+constant interval := interval '([^']+)'/),
+  workspace_invitation: lifeOfAWorkspaceInvitation,
+  reset_password: lifeInSupabaseAuth,
+  sign_in_link: lifeInSupabaseAuth,
+  confirm_new_email: lifeInSupabaseAuth,
+  verification_code: lifeInSupabaseAuth,
+  app_invitation: lifeOfAnAppInvitation,
+};
+
+const emailsWithLinkOrCode = Object.entries(EMAIL_CATALOG).flatMap(([key, email]) =>
+  email.action === "link" || email.action === "code" ? [{ key, expires_in: email.expires_in }] : [],
+);
+
+it.each(emailsWithLinkOrCode)(
+  "$key says how long its link or code lasts",
+  ({ key, expires_in }) => {
+    expect(inSeconds(expires_in)).toBe(LIFE_AT_ITS_SOURCE[key]?.());
+  },
+);
+
+it("the invitation from the Supabase dashboard says how long its link lasts", () => {
+  expect(inSeconds(DASHBOARD_INVITATION.expires_in)).toBe(lifeInSupabaseAuth());
 });
 
-it("says how long an organization invitation lasts exactly as the database does", () => {
-  const days = lastInMigrations(
-    /CREATE (?:OR REPLACE )?FUNCTION public\.invite_to_organization\([\s\S]*?now\(\) \+ interval '(\d+) days'/g,
+it("says how long the pause of a password lasts", () => {
+  const { subject, body } = EMAIL_CATALOG.password_paused.original;
+  const times = `${subject} ${JSON.stringify(body)}`.match(/\d+ (?:minute|hour|day)s?/g) ?? [];
+  expect(times).toHaveLength(3);
+  const pause = intervalInForce(
+    "password_verification_attempt_hook",
+    /c_pause\s+constant interval := interval '([^']+)'/,
   );
-  expect(days).toBeGreaterThan(0);
-  const invitation = promises.filter(({ path }) => INVITATION.includes(path));
-  expect(invitation.map(({ path, seconds }) => [path, seconds])).toEqual(
-    INVITATION.map((path) => [path, days * SECONDS.day]),
-  );
+  expect(new Set(times.map(inSeconds))).toEqual(new Set([pause]));
 });
+
+it("says on every screen how long a link of Supabase Auth lasts", () => {
+  const screens = ["auth", "admin"].flatMap((folder) =>
+    readdirSync(join(ROOT, "apps/web/components", folder))
+      .filter((name) => name.endsWith(".tsx"))
+      .map((name) => `apps/web/components/${folder}/${name}`)
+      .filter((path) => !(path in LIFE_IN_INVITE_DIALOG))
+      .flatMap(promisesOf),
+  );
+  expect(screens).toEqual([{ path: SCREEN_THAT_SENDS_A_LINK, seconds: lifeInSupabaseAuth() }]);
+});
+
+it.each(Object.entries(LIFE_IN_INVITE_DIALOG))(
+  "%s says how long an invitation lasts",
+  (path, life) => {
+    expect(promisesOf(path)).toEqual([{ path, seconds: life() }]);
+  },
+);

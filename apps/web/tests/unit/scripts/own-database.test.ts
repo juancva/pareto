@@ -1,17 +1,10 @@
 // @vitest-environment node
 import { execFileSync } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { join } from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { parse } from "yaml";
 import {
   configOfSlot,
   configWith,
@@ -19,6 +12,7 @@ import {
   REPO_ROOT,
   TEMPLATE_PORTS,
 } from "../../utils/checkout-addresses";
+import { commitAll, fakeCommand, git, pathWith, writeFile } from "../../utils/script-sandbox";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -26,114 +20,106 @@ const CONFIG = "supabase/config.toml";
 const FUNCTIONS_ENV = "supabase/functions/.env";
 const CAPTURE_OFF = "LOCAL_EMAIL_CAPTURE=false\n";
 
+const CLI = "9.8.7";
+const SEED = "true ./seed.sql";
+
 let sandbox: string;
+let bin: string;
+let calls: string;
 let clone: string;
 let worktree: string;
-let calls: string;
+let worktreeWithSlot: string;
 
-const write = (path: string, content: string) => {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, content);
-};
-const git = (cwd: string, ...args: string[]) =>
-  execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.test", ...args], {
+const read = (path: string) => readFileSync(path, "utf8");
+const run = (cwd: string, command: string, args: string[], env: Record<string, string> = {}) =>
+  execFileSync(command, args, {
     cwd,
+    env: { ...process.env, ...env, PATH: pathWith(bin) },
     encoding: "utf8",
     stdio: "pipe",
   });
 const emailMode = (checkout: string, mode: string, env: Record<string, string> = {}) =>
-  execFileSync("bash", [join(checkout, "scripts/email-mode.sh"), mode], {
-    cwd: sandbox,
-    env: { ...process.env, ...env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
-    stdio: "pipe",
-  });
+  run(sandbox, "bash", [join(checkout, "scripts/email-mode.sh"), mode], env);
 const committed = configWith(readCheckout(CONFIG), TEMPLATE_PORTS);
-const MARKER = "# WORKTREE_SLOT=2 (managed)\n";
-const giveSlot = (checkout: string, config = configOfSlot(committed, 2)) => {
-  write(join(checkout, CONFIG), config);
-  git(checkout, "update-index", "--skip-worktree", CONFIG);
-};
+const own = configOfSlot(committed, 2);
 
-beforeEach(() => {
+beforeAll(() => {
   sandbox = mkdtempSync(join(tmpdir(), "own-database-"));
+  bin = join(sandbox, "bin");
+  calls = join(sandbox, "calls");
   clone = join(sandbox, "clone");
   worktree = join(sandbox, "worktree");
-  calls = join(sandbox, "calls");
-  for (const command of ["supabase", "docker", "pnpm", "npx"]) {
-    write(join(sandbox, "bin", command), `#!/bin/sh\necho "${command} $*" >> "${calls}"\nexit 1\n`);
-    execFileSync("chmod", ["+x", join(sandbox, "bin", command)]);
-  }
-  write(join(clone, CONFIG), committed);
-  write(join(clone, ".gitignore"), `${FUNCTIONS_ENV}\n`);
+  worktreeWithSlot = join(sandbox, "worktree-with-slot");
+  writeFile(join(clone, CONFIG), committed);
+  writeFile(join(clone, ".gitignore"), `${FUNCTIONS_ENV}\n`);
   for (const file of [
     "scripts/email-mode.sh",
     "scripts/gen-types.sh",
     "scripts/local-ports.sh",
     "scripts/supabase.sh",
+    "scripts/check-migration-markers.mjs",
+    "scripts/deploy-migrations.mjs",
   ]) {
     cpSync(join(REPO_ROOT, file), join(clone, file));
   }
-  write(join(clone, ".github/workflows/web-ci.yml"), 'env:\n  SUPABASE_CLI: "9.8.7"\n');
-  git(clone, "init", "-q", "-b", "main");
-  git(clone, "add", ".");
-  git(clone, "commit", "-q", "-m", "template");
-  git(clone, "worktree", "add", "-q", "-b", "dev", worktree);
-  for (const checkout of [clone, worktree]) write(join(checkout, FUNCTIONS_ENV), CAPTURE_OFF);
+  writeFile(join(clone, ".github/workflows/web-ci.yml"), `env:\n  SUPABASE_CLI: "${CLI}"\n`);
+  writeFile(join(clone, "supabase/migrations/20260101000000_first.sql"), "select 1;");
+  commitAll(clone);
+  for (const linked of [worktree, worktreeWithSlot]) {
+    git(clone, "worktree", "add", "-q", "--detach", linked);
+  }
 });
-afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
+
+beforeEach(() => {
+  rmSync(calls, { force: true });
+  for (const command of ["supabase", "docker", "pnpm", "npx"]) {
+    fakeCommand(bin, command, `echo "${command} $*" >> "${calls}"\nexit 1`);
+  }
+  writeFile(join(worktreeWithSlot, CONFIG), own);
+  for (const checkout of [clone, worktree, worktreeWithSlot]) {
+    writeFile(join(checkout, FUNCTIONS_ENV), CAPTURE_OFF);
+  }
+});
 
 describe("email-mode.sh", () => {
   it("refuses a worktree without a slot before it writes or calls anything", () => {
     expect(() => emailMode(worktree, "mailpit")).toThrow(/database of the main checkout/);
     expect(existsSync(calls)).toBe(false);
     expect(git(worktree, "status", "--porcelain")).toBe("");
-    expect(readFileSync(join(worktree, FUNCTIONS_ENV), "utf8")).toBe(CAPTURE_OFF);
+    expect(read(join(worktree, FUNCTIONS_ENV))).toBe(CAPTURE_OFF);
   });
 
   it("goes on in a worktree with a slot", () => {
-    giveSlot(worktree);
-    expect(() => emailMode(worktree, "mailpit")).toThrow();
-    expect(readFileSync(calls, "utf8")).toContain("pnpm supabase:stop");
-  });
-
-  it("goes on in the main checkout", () => {
-    git(worktree, "checkout", "-q", "--detach");
-    git(clone, "checkout", "-q", "dev");
-    expect(() => emailMode(clone, "mailpit")).toThrow();
-    expect(readFileSync(calls, "utf8")).toContain("pnpm supabase:stop");
+    expect(() => emailMode(worktreeWithSlot, "mailpit")).toThrow();
+    expect(read(calls)).toBe("pnpm supabase:stop\n");
   });
 
   it.each([
     ["is missing", "ENV=preview"],
     ["is empty", "LOCAL_EMAIL_CAPTURE=\nENV=preview\n"],
-    ["is there twice", "LOCAL_EMAIL_CAPTURE=true\nLOCAL_EMAIL_CAPTURE=false\n"],
+    ["is there twice", "LOCAL_EMAIL_CAPTURE=true\nexport LOCAL_EMAIL_CAPTURE=false\n"],
   ])("turns the capture on when the setting %s", (_what, file) => {
-    write(join(clone, FUNCTIONS_ENV), file);
-    write(join(sandbox, "bin/pnpm"), "#!/bin/sh\n");
+    writeFile(join(clone, FUNCTIONS_ENV), file);
+    fakeCommand(bin, "pnpm", "exit 0");
     expect(() => emailMode(clone, "assert")).toThrow(
       /pnpm email:mailpit[^]*E2E=1 pnpm turbo test:e2e --filter=@repo\/web/,
     );
     emailMode(clone, "mailpit");
     expect(functionsEnv()).toMatch(/^LOCAL_EMAIL_CAPTURE=true$/m);
-    expect(functionsEnv()).not.toMatch(/^LOCAL_EMAIL_CAPTURE=(?!true$)/m);
+    expect(functionsEnv()).not.toContain("LOCAL_EMAIL_CAPTURE=false");
     expect(() => emailMode(clone, "assert")).not.toThrow();
   });
 
-  it("does not say it switched when another line of the file undoes it", () => {
-    write(join(clone, FUNCTIONS_ENV), `${CAPTURE_OFF}export LOCAL_EMAIL_CAPTURE=false\n`);
-    write(join(sandbox, "bin/pnpm"), "#!/bin/sh\n");
-    expect(() => emailMode(clone, "mailpit")).toThrow(/still sets LOCAL_EMAIL_CAPTURE=false/);
-  });
-
   const CAPTURE_ON = "LOCAL_EMAIL_CAPTURE=true\nRESEND_API_KEY=re_x\nEMAIL_REDIRECT_TO=a@b.co\n";
-  const functionsEnv = () => readFileSync(join(clone, FUNCTIONS_ENV), "utf8");
+  const functionsEnv = () => read(join(clone, FUNCTIONS_ENV));
 
   it.each([
     ["the file, on the way to Resend", `${CAPTURE_ON}ENV="production"\n`, {}],
     ["the file, already in Resend", `${CAPTURE_OFF}ENV=production\n`, {}],
     ["the shell", CAPTURE_ON, { ENV: "production" }],
   ])("refuses to send to real people when ENV=production is in %s", (_where, file, env) => {
-    write(join(clone, FUNCTIONS_ENV), file);
+    writeFile(join(clone, FUNCTIONS_ENV), file);
     expect(() => emailMode(clone, "resend", env)).toThrow(/ENV=production.*real recipients/);
     expect(functionsEnv()).toBe(file);
     expect(existsSync(calls)).toBe(false);
@@ -147,10 +133,11 @@ describe("email-mode.sh", () => {
       CAPTURE_ON.replace("true", "false"),
     ],
   ])("shows why Supabase did not %s, and what became of the mode", (step, message, file) => {
-    write(join(clone, FUNCTIONS_ENV), CAPTURE_ON);
-    write(
-      join(sandbox, "bin/pnpm"),
-      `#!/bin/sh\n[ "$1" != supabase:${step} ] || { echo "docker says no" >&2; exit 1; }\n`,
+    writeFile(join(clone, FUNCTIONS_ENV), CAPTURE_ON);
+    fakeCommand(
+      bin,
+      "pnpm",
+      `[ "$1" != supabase:${step} ] || { echo "docker says no" >&2; exit 1; }`,
     );
     expect(() => emailMode(clone, "resend")).toThrow(message);
     expect(functionsEnv()).toBe(file);
@@ -158,75 +145,298 @@ describe("email-mode.sh", () => {
 });
 
 describe("local-ports.sh --own-database", () => {
-  const assertOwn = () =>
-    execFileSync("bash", [join(worktree, "scripts/local-ports.sh"), "--own-database"], {
-      encoding: "utf8",
-      stdio: "pipe",
-    });
-  const own = configOfSlot(committed, 2);
+  it.each([
+    ["the project_id of main", own.replace('"pareto-2"', '"pareto"')],
+    ["the API port of main", own.replace("port = 54341", "port = 54321")],
+    ["the database port of main", own.replace("port = 54342", "port = 54322")],
+    ["the email hook of main", own.replace("internal:54341", "internal:54321")],
+    ["the app address of main", own.replace(/(?<=^site_url = .*:)3002/m, "3000")],
+  ])("refuses a marked config with %s", (_what, config) => {
+    expect(config).not.toBe(own);
+    writeFile(join(worktreeWithSlot, CONFIG), config);
+    expect(() =>
+      run(worktreeWithSlot, "bash", ["scripts/local-ports.sh", "--own-database"]),
+    ).toThrow(/is not the one of slot 2[^]*git checkout supabase\/config\.toml/);
+  });
+});
 
-  it("accepts the project_id and the ports of the slot", () => {
-    giveSlot(worktree);
-    expect(assertOwn()).toContain("MAILPIT_HOST=supabase_inbucket_pareto-2");
+describe("a command of package.json that uses the local database", () => {
+  const pnpm = (checkout: string, name: string, args = "") =>
+    run(checkout, "sh", [
+      "-c",
+      `${JSON.parse(readCheckout("package.json")).scripts[name]} ${args}`,
+    ]);
+  const reached = (args: string) => `npx --yes --loglevel=error supabase@${CLI} ${args}\n`;
+
+  it.each([
+    ["supabase:start", "", "start"],
+    ["supabase:reset", "", "db reset"],
+    ["supabase:migration:up", "", "migration up"],
+    ["supabase:stop", "", "stop"],
+    ["supabase:gen:types", "", "gen types typescript --local"],
+    ["supabase", "migrations up", "migrations up"],
+    ["supabase", "storage rm -r ss:///x", "storage rm -r ss:///x"],
+    ["supabase", "--debug stop", "--debug stop"],
+  ])("reaches Supabase only from a checkout with its own: %s %s", (name, args, supabaseArgs) => {
+    expect(() => pnpm(worktree, name, args)).toThrow(/database of the main checkout/);
+    expect(existsSync(calls)).toBe(false);
+    expect(() => pnpm(clone, name, args)).toThrow();
+    expect(read(calls)).toBe(reached(supabaseArgs));
+  });
+
+  it.each(["stop --no-backup --project-id pareto-3", "status", "migration new add_table"])(
+    "runs without one when it does not touch it: supabase %s",
+    (args) => {
+      expect(() => pnpm(worktree, "supabase", args)).toThrow();
+      expect(read(calls)).toBe(reached(args));
+    },
+  );
+});
+
+describe("a hosted command", () => {
+  const supabase = (args: string) => run(clone, "sh", ["-c", `bash scripts/supabase.sh ${args}`]);
+
+  it.each([
+    "functions deploy",
+    "secrets set A=b",
+    "config push",
+    "db push --remote",
+    "db push --remote abcdefghijklmnopqrst",
+    "db push --linked",
+    "--workdir . secrets list",
+  ])("reaches nothing until it names its project: supabase %s", (args) => {
+    expect(() => supabase(args)).toThrow(/whichever project is linked.*--remote=<ref>/);
+    expect(existsSync(calls)).toBe(false);
   });
 
   it.each([
-    ["only the marker", `${MARKER}${committed}`],
-    ["the project_id of main", own.replace('"pareto-2"', '"pareto"')],
-    ["the project_id of another slot", own.replace('"pareto-2"', '"pareto-3"')],
-    ["the ports of main", MARKER + configWith(committed, TEMPLATE_PORTS, "pareto-2")],
-    ["the database port of main", own.replace("port = 54342", "port = 54322")],
-  ])("refuses a marked config with %s", (_what, config) => {
-    expect(config).not.toBe(own);
-    giveSlot(worktree, config);
-    expect(assertOwn).toThrow(/is not the one of slot 2[^]*git checkout supabase\/config\.toml/);
+    "functions deploy --remote=abcdefghijklmnopqrst",
+    "secrets --help",
+    "functions serve",
+    "migration new secrets",
+    "functions new domains",
+    "db query 'select * from branches limit 1'",
+  ])("goes on when it names its project or needs none: supabase %s", (args) => {
+    expect(() => supabase(args)).toThrow();
+    expect(read(calls)).toContain(args.replaceAll("'", ""));
   });
 });
 
-const PINNED_CLI = "npx --yes --loglevel=error supabase@9.8.7";
-const packageScript = (name: string) => JSON.parse(readCheckout("package.json")).scripts[name];
-const runIn = (checkout: string, command: string) =>
-  execFileSync("sh", ["-c", command], {
-    cwd: checkout,
-    env: { ...process.env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
-    stdio: "pipe",
+describe("a hosted deploy of migrations", () => {
+  const REMOTE = "--remote=abcdefghijklmnopqrst";
+  const FIRST = "20260101000000_first.sql";
+  const SECOND = "20260102000000_second.sql";
+  const migrations = () => join(clone, "supabase/migrations");
+  const manifest = () => join(clone, "supabase/deployed-migrations.json");
+  const recorded = () => Object.keys(JSON.parse(read(manifest())));
+  const supabase = (args: string) => run(clone, "sh", ["-c", `bash scripts/supabase.sh ${args}`]);
+  const check = () => run(clone, "node", ["scripts/check-migration-markers.mjs"]);
+
+  const asJson = (value: unknown) => `echo '${JSON.stringify(value)}'`;
+  const listOf = (versions: string[]) =>
+    asJson({ migrations: versions.map((remote) => ({ remote })) });
+
+  function hostedProject({
+    before = {},
+    after = [],
+    deploy = "true",
+    listStatusAfter = 0,
+  }: {
+    before?: Record<string, string | string[]>;
+    after?: string[];
+    deploy?: string;
+    listStatusAfter?: number;
+  }) {
+    const deployed = join(sandbox, "deployed");
+    rmSync(deployed, { force: true });
+    const rows = Object.entries(before).map(([version, sql]) => ({
+      version,
+      statements: [sql].flat(),
+    }));
+    fakeCommand(
+      bin,
+      "npx",
+      `echo "$*" >> "${calls}"
+case " $* " in
+  *" migration list "*) if [ -e "${deployed}" ]; then ${listOf(after)}; exit ${listStatusAfter}; fi
+    ${listOf(Object.keys(before))} ;;
+  *" db query "*) ${asJson({ rows })} ;;
+  *) touch "${deployed}"; ${deploy} ;;
+esac`,
+    );
+  }
+  const deployCalls = () => read(calls).match(/ (db push|db reset|migrations? (up|down)) /g);
+
+  beforeEach(() => {
+    writeFile(manifest(), "{}\n");
+    writeFile(join(migrations(), FIRST), "select 1;");
+    writeFile(join(migrations(), SECOND), "select 2;");
   });
 
-describe.each([
-  ["supabase:start", "", "start"],
-  ["supabase:reset", "", "db reset"],
-  ["supabase:migration:up", "", "migration up"],
-  ["supabase:stop", "", "stop"],
-  ["supabase:gen:types", "", "gen types typescript --local"],
-  ["supabase:reset", "--workdir .", "db reset --workdir ."],
-  ["supabase", "migrations up", "migrations up"],
-  ["supabase", "storage rm -r ss:///x", "storage rm -r ss:///x"],
-  ["supabase", "db push", "db push"],
-  ["supabase", "--debug stop", "--debug stop"],
-])("pnpm %s %s", (name, args, reached) => {
-  const command = `${packageScript(name)} ${args}`;
+  it.each([
+    `db push ${REMOTE}`,
+    `migration up ${REMOTE}`,
+    `migrations up ${REMOTE}`,
+    `db reset --no-seed --last 1 ${REMOTE}`,
+    `migration down --last 1 ${REMOTE}`,
+    `migrations down ${REMOTE}`,
+  ])("%s records what ran, and the check then refuses an edit", (command) => {
+    hostedProject({ after: ["20260101000000", "20260102000000"] });
+    supabase(command);
+    expect(read(calls)).toMatch(
+      new RegExp(`supabase@${CLI} ${command}\n.* migration list ${REMOTE} --output-format`),
+    );
+    expect(recorded()).toEqual([FIRST, SECOND]);
+    check();
+    writeFile(join(migrations(), FIRST), "select 3;");
+    expect(check).toThrow(/20260101000000_first.sql: it already ran in a hosted project/);
+  });
 
-  it("reaches Supabase only from a checkout with its own database", () => {
-    expect(() => runIn(worktree, command)).toThrow(/database of the main checkout/);
+  it("needs no database of its own, and asks the history of the same project", () => {
+    hostedProject({ before: { "20260101000000": "select 1" } });
+    const command = `db push --include-all ${REMOTE} --password up`;
+    writeFile(join(worktree, "supabase/deployed-migrations.json"), "{}");
+    run(worktree, "sh", ["-c", `bash scripts/supabase.sh ${command}`]);
+    expect(read(calls)).toContain(`migration list ${REMOTE} --password up --output-format`);
+    expect(read(calls)).toMatch(new RegExp(` db query --read-only ${REMOTE} select `));
+  });
+
+  it("records the ones that ran before a push failed, as they were when it started", () => {
+    hostedProject({
+      after: ["20260101000000"],
+      deploy: `echo "select 9;" > "${migrations()}/${FIRST}"; exit 3`,
+    });
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(expect.objectContaining({ status: 3 }));
+    expect(recorded()).toEqual([FIRST]);
+    expect(check).toThrow(/already ran/);
+  });
+
+  it("records the ones that ran before Ctrl-C stopped the push", () => {
+    hostedProject({ after: ["20260101000000"], deploy: "kill -INT $PPID; kill -INT $$" });
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow();
+    expect(recorded()).toEqual([FIRST]);
+  });
+
+  it("deploys nothing when a recorded migration changed", () => {
+    hostedProject({ after: ["20260101000000"] });
+    supabase(`db push ${REMOTE}`);
+    rmSync(calls);
+    writeFile(join(migrations(), FIRST), "select 3;");
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(/Nothing was deployed/);
     expect(existsSync(calls)).toBe(false);
-
-    giveSlot(worktree);
-    expect(() => runIn(worktree, command)).toThrow();
-    expect(readFileSync(calls, "utf8")).toBe(`${PINNED_CLI} ${reached}\n`);
   });
 
-  it("reaches Supabase from the main checkout", () => {
-    expect(() => runIn(clone, command)).toThrow();
-    expect(readFileSync(calls, "utf8")).toBe(`${PINNED_CLI} ${reached}\n`);
+  it("records them all when the push worked and the history cannot be read", () => {
+    hostedProject({ deploy: `echo "select 9;" > "${migrations()}/${FIRST}"`, listStatusAfter: 1 });
+    supabase(`db push ${REMOTE}`);
+    expect(recorded()).toEqual([FIRST, SECOND]);
+    expect(check).toThrow(/already ran/);
+  });
+
+  it("fails and says what to do when the push failed and the history cannot be read", () => {
+    hostedProject({ deploy: "exit 3", listStatusAfter: 1 });
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(/none of this run was recorded/);
+    expect(recorded()).toEqual([]);
+  });
+
+  it("records what the project ran before there was a record, even if this deploy then fails", () => {
+    hostedProject({
+      before: { "20260101000000": "\nselect 1" },
+      deploy: "exit 3",
+      listStatusAfter: 1,
+    });
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(/none of this run was recorded/);
+    expect(recorded()).toEqual([FIRST]);
+  });
+
+  it.each([
+    ["was edited after it ran", { "20260101000000": "select 8" }, /_first.sql: the project ran/],
+    ["gained a space", { "20260101000000": "select1" }, /_first.sql: the project ran/],
+    ["lost its end", { "20260101000000": "select 1; select 2" }, /_first.sql: the project ran/],
+    ["gained an end", { "20260101000000": "select" }, /_first.sql: the project ran/],
+    ["ran from outside and has no file", { "20260103000000": "x" }, /20260103000000: .*no file/],
+  ])("deploys and records nothing when a migration %s", (_what, before, message) => {
+    hostedProject({ before });
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(message);
+    expect(deployCalls()).toBeNull();
+    expect(recorded()).toEqual([]);
+  });
+
+  it("reads a file of several statements, and sees a change inside a string", () => {
+    writeFile(join(migrations(), FIRST), "select $$a; b$$;\n\nselect 2;\n");
+    hostedProject({ before: { "20260101000000": ["select $$a;b$$", "select 2"] } });
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(/_first.sql: the project ran/);
+    hostedProject({
+      before: { "20260101000000": ["select $$a; b$$", "select 2"] },
+      after: ["20260101000000"],
+    });
+    supabase(`db push ${REMOTE}`);
+    expect(recorded()).toEqual([FIRST]);
+  });
+
+  it("deploys nothing when the history of the project cannot be read", () => {
+    fakeCommand(bin, "npx", `echo "$*" >> "${calls}"\necho "no access"; exit 1`);
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(/no access[^]*Nothing was deployed/);
+    expect(deployCalls()).toBeNull();
+  });
+
+  it("refuses to check or deploy without the record", () => {
+    hostedProject({});
+    rmSync(manifest());
+    expect(check).toThrow(/Restore supabase\/deployed-migrations.json from git/);
+    expect(() => supabase(`db push ${REMOTE}`)).toThrow(/Restore supabase/);
+    expect(existsSync(calls)).toBe(false);
+  });
+
+  it("records nothing on a dry run or a local push", () => {
+    hostedProject({ after: ["20260101000000"] });
+    supabase(`db push ${REMOTE} --dry-run`);
+    supabase("db push");
+    expect(recorded()).toEqual([]);
   });
 });
 
-it.each([
-  "db push --remote=abcdefghijklmnopqrst",
-  "stop --no-backup --project-id pareto-3",
-  "status",
-  "migration new add_table",
-])("runs supabase %s from a worktree without a database, which it does not touch", (args) => {
-  expect(() => runIn(worktree, `${packageScript("supabase")} ${args}`)).toThrow();
-  expect(readFileSync(calls, "utf8")).toBe(`${PINNED_CLI} ${args}\n`);
+describe("the seed, whose accounts have a public password", () => {
+  const seedAskedBy = (command: string) => {
+    fakeCommand(
+      bin,
+      "npx",
+      `echo "$SUPABASE_DB_SEED_ENABLED $SUPABASE_DB_SEED_SQL_PATHS" >> "${calls}"
+echo '{ "migrations": [], "rows": [] }'`,
+    );
+    run(clone, "sh", ["-c", command], {
+      SUPABASE_DB_SEED_ENABLED: "",
+      SUPABASE_DB_SEED_SQL_PATHS: "",
+    });
+    const asked = read(calls).trim();
+    rmSync(calls);
+    return asked;
+  };
+  const { scripts } = JSON.parse(readCheckout("package.json"));
+  const steps = Object.values<{ steps: { run?: string }[] }>(
+    parse(readCheckout(".github/workflows/web-ci.yml")).jobs,
+  ).flatMap((job) => job.steps);
+  const startsInCi = steps.flatMap(
+    ({ run: script }) => script?.match(/^.*supabase\S* start\b.*$/gm) ?? [],
+  );
+
+  it("is not in the committed config, which Supabase Branching applies to every preview branch", () => {
+    expect(committed).toContain("\n[db.seed]\nenabled = false\nsql_paths = []\n");
+    expect(committed).not.toContain("seed.sql");
+  });
+
+  it("runs when the local database is created, on a machine and in CI", () => {
+    expect(startsInCi).not.toEqual([]);
+    const local = [scripts["supabase:start"], scripts["supabase:reset"], ...startsInCi];
+    for (const command of local) expect([command, seedAskedBy(command)]).toEqual([command, SEED]);
+    expect(existsSync(join(REPO_ROOT, "supabase", "seed.sql"))).toBe(true);
+  });
+
+  it.each(["db reset --remote=abcdefghijklmnopqrst", "--remote=abcdefghijklmnopqrst db reset"])(
+    "is not asked for a hosted project: supabase %s",
+    (args) => {
+      writeFile(join(clone, "supabase/deployed-migrations.json"), "{}\n");
+      expect(seedAskedBy(`${scripts.supabase} ${args}`)).toBe("");
+    },
+  );
 });

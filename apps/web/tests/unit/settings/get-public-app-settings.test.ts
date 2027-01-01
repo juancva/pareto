@@ -44,41 +44,22 @@ beforeEach(() => {
   mockLogError.mockResolvedValue(undefined);
 });
 
-import { FALLBACK_APP_NAME, getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
+import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 
-const SAVED = [
-  { key: "app_name", value: "Acme" },
-  { key: "support_email", value: "hello@pareto.dev" },
-  { key: "auth_magic_link_enabled", value: false },
-];
-const DEFAULTS = {
-  appName: FALLBACK_APP_NAME,
-  supportEmail: "support@example.test",
-  magicLinkEnabled: true,
-};
+const SAVED = [{ key: "auth_magic_link_enabled", value: false }];
+const DEFAULTS = { magicLinkEnabled: true };
 const TIMEOUT = { data: null, error: { message: "timeout", code: "57014" } };
 
 it("reads the public settings that an admin saved", async () => {
   mockRpc.mockResolvedValue({ data: SAVED, error: null });
-  expect(await getPublicAppSettings()).toEqual({
-    appName: "Acme",
-    supportEmail: "hello@pareto.dev",
-    magicLinkEnabled: false,
-  });
+  expect(await getPublicAppSettings()).toEqual({ magicLinkEnabled: false });
   expect(mockRpc).toHaveBeenCalledExactlyOnceWith("get_public_app_settings");
 });
 
 it.each([
   ["nothing is saved", []],
   ["the reply is empty", null],
-  [
-    "the saved values have the wrong type",
-    [
-      { key: "app_name", value: { en: "Acme" } },
-      { key: "support_email", value: 42 },
-      { key: "auth_magic_link_enabled", value: "off" },
-    ],
-  ],
+  ["the saved value has the wrong type", [{ key: "auth_magic_link_enabled", value: "off" }]],
 ])("shows the defaults when %s", async (_when, data) => {
   mockRpc.mockResolvedValue({ data, error: null });
   expect(await getPublicAppSettings()).toEqual(DEFAULTS);
@@ -100,9 +81,9 @@ describe("a database failure is not remembered", () => {
     mockRpc.mockResolvedValueOnce(TIMEOUT);
     mockRpc.mockResolvedValue({ data: SAVED, error: null });
 
-    expect((await getPublicAppSettings()).appName).toBe(FALLBACK_APP_NAME);
+    expect(await getPublicAppSettings()).toEqual(DEFAULTS);
     letTimePass(TEN_SECONDS);
-    expect((await getPublicAppSettings()).appName).toBe("Acme");
+    expect(await getPublicAppSettings()).toEqual({ magicLinkEnabled: false });
     await getPublicAppSettings();
 
     expect(mockRpc).toHaveBeenCalledTimes(2);
@@ -113,7 +94,7 @@ describe("a database failure is not remembered", () => {
 
     await getPublicAppSettings();
     letTimePass(TEN_SECONDS - 1);
-    expect((await getPublicAppSettings()).appName).toBe(FALLBACK_APP_NAME);
+    expect(await getPublicAppSettings()).toEqual(DEFAULTS);
 
     expect(mockRpc).toHaveBeenCalledOnce();
     expect(mockLogError).toHaveBeenCalledOnce();

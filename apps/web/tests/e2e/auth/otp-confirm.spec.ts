@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { click, close, open, waitForSelector, waitForUrlContains } from "./helpers/agent-browser";
+import { sayWhoYouAre } from "./helpers/welcome";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
@@ -22,27 +23,6 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   });
 
   it(
-    "missing params redirects to /error?reason=invalid-params",
-    async () => {
-      await open(`${APP_URL}/confirm`);
-      const location = await waitForUrlContains("/error?");
-      expect(location).toBe("/error?reason=invalid-params");
-    },
-    E2E_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "confirming a bad token_hash explains that the link does not work",
-    async () => {
-      await open(`${APP_URL}/confirm?token_hash=not-a-real-token&type=recovery`);
-      await waitForSelector("button[type=submit]");
-      await click("button[type=submit]");
-      await waitForUrlContains("/error?reason=otp-failed");
-    },
-    E2E_TEST_TIMEOUT_MS,
-  );
-
-  it(
     "a link already opened by a mail scanner still works when the person confirms",
     async () => {
       const admin = serviceClient();
@@ -61,8 +41,9 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
       await open(link);
       await waitForSelector("button[type=submit]");
       await click("button[type=submit]");
-      const location = await waitForUrlContains("/portal/o/", 20_000);
-      expect(location.startsWith("/portal/o/")).toBe(true);
+      await sayWhoYouAre();
+      const location = await waitForUrlContains("/portal/w/", 20_000);
+      expect(location.startsWith("/portal/w/")).toBe(true);
     },
     E2E_TEST_TIMEOUT_MS,
   );

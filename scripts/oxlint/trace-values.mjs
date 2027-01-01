@@ -48,6 +48,14 @@ export function createTracer(sourceCode) {
     return undefined;
   }
 
+  function importOf(identifier) {
+    const definition = definitionOf(identifier);
+    if (definition?.type !== "ImportBinding") return undefined;
+    const { node: specifier, parent } = definition;
+    const name = specifier.type === "ImportSpecifier" ? specifier.imported.name : "";
+    return { name, source: parent.source.value };
+  }
+
   const constantOf = (definition) =>
     definition?.type === "Variable" &&
     definition.parent.kind === "const" &&
@@ -89,16 +97,10 @@ export function createTracer(sourceCode) {
 
   function isFactory(node) {
     if (node?.type !== "Identifier") return false;
-    const definition = definitionOf(node);
-    if (definition?.type === "ImportBinding") {
-      const { node: specifier, parent } = definition;
-      return (
-        specifier.type === "ImportSpecifier" &&
-        isFactoryName(specifier.imported.name) &&
-        LINTED_SOURCE.test(parent.source.value)
-      );
-    }
+    const imported = importOf(node);
+    if (imported) return isFactoryName(imported.name) && LINTED_SOURCE.test(imported.source);
     if (!isFactoryName(node.name)) return false;
+    const definition = definitionOf(node);
     if (definition?.type === "FunctionName") return true;
     const constant = constantOf(definition);
     return isFunction(constant) || isFactory(constant);
@@ -109,5 +111,12 @@ export function createTracer(sourceCode) {
     return value?.type === "CallExpression" && isFactory(unwrap(value.callee));
   };
 
-  return { isFactory, isFactoryOutput, namesIn, valueOf };
+  return {
+    importOf,
+    definitionOf,
+    isFactory,
+    isFactoryOutput,
+    namesIn,
+    valueOf,
+  };
 }

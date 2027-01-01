@@ -16,12 +16,12 @@ vi.mock("@repo/db", () => ({
 vi.mock("@/lib/auth/server-actions", () => ({ recordConsent: mockRecordConsent }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 
-import type { ConfirmLinkType } from "@/lib/auth/confirm-link";
+import type { ConfirmLink } from "@/lib/auth/confirm-link";
 import { redeemConfirmLink } from "@/lib/auth/redeem-confirm-link";
 import { reportError } from "@/lib/observability";
 
 const redeem = (
-  type: ConfirmLinkType,
+  type: ConfirmLink["type"],
   next: string | null = null,
   shownVersions: string | null = null,
 ) => redeemConfirmLink({ tokenHash: "hash", type, next }, shownVersions);
@@ -43,7 +43,7 @@ describe("redeemConfirmLink", () => {
 
   it.each([
     ["recovery", null, "/update-password?recovery=user-1"],
-    ["recovery", "/update-password?a=1", "/update-password?a=1&recovery=user-1"],
+    ["recovery", "/portal", "/update-password?recovery=user-1"],
     ["invite", "/portal", "/portal"],
     ["magiclink", "/portal/account", "/portal/account"],
   ] as const)("takes a %s link for %s to %s", async (type, next, destination) => {

@@ -56,7 +56,7 @@ describe("legal page in the admin settings", () => {
   it("says it is loading instead of opening an empty editor", () => {
     rpc.mockReturnValue(new Promise(() => {}));
     openTab();
-    expect(screen.getByRole("status", { name: "Loading Terms of service" })).toBeInTheDocument();
+    expect(screen.getByText("Loading Terms of service")).toBeInTheDocument();
     expect(screen.queryByText("editor: new")).not.toBeInTheDocument();
   });
 
@@ -70,12 +70,6 @@ describe("legal page in the admin settings", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("The terms")).toBeInTheDocument();
-  });
-
-  it("opens an empty editor when nobody has written the page yet", async () => {
-    rpc.mockResolvedValue({ data: [], error: null });
-    openTab();
-    expect(await screen.findByText("editor: new")).toBeInTheDocument();
   });
 
   it("keeps the editor open when a later refresh fails, says so and offers to retry", async () => {

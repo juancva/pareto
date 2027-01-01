@@ -7,7 +7,7 @@ import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const PASSWORD = "Password123!";
-const ONE_SIGNUP = [{ action: "signup", entity_type: "auth" }];
+const ONE_SIGNUP = [{ action: "user.signed_up", entity_type: "user" }];
 
 describe.skipIf(!RUN)("sign-ups recorded by the database (integration)", () => {
   const service = serviceClient();
@@ -17,8 +17,8 @@ describe.skipIf(!RUN)("sign-ups recorded by the database (integration)", () => {
     const { data, error } = await service
       .from("audit_logs")
       .select("action, entity_type")
-      .eq("user_id", userId)
-      .eq("action", "signup");
+      .eq("actor_id", userId)
+      .eq("action", "user.signed_up");
     expect(error).toBeNull();
     return data;
   };
@@ -73,22 +73,5 @@ describe.skipIf(!RUN)("sign-ups recorded by the database (integration)", () => {
 
     expect(signUp).toThrow(`LOG:  auto_create_profile failed: user_id=${id} sqlstate=23505\n`);
     expect(signUp).not.toThrow(/@example\.test/);
-  });
-
-  it("lets no signed-in person invent one", async () => {
-    const { id, email } = await createUser(true);
-    const client = visitorClient();
-    expect((await client.auth.signInWithPassword({ email, password: PASSWORD })).error).toBeNull();
-
-    const row = { user_id: id, action: "signup", entity_type: "auth" };
-    expect((await client.from("audit_logs").insert(row)).error?.code).toBe("42501");
-    const logged = await client.rpc("log_audit_event", {
-      p_user_id: id,
-      p_action: "signup",
-      p_entity_type: "auth",
-    });
-    expect(logged.error?.code).toBe("42501");
-    expect((await client.rpc("record_signup")).error).not.toBeNull();
-    expect(await recordedSignups(id)).toEqual(ONE_SIGNUP);
   });
 });

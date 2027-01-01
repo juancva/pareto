@@ -39,7 +39,6 @@ const expectOneAlert = (context: unknown = expect.anything()) =>
     SOURCE,
     "The consent was not recorded",
     context,
-    { alert: true },
   );
 
 describe("recordShownConsent", () => {
@@ -121,6 +120,13 @@ describe("recordShownConsent", () => {
       { slug: "terms", error: "refused" },
       { slug: "privacy", error: "refused" },
     ]);
+  });
+
+  it("still answers that one failed when the next one is recorded", async () => {
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "refused" } });
+    expect(await record("3,2")).toBe("unexpected");
+    expect(mockRpc).toHaveBeenCalledTimes(2);
+    expectOneAlert({ slug: "terms", error: "refused" });
   });
 
   it("raises an alert instead of throwing when the published versions cannot be read", async () => {

@@ -4,7 +4,6 @@ import { useId, type ReactNode } from "react";
 
 import { Separator } from "@/components/ui/separator";
 import { AuditActor } from "@/components/admin/audit-log/audit-actor";
-import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
   SheetContent,
@@ -78,7 +77,7 @@ function EntryFacts({ entry, isOnPage }: EntryProps) {
   return (
     <div className="flex flex-col gap-3">
       <Fact label="Action">
-        <Badge variant="secondary">{auditActionLabel(entry.action)}</Badge>
+        <span className="min-w-0 flex-1 text-sm">{auditActionLabel(entry.action)}</span>
       </Fact>
       <Fact label="User">
         <EntryUser entry={entry} isOnPage={isOnPage} />
@@ -94,9 +93,9 @@ function EntryFacts({ entry, isOnPage }: EntryProps) {
           {entry.entityId && <span className="text-muted-foreground ml-1">({entry.entityId})</span>}
         </span>
       </Fact>
-      {entry.ipAddress && (
-        <Fact label="IP">
-          <span className="min-w-0 flex-1 font-mono text-sm break-all">{entry.ipAddress}</span>
+      {entry.workspacePublicId && entry.entityType !== "workspace" && (
+        <Fact label="Workspace">
+          <span className="min-w-0 flex-1 text-sm break-all">{entry.workspacePublicId}</span>
         </Fact>
       )}
     </div>
@@ -113,10 +112,10 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function EntryUser({ entry, isOnPage }: EntryProps) {
-  if (isOnPage || !entry.userId) return <AuditActor entry={entry} />;
+  if (isOnPage || !entry.actorPublicId) return <AuditActor entry={entry} />;
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
-      <span className="text-sm">{entry.userPublicId}</span>
+      <span className="text-sm">{entry.actorPublicId}</span>
       <span className="text-muted-foreground text-xs">
         This entry moved to another page. Open it there to see who this person is now.
       </span>

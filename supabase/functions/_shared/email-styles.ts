@@ -1,91 +1,175 @@
-const COLOR_BACKGROUND_PAGE = "#f6f9fc";
-const COLOR_BACKGROUND_CARD = "#ffffff";
-const COLOR_TEXT_PRIMARY = "#1a1a1a";
-const COLOR_TEXT_BODY = "#4a4a4a";
-const COLOR_TEXT_MUTED = "#8c8c8c";
-const COLOR_BORDER = "#e6e6e6";
-const COLOR_BUTTON_BG = "#171717";
-const COLOR_BUTTON_TEXT = "#ffffff";
-const COLOR_CODE_BG = "#f4f4f4";
+const LIGHT = {
+  page: "#ffffff",
+  title: "#18181b",
+  text: "#3f3f46",
+  quiet: "#5f5f68",
+  line: "#e4e4e7",
+  button: "#18181b",
+  onButton: "#ffffff",
+};
 
-export const FONT_FAMILY =
-  '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, sans-serif';
+const DARK: typeof LIGHT = {
+  page: "#111113",
+  title: "#fafafa",
+  text: "#d4d4d8",
+  quiet: "#a1a1aa",
+  line: "#2e2e33",
+  button: "#fafafa",
+  onButton: "#18181b",
+};
 
-export const MAX_WIDTH = "600px";
+export const EMAIL_FONT = { family: "Inter", path: "/email-font.woff2" };
 
-export const styles = {
-  body: {
-    backgroundColor: COLOR_BACKGROUND_PAGE,
-    fontFamily: FONT_FAMILY,
+const FONT_STACK = `${EMAIL_FONT.family}, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+const CODE_FONT_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+
+const CLASSES = {
+  page: "email-page",
+  title: "email-title",
+  text: "email-text",
+  quiet: "email-quiet",
+  line: "email-line",
+  button: "email-button",
+};
+
+const FONT_CSS = (url: string) =>
+  `@font-face { font-family: ${EMAIL_FONT.family}; font-style: normal; font-weight: 100 900; font-display: swap; mso-font-alt: Arial; src: url(${url}) format(woff2); }`;
+
+const PHONE_CSS = `@media (max-width: 480px) { .${CLASSES.button} { display: block !important; } }`;
+
+const DARK_CSS = `@media (prefers-color-scheme: dark) {
+  .${CLASSES.page}, .${CLASSES.page} td { background-color: ${DARK.page} !important; }
+  .${CLASSES.title} { color: ${DARK.title} !important; }
+  .${CLASSES.text} { color: ${DARK.text} !important; }
+  .${CLASSES.quiet} { color: ${DARK.quiet} !important; }
+  .${CLASSES.line} { border-color: ${DARK.line} !important; }
+  .${CLASSES.button} { background-color: ${DARK.button} !important; color: ${DARK.onButton} !important; }
+}`;
+
+export const BUTTON_PADDING = { vertical: 12, horizontal: 24 };
+
+export const emailCss = (fontUrl: string | undefined) =>
+  [fontUrl && FONT_CSS(fontUrl), PHONE_CSS, DARK_CSS].filter(Boolean).join("\n");
+
+const withItsDarkColor = <S extends object>(color: keyof typeof CLASSES, style: S) => ({
+  className: CLASSES[color],
+  style,
+});
+
+const paragraph = {
+  fontSize: "16px",
+  lineHeight: "24px",
+  color: LIGHT.text,
+  margin: "0 0 16px",
+  overflowWrap: "anywhere" as const,
+};
+
+const title = { color: LIGHT.title, fontWeight: 600 };
+
+const heading = {
+  ...title,
+  fontSize: "24px",
+  lineHeight: "32px",
+  letterSpacing: "-0.2px",
+  margin: "0 0 16px",
+};
+
+export const looks = {
+  body: withItsDarkColor("page", {
+    backgroundColor: LIGHT.page,
+    fontFamily: FONT_STACK,
     margin: "0",
-    padding: "0",
-  },
-
-  container: {
-    backgroundColor: COLOR_BACKGROUND_CARD,
-    margin: "0 auto",
     padding: "40px 24px",
-    borderRadius: "8px",
-    maxWidth: MAX_WIDTH,
+  }),
+
+  container: { style: { margin: "0 auto", maxWidth: "520px" } },
+
+  logo: {
+    style: {
+      display: "block",
+      outline: "none",
+      border: "none",
+      borderRadius: "8px",
+      margin: "0 0 28px",
+    },
   },
 
-  header: {
-    marginBottom: "24px",
-  },
+  nameInPlaceOfLogo: withItsDarkColor("title", { ...heading, margin: "0 0 28px" }),
 
-  heading: {
-    fontSize: "24px",
-    fontWeight: "bold" as const,
-    color: COLOR_TEXT_PRIMARY,
-    margin: "0 0 16px",
-  },
+  heading: withItsDarkColor("title", heading),
 
-  paragraph: {
-    fontSize: "16px",
+  paragraph: withItsDarkColor("text", paragraph),
+
+  small: withItsDarkColor("quiet", {
+    ...paragraph,
+    fontSize: "14px",
+    lineHeight: "20px",
+    color: LIGHT.quiet,
+  }),
+
+  subheading: withItsDarkColor("title", {
+    ...title,
+    fontSize: "18px",
     lineHeight: "26px",
-    color: COLOR_TEXT_BODY,
-    margin: "0 0 16px",
-  },
+    margin: "24px 0 8px",
+  }),
 
-  button: {
-    backgroundColor: COLOR_BUTTON_BG,
-    borderRadius: "6px",
-    color: COLOR_BUTTON_TEXT,
+  list: withItsDarkColor("text", {
+    color: LIGHT.text,
     fontSize: "16px",
-    fontWeight: "bold" as const,
+    lineHeight: "24px",
+    margin: "0 0 16px",
+    padding: "0 0 0 24px",
+  }),
+
+  quote: withItsDarkColor("line", {
+    borderLeft: `3px solid ${LIGHT.line}`,
+    margin: "0 0 16px",
+    padding: "0 0 0 16px",
+  }),
+
+  button: withItsDarkColor("button", {
+    backgroundColor: LIGHT.button,
+    borderRadius: "8px",
+    color: LIGHT.onButton,
+    fontSize: "16px",
+    lineHeight: "24px",
+    fontWeight: 500,
     textDecoration: "none",
     textAlign: "center" as const,
-    display: "block",
+    display: "inline-block",
+    maxWidth: "100%",
+    msoPaddingAlt: "0px",
     margin: "8px 0 24px",
-    padding: "12px 24px",
+    padding: `${BUTTON_PADDING.vertical}px ${BUTTON_PADDING.horizontal}px`,
     boxSizing: "border-box" as const,
-  },
+  }),
 
-  hr: {
-    borderColor: COLOR_BORDER,
-    margin: "24px 0",
-  },
+  code: withItsDarkColor("title", {
+    ...title,
+    fontFamily: CODE_FONT_STACK,
+    fontSize: "30px",
+    lineHeight: "40px",
+    letterSpacing: "6px",
+    margin: "8px 0 24px",
+  }),
 
-  footer: {
-    fontSize: "12px",
+  hr: withItsDarkColor("line", {
+    width: "100%",
+    border: "none",
+    borderTop: `1px solid ${LIGHT.line}`,
+    margin: "24px 0 20px",
+  }),
+
+  footer: withItsDarkColor("quiet", {
+    fontSize: "13px",
     lineHeight: "20px",
-    color: COLOR_TEXT_MUTED,
-    margin: "0",
-  },
+    color: LIGHT.quiet,
+    margin: "0 0 8px",
+    overflowWrap: "anywhere" as const,
+  }),
 
-  code: {
-    backgroundColor: COLOR_CODE_BG,
-    borderRadius: "4px",
-    padding: "2px 6px",
-    fontFamily: "monospace",
-    fontSize: "14px",
-  },
+  footerLink: withItsDarkColor("quiet", { color: LIGHT.quiet, textDecoration: "underline" }),
 
-  link: {
-    color: COLOR_TEXT_BODY,
-  },
-
-  linkMuted: {
-    color: COLOR_TEXT_MUTED,
-  },
-} as const;
+  writtenLink: withItsDarkColor("text", { color: LIGHT.text, textDecoration: "underline" }),
+};

@@ -24,5 +24,5 @@ export function RelativeTime({ iso }: { iso: string }) {
   if (minute === null) return <LocalDateTime iso={iso} />;
 
   const now = new Date(Math.max(minute, Date.parse(iso)));
-  return <>{isRecent(iso, now) ? formatRelativeTime(iso, { now }) : formatDate(iso, timeZone)}</>;
+  return <>{isRecent(iso, now) ? formatRelativeTime(iso, now) : formatDate(iso, timeZone)}</>;
 }

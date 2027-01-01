@@ -1,17 +1,16 @@
 "use server";
 
 import { z } from "zod/v4";
+import { type AppErrorCode, toAppError } from "@repo/db/errors";
 import { emailSchema, isSameEmail } from "@repo/validators";
 
-import { env } from "@/lib/env";
 import { type ActionError, actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
 import { requireAdminAction } from "@/lib/auth/action-guards";
 import { withAction } from "@/lib/actions/with-action";
 import { failAction, type CodeOverrides } from "@/lib/errors/fail-action";
-import { logAudit, logError } from "@/lib/logging";
+import { logAudit, logError, requireAudit } from "@/lib/logging";
 import { createServiceClient } from "@/lib/supabase/service";
-import { recordRefusal } from "@/lib/audit/record-refusal";
-import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
+import { recordRefusal, type RefusalReason } from "@/lib/audit/record-refusal";
 
 const ADMIN_AUTH_CODES: CodeOverrides = {
   user_not_found: "not_found",
@@ -19,7 +18,6 @@ const ADMIN_AUTH_CODES: CodeOverrides = {
 };
 
 const ATTEMPTED = {
-  recoveryLink: "admin-users.generate-recovery-link",
   resetEmail: "admin-users.send-password-reset",
   changeEmail: "admin-users.change-email",
 } as const;
@@ -28,58 +26,45 @@ type AttemptedAction = (typeof ATTEMPTED)[keyof typeof ATTEMPTED];
 
 const appUserId = z.guid().brand<"AppUserId">();
 const supabaseSubject = z.guid().brand<"SupabaseSubject">();
+const loginSchema = z.object({ subject: supabaseSubject, email: z.string().min(1) });
 type AppUserId = z.output<typeof appUserId>;
 type SupabaseSubject = z.output<typeof supabaseSubject>;
 
-interface ModifiableUser {
+interface ModifiableUser extends z.output<typeof loginSchema> {
   id: AppUserId;
-  subject: SupabaseSubject;
-  email: string;
 }
 
-async function refuseForbiddenTarget(
-  attemptedAction: AttemptedAction,
-  actorId: string,
-  targetUserId: AppUserId,
-): Promise<ActionError | null> {
-  const { data, error } = await createServiceClient()
-    .from("profiles")
-    .select("id, app_role")
-    .eq("id", targetUserId)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (error) return failAction("refuseForbiddenTarget", error);
+const REASON_OF_REFUSAL: ReadonlyMap<AppErrorCode, RefusalReason> = new Map([
+  ["cannot_modify_self", "cannot_modify_self"],
+  ["cannot_modify_admin", "cannot_modify_admin"],
+  ["not_found", "target_not_found"],
+]);
 
-  const refusal = { actorId, attemptedAction, targetUserId };
-  if (!data) {
-    void logError("refuseForbiddenTarget", "target_profile_missing");
-    await recordRefusal({ ...refusal, reason: "target_not_found" });
-    return actionFail("not_found");
-  }
-  const isSelf = data.id === actorId;
-  if (!isSelf && data.app_role !== "admin") return null;
-
-  const reason = isSelf ? "cannot_modify_self" : "cannot_modify_admin";
-  await recordRefusal({ ...refusal, reason });
-  return actionFail(reason);
+interface Target {
+  actorId: string;
+  attemptedAction: AttemptedAction;
+  targetUserId: AppUserId;
+  expectedUpdatedAt?: string;
 }
 
-async function findLogin(id: AppUserId): Promise<ActionResult<ModifiableUser>> {
-  const service = createServiceClient();
-  const { data: rawSubject, error } = await service.rpc("get_supabase_login_subject", {
+async function findModifiableUser({
+  expectedUpdatedAt,
+  ...attempt
+}: Target): Promise<ActionResult<ModifiableUser>> {
+  const { actorId, targetUserId: id } = attempt;
+  const { data: logins, error } = await createServiceClient().rpc("get_supabase_login_subject", {
+    p_actor_id: actorId,
     p_user_id: id,
+    p_expected_updated_at: expectedUpdatedAt,
   });
-  if (error) return failAction("findLogin", error);
-  if (rawSubject === null) return actionFail("not_found");
-  const subject = supabaseSubject.safeParse(rawSubject).data;
-  if (!subject) return failAction("findLogin", "invalid_login_subject");
-
-  const { data: login, error: lookupError } = await service.auth.admin.getUserById(subject);
-  if (lookupError || !login?.user?.email) {
-    return failAction("findLogin", lookupError ?? "user_not_found", ADMIN_AUTH_CODES);
+  if (error) {
+    const reason = REASON_OF_REFUSAL.get(toAppError(error).code);
+    if (reason) await recordRefusal({ ...attempt, reason });
+    return failAction("findModifiableUser", error);
   }
-  if (login.user.id !== subject) return failAction("findLogin", "login_subject_mismatch");
-  return actionOk({ id, subject, email: login.user.email });
+  if (logins.length === 0) return actionFail("not_found");
+  const login = loginSchema.safeParse(logins[0]).data;
+  return login ? actionOk({ id, ...login }) : failAction("findModifiableUser", "invalid_login");
 }
 
 interface UserChange<Input> {
@@ -88,18 +73,21 @@ interface UserChange<Input> {
   rawInput: unknown;
 }
 
-function changeUserAsAdmin<Input extends { userId: AppUserId }, Reply>(
+function changeUserAsAdmin<Input extends { userId: AppUserId; expectedUpdatedAt?: string }, Reply>(
   { attemptedAction, schema, rawInput }: UserChange<Input>,
   change: (user: ModifiableUser, input: Input, adminId: string) => Promise<Reply | ActionError>,
 ): Promise<ActionResult<Reply>> {
   return withAction(attemptedAction, requireAdminAction, async ({ profile: admin }) => {
     const parsed = schema.safeParse(rawInput);
     if (!parsed.success) return actionFail("invalid_input");
-    const { userId } = parsed.data;
+    const { userId, expectedUpdatedAt } = parsed.data;
 
-    const refusal = await refuseForbiddenTarget(attemptedAction, admin.id, userId);
-    if (refusal) return refusal;
-    const user = await findLogin(userId);
+    const user = await findModifiableUser({
+      actorId: admin.id,
+      attemptedAction,
+      targetUserId: userId,
+      expectedUpdatedAt,
+    });
     return user.error ? user : change(user.data, parsed.data, admin.id);
   });
 }
@@ -107,40 +95,6 @@ function changeUserAsAdmin<Input extends { userId: AppUserId }, Reply>(
 const passwordResetInputSchema = z.object({
   userId: appUserId,
 });
-
-export async function generateRecoveryLinkAction(
-  rawInput: unknown,
-): Promise<ActionResult<{ actionLink: string; email: string }>> {
-  const attempt = {
-    attemptedAction: ATTEMPTED.recoveryLink,
-    schema: passwordResetInputSchema,
-    rawInput,
-  };
-  return changeUserAsAdmin(attempt, async (user, _input, adminId) => {
-    const { data, error } = await createServiceClient().auth.admin.generateLink({
-      type: "recovery",
-      email: user.email,
-    });
-    if (error || !data?.properties?.hashed_token) {
-      return failAction("generateRecoveryLinkAction", error ?? "no_hashed_token", ADMIN_AUTH_CODES);
-    }
-    if (data.user.id !== user.subject) {
-      return failAction("generateRecoveryLinkAction", "link_for_another_user");
-    }
-
-    await logAudit({
-      userId: adminId,
-      action: AUDIT_ACTIONS.USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN,
-      entityType: ENTITY_TYPES.USER,
-      entityId: user.id,
-    });
-
-    const confirmUrl = new URL("/confirm", env.NEXT_PUBLIC_SITE_URL);
-    confirmUrl.searchParams.set("token_hash", data.properties.hashed_token);
-    confirmUrl.searchParams.set("type", "recovery");
-    return { actionLink: confirmUrl.toString(), email: user.email };
-  });
-}
 
 export async function sendPasswordResetEmailAction(
   rawInput: unknown,
@@ -155,9 +109,9 @@ export async function sendPasswordResetEmailAction(
     if (error) return failAction("sendPasswordResetEmailAction", error, ADMIN_AUTH_CODES);
 
     await logAudit({
-      userId: adminId,
-      action: AUDIT_ACTIONS.USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN,
-      entityType: ENTITY_TYPES.USER,
+      actorId: adminId,
+      action: "user.password_reset_email_sent_by_admin",
+      entityType: "user",
       entityId: id,
     });
     return { email };
@@ -169,17 +123,6 @@ const changeEmailInputSchema = z.object({
   newEmail: emailSchema,
   expectedUpdatedAt: z.iso.datetime({ offset: true }),
 });
-
-async function hasProfileVersion(userId: AppUserId, updatedAt: string): Promise<boolean> {
-  const { data, error } = await createServiceClient()
-    .from("profiles")
-    .select("id")
-    .eq("id", userId)
-    .eq("updated_at", updatedAt)
-    .maybeSingle();
-  if (error) throw error;
-  return data !== null;
-}
 
 async function removeOldAccess(
   targetUserId: AppUserId,
@@ -198,24 +141,8 @@ async function removeOldAccess(
     "changeUserEmailAction",
     `Credential revocation could not be verified after an administrator changed an email: ${error.message}`,
     { code: error.code, userId: targetUserId, expectedSubject },
-    { alert: true },
   );
   return false;
-}
-
-async function updateEmailOfVersion(
-  { id, subject, email }: ModifiableUser,
-  { newEmail, expectedUpdatedAt }: z.infer<typeof changeEmailInputSchema>,
-): Promise<ActionError | null> {
-  if (!(await hasProfileVersion(id, expectedUpdatedAt))) return actionFail("conflict");
-  if (isSameEmail(newEmail, email)) return actionFail("email_exists");
-
-  const { error } = await createServiceClient().auth.admin.updateUserById(subject, {
-    email: newEmail,
-  });
-  if (!error) return null;
-
-  return failAction("changeUserEmailAction", error, ADMIN_AUTH_CODES);
 }
 
 export async function changeUserEmailAction(
@@ -227,20 +154,28 @@ export async function changeUserEmailAction(
     rawInput,
   };
   return changeUserAsAdmin(attempt, async (user, input, adminId) => {
-    const refusal = await updateEmailOfVersion(user, input);
-    if (refusal) return refusal;
-
     const { id, subject, email } = user;
+    if (isSameEmail(input.newEmail, email)) return actionFail("email_exists");
+
+    await requireAudit({
+      actorId: adminId,
+      action: "user.email_change_requested_by_admin",
+      entityType: "user",
+      entityId: id,
+    });
+    const { error } = await createServiceClient().auth.admin.updateUserById(subject, {
+      email: input.newEmail,
+    });
+    if (error) return failAction("changeUserEmailAction", error, ADMIN_AUTH_CODES);
+
     const oldAccessRemoved = await removeOldAccess(id, subject);
 
     await logAudit({
-      userId: adminId,
-      action: AUDIT_ACTIONS.USER_EMAIL_CHANGED_BY_ADMIN,
-      entityType: ENTITY_TYPES.USER,
+      actorId: adminId,
+      action: "user.email_changed_by_admin",
+      entityType: "user",
       entityId: id,
-      beforeData: { email },
-      afterData: { email: input.newEmail },
-      unsafeAuditFullEmail: true,
+      afterData: { changed_fields: ["email"], old_access_removed: oldAccessRemoved },
     });
     return { oldAccessRemoved };
   });

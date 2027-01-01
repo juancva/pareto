@@ -59,7 +59,7 @@ describe("/confirm page", () => {
   it.each([
     ["recovery", "Continue"],
     ["invite", "Accept invitation"],
-    ["magiclink", "Sign in"],
+    ["magiclink", "Log in"],
     ["email_change", "Approve email change"],
   ])("opening a %s link only shows a button and leaves the code unused", async (type, label) => {
     await openLink({ token_hash: "hash", type });
@@ -77,16 +77,6 @@ describe("/confirm page", () => {
   it("redeems what the emailed link carried, with the versions the page shows", async () => {
     await openLink({ token_hash: "hash", type: "invite", next: "/portal/account" });
 
-    expect(await redeemedWith()).toEqual({
-      link: { tokenHash: "hash", type: "invite", next: "/portal/account" },
-      shownVersions: "3,2",
-    });
-  });
-
-  it("asks an invited person for the terms before it records them", async () => {
-    await openLink({ token_hash: "hash", type: "invite" });
-
-    expect(screen.getByText(/By continuing, you accept/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Terms of service" })).toHaveAttribute(
       "href",
       "/legal/terms",
@@ -95,6 +85,10 @@ describe("/confirm page", () => {
       "href",
       "/legal/privacy",
     );
+    expect(await redeemedWith()).toEqual({
+      link: { tokenHash: "hash", type: "invite", next: "/portal/account" },
+      shownVersions: "3,2",
+    });
   });
 
   it("submits the versions on screen at the click, also after a refresh of the open page", async () => {
@@ -149,21 +143,13 @@ describe("/confirm page", () => {
     expect(mockLeavePage).not.toHaveBeenCalled();
   });
 
-  it("warns which account is open and that the link may replace it", async () => {
+  it("warns which account the link may replace, until the link is confirmed", async () => {
     mockGetUser.mockResolvedValue({ data: { user: { email: "maria@example.test" } }, error: null });
     await openLink({ token_hash: "hash", type: "magiclink" });
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/signed in as maria@example\.test/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/logged in as maria@example\.test/i);
     expect(screen.getByRole("alert")).toHaveTextContent(/replaces/i);
-    expect(mockVerifyOtp).not.toHaveBeenCalled();
-  });
-
-  it("drops the warning once the link is confirmed", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { email: "maria@example.test" } }, error: null });
-    mockRedeem.mockResolvedValue({ destination: "/portal" });
-    await openLink({ token_hash: "hash", type: "magiclink" });
-
-    await act(async () => fireEvent.click(screen.getByRole("button")));
+    await redeemedWith();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

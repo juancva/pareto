@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { execFile, execFileSync } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import {
-  chmodSync,
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -12,10 +12,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { promisify } from "node:util";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  configOfSlot,
   configWith,
   envExampleWith,
   readCheckout,
@@ -23,60 +23,46 @@ import {
   REPO_ROOT,
   TEMPLATE_PORTS,
 } from "../../utils/checkout-addresses";
+import { commitAll, fakeCommand, git, pathWith, writeFile } from "../../utils/script-sandbox";
 
 vi.setConfig({ testTimeout: 30_000 });
 
 const CONFIG = "supabase/config.toml";
 const FUNCTIONS_ENV = "supabase/functions/.env";
 const APP_ENV = "apps/web/.env.local";
-
-const MARKER = "# WORKTREE_SLOT=2 (managed by scripts/dev-start.sh, do NOT commit)";
+const LOCK = ".git/dev-start-slot.lock";
+const FORK = { api: 54341, inspector: 8103, app: 3002 };
+const ALL_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 const checkoutConfig = readCheckout(CONFIG);
-const FORK = { api: 54341, inspector: 8103, app: 3002 };
+const config = configWith(checkoutConfig, FORK);
 
+let committedFork: string;
 let sandbox: string;
-let project: string;
+let main: string;
 
-const read = (file: string) => readFileSync(join(project, file), "utf8");
-const write = (file: string, content: string) => {
-  mkdirSync(dirname(join(sandbox, file)), { recursive: true });
-  writeFileSync(join(sandbox, file), content);
-};
+const configOf = (checkout: string) => readFileSync(join(checkout, CONFIG), "utf8");
+const slotOf = (checkout: string) => Number(/^# WORKTREE_SLOT=(\d) /.exec(configOf(checkout))?.[1]);
+const stub = (command: string, body: string) =>
+  fakeCommand(join(sandbox, "bin"), command, `${body}\nexit 0`);
 
-const git = (...args: string[]) =>
-  execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.test", ...args], {
-    cwd: project,
-    stdio: "pipe",
-  });
-
-function setup(config: string, folder = "project") {
-  project = join(sandbox, folder);
-  write(`${folder}/${CONFIG}`, config);
-  for (const file of ["supabase/functions/.env.example", "apps/web/.env.example"]) {
-    write(`${folder}/${file}`, envExampleWith(readCheckout(file), TEMPLATE_PORTS));
-  }
-  for (const file of ["scripts/dev-start.sh", "scripts/local-ports.sh"]) {
-    mkdirSync(dirname(join(project, file)), { recursive: true });
-    copyFileSync(join(REPO_ROOT, file), join(project, file));
-  }
-  git("init", "-q");
-  git("add", ".");
-  git("commit", "-q", "-m", "config");
+function commitConfig(content: string) {
+  writeFile(join(main, CONFIG), content);
+  git(main, "commit", "-q", "-m", "config", CONFIG);
 }
 
-function setupWorktree(config: string) {
-  setup(config, "main");
-  project = addWorktree("project");
+function addWorktree(path: string) {
+  git(main, "worktree", "add", "-q", "--detach", join(sandbox, path));
+  return join(sandbox, path);
 }
 
-function devStartOptions(slot?: number, cwd = project) {
+function options(cwd: string, slot?: number) {
   const { DEV_PORT: _devPort, SUPABASE_WORKTREE_SLOT: _slot, ...parentEnv } = process.env;
   return {
     cwd,
     env: {
       ...parentEnv,
-      PATH: `${join(sandbox, "bin")}:${process.env.PATH}`,
+      PATH: pathWith(join(sandbox, "bin")),
       GIT_CEILING_DIRECTORIES: sandbox,
       ...(slot === undefined ? {} : { SUPABASE_WORKTREE_SLOT: String(slot) }),
     },
@@ -84,405 +70,219 @@ function devStartOptions(slot?: number, cwd = project) {
   };
 }
 
-function devStart(slot?: number, cwd = project): string {
-  return execFileSync("bash", ["scripts/dev-start.sh"], {
-    ...devStartOptions(slot, cwd),
-    stdio: "pipe",
-  });
+const devStart = (cwd: string, slot?: number) =>
+  execFileSync("bash", ["scripts/dev-start.sh"], { ...options(cwd, slot), stdio: "pipe" });
+
+const background: ChildProcess[] = [];
+
+function devStartInBackground(cwd: string) {
+  const child = spawn("bash", ["scripts/dev-start.sh"], { ...options(cwd), detached: true });
+  background.push(child);
+  let output = "";
+  child.stdout.on("data", (chunk) => (output += chunk));
+  child.stderr.resume();
+  const ended = new Promise<{ code: number | null; output: string }>((resolve) =>
+    child.on("close", (code) => resolve({ code, output })),
+  );
+  return { child, ended };
 }
 
-const devStartInBackground = (slot?: number, cwd = project) =>
-  promisify(execFile)("bash", ["scripts/dev-start.sh"], devStartOptions(slot, cwd));
-
-function stub(command: string, body: string) {
-  write(`bin/${command}`, `#!/bin/sh\n${body}\nexit 0\n`);
-  chmodSync(join(sandbox, "bin", command), 0o755);
+function signalGroup(child: ChildProcess, signal: NodeJS.Signals | 0) {
+  try {
+    return child.pid !== undefined && process.kill(-child.pid, signal);
+  } catch {
+    return false;
+  }
 }
 
-const addWorktree = (path: string, ...flags: string[]) => {
-  git("worktree", "add", "-q", "--detach", ...flags, join(sandbox, path));
-  return join(sandbox, path);
-};
+const waitUntil = (condition: string) =>
+  `until ${condition}; do
+  kill -0 ${process.pid} 2>/dev/null || kill -KILL 0
+  /bin/sleep 0.01
+done`;
 
-const slotOf = (checkout: string) =>
-  Number(/^# WORKTREE_SLOT=(\d) /.exec(readFileSync(join(checkout, CONFIG), "utf8"))?.[1]);
+beforeAll(() => {
+  committedFork = mkdtempSync(join(tmpdir(), "dev-start-fork-"));
+  writeFile(join(committedFork, CONFIG), config);
+  for (const file of ["supabase/functions/.env.example", "apps/web/.env.example"]) {
+    writeFile(join(committedFork, file), envExampleWith(readCheckout(file), TEMPLATE_PORTS));
+  }
+  for (const file of ["scripts/dev-start.sh", "scripts/local-ports.sh"]) {
+    cpSync(join(REPO_ROOT, file), join(committedFork, file));
+  }
+  commitAll(committedFork);
+});
+afterAll(() => rmSync(committedFork, { recursive: true, force: true }));
 
 beforeEach(() => {
-  sandbox = mkdtempSync(join(tmpdir(), "dev-start-"));
-  const stubs = {
-    curl: "echo 401",
-    docker:
-      '[ "$1" = ps ] && sed -nE \'s/^project_id = "([^"]*)".*/supabase_db_\\1/p\' supabase/config.toml',
-    lsof: "exit 1",
-    pnpm: 'if [ "$1" = --filter ]; then echo "next dev on $PORT"; else printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=b\\nAPI_URL=c\\n"; fi',
-  };
-  for (const [command, body] of Object.entries(stubs)) stub(command, body);
+  sandbox = realpathSync(mkdtempSync(join(tmpdir(), "dev-start-")));
+  main = join(sandbox, "main");
+  cpSync(committedFork, main, { recursive: true });
+  stub("curl", "echo 401");
+  stub(
+    "docker",
+    `[ "$1" = ps ] && sed -nE 's/^project_id = "([^"]*)".*/supabase_db_\\1/p' supabase/config.toml`,
+  );
+  stub("lsof", "exit 1");
+  stub(
+    "pnpm",
+    `if [ "$1" = --filter ]; then
+  echo "next dev on $PORT with $NEXT_PUBLIC_SUPABASE_URL $NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY $SUPABASE_SERVICE_ROLE_KEY"
+else printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=b\\nAPI_URL=c\\n"; fi`,
+  );
 });
-
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllEnvs();
+  for (const child of background.splice(0)) {
+    signalGroup(child, "SIGKILL");
+    await expect.poll(() => signalGroup(child, 0)).toBe(false);
+  }
   rmSync(sandbox, { recursive: true, force: true });
 });
 
+const databases = (slots: number[]) => slots.map((slot) => `supabase_db_pareto-${slot}`);
+const listLongerThanAPipe = (first: string[]) =>
+  `exec awk 'BEGIN { print "${first.join("\\n")}"; for (i = 0; i < 20000; i++) print "another_volume_" i }'`;
+
 describe("dev-start.sh", () => {
-  describe.each([
-    ["the template", TEMPLATE_PORTS],
-    ["a fork", FORK],
-  ])("in %s", (_name, base) => {
-    it("moves every port of a worktree, the email hook and the app address included", () => {
-      setupWorktree(configWith(checkoutConfig, base) + REMOTES);
-      const output = devStart(2);
-
-      const shifted = { api: base.api + 20, inspector: base.inspector + 20, app: base.app + 2 };
-      const expected = configWith(checkoutConfig, shifted, "pareto-2") + REMOTES;
-      const [marker, ...config] = read(CONFIG).split("\n");
-      expect(marker).toContain("WORKTREE_SLOT=2");
-      expect(config.join("\n")).toBe(expected);
-      expect(output).toContain(`next dev on ${shifted.app}`);
-    });
-
-    it("leaves the config of the main checkout alone", () => {
-      setup(configWith(checkoutConfig, base));
-      const before = read(CONFIG);
-      expect(devStart(0)).toContain(`next dev on ${base.app}`);
-      expect(read(CONFIG)).toBe(before);
-    });
-
-    it.each([0, 2])("gives the env files the app address in slot %i", (slot) => {
-      (slot === 0 ? setup : setupWorktree)(configWith(checkoutConfig, base));
-      devStart(slot);
-      const address = `http://localhost:${base.app + slot}`;
-      expect(read(FUNCTIONS_ENV)).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
-      expect(read(FUNCTIONS_ENV)).toContain(`\nALLOWED_ORIGINS=${address}\n`);
-      expect(read(FUNCTIONS_ENV)).toContain(
-        `\nLOCAL_API_URL=http://127.0.0.1:${base.api + slot * 10}\n`,
-      );
-      expect(read(APP_ENV)).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
-      expect(read(APP_ENV)).toContain(
-        `\nNEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:${base.api + slot * 10}\n`,
-      );
-      expect(read(APP_ENV)).toContain("\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=a\n");
-      expect(read(APP_ENV)).toContain("\nSUPABASE_SERVICE_ROLE_KEY=b\n");
-    });
-  });
-
-  describe("in any project", () => {
-    it("stops when Supabase does not give its keys", () => {
-      setup(configWith(checkoutConfig, FORK));
-      stub("pnpm", "");
-      expect(() => devStart(0)).toThrow(/Supabase did not give its keys/);
-    });
-
-    it("starts Next with the local Supabase, whatever the shell exports", () => {
-      setup(configWith(checkoutConfig, FORK));
-      const names = [
-        "NEXT_PUBLIC_SUPABASE_URL",
-        "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-      ];
-      for (const name of names) vi.stubEnv(name, "hosted");
-      stub(
-        "pnpm",
-        `if [ "$1" = --filter ]; then echo "next: ${names.map((name) => `$${name}`).join(" ")}"
-else printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=b\\n"; fi`,
-      );
-      expect(devStart()).toContain(`next: http://127.0.0.1:${FORK.api} a b\n`);
-    });
-
-    it("gives the slot to a project_id with a comment after it", () => {
-      const commented = (id: string) => `project_id = "${id}" # a "name" of ours`;
-      setupWorktree(
-        configWith(checkoutConfig, FORK).replace('project_id = "pareto"', commented("pareto")),
-      );
-      devStart(2);
-      expect(read(CONFIG)).toContain(`\n${commented("pareto-2")}\n`);
-    });
-
-    it("does not move the config twice", () => {
-      setupWorktree(configWith(checkoutConfig, FORK));
-      devStart(2);
-      const once = read(CONFIG);
-      devStart(2);
-      expect(read(CONFIG)).toBe(once);
-    });
-
-    it("keeps the addresses a developer chose", () => {
-      setupWorktree(configWith(checkoutConfig, FORK));
-      const chosen =
-        "NEXT_PUBLIC_SITE_URL=https://demo.example.com\n" +
-        "ALLOWED_ORIGINS=http://localhost:9000,https://demo.example.com\n";
-      write(`project/${FUNCTIONS_ENV}`, chosen);
-      devStart(2);
-      expect(read(FUNCTIONS_ENV)).toContain(chosen);
-    });
-
-    it("sets the function env API address, and keeps the one a developer chose", () => {
-      setupWorktree(configWith(checkoutConfig, FORK));
-      const phone = "LOCAL_API_URL=http://192.168.1.20:54321\n";
-      write(`project/${FUNCTIONS_ENV}`, phone);
-      devStart(2);
-      expect(read(FUNCTIONS_ENV).match(/^LOCAL_API_URL=.*\n/gm)).toEqual([phone]);
-
-      write(`project/${FUNCTIONS_ENV}`, "LOCAL_API_URL=http://localhost:54321\n");
-      devStart(2);
-      expect(read(FUNCTIONS_ENV)).toContain(`LOCAL_API_URL=http://localhost:${FORK.api + 20}\n`);
-    });
-
-    it("moves any other Supabase port, and keeps the port of an external mail server", () => {
-      const smtp = '\n[auth.email.smtp]\nhost = "smtp.example.com"\nport = 587\n';
-      const extra = (offset: number) =>
-        `\n[new_service]\npop3_port = ${FORK.api + 5 + offset}\nport = ${FORK.api + 7 + offset}\n`;
-      setupWorktree(configWith(checkoutConfig, FORK) + smtp + extra(0));
-      devStart(2);
-      expect(read(CONFIG)).toContain(smtp + extra(20));
-    });
-
-    it.each([
-      ["left the email hook behind", TEMPLATE_PORTS, "port = 54321", "port = 54341"],
-      [
-        "did not move the ports of a fork",
-        FORK,
-        'project_id = "pareto"',
-        'project_id = "pareto-2"',
-      ],
-    ])("stops on a worktree config where the old script %s", (_what, ports, before, after) => {
-      setupWorktree(configWith(checkoutConfig, ports));
-      const marked = `${MARKER}\n${read(CONFIG)}`.replace(before, after);
-      write(`project/${CONFIG}`, marked);
-      expect(() => devStart(2)).toThrow(/git checkout supabase\/config\.toml/);
-      expect(read(CONFIG)).toBe(marked);
-    });
-  });
-
-  describe("in a linked worktree, without SUPABASE_WORKTREE_SLOT", () => {
-    it("gives it its own slot wherever it lives, and none to the main checkout", () => {
-      setup(configWith(checkoutConfig, FORK));
-      const worktree = addWorktree("elsewhere/.claude/worktrees/my-feature");
-      const output = devStart(undefined, worktree);
-
-      const config = readFileSync(join(worktree, CONFIG), "utf8");
-      const slot = Number(/^# WORKTREE_SLOT=([1-9]) /.exec(config)?.[1]);
-      expect(slot).toBeGreaterThan(0);
-      expect(config).toContain(`project_id = "pareto-${slot}"`);
-      expect(output).toContain(`next dev on ${FORK.app + slot}`);
-
-      expect(devStart()).toContain(`next dev on ${FORK.app}\n`);
-      expect(read(CONFIG)).toBe(configWith(checkoutConfig, FORK));
-    });
-
-    it("skips the slots that other worktrees took", () => {
-      setup(configWith(checkoutConfig, FORK));
-      for (const taken of [1, 2, 3, 4, 5, 6, 8, 9]) {
-        addWorktree(`other ${taken}`, "--no-checkout");
-        write(`other ${taken}/${CONFIG}`, `# WORKTREE_SLOT=${taken} (managed)\n`);
-      }
-      const worktree = addWorktree("mine");
-      devStart(undefined, worktree);
-      expect(readFileSync(join(worktree, CONFIG), "utf8")).toMatch(/^# WORKTREE_SLOT=7 /);
-    });
-  });
-});
-
-describe("dev-start.sh when several checkouts start", () => {
-  const LOCK = ".git/dev-start-slot.lock";
-  const config = configWith(checkoutConfig, FORK);
-
-  function worktreesWithTheSameFirstSlot(): [string, string] {
-    const seen = new Map<number, string>();
-    for (let index = 0; ; index += 1) {
-      const name = `worktree-${index}`;
-      const input = `${join(realpathSync(sandbox), name)}\n`;
-      const slot = parseInt(execFileSync("cksum", { input, encoding: "utf8" })) % 9;
-      const other = seen.get(slot);
-      if (other) return [addWorktree(other), addWorktree(name)];
-      seen.set(slot, name);
-    }
+  function expectEnvFiles(checkout: string, ports: { api: number; app: number }) {
+    const functionsEnv = readFileSync(join(checkout, FUNCTIONS_ENV), "utf8");
+    const appEnv = readFileSync(join(checkout, APP_ENV), "utf8");
+    const address = `http://localhost:${ports.app}`;
+    expect(functionsEnv).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
+    expect(functionsEnv).toContain(`\nALLOWED_ORIGINS=${address}\n`);
+    expect(appEnv).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
+    expect(appEnv).toContain(`\nNEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:${ports.api}\n`);
+    expect(appEnv).toContain("\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=a\n");
+    expect(appEnv).toContain("\nSUPABASE_SERVICE_ROLE_KEY=b\n");
   }
 
-  it("gives different slots to two worktrees that start together on the same first slot", async () => {
-    setup(config);
-    stub("lsof", "sleep 0.05; exit 1");
-    const [first, second] = worktreesWithTheSameFirstSlot();
-    await Promise.all([
-      devStartInBackground(undefined, first),
-      devStartInBackground(undefined, second),
-    ]);
-    expect(slotOf(first)).toBeGreaterThan(0);
-    expect(slotOf(second)).toBeGreaterThan(0);
-    expect(slotOf(first)).not.toBe(slotOf(second));
-    expect(existsSync(join(project, LOCK))).toBe(false);
+  it("starts the main checkout on its own config and keys, with an old git and hosted keys in the shell", () => {
+    const realGit = join(git(main, "--exec-path").trim(), "git");
+    stub(
+      "git",
+      `for arg in "$@"; do
+  shift
+  case "$arg" in --path-format=*) echo "$arg" ;; *) set -- "$@" "$arg" ;; esac
+done
+exec "${realGit}" "$@"`,
+    );
+    for (const name of [
+      "NEXT_PUBLIC_SUPABASE_URL",
+      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+      "SUPABASE_SERVICE_ROLE_KEY",
+    ]) {
+      vi.stubEnv(name, "hosted");
+    }
+    stub("docker", `[ "$1" = ps ] && ${listLongerThanAPipe(["supabase_db_pareto"])}`);
+    const output = devStart(main);
+    expect(output).toContain(`next dev on ${FORK.app} with http://127.0.0.1:${FORK.api} a b\n`);
+    expect(output).not.toContain("starting...");
+    expect(configOf(main)).toBe(config);
+    expectEnvFiles(main, FORK);
   });
 
-  it.each([undefined, 4])(
-    "stops on a slot marker that a sibling also has (forced: %s)",
-    (forced) => {
-      setup(config);
-      const [first, second] = [addWorktree("first"), addWorktree("second")];
-      devStart(4, first);
-      copyFileSync(join(first, CONFIG), join(second, CONFIG));
-      expect(() => devStart(forced, second)).toThrow(/git checkout supabase\/config\.toml/);
-      expect(existsSync(join(project, LOCK))).toBe(false);
-    },
-  );
+  it("moves every address of a worktree to its slot once, and keeps the ones a developer chose", () => {
+    const longestId = "a".repeat(38);
+    const smtp = '\n[auth.email.smtp]\nhost = "smtp.example.com"\nport = 587\n';
+    const configAt = (ports: typeof FORK, id: string) =>
+      configWith(checkoutConfig, ports).replace(
+        'project_id = "pareto"',
+        `project_id = "${id}" # a "name" of ours`,
+      ) +
+      `${REMOTES}${smtp}\n[new_service]\npop3_port = ${ports.api + 5}\nport = ${ports.api + 7}\n`;
+    commitConfig(configAt(FORK, longestId));
+    const worktree = addWorktree("worktree");
+    const shifted = { api: FORK.api + 20, inspector: FORK.inspector + 20, app: FORK.app + 2 };
 
-  it("refuses to force a slot that a sibling has", () => {
-    setup(config);
-    const [first, second] = [addWorktree("first"), addWorktree("second")];
-    devStart(4, first);
-    expect(() => devStart(4, second)).toThrow(/Slot 4 belongs to .*first/);
-    expect(readFileSync(join(second, CONFIG), "utf8")).toBe(config);
+    expect(devStart(worktree, 2)).toContain(`next dev on ${shifted.app} `);
+    const once = configOf(worktree);
+    expect(slotOf(worktree)).toBe(2);
+    expect(once.slice(once.indexOf("\n") + 1)).toBe(configAt(shifted, `${longestId}-2`));
+    expect(git(worktree, "status", "--porcelain", CONFIG)).toBe("");
+    expectEnvFiles(worktree, shifted);
+
+    const chosen =
+      "NEXT_PUBLIC_SITE_URL=https://demo.example.com\n" +
+      "ALLOWED_ORIGINS=http://localhost:9000,https://demo.example.com\n";
+    writeFile(join(worktree, FUNCTIONS_ENV), chosen);
+    expect(devStart(worktree)).toContain(`next dev on ${shifted.app} `);
+    expect(configOf(worktree)).toBe(once);
+    expect(readFileSync(join(worktree, FUNCTIONS_ENV), "utf8")).toContain(chosen);
   });
 
-  it("refuses to force slot 0, the one of the main checkout, in a linked worktree", () => {
-    setup(config);
-    stub("docker", `touch "${join(sandbox, "docker-was-called")}"`);
-    const worktree = addWorktree("linked");
-    expect(() => devStart(0, worktree)).toThrow(/Slot 0 belongs to the main checkout.*1-9/);
-    expect(readFileSync(join(worktree, CONFIG), "utf8")).toBe(config);
-    expect(existsSync(join(sandbox, "docker-was-called"))).toBe(false);
-    expect(existsSync(join(project, LOCK))).toBe(false);
+  it("creates a hook secret that Supabase Auth can decode, whatever the random bytes are", () => {
+    stub(
+      "openssl",
+      `node -e 'console.log(Buffer.alloc(Number(process.argv[1]), 255).toString("base64"))' "$3"`,
+    );
+    devStart(main);
+    const secret = /^SEND_EMAIL_HOOK_SECRET="?v1,whsec_([^"\n]*)/m.exec(
+      readFileSync(join(main, FUNCTIONS_ENV), "utf8"),
+    )?.[1];
+    expect(secret).toBe(Buffer.from(secret ?? "", "base64").toString("base64"));
+    expect(Buffer.from(secret ?? "", "base64").length).toBeGreaterThanOrEqual(24);
   });
 
-  it("refuses any other slot in the main checkout, where it would hide the config from git", () => {
-    setup(config);
-    expect(() => devStart(2)).toThrow(/slot 2.*linked worktree/i);
-    expect(read(CONFIG)).toBe(config);
-
-    write(`project/${CONFIG}`, `${MARKER}\n${config}`);
-    expect(() => devStart()).toThrow(/git checkout supabase\/config\.toml/);
-  });
-
-  it("skips a slot that kept the data of a removed worktree, and takes it only when forced", () => {
-    setup(config);
-    const [removed, worktree] = worktreesWithTheSameFirstSlot();
-    devStart(undefined, removed);
-    const slot = slotOf(removed);
-    git("worktree", "remove", "--force", removed);
-    stub("docker", `[ "$1 $2" = "volume ls" ] && echo supabase_db_pareto-${slot}`);
-
-    devStart(undefined, worktree);
-    expect(slotOf(worktree)).toBeGreaterThan(0);
-    expect(slotOf(worktree)).not.toBe(slot);
-
-    const back = addWorktree("back");
-    devStart(slot, back);
-    expect(slotOf(back)).toBe(slot);
-  });
-
-  it("starts Docker before it chooses a slot, so it sees the databases that come up with it", () => {
-    setup(config);
-    const [removed, worktree] = worktreesWithTheSameFirstSlot();
-    devStart(undefined, removed);
-    const slot = slotOf(removed);
-    git("worktree", "remove", "--force", removed);
-    const started = join(sandbox, "docker-started");
-    for (const command of ["open", "sudo", "systemctl"]) stub(command, `touch "${started}"`);
-    stub("sleep", "");
+  it("lets its own database call Edge Functions, and gives the key only through the input", () => {
+    const [args, input] = [join(sandbox, "docker-args"), join(sandbox, "docker-input")];
     stub(
       "docker",
-      `[ -f "${started}" ] || exit 1
-case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
+      `echo "$*" >> "${args}"
+case "$1" in ps) echo supabase_db_pareto ;; exec) cat > "${input}" ;; esac`,
     );
-
-    devStart(undefined, worktree);
-    expect(slotOf(worktree)).toBeGreaterThan(0);
-    expect(slotOf(worktree)).not.toBe(slot);
-  });
-
-  it("says how to free a slot, and that it deletes data, when removed worktrees left all taken", () => {
-    setup(config);
-    const names = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => `supabase_db_pareto-${slot}`);
-    stub("docker", `[ "$1 $2" = "volume ls" ] && printf '%s\\n' ${names.join(" ")}`);
-    expect(() => devStart(undefined, addWorktree("tenth"))).toThrow(
-      /already removed.*deletes its data.*pnpm supabase stop --no-backup --project-id pareto-N/,
+    stub(
+      "pnpm",
+      `[ "$1" = --filter ] || printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=sb_secret_local\\n"`,
     );
+    expect(devStart(main)).not.toContain("sb_secret_local");
+    expect(readFileSync(input, "utf8")).toContain(
+      "'http://api.supabase.internal:8000', 'project_url'",
+    );
+    expect(readFileSync(input, "utf8")).toContain("'sb_secret_local', 'secret_key'");
+    expect(readFileSync(args, "utf8")).toContain("exec -i supabase_db_pareto ");
+    expect(readFileSync(args, "utf8")).not.toContain("sb_secret_local");
   });
 
-  const listLongerThanAPipe = (first: string[]) =>
-    `exec awk 'BEGIN { print "${first.join("\\n")}"; for (i = 0; i < 20000; i++) print "another_volume_" i }'`;
-
-  it("sees a taken slot at the top of a long list of volumes", () => {
-    setup(config);
-    const names = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => `supabase_db_pareto-${slot}`);
-    stub("docker", `[ "$1 $2" = "volume ls" ] && ${listLongerThanAPipe(names)}`);
-    const worktree = addWorktree("tenth");
-    expect(() => devStart(undefined, worktree)).toThrow(/slots 1-9 are occupied/);
-    expect(readFileSync(join(worktree, CONFIG), "utf8")).toBe(config);
+  it("starts the app when the Vault refuses, and says what is lost", () => {
+    stub(
+      "docker",
+      `case "$1" in ps) echo supabase_db_pareto ;; exec) echo refused >&2; exit 1 ;; esac`,
+    );
+    stub(
+      "pnpm",
+      `if [ "$1" = --filter ]; then echo "next dev on $PORT "
+else printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=sb_secret_local\\n"; fi`,
+    );
+    const { status, stdout, stderr } = spawnSync("bash", ["scripts/dev-start.sh"], options(main));
+    expect(status).toBe(0);
+    expect(stdout).toContain(`next dev on ${FORK.app} `);
+    expect(stderr).toContain("no one gets the notice of a Password Pause");
+    expect(stdout + stderr).not.toContain("sb_secret_local");
   });
 
-  it("does not restart its own database when it runs at the top of a long list", () => {
-    setup(config);
-    stub("docker", `[ "$1" = ps ] && ${listLongerThanAPipe(["supabase_db_pareto"])}`);
-    const calls = join(sandbox, "pnpm-calls");
-    stub("pnpm", `echo "$*" >> "${calls}"; printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=b\\n"`);
-    expect(devStart()).toContain("OK - running");
-    expect(readFileSync(calls, "utf8")).not.toMatch(/supabase:start|supabase stop/);
-  });
-
-  const withProjectId = (id: string) => config.replace(/^project_id = .*/m, `project_id = "${id}"`);
-
-  it.each([undefined, 2])(
-    "refuses a project_id that Supabase would cut, before it starts anything (forced: %s)",
-    (forced) => {
-      setup(withProjectId("a".repeat(39)));
-      stub("docker", `touch "${join(sandbox, "docker-was-called")}"`);
-      const worktree = addWorktree("long-name");
-      expect(() => devStart(forced, worktree)).toThrow(/project_id .*39 characters.*38/);
-      expect(readFileSync(join(worktree, CONFIG), "utf8")).toBe(withProjectId("a".repeat(39)));
-      expect(existsSync(join(worktree, FUNCTIONS_ENV))).toBe(false);
-      expect(existsSync(join(sandbox, "docker-was-called"))).toBe(false);
-    },
-  );
-
-  it.each(["my app", "_shop", "caf\u00e9"])(
-    "refuses the project_id %s, that Supabase would rename",
-    (id) => {
-      setup(withProjectId(id));
-      expect(() => devStart(undefined, addWorktree("renamed"))).toThrow(/letters, digits/);
-    },
-  );
-
-  it("stops when it cannot list the volumes, instead of taking a slot that may be in use", () => {
-    setup(config);
-    stub("docker", `[ "$1 $2" = "volume ls" ] && exit 1`);
-    const worktree = addWorktree("unknown-volumes");
-    expect(() => devStart(undefined, worktree)).toThrow(/Could not list the Docker volumes/);
-    expect(readFileSync(join(worktree, CONFIG), "utf8")).toBe(config);
-  });
-
-  it("accepts a project_id of 38 characters, also once it carries the slot", () => {
-    setup(withProjectId("a".repeat(38)));
-    const worktree = addWorktree("longest-name");
-    devStart(2, worktree);
-    expect(devStart(undefined, worktree)).toContain(`next dev on ${FORK.app + 2}`);
-    expect(readFileSync(join(worktree, CONFIG), "utf8")).toContain(`"${"a".repeat(38)}-2"`);
-  });
-
-  it("says how to return to the same slot when the config has to be restored", () => {
-    setup(config);
-    const worktree = addWorktree("restored");
-    devStart(3, worktree);
-    expect(() => devStart(5, worktree)).toThrow(/SUPABASE_WORKTREE_SLOT=5 pnpm dev:start/);
+  it("stops when Supabase does not give its keys", () => {
+    stub("pnpm", "");
+    expect(() => devStart(main, 0)).toThrow(/Supabase did not give its keys/);
   });
 
   it("says how to move a worktree, and never the main checkout, when a port is busy", () => {
-    setup(config);
     const worktree = addWorktree("busy");
     const anotherSlot =
       /SUPABASE_WORKTREE_SLOT=N pnpm dev:start[^]*git checkout supabase\/config\.toml/;
     const portIsBusy = (port: number) =>
       stub("lsof", `case "$*" in *-ti:${port}*) echo 1; exit 0 ;; *cwd*) exit 0 ;; esac; exit 1`);
+    stub("sleep", "");
     portIsBusy(FORK.app + 2);
-    expect(() => devStart(2, worktree)).toThrow(anotherSlot);
+    expect(() => devStart(worktree, 2)).toThrow(anotherSlot);
     portIsBusy(FORK.app);
-    expect(() => devStart()).toThrow(/in use by another project(?![^]*SUPABASE_WORKTREE_SLOT)/);
+    expect(() => devStart(main)).toThrow(/in use by another project(?![^]*SUPABASE_WORKTREE_SLOT)/);
     stub("docker", "");
     portIsBusy(FORK.api + 20);
-    expect(() => devStart(2, worktree)).toThrow(anotherSlot);
+    expect(() => devStart(worktree, 2)).toThrow(anotherSlot);
   });
 
   it("stops only its own server, never the one that took the port next", () => {
-    setup(config);
     const signals = join(sandbox, "signals");
     stub("sleep", "");
     stub("kill", `echo "$*" >> "${signals}"`);
@@ -490,36 +290,156 @@ case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
       "lsof",
       `case "$*" in
   *-ti:${FORK.app}*) if [ -f "${signals}" ]; then echo 222; else echo 111; fi ;;
-  *"-p 111 -d cwd"*) echo "n${realpathSync(project)}/apps/web" ;;
+  *"-p 111 -d cwd"*) echo "n${main}/apps/web" ;;
   *) exit 1 ;;
 esac`,
     );
-    expect(() => devStart()).toThrow(new RegExp(`port ${FORK.app} is still in use`));
+    expect(() => devStart(main)).toThrow(new RegExp(`port ${FORK.app} is still in use`));
     expect(readFileSync(signals, "utf8")).toBe("111\n");
   });
+});
 
-  it("names the folder to delete when a killed run left the lock", () => {
-    setup(config);
+describe("the slot that dev-start.sh gives", () => {
+  function worktreesWithTheSameFirstSlot(): [string, string] {
+    const seen = new Map<number, string>();
+    for (let index = 0; ; index += 1) {
+      const name = `elsewhere/.claude/worktrees/feature ${index}`;
+      const input = `${join(sandbox, name)}\n`;
+      const slot = parseInt(execFileSync("cksum", { input, encoding: "utf8" })) % 9;
+      const other = seen.get(slot);
+      if (other) return [addWorktree(other), addWorktree(name)];
+      seen.set(slot, name);
+    }
+  }
+
+  it("is a different one for two worktrees that start together on the same first slot", async () => {
+    const waits = join(sandbox, "one-waits");
+    stub("mkdir", `/bin/mkdir "$@" || { touch "${waits}"; exit 1; }`);
+    stub("lsof", `${waitUntil(`[ -f "${waits}" ]`)}; exit 1`);
+    stub("sleep", waitUntil(`[ ! -d "${join(main, LOCK)}" ]`));
+    const worktrees = worktreesWithTheSameFirstSlot();
+    const runs = await Promise.all(
+      worktrees.map((worktree) => devStartInBackground(worktree).ended),
+    );
+
+    const slots = worktrees.map(slotOf);
+    expect(new Set(slots).size).toBe(2);
+    for (const [index, slot] of slots.entries()) {
+      expect(slot).toBeGreaterThan(0);
+      expect(configOf(worktrees[index] ?? "")).toContain(`project_id = "pareto-${slot}"`);
+      expect(runs[index]?.output).toContain(`next dev on ${FORK.app + slot} `);
+    }
+    expect(existsSync(join(main, LOCK))).toBe(false);
+  });
+
+  it("has no data of a removed worktree and no busy port, seen once Docker is up", () => {
+    const started = join(sandbox, "docker-started");
+    for (const command of ["open", "sudo", "systemctl"]) stub(command, `touch "${started}"`);
     stub("sleep", "");
-    mkdirSync(join(project, LOCK));
-    expect(() => devStart()).toThrow(join(realpathSync(project), LOCK));
-    expect(existsSync(join(project, LOCK))).toBe(true);
+    const withData = ALL_SLOTS.filter((slot) => slot !== 5 && slot !== 7);
+    stub(
+      "docker",
+      `[ -f "${started}" ] || exit 1
+case "$*" in "volume ls "*) printf '%s\\n' ${databases(withData).join(" ")} ;; esac`,
+    );
+    stub("lsof", `case "$*" in *-ti:*${FORK.api + 51}*) echo 1 ;; esac; exit 1`);
+    const worktree = addWorktree("worktree");
+    devStart(worktree);
+    expect(slotOf(worktree)).toBe(7);
+  });
+
+  it("can have data only when it is forced", () => {
+    stub("docker", `[ "$1 $2" = "volume ls" ] && echo ${databases([3]).join("")}`);
+    const worktree = addWorktree("back");
+    devStart(worktree, 3);
+    expect(slotOf(worktree)).toBe(3);
+  });
+
+  it("is none when all have data, and it says how to free one and that it deletes the data", () => {
+    stub("docker", `[ "$1 $2" = "volume ls" ] && ${listLongerThanAPipe(databases(ALL_SLOTS))}`);
+    const worktree = addWorktree("tenth");
+    expect(() => devStart(worktree)).toThrow(
+      /slots 1-9 are occupied[^]*already removed.*deletes its data.*pnpm supabase stop --no-backup --project-id pareto-N/,
+    );
+    expect(configOf(worktree)).toBe(config);
+  });
+
+  it("is none when it cannot list the volumes, because the slot may be in use", () => {
+    stub("docker", `[ "$1 $2" = "volume ls" ] && exit 1`);
+    const worktree = addWorktree("unknown-volumes");
+    expect(() => devStart(worktree)).toThrow(/Could not list the Docker volumes/);
+    expect(configOf(worktree)).toBe(config);
+  });
+
+  it("is never the one of a sibling, forced or with its marker copied", () => {
+    const [first, second] = [addWorktree("first"), addWorktree("second")];
+    writeFile(join(first, CONFIG), configOfSlot(config, 4));
+    expect(() => devStart(second, 4)).toThrow(/Slot 4 belongs to .*first/);
+    expect(configOf(second)).toBe(config);
+
+    copyFileSync(join(first, CONFIG), join(second, CONFIG));
+    for (const forced of [undefined, 4]) {
+      expect(() => devStart(second, forced)).toThrow(/git checkout supabase\/config\.toml/);
+    }
+    expect(existsSync(join(main, LOCK))).toBe(false);
+  });
+
+  it("is 0 only in the main checkout, and 1-9 only in a worktree", () => {
+    stub("docker", `touch "${join(sandbox, "docker-was-called")}"`);
+    const worktree = addWorktree("linked");
+    expect(() => devStart(worktree, 0)).toThrow(/Slot 0 belongs to the main checkout.*1-9/);
+    expect(configOf(worktree)).toBe(config);
+    expect(() => devStart(main, 2)).toThrow(/slot 2.*linked worktree/i);
+    expect(configOf(main)).toBe(config);
+    expect(existsSync(join(sandbox, "docker-was-called"))).toBe(false);
+
+    writeFile(join(main, CONFIG), configOfSlot(config, 2));
+    expect(() => devStart(main)).toThrow(/git checkout supabase\/config\.toml/);
+  });
+
+  it("needs the config of that slot, or it says how to return to it", () => {
+    const worktree = addWorktree("restored");
+    const broken = configOfSlot(config, 2).replace('"pareto-2"', '"pareto"');
+    writeFile(join(worktree, CONFIG), broken);
+    expect(() => devStart(worktree, 2)).toThrow(/is not the one of slot 2/);
+    expect(() => devStart(worktree, 5)).toThrow(/SUPABASE_WORKTREE_SLOT=5 pnpm dev:start/);
+    expect(configOf(worktree)).toBe(broken);
+  });
+
+  it("is none for a project_id that Supabase would cut, before anything starts", () => {
+    const tooLong = config.replace('"pareto"', `"${"a".repeat(39)}"`);
+    commitConfig(tooLong);
+    stub("docker", `touch "${join(sandbox, "docker-was-called")}"`);
+    const worktree = addWorktree("long-name");
+    for (const forced of [undefined, 2]) {
+      expect(() => devStart(worktree, forced)).toThrow(/project_id .*39 characters.*38/);
+    }
+    expect(configOf(worktree)).toBe(tooLong);
+    expect(existsSync(join(worktree, FUNCTIONS_ENV))).toBe(false);
+    expect(existsSync(join(sandbox, "docker-was-called"))).toBe(false);
+  });
+});
+
+describe("the lock of dev-start.sh", () => {
+  it("names the folder to delete when a killed run left it", () => {
+    stub("sleep", "");
+    mkdirSync(join(main, LOCK));
+    expect(() => devStart(main)).toThrow(join(main, LOCK));
+    expect(existsSync(join(main, LOCK))).toBe(true);
   });
 
   it.each([true, false])(
-    "when interrupted during mkdir, only removes its own lock (already held: %s)",
+    "is removed on an interrupted mkdir only when it is its own (already held: %s)",
     async (held) => {
-      setup(config);
-      const lock = join(project, LOCK);
+      const lock = join(main, LOCK);
       if (held) mkdirSync(lock);
       stub("mkdir", `/bin/mkdir "$@"; status=$?; kill -TERM "$PPID" "$$"; exit "$status"`);
-      await expect(devStartInBackground()).rejects.toMatchObject({ code: 143 });
+      expect((await devStartInBackground(main).ended).code).toBe(143);
       expect(existsSync(lock)).toBe(held);
     },
   );
 
-  it("finishes release when the child is interrupted before running rmdir", async () => {
-    setup(config);
+  it("is removed when the child is interrupted before running rmdir", async () => {
     stub(
       "rmdir",
       `if [ ! -f "$1.interrupted" ]; then
@@ -529,12 +449,11 @@ esac`,
 fi
 exec /bin/rmdir "$@"`,
     );
-    await expect(devStartInBackground()).rejects.toMatchObject({ code: 143 });
-    expect(existsSync(join(project, LOCK))).toBe(false);
+    expect((await devStartInBackground(main).ended).code).toBe(143);
+    expect(existsSync(join(main, LOCK))).toBe(false);
   });
 
-  it("keeps the next owner's lock when interrupted during release", async () => {
-    setup(config);
+  it("stays when the next owner took it while the release was interrupted", async () => {
     stub(
       "rmdir",
       `/bin/rmdir "$@" || exit 1
@@ -544,39 +463,24 @@ if [ ! -f "$1.released" ]; then
   kill -TERM "$PPID" "$$"
 fi`,
     );
-    await expect(devStartInBackground()).rejects.toMatchObject({ code: 143 });
-    expect(existsSync(join(project, LOCK))).toBe(true);
+    expect((await devStartInBackground(main).ended).code).toBe(143);
+    expect(existsSync(join(main, LOCK))).toBe(true);
   });
 
-  it("releases the lock when it is stopped while it chooses a slot", async () => {
-    setup(config);
-    stub("lsof", "sleep 0.05; exit 1");
-    const run = devStartInBackground(undefined, addWorktree("stopped"));
-    const stopped = expect(run).rejects.toThrow();
-    await expect.poll(() => existsSync(join(project, LOCK)), { timeout: 5_000 }).toBe(true);
+  it("is removed when the run is stopped while it chooses a slot", async () => {
+    const [choosing, stopped] = [join(sandbox, "choosing"), join(sandbox, "stopped")];
+    stub("lsof", `touch "${choosing}"; ${waitUntil(`[ -f "${stopped}" ]`)}; exit 1`);
+    const run = devStartInBackground(addWorktree("worktree"));
+    await expect.poll(() => existsSync(choosing), { timeout: 5_000 }).toBe(true);
+    expect(existsSync(join(main, LOCK))).toBe(true);
     run.child.kill("SIGTERM");
-    await stopped;
-    expect(existsSync(join(project, LOCK))).toBe(false);
+    writeFileSync(stopped, "");
+    expect((await run.ended).code).toBe(143);
+    expect(existsSync(join(main, LOCK))).toBe(false);
   });
 
-  it("needs no lock outside git", () => {
-    setup(config);
+  it("is not needed outside git", () => {
     stub("git", "exit 128");
-    expect(devStart()).toContain(`next dev on ${FORK.app}\n`);
-  });
-
-  it("keeps the main checkout on slot 0 with a git that has no --path-format", () => {
-    setup(config);
-    const realGit = join(String(git("--exec-path")).trim(), "git");
-    stub(
-      "git",
-      `for arg in "$@"; do
-  shift
-  case "$arg" in --path-format=*) echo "$arg" ;; *) set -- "$@" "$arg" ;; esac
-done
-exec "${realGit}" "$@"`,
-    );
-    expect(devStart()).toContain(`next dev on ${FORK.app}\n`);
-    expect(read(CONFIG)).toBe(config);
+    expect(devStart(main)).toContain(`next dev on ${FORK.app} `);
   });
 });

@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ACCOUNT_TAB_LABELS, DEFAULT_ACCOUNT_TAB, isAccountTab } from "@/lib/routes";
-import { AccountSettingsView } from "@/components/account/account-settings-view";
+import { ACCOUNT_PAGE } from "@/lib/pages";
+import { requireActiveUser } from "@/lib/auth/guards";
+import { AccountTabs } from "@/components/account/account-tabs";
+import { CookiePreferencesButton } from "@/components/cookie-preferences-button";
+import { PageShell } from "@/components/page-shell";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@repo/utils";
 
 export interface AccountPageProps {
   params: Promise<{ tab?: string[] }>;
@@ -30,5 +36,14 @@ export async function AccountRoutePage({
     notFound();
   }
 
-  return <AccountSettingsView activeTab={activeTab} basePath={basePath} />;
+  await requireActiveUser();
+
+  return (
+    <PageShell {...ACCOUNT_PAGE}>
+      <AccountTabs activeTab={activeTab} basePath={basePath} />
+      <CookiePreferencesButton
+        className={cn(buttonVariants({ variant: "link" }), "self-start px-0")}
+      />
+    </PageShell>
+  );
 }

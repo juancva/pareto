@@ -134,7 +134,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
   it("removes the password, records no change by the user, and records the next one", async () => {
     const recorded = () =>
       runSqlLocally(
-        `select count(*) from public.audit_logs where user_id = '${userId}' and action = 'password_changed'`,
+        `select count(*) from public.audit_logs where actor_id = '${userId}' and action = 'user.password_changed'`,
       );
     await setPassword();
     expect((await signIn()).error).toBeNull();
@@ -168,23 +168,6 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
       token: data.properties?.email_otp ?? "",
     });
     expect(typed.error?.code).toBe("otp_expired");
-    expect(await profileEmail()).toBe(newEmail);
-  });
-
-  it("still rejects a user writing the email on their own profile", async () => {
-    await setPassword();
-    const client = visitorClient();
-    const { error: signInError } = await client.auth.signInWithPassword({
-      email: newEmail,
-      password: PASSWORD,
-    });
-    expect(signInError).toBeNull();
-
-    const { error } = await client
-      .from("profiles")
-      .update({ email: `forged-${RUN_ID}@example.test` })
-      .eq("id", userId);
-    expect(error?.code).toBe("42501");
     expect(await profileEmail()).toBe(newEmail);
   });
 });

@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { READ_EXCEPTIONS } from "../../../../../packages/hooks/src/reads/exceptions";
-import { READS } from "../../../../../packages/hooks/src/reads/read-map.generated";
+import { READ_EXCEPTIONS } from "@repo/hooks/read-exceptions";
 import { buildReadMap, type ClientFunctionScan } from "../../../../../scripts/read-map.mts";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { ownOrganizationId } from "@/tests/utils/memberships";
+import { ownWorkspaceId } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { scanClientFunctions } from "@/tests/utils/scan-client-functions";
@@ -28,21 +27,16 @@ const callable = (name: string, body: string, options = "stable security definer
 const ORDERS = "select json_agg(o) from public.orders o";
 
 describe.skipIf(!RUN)("the read map (integration)", () => {
-  it("matches the migrations", () => {
-    expect(buildReadMap(scanClientFunctions(), READ_EXCEPTIONS).reads).toEqual(READS);
-  });
-
   it("finds a new table read directly", () => {
     const scan = scanClientFunctions(`${NEW_TABLE}; ${callable("get_orders", ORDERS)}`);
     expect(functionNamed(scan, "get_orders").tables).toEqual(["public.orders"]);
-    expect(() => expect(buildReadMap(scan, READ_EXCEPTIONS).reads).toEqual(READS)).toThrow();
   });
 
   it("finds it through a helper that clients cannot call", () => {
     const scan = scanClientFunctions(`${NEW_TABLE};
-      create function identity_private.orders_json() returns json language sql stable
+      create function private.orders_json() returns json language sql stable
         set search_path = '' as $body$ ${ORDERS} $body$;
-      ${callable("get_orders", "select identity_private.orders_json()")}`);
+      ${callable("get_orders", "select private.orders_json()")}`);
     expect(functionNamed(scan, "get_orders").tables).toEqual(["public.orders"]);
   });
 
@@ -85,6 +79,15 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
       tables: ["public.orders"],
       writes: false,
     });
+  });
+
+  it("finds as volatile exactly the functions that write, because a volatile read would spend the write limit of the person", () => {
+    const misclassified = (scan: ClientFunctionScan) =>
+      scan.functions.filter((fn) => fn.isVolatile !== fn.writes).map(({ name }) => name);
+    expect(misclassified(scanClientFunctions())).toEqual([]);
+
+    const withoutStable = `${NEW_TABLE}; ${callable("get_orders", ORDERS, "security definer")}`;
+    expect(misclassified(scanClientFunctions(withoutStable))).toEqual(["get_orders"]);
   });
 
   it("keeps a volatile read as a read, and calls it a write once it logs", () => {
@@ -153,17 +156,15 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
       gates: READ_EXCEPTIONS.gates.filter((entry) => entry.function !== "my_memberships"),
     };
     const usedByPolicy = scanClientFunctions(`
-      create table public.projects (organization_id uuid);
+      create table public.projects (workspace_id uuid);
       create policy members on public.projects for select to authenticated
-        using (organization_id in (select organization_id from public.my_memberships()))`);
+        using (workspace_id in (select workspace_id from public.my_memberships()))`);
     expect(() => buildReadMap(usedByPolicy, withoutMemberships)).toThrow("my_memberships: ");
   });
 
   it("fails when the function that resolves the session changes its signature", () => {
     expect(() =>
-      scanClientFunctions(
-        "alter function identity_private.session_actor(boolean) rename to caller",
-      ),
+      scanClientFunctions("alter function private.session_actor(boolean) rename to caller"),
     ).toThrow("session_actor");
   });
 
@@ -185,24 +186,34 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
       const admin = await createPerson("admin");
       const inviter = await createPerson("inviter");
       await setProfile(service, admin.id, { app_role: "admin" });
-      const invitation = await inviter.client.rpc("invite_to_organization", {
-        p_org_id: await ownOrganizationId(inviter.client),
+      const invitation = await inviter.client.rpc("invite_to_workspace", {
+        p_workspace_id: await ownWorkspaceId(inviter.client),
         p_email: admin.email,
-        p_org_role: "member",
+        p_workspace_role: "member",
       });
       if (invitation.error) throw invitation.error;
+      const emailKey = `read_map_${admin.id}`;
+      const saved = await service.rpc("save_email_template_version", {
+        p_template_key: emailKey,
+        p_expected_version: 0,
+        p_name: "Read map",
+        p_content: null,
+        p_actor_id: admin.id,
+      });
+      if (saved.error) throw saved.error;
 
-      const organization = `'${await ownOrganizationId(admin.client)}'`;
+      const workspace = `'${await ownWorkspaceId(admin.client)}'`;
       const { data } = await admin.client.auth.getSession();
       claims = Buffer.from(data.session!.access_token.split(".")[1]!, "base64url").toString();
       args = {
         check_user_consent: "'privacy', 1",
-        find_my_organization: "'org_1111111111111111'",
+        find_my_workspace: "'ws_1111111111111111'",
+        get_email_template_history: `'${emailKey}'`,
+        get_email_template_version: `'${emailKey}', 1`,
         get_legal_page: "'terms'",
         get_my_invitation: `'${invitation.data.code}'`,
-        get_organization_invitations: organization,
-        get_organization_members: organization,
-        is_org_admin: organization,
+        get_workspace_invitations: workspace,
+        get_workspace_members: workspace,
       };
     });
 

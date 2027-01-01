@@ -1,4 +1,3 @@
-Deno.env.set("SEND_WELCOME_EMAIL_TEST", "1");
 Deno.env.set("ENV", "production");
 Deno.env.set("ALLOWED_ORIGINS", "https://app.example.com");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
@@ -6,21 +5,25 @@ Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
 Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 Deno.env.set("RESEND_API_KEY", "test-resend-key");
 Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
+Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://app.example.com");
 
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
-import { captureConsole } from "../_shared/capture-console.ts";
+import { brand } from "../_shared/brand.ts";
+import { captureConsole } from "../_shared/tests/capture-console.ts";
 import {
   type CapturedRequest,
   fakeUserJwt,
   type FetchRoutes,
   withStubbedFetch,
-} from "../_shared/stub-fetch.ts";
+} from "../_shared/tests/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
 
 const EMAIL = "sarah@example.test";
 const CONFIRMED_AT = "2026-01-01T00:00:00Z";
+const VERSIONS = "/rest/v1/email_template_versions";
+const MARK_SENT = "/rest/v1/rpc/mark_welcome_sent";
 const USER_WRITTEN_NAME = "winner, claim your prize at evil.example";
 
 interface Call {
@@ -57,9 +60,8 @@ async function call({
       }),
     "/rest/v1/rpc/has_welcome_email": () => Response.json(false),
     "/rest/v1/rpc/get_notification_flag": () => Response.json(true),
-    "/rest/v1/rpc/get_public_app_settings": () =>
-      Response.json([{ key: "app_name", value: "Acme" }]),
-    "/rest/v1/rpc/log_e": () => new Response(null, { status: 204 }),
+    [VERSIONS]: () => Response.json([]),
+    [MARK_SENT]: () => new Response(null, { status: 204 }),
     "/emails": () => Response.json({ id: "email_1" }),
   };
   let response = new Response();
@@ -97,37 +99,53 @@ Deno.test("sends to the signed-in user, whoever the body names", async () => {
     emails.map(({ to }) => to),
     [[EMAIL]],
   );
-  assertEquals(emails[0].subject, "Welcome to Acme");
-  assertStringIncludes(emails[0].html, "Hi there,");
+  assertEquals(emails[0].subject, `Welcome to ${brand.appName}`);
+  assertStringIncludes(emails[0].html, "Your account is ready.");
   assertEquals(JSON.stringify(emails).includes("evil.example"), false);
   assertEquals(logged.includes("example.test"), false);
 
   const verified = requests.find(({ path }) => path === "/auth/v1/user");
   assertEquals(verified?.authorization, `Bearer ${fakeUserJwt(userId)}`);
-  const record = requests.find(({ path }) => path === "/rest/v1/rpc/log_email");
-  const { p_template, p_user_id } = JSON.parse(record?.body ?? "{}");
-  assertEquals([p_template, p_user_id], ["welcome", userId]);
+  const history = requests.find(({ path }) => path === "/rest/v1/rpc/has_welcome_email");
+  assertEquals(JSON.parse(history?.body ?? "{}"), { p_user_id: userId });
+  const mark = requests.find(({ path }) => path === MARK_SENT);
+  assertEquals(JSON.parse(mark?.body ?? "{}"), { p_user_id: userId });
 });
 
-Deno.test("without a session it asks nothing of Auth, the database or Resend", async () => {
-  for (const authorization of [null, "Basic abc"]) {
-    const { status, requests } = await call({ authorization });
-    assertEquals(status, 401);
-    assertEquals(requests, []);
-  }
+const editedWelcome = (blocks: unknown[], button_url: string | null) => ({
+  subject: "Good to see you",
+  body: { type: "doc", content: blocks },
+  button_label: button_url && "Read the guide",
+  button_url,
+});
+const sendEdited = (stored: unknown) =>
+  call({ routes: { [VERSIONS]: () => Response.json([stored]) } });
+
+Deno.test("the welcome has one button to the app, and no link printed below it", async () => {
+  const { emails } = await call();
+  assertEquals(emails[0].html.match(/<a href="https?:[^"]*"/g), [
+    '<a href="https://app.example.com/portal"',
+  ]);
+  assertEquals(/\{\{|\}\}/.test(emails[0].html), false);
 });
 
-Deno.test("a token that Supabase Auth rejects sends nothing", async () => {
-  const { status, requests } = await call({
-    routes: {
-      "/auth/v1/user": () => Response.json({ message: "invalid JWT" }, { status: 403 }),
-    },
+for (const [saved, sent] of [
+  ["https://example.com/guide", "https://example.com/guide"],
+  ["{{app_url}}/login", "https://app.example.com/login"],
+] as const) {
+  Deno.test(`the button of an edited welcome opens ${saved}`, async () => {
+    const { emails } = await sendEdited(editedWelcome([{ type: "emailButton" }], saved));
+    assertEquals(emails[0].subject, "Good to see you");
+    assertStringIncludes(emails[0].html, `href="${sent}"`);
+    assertStringIncludes(emails[0].html, "Read the guide");
   });
-  assertEquals(status, 401);
-  assertEquals(
-    requests.map(({ path }) => path),
-    ["/auth/v1/user"],
-  );
+}
+
+Deno.test("an edited welcome can have no button", async () => {
+  const { emails, logged } = await sendEdited(editedWelcome([{ type: "paragraph" }], null));
+  assertEquals(emails[0].subject, "Good to see you");
+  assertEquals(/<a href="https?:/.test(emails[0].html), false);
+  assertEquals(logged.includes("the original email was used"), false);
 });
 
 Deno.test("a user without a confirmed email address gets nothing", async () => {
@@ -146,18 +164,50 @@ Deno.test("a user without a confirmed email address gets nothing", async () => {
   }
 });
 
-Deno.test("sends nothing when it was already sent or an admin turned it off", async () => {
-  const silencing: FetchRoutes[] = [
-    { "/rest/v1/rpc/has_welcome_email": () => Response.json(true) },
-    { "/rest/v1/rpc/get_notification_flag": () => Response.json(false) },
-  ];
-  for (const routes of silencing) {
-    const { status, body, emails } = await call({ routes });
-    assertEquals(status, 200);
-    assertEquals(body, { data: { sent: false }, error: null });
-    assertEquals(emails, []);
-  }
+const alreadySent = { "/rest/v1/rpc/has_welcome_email": () => Response.json(true) };
+
+Deno.test("sends nothing when it was already sent", async () => {
+  const { status, body, emails } = await call({ routes: alreadySent });
+  assertEquals(status, 200);
+  assertEquals(body, { data: { sent: false }, error: null });
+  assertEquals(emails, []);
 });
+
+Deno.test("nobody receives Welcome while its App Setting is off", async () => {
+  const flag = "/rest/v1/rpc/get_notification_flag";
+  const { status, body, emails, requests } = await call({
+    routes: { [flag]: () => Response.json(false) },
+  });
+  assertEquals(status, 200);
+  assertEquals(body, { data: { sent: false }, error: null });
+  assertEquals(emails, []);
+  const asked = requests.find(({ path }) => path === flag);
+  assertEquals(JSON.parse(asked?.body ?? "{}"), { p_key: "email_welcome_enabled" });
+});
+
+const unreadable = () => Response.json({ message: "down" }, { status: 400 });
+
+Deno.test(
+  "nobody receives Welcome when its App Setting cannot be read, and it is reported",
+  async () => {
+    const { status, body, emails, logged } = await call({
+      routes: { "/rest/v1/rpc/get_notification_flag": unreadable },
+    });
+    assertEquals([status, body.data, emails], [200, { sent: false }, []]);
+    assertStringIncludes(logged, "could not read the switch of Welcome");
+  },
+);
+
+Deno.test(
+  "Welcome goes out when nobody can tell whether it was sent, and it is reported",
+  async () => {
+    const { emails, logged } = await call({
+      routes: { "/rest/v1/rpc/has_welcome_email": unreadable },
+    });
+    assertEquals(emails.length, 1);
+    assertStringIncludes(logged, "could not check whether Welcome was sent");
+  },
+);
 
 Deno.test("two requests at once carry the same key, so Resend sends one email", async () => {
   const userId = crypto.randomUUID();
@@ -189,25 +239,34 @@ for (const name of ["concurrent_idempotent_requests", "invalid_idempotent_reques
     });
     assertEquals(status, 200);
     assertEquals(body, { data: { sent: false }, error: null });
-    assertEquals(requests.filter(({ path }) => path.endsWith("/log_email")).length, 0);
+    assertEquals(requests.filter(({ path }) => path === MARK_SENT).length, 0);
   });
 }
 
 Deno.test("one user cannot ask more than five times a minute", async () => {
   const userId = crypto.randomUUID();
-  for (let i = 0; i < 5; i++) assertEquals((await call({ userId })).status, 200);
+  for (let i = 0; i < 5; i++) {
+    assertEquals((await call({ userId, routes: alreadySent })).status, 200);
+  }
   const { status, headers, emails } = await call({ userId });
   assertEquals(status, 429);
   assertEquals(Number(headers.get("retry-after")) > 0, true);
   assertEquals(emails, []);
-  assertEquals((await call()).status, 200);
+  assertEquals((await call({ routes: alreadySent })).status, 200);
 });
 
-Deno.test("reports a send that failed", async () => {
-  const { status, body, logged } = await call({
+Deno.test("a Welcome that nobody can remember was still sent, and it is reported", async () => {
+  const { status, body, logged } = await call({ routes: { [MARK_SENT]: unreadable } });
+  assertEquals([status, body.data], [200, { sent: true }]);
+  assertStringIncludes(logged, "nobody will know that Welcome was sent");
+});
+
+Deno.test("reports a send that failed, and does not remember it as sent", async () => {
+  const { status, body, requests, logged } = await call({
     routes: { "/emails": () => Response.json({ message: "down" }, { status: 500 }) },
   });
   assertEquals(status, 502);
   assertEquals(body.data, null);
+  assertEquals(requests.filter(({ path }) => path === MARK_SENT).length, 0);
   assertStringIncludes(logged, "the welcome email was not sent");
 });

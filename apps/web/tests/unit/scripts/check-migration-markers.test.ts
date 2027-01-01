@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addDeployed,
+  findChangedSinceDeploy,
   findFutureDates,
   findMissingMarkers,
 } from "../../../../../scripts/check-migration-markers.mjs";
@@ -71,5 +73,30 @@ describe("findFutureDates", () => {
     expect(findFutureDates(names, new Date("2026-12-24T05:00:00Z"))).toEqual([
       "20261225110000_future.sql",
     ]);
+  });
+});
+
+describe("findChangedSinceDeploy", () => {
+  const deployed = addDeployed([OLD, NEWER], {});
+
+  it("accepts the same files, and new ones that no hosted project ran", () => {
+    expect(findChangedSinceDeploy([OLD, NEWER, migration("select 1;")], deployed)).toEqual([]);
+  });
+
+  it("rejects a deployed migration that was edited, renamed or deleted", () => {
+    const edited = { ...OLD, sql: `${OLD.sql}\n` };
+    const renamed = { ...OLD, name: "20260101000000_start.sql" };
+    for (const files of [[edited, NEWER], [renamed, NEWER], [NEWER]]) {
+      expect(findChangedSinceDeploy(files, deployed)).toEqual([OLD.name]);
+    }
+  });
+
+  it("does not forgive an edit when another deploy follows it", () => {
+    const edited = { ...OLD, sql: "select 2;" };
+    const next = migration("select 1;");
+    const files = [edited, NEWER, next];
+    const afterNextDeploy = addDeployed(files, deployed);
+    expect(Object.keys(afterNextDeploy)).toContain(next.name);
+    expect(findChangedSinceDeploy(files, afterNextDeploy)).toEqual([OLD.name]);
   });
 });

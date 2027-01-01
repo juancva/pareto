@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -16,6 +16,6 @@
   },
   "devDependencies": {
     "happy-dom": "^21.0.4",
-    "vitest": "^4.1.0"
+    "vitest": "^4.1.12"
   }
 }

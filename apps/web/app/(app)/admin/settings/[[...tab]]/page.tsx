@@ -6,6 +6,7 @@ import { PageShell } from "@/components/page-shell";
 import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { getQueryClient } from "@/lib/get-query-client";
+import { SETTINGS_PAGE } from "@/lib/pages";
 import {
   ADMIN_ROUTES,
   ADMIN_SETTINGS_TAB_LABELS,
@@ -13,8 +14,6 @@ import {
   isAdminSettingsTab,
 } from "@/lib/routes";
 import { appSettingsQueryOptions, legalPagesQueryOptions } from "@repo/hooks";
-
-const DESCRIPTION = "Manage the app name, sign-in methods, notifications and legal pages.";
 
 interface PageProps {
   params: Promise<{ tab?: string[] }>;
@@ -25,7 +24,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const title = isAdminSettingsTab(tab)
     ? `Settings – ${ADMIN_SETTINGS_TAB_LABELS[tab]}`
     : "Settings";
-  return { title, description: DESCRIPTION };
+  return { title, description: SETTINGS_PAGE.description };
 }
 
 export default async function AdminSettingsPage({ params }: PageProps) {
@@ -41,12 +40,11 @@ export default async function AdminSettingsPage({ params }: PageProps) {
   const prefetch = {
     general: () => queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
     legal: () => queryClient.prefetchQuery(legalPagesQueryOptions(supabase)),
-    notifications: () => queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
   };
   await prefetch[tab]();
 
   return (
-    <PageShell title="Settings" description={DESCRIPTION}>
+    <PageShell {...SETTINGS_PAGE}>
       <HydrationBoundary state={dehydrate(queryClient)}>
         <AdminSettingsTabs activeTab={tab} />
       </HydrationBoundary>

@@ -1,12 +1,11 @@
-import Link from "next/link";
 import { HydrationBoundary, dehydrate, type DehydratedState } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { seedMyProfile } from "@/lib/auth/profile-cache";
 import { getQueryClient } from "@/lib/get-query-client";
+import { LoggedOutLinks } from "@/components/auth/logged-out-links";
 import { SessionMenu } from "@/components/auth/session-menu";
-import { logError } from "@/lib/logging";
+import { logFailure } from "@/lib/errors/log-failure";
 import { SESSION_ENDED, toAppError } from "@repo/db/errors";
 
 interface AuthSession {
@@ -21,13 +20,9 @@ async function getAuthSession(): Promise<AuthSession | null> {
   if (!claims) return null;
 
   const result = await loadMyProfile(supabase);
-  if (!result.ok && SESSION_ENDED.has(toAppError(result.detail).code)) return null;
-  if (!result.ok && result.reason === "rpc_failed") {
-    void logError("auth/auth-button", result.detail?.message ?? result.reason, {
-      code: result.detail?.code,
-      user_id: claims.sub,
-    });
-  }
+  if (!result.ok && SESSION_ENDED.has(toAppError(result.error).code)) return null;
+  if (result.ok && !result.profile.is_active) return null;
+  if (!result.ok) logFailure("auth/auth-button", result.error, { user_id: claims.sub });
 
   const queryClient = getQueryClient();
   if (result.ok) await seedMyProfile(queryClient, result.profile);
@@ -35,19 +30,6 @@ async function getAuthSession(): Promise<AuthSession | null> {
     email: claims.email ?? "",
     profileState: result.ok ? dehydrate(queryClient) : null,
   };
-}
-
-function LoggedOutLinks() {
-  return (
-    <div className="flex items-center gap-2">
-      <Button asChild size="sm" variant="outline">
-        <Link href="/login">Log in</Link>
-      </Button>
-      <Button asChild size="sm">
-        <Link href="/sign-up">Sign up</Link>
-      </Button>
-    </div>
-  );
 }
 
 export async function AuthButton() {

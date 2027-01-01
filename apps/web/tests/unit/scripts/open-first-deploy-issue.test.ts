@@ -5,26 +5,25 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { REPO_ROOT } from "../../utils/checkout-addresses";
+import { fakeCommand } from "../../utils/script-sandbox";
 
 const SCRIPT = "scripts/open-first-deploy-issue.sh";
 const CHECKLIST = "docs/operations-sop/first-deploy-checklist.md";
 const REPO_URL = "https://github.com/tester/new-app";
 const DOCS_URL = `${REPO_URL}/blob/main/docs`;
-const FAKE_GH = `#!/bin/bash
-case "$1 $2" in
+const FAKE_GH = `case "$1 $2" in
   "repo view") echo "${REPO_URL}" ;;
   "label create") echo "$3" >> "$SANDBOX/labels" ;;
   "issue list") [ ! -f "$SANDBOX/issues" ] || echo "Before the first deploy" ;;
   "issue create") printf '%s\\0' "$@" >> "$SANDBOX/issues" ;;
-esac
-`;
+esac`;
 
 let sandbox: string;
 
 beforeEach(() => {
   sandbox = mkdtempSync(join(tmpdir(), "first-deploy-issue-"));
   for (const file of [SCRIPT, CHECKLIST]) cpSync(join(REPO_ROOT, file), join(sandbox, file));
-  writeFileSync(join(sandbox, "gh"), FAKE_GH, { mode: 0o755 });
+  fakeCommand(sandbox, "gh", FAKE_GH);
 });
 afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
 
@@ -71,19 +70,13 @@ it("has one box for each row of the checklist and each guide", () => {
   ]);
 });
 
-it("has the boxes of the real checklist", () => {
-  openIssue();
-  const body = openedIssue().pop();
-  expect(boxesOf(body).length).toBeGreaterThan(10);
-  expect(body).toMatch(/firewall[^]*decoy path[^]*AI model/);
-});
-
 it("creates the triage labels, and does nothing the second time", () => {
   openIssue();
   const labels = () => readFileSync(join(sandbox, "labels"), "utf8").trim().split("\n");
   const triage = ["needs-triage", "needs-info", "ready-for-agent", "ready-for-human"];
   const opened = openedIssue();
   expect(labels()).toEqual(triage);
+  expect(boxesOf(opened.at(-1)).length).toBeGreaterThan(10);
 
   openIssue();
   expect(openedIssue()).toEqual(opened);

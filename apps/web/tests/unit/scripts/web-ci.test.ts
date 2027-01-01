@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, matchesGlob } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { fakeCommand, pathWith, writeFile } from "../../utils/script-sandbox";
 
 interface Job {
   name: string;
@@ -27,47 +28,150 @@ const needsOf = (id: string) => [jobs[id]?.needs ?? []].flat();
 const REQUIRED = ["ci", "integration", "e2e"];
 const WORK = Object.keys(jobs).filter((id) => id !== "proof" && !REQUIRED.includes(id));
 
-function protectMain(...args: string[]) {
-  const sandbox = mkdtempSync(join(tmpdir(), "protect-main-"));
-  const FAKE_GH = `#!/bin/bash
-echo "$*" >> "${sandbox}/calls"
-case "$*" in
+let sandbox: string;
+beforeEach(() => {
+  sandbox = mkdtempSync(join(tmpdir(), "web-ci-"));
+});
+afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+
+interface Rule {
+  type: string;
+  parameters?: Record<string, unknown>;
+}
+interface Ruleset {
+  conditions?: object;
+  bypass_actors?: object[];
+  rules: Rule[];
+}
+
+function protectMain(
+  args: string[] = [],
+  { live, ignoresWrites = false }: { live?: Ruleset; ignoresWrites?: boolean } = {},
+) {
+  const FAKE_GH = `case "$*" in
   "repo view"*) echo tester/app ;;
-  *"--input -"*) cat > "${sandbox}/ruleset" ;;
-esac
-`;
-  writeFileSync(join(sandbox, "gh"), FAKE_GH, { mode: 0o755 });
-  try {
-    const { status } = spawnSync("bash", [join(ROOT, "scripts/protect-main.sh"), ...args], {
-      env: { ...process.env, PATH: `${sandbox}:${process.env.PATH}` },
-    });
-    const sent = (file: string) => readFileSync(join(sandbox, file), "utf8");
-    return { status, ruleset: status === 0 ? JSON.parse(sent("ruleset")) : null };
-  } finally {
-    rmSync(sandbox, { recursive: true, force: true });
-  }
+  "api repos/tester/app/rules/branches/main"*) jq '[.rules]' "${sandbox}/live" ;;
+  "api repos/tester/app/rulesets?"*) ${live ? "echo 7" : ":"} ;;
+  "api repos/tester/app/rulesets/7") cat "${sandbox}/live" ;;
+  "api -X ${live ? "PUT repos/tester/app/rulesets/7" : "POST repos/tester/app/rulesets"} --silent --input -")
+    cat > "${sandbox}/${ignoresWrites ? "ignored" : "live"}" ;;
+  *) echo "unexpected: gh $*" >&2; exit 64 ;;
+esac`;
+  fakeCommand(sandbox, "gh", FAKE_GH);
+  writeFile(join(sandbox, "live"), JSON.stringify(live ?? { rules: [] }));
+  const { status, stdout, stderr } = spawnSync(
+    "bash",
+    [join(ROOT, "scripts/protect-main.sh"), ...args],
+    {
+      env: { ...process.env, PATH: pathWith(sandbox) },
+      encoding: "utf8",
+    },
+  );
+  const ruleset = JSON.parse(readFileSync(join(sandbox, "live"), "utf8"));
+  const parametersOf = (type: string) =>
+    ruleset.rules.find((rule: Rule) => rule.type === type)?.parameters;
+  return { status, stderr, lines: stdout.trim().split("\n"), ruleset, parametersOf };
 }
 
 describe("Web CI", () => {
   it("requires its three results on main, and gives them another name anywhere else", () => {
-    const { ruleset } = protectMain();
+    const { ruleset, parametersOf } = protectMain();
     expect(ruleset).toMatchObject({
       enforcement: "active",
       conditions: { ref_name: { include: ["refs/heads/main"], exclude: [] } },
     });
-    const { parameters } = ruleset.rules.find(
-      ({ type }: { type: string }) => type === "required_status_checks",
-    );
     const onlyForMain = "${{ github.base_ref != 'main' && ', not for main' || '' }}";
     expect(
-      parameters.required_status_checks.map(
+      parametersOf("required_status_checks").required_status_checks.map(
         ({ context }: { context: string }) => `${context}${onlyForMain}`,
       ),
     ).toEqual(REQUIRED.map((id) => jobs[id]?.name));
   });
 
+  it("holds a merge to main while a review thread is open", () => {
+    expect(protectMain().parametersOf("pull_request")).toMatchObject({
+      required_review_thread_resolution: true,
+    });
+  });
+
+  const LINT = "Lint, Typecheck, Test, Build";
+  const STRICTER: Ruleset = {
+    conditions: { ref_name: { include: ["refs/heads/main"], exclude: [] } },
+    bypass_actors: [{ actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always" }],
+    rules: [
+      { type: "required_signatures" },
+      {
+        type: "pull_request",
+        parameters: {
+          allowed_merge_methods: ["merge", "squash"],
+          required_approving_review_count: 2,
+          required_review_thread_resolution: false,
+        },
+      },
+      {
+        type: "required_status_checks",
+        parameters: {
+          required_status_checks: [
+            { context: "Vercel", integration_id: 8329 },
+            { context: LINT, integration_id: 42 },
+            { context: "E2E tests (agent-browser)" },
+          ],
+        },
+      },
+    ],
+  };
+
+  it("names each rule that main lacks, also a check that another app could report", () => {
+    expect(protectMain(["--missing"], { live: STRICTER }).lines).toEqual([
+      "a block on deletion",
+      "a block on force pushes",
+      "resolved review threads",
+      "squash as the only merge",
+      LINT,
+      "Integration tests (local Supabase)",
+      "E2E tests (agent-browser)",
+    ]);
+  });
+
+  it("keeps the stricter rules that main already has", () => {
+    const { status, stderr, ruleset, parametersOf } = protectMain([], { live: STRICTER });
+    expect(status).toBe(0);
+    expect(stderr).toContain("some roles can skip every rule of main");
+    expect(ruleset).toMatchObject({
+      conditions: STRICTER.conditions,
+      bypass_actors: STRICTER.bypass_actors,
+    });
+    expect(ruleset.rules).toContainEqual({ type: "required_signatures" });
+    expect(parametersOf("pull_request")).toMatchObject({
+      allowed_merge_methods: ["squash"],
+      required_approving_review_count: 2,
+      required_review_thread_resolution: true,
+    });
+    const { required_status_checks } = parametersOf("required_status_checks");
+    expect(required_status_checks).toHaveLength(5);
+    expect(required_status_checks).toContainEqual({ context: "Vercel", integration_id: 8329 });
+    expect(required_status_checks).toContainEqual({ context: LINT, integration_id: 42 });
+  });
+
+  it("changes nothing when the ruleset also covers a branch that Web CI does not check", () => {
+    const include = ["refs/heads/main", "refs/heads/release"];
+    const live = { ...STRICTER, conditions: { ref_name: { include, exclude: [] } } };
+    const { status, stderr, ruleset } = protectMain([], { live });
+    expect({ status, ruleset }).toEqual({ status: 1, ruleset: live });
+    expect(stderr).toContain("refs/heads/release");
+  });
+
+  it("fails when GitHub takes the ruleset and main stays open", () => {
+    expect(protectMain([], { ignoresWrites: true }).status).toBe(1);
+  });
+
+  it("audits the Edge Functions with the Deno version that tests them", () => {
+    const { env } = parse(read(".github/workflows/web-ci.yml"));
+    expect(read(".github/workflows/security.yml")).toContain(`deno-version: "${env.DENO}"`);
+  });
+
   it("does not protect main when it is asked for another branch", () => {
-    expect(protectMain("dev").status).toBe(2);
+    expect(protectMain(["dev"]).status).toBe(2);
   });
 
   it("never skips a required result on main, because GitHub counts a skipped one as passed", () => {
@@ -96,13 +200,12 @@ describe("Web CI", () => {
       proof: { result: "failure" },
       ...Object.fromEntries(results.map((result, at) => [`job-${at}`, { result }])),
     });
-    for (const id of REQUIRED) {
-      const [step] = jobs[id]?.steps ?? [];
-      const { status } = spawnSync("bash", ["-e", "-c", step?.run ?? "false"], {
-        env: { ...process.env, PROOF, JOBS },
-      });
-      expect(status === 0).toBe(passes);
-    }
+    const [script, ...others] = new Set(REQUIRED.map((id) => jobs[id]?.steps[0]?.run));
+    expect(others).toEqual([]);
+    const { status } = spawnSync("bash", ["-e", "-c", script ?? "false"], {
+      env: { ...process.env, PROOF, JOBS },
+    });
+    expect(status === 0).toBe(passes);
   });
 
   it.each([
@@ -141,8 +244,8 @@ describe("Web CI", () => {
       branch: "dev",
       event: "push",
     };
-    const answerAsGitHub = (answerFile: string) => `#!${process.execPath}
-      const url = new URL(process.argv[3], "https://api.github.com");
+    const answerAsGitHub = (answerFile: string) => `
+      const url = new URL(process.argv[2], "https://api.github.com");
       const asked = (name) => url.searchParams.get(name);
       if (url.pathname.includes("/git/commits/")) {
         console.log("same");
@@ -160,29 +263,26 @@ describe("Web CI", () => {
       }
     `;
     const findProof = (runs: (typeof green)[]) => {
-      const sandbox = mkdtempSync(join(tmpdir(), "find-proof-"));
       const answer = runs.map(({ tree, hoursAgo, ...run }, at) => ({
         ...run,
         created_at: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
         head_commit: { tree_id: tree },
         html_url: `run-${at}`,
       }));
-      const output = join(sandbox, "output");
-      writeFileSync(join(sandbox, "answer"), JSON.stringify(answer));
-      writeFileSync(join(sandbox, "gh"), answerAsGitHub(join(sandbox, "answer")), { mode: 0o755 });
-      try {
-        spawnSync("bash", ["-e", "-c", jobs.proof?.steps[0]?.run ?? ""], {
-          env: {
-            ...process.env,
-            PATH: `${sandbox}:${process.env.PATH}`,
-            GITHUB_OUTPUT: output,
-            GITHUB_STEP_SUMMARY: join(sandbox, "summary"),
-          },
-        });
-        return readFileSync(output, "utf8").trim();
-      } finally {
-        rmSync(sandbox, { recursive: true, force: true });
-      }
+      const [output, github] = [join(sandbox, "output"), join(sandbox, "github.cjs")];
+      writeFile(output, "");
+      writeFile(join(sandbox, "answer"), JSON.stringify(answer));
+      writeFile(github, answerAsGitHub(join(sandbox, "answer")));
+      fakeCommand(sandbox, "gh", `shift; exec "${process.execPath}" "${github}" "$@"`);
+      spawnSync("bash", ["-e", "-c", jobs.proof?.steps[0]?.run ?? ""], {
+        env: {
+          ...process.env,
+          PATH: pathWith(sandbox),
+          GITHUB_OUTPUT: output,
+          GITHUB_STEP_SUMMARY: join(sandbox, "summary"),
+        },
+      });
+      return readFileSync(output, "utf8").trim();
     };
 
     it("reuses the newest push to dev with the same files", () => {
@@ -226,7 +326,7 @@ describe("Web CI", () => {
   });
 
   it("follows an import from a TypeScript file of the app into a package", () => {
-    const config = ["--config", ".dependency-cruiser.cjs", "--output-type", "json"];
+    const config = ["--config", ".dependency-cruiser.mjs", "--output-type", "json"];
     const checked = "apps/web/components/providers/query-provider.tsx";
     const { modules } = JSON.parse(
       execFileSync(join(ROOT, "node_modules/.bin/depcruise"), [...config, checked], {
@@ -235,6 +335,6 @@ describe("Web CI", () => {
       }),
     ) as { modules: { source: string; dependencies: { resolved: string }[] }[] };
     const imports = modules.find(({ source }) => source === checked)?.dependencies;
-    expect(imports?.map(({ resolved }) => resolved)).toContain("packages/hooks/src/index.ts");
+    expect(imports?.map(({ resolved }) => resolved)).toContain("packages/hooks/index.ts");
   });
 });

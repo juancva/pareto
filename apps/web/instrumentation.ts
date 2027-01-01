@@ -26,7 +26,6 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
       method: request.method,
     },
     {
-      alert: true,
       fingerprint: `${source} ${context.routePath} ${name} ${placeOfCrash({ message, stack })}`,
     },
   );

@@ -1,51 +1,18 @@
-import { corsHeaders } from "./cors.ts";
+const JSON_HEADERS = { "Content-Type": "application/json" };
 
-export interface EnvelopeError {
-  code: string;
-  message: string;
-}
-
-export interface EnvelopeSuccess<T> {
-  data: T;
-  error: null;
-}
-
-export interface EnvelopeFailure {
-  data: null;
-  error: EnvelopeError;
-}
-
-function jsonHeaders(origin?: string | null): HeadersInit {
-  return {
-    "Content-Type": "application/json",
-    ...(origin !== undefined ? corsHeaders(origin) : {}),
-  };
-}
-
-export function envelopeOk<T>(
-  data: T,
-  init?: { status?: number; origin?: string | null },
-): Response {
-  return new Response(JSON.stringify({ data, error: null } satisfies EnvelopeSuccess<T>), {
-    status: init?.status ?? 200,
-    headers: jsonHeaders(init?.origin),
+export function envelopeOk(data: unknown): Response {
+  return new Response(JSON.stringify({ data, error: null }), {
+    status: 200,
+    headers: JSON_HEADERS,
   });
 }
 
-export function envelopeError(
-  code: string,
-  message: string,
-  status: number,
-  init?: { origin?: string | null },
-): Response {
-  return new Response(
-    JSON.stringify({
-      data: null,
-      error: { code, message },
-    } satisfies EnvelopeFailure),
-    {
-      status,
-      headers: jsonHeaders(init?.origin),
-    },
-  );
+export function envelopeError(code: string, message: string, status: number): Response {
+  return new Response(JSON.stringify({ data: null, error: { code, message } }), {
+    status,
+    headers: JSON_HEADERS,
+  });
 }
+
+export const envelopeUnexpected = (): Response =>
+  envelopeError("unexpected", "An unexpected error occurred.", 500);

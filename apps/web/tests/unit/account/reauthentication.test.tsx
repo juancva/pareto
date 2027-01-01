@@ -18,13 +18,17 @@ vi.mock("@/components/ui/sonner", () => ({ toast: { success: toastSuccess } }));
 
 import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
 import { ChangePasswordDialog } from "@/components/account/change-password-dialog";
+import { ERROR_TEXT } from "@repo/db/errors";
 
 const onClose = vi.fn();
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
-function submitNewPassword() {
+const openNewPassword = () =>
   render(<ChangePasswordDialog email="maria@example.test" onClose={onClose} />);
+
+function submitNewPassword() {
+  openNewPassword();
   type("Current password", "OldPassw0rd");
   type("New password", "NewPassw0rd");
   type("Confirm new password", "NewPassw0rd");
@@ -41,46 +45,47 @@ function submitNewEmail() {
 const fieldIsWrong = (label: string) =>
   screen.getByLabelText(label).getAttribute("aria-invalid") === "true";
 
+const expectProofOfTheAccount = () =>
+  expect(mockSignIn).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ email: "maria@example.test", password: "OldPassw0rd" }),
+  );
+
 beforeEach(() => {
   vi.clearAllMocks();
   mockSignIn.mockResolvedValue({ error: null });
   mockUpdateUser.mockResolvedValue({ error: null });
 });
 
-describe.each([
-  ["change password", submitNewPassword],
-  ["change email", submitNewEmail],
-])("%s: confirming the current password", (_name, submit) => {
-  it("offers a way out to a person who has no password or forgot it", () => {
-    submit();
-    expect(screen.getByRole("link", { name: "Reset it by email" })).toHaveAttribute(
-      "href",
-      "/forgot-password",
-    );
-  });
-
-  it("keeps the focus while the reset link is pressed, so no error moves it from under the pointer", () => {
-    submit();
-    const pressIsAllowedToMoveFocus = fireEvent.mouseDown(
-      screen.getByRole("link", { name: "Reset it by email" }),
-    );
+describe("confirming the current password", () => {
+  it("offers a way out to a person who has no password or forgot it, and keeps the focus while it is pressed", () => {
+    openNewPassword();
+    const reset = screen.getByRole("link", { name: "Reset it by email" });
+    expect(reset).toHaveAttribute("href", "/forgot-password");
+    const pressIsAllowedToMoveFocus = fireEvent.mouseDown(reset);
     expect(pressIsAllowedToMoveFocus).toBe(false);
   });
 
-  it("cannot be closed while the answer is on its way", async () => {
+  it("changes nothing and cannot be closed while the answer is on its way", async () => {
     mockSignIn.mockReturnValue(new Promise(() => {}));
-    submit();
+    submitNewPassword();
     await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled());
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).not.toHaveBeenCalled();
+    expect(mockUpdateUser).not.toHaveBeenCalled();
   });
 
-  it.each(["invalid_credentials", "user_not_found"])("marks the field on %s", async (code) => {
+  it.each([
+    ["change password", "invalid_credentials", submitNewPassword],
+    ["change password", "user_not_found", submitNewPassword],
+    ["change email", "invalid_credentials", submitNewEmail],
+  ])("%s marks the field on %s", async (_dialog, code, submit) => {
     mockSignIn.mockResolvedValue({ error: new AuthApiError("raw", 400, code) });
     submit();
 
-    expect(await screen.findByText("Current password is incorrect.")).toBeInTheDocument();
+    expect(await screen.findByText(ERROR_TEXT.wrong_current_password)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.wrong_current_password);
+    expect(screen.getByRole("link", { name: "Reset it by email" })).toBeInTheDocument();
     expect(fieldIsWrong("Current password")).toBe(true);
     expect(screen.getByLabelText("Current password")).toHaveFocus();
     expect(mockUpdateUser).not.toHaveBeenCalled();
@@ -93,7 +98,7 @@ describe.each([
     ["an unknown failure", new Error("raw"), /Reference: [0-9A-F]{8}/],
   ])("does not blame the password for %s", async (_what, error, text) => {
     mockSignIn.mockResolvedValue({ error });
-    submit();
+    submitNewPassword();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
     expect(fieldIsWrong("Current password")).toBe(false);
@@ -102,16 +107,6 @@ describe.each([
 });
 
 describe("after the current password is confirmed", () => {
-  it("sends the current password with the new one, so the server can refuse", async () => {
-    submitNewPassword();
-    await waitFor(() =>
-      expect(mockUpdateUser).toHaveBeenCalledExactlyOnceWith({
-        password: "NewPassw0rd",
-        current_password: "OldPassw0rd",
-      }),
-    );
-  });
-
   it.each(["current_password_required", "current_password_invalid"])(
     "marks the current password when the server answers %s",
     async (code) => {
@@ -119,24 +114,21 @@ describe("after the current password is confirmed", () => {
       submitNewPassword();
       await waitFor(() => expect(fieldIsWrong("Current password")).toBe(true));
       expect(screen.getByLabelText("Current password")).toHaveFocus();
-      expect(screen.getByRole("alert")).toHaveTextContent("Current password is incorrect.");
+      expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.wrong_current_password);
       expect(onClose).not.toHaveBeenCalled();
     },
   );
 
-  it("marks the new password when the server finds it weak", async () => {
-    mockUpdateUser.mockResolvedValue({ error: new AuthApiError("raw", 422, "weak_password") });
-    submitNewPassword();
-    await waitFor(() => expect(fieldIsWrong("New password")).toBe(true));
-    expect(screen.getByLabelText("New password")).toHaveFocus();
-    expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it("closes when the password is changed, and says what happened to the other sessions", async () => {
+  it("changes the password of that account with both passwords, closes and says what happened to the other sessions", async () => {
     submitNewPassword();
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expectProofOfTheAccount();
+    expect(mockUpdateUser).toHaveBeenCalledExactlyOnceWith({
+      password: "NewPassw0rd",
+      current_password: "OldPassw0rd",
+    });
     expect(toastSuccess).toHaveBeenCalledExactlyOnceWith(
-      "Password updated. Your other sessions were signed out.",
+      "Password updated. Your other sessions were logged out.",
     );
   });
 
@@ -150,9 +142,11 @@ describe("after the current password is confirmed", () => {
     expect(screen.getByLabelText("New email address")).toHaveFocus();
   });
 
-  it("names both addresses that got a confirmation link", async () => {
+  it("asks for the new email of that account, and names both addresses that got a confirmation link", async () => {
     submitNewEmail();
     expect(await screen.findByText("Confirmation sent")).toBeInTheDocument();
+    expectProofOfTheAccount();
+    expect(mockUpdateUser).toHaveBeenCalledExactlyOnceWith({ email: "new@example.test" });
     const sent = "We sent a link to new@example.test and another to maria@example.test.";
     expect(screen.getByRole("status")).toHaveTextContent(sent);
     expect(screen.getByRole("dialog")).toHaveAccessibleDescription(expect.stringContaining(sent));

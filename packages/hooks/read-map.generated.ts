@@ -1,0 +1,68 @@
+export const READS = {
+  find_my_workspace: { tables: ["profiles", "workspace_members", "workspaces"], refetchMs: 300000 },
+  get_admin_audit_logs: { tables: ["audit_logs", "profiles"], refetchMs: 300000 },
+  get_admin_users: { tables: ["profiles"], refetchMs: 60000 },
+  get_all_legal_pages: { tables: ["legal_pages", "profiles"], refetchMs: 300000 },
+  get_app_invitations: { tables: ["app_invitations", "profiles"], refetchMs: 300000 },
+  get_app_settings: { tables: ["app_settings", "profiles"], refetchMs: 300000 },
+  get_email_template_history: {
+    tables: ["email_template_versions", "profiles"],
+    refetchMs: 300000,
+  },
+  get_email_template_version: {
+    tables: ["email_template_versions", "profiles"],
+    refetchMs: 300000,
+  },
+  get_email_templates: { tables: ["email_template_versions", "profiles"], refetchMs: 300000 },
+  get_legal_page: { tables: ["legal_pages"], refetchMs: 300000 },
+  get_my_invitation: {
+    tables: [
+      "app_invitations",
+      "profiles",
+      "workspace_invitations",
+      "workspace_members",
+      "workspaces",
+    ],
+    refetchMs: 300000,
+  },
+  get_my_profile: { tables: ["profiles"], refetchMs: 300000 },
+  get_my_workspaces: { tables: ["profiles", "workspace_members", "workspaces"], refetchMs: 300000 },
+  get_public_app_settings: { tables: ["app_settings"], refetchMs: 300000 },
+  get_workspace_invitations: {
+    tables: ["profiles", "workspace_invitations", "workspace_members", "workspaces"],
+    refetchMs: 300000,
+  },
+  get_workspace_members: {
+    tables: ["profiles", "workspace_members", "workspaces"],
+    refetchMs: 300000,
+  },
+} as const;
+export type ReadName = keyof typeof READS;
+export const GATES = [
+  "check_user_consent",
+  "get_my_actor_id",
+  "is_admin",
+  "my_memberships",
+] as const;
+export const WRITES = [
+  "admin_update_user_profile",
+  "answer_my_invitation",
+  "confirm_user_file",
+  "deactivate_user",
+  "export_admin_users",
+  "invite_to_app",
+  "invite_to_workspace",
+  "open_my_workspace",
+  "reactivate_user",
+  "remove_workspace_member",
+  "revoke_workspace_invitation",
+  "soft_delete_user_file",
+  "touch_user_activity",
+  "update_app_setting",
+  "update_member_role",
+  "update_my_profile",
+  "update_user_app_role",
+  "update_workspace_name",
+  "withdraw_app_invitation",
+] as const;
+export type WriteName = (typeof WRITES)[number];

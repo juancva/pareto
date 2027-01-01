@@ -1,20 +1,14 @@
 import "server-only";
 
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { connection } from "next/server";
 import { createAnonServerClient } from "@/lib/supabase/anon";
 import { failPage } from "@/lib/errors/fail-page";
+import { serverCache } from "@/lib/server-cache";
 import { parseReply } from "@repo/db/parse-reply";
-import {
-  publishedLegalPageSchema,
-  readForServerPage,
-  toLegalPage,
-  type LegalPage,
-} from "@repo/hooks";
-
-export const LEGAL_PAGES_TAG = "legal-pages";
+import { publishedLegalPageSchema, toLegalPage, type LegalPage } from "@repo/hooks";
+import { readForServerPage } from "@repo/hooks/server-read";
 
 type PublishedLegalPage = LegalPage & { version: number };
 
@@ -27,13 +21,10 @@ export async function readLegalPage(slug: string) {
   return data === null ? null : parseReply(publishedLegalPageSchema, data, "get_legal_page");
 }
 
-const fetchLegalPage = unstable_cache(
-  (slug: string) =>
-    readLegalPage(slug).catch((cause: unknown) => {
-      throw failPage("legal.get_legal_page", cause);
-    }),
-  ["legal-page-with-version"],
-  { tags: [LEGAL_PAGES_TAG], revalidate: 300 },
+export const legalPagesCache = serverCache("legal-pages", (slug: string) =>
+  readLegalPage(slug).catch((cause: unknown) => {
+    throw failPage("legal.get_legal_page", cause);
+  }),
 );
 
 async function leavePageForTheFirstVisit(): Promise<void> {
@@ -41,7 +32,7 @@ async function leavePageForTheFirstVisit(): Promise<void> {
 }
 
 export const getLegalPage = cache(async (slug: string): Promise<PublishedLegalPage | null> => {
-  const raw = await fetchLegalPage(slug).catch(async (failure: unknown) => {
+  const raw = await legalPagesCache.read(slug).catch(async (failure: unknown) => {
     await leavePageForTheFirstVisit();
     throw failure;
   });

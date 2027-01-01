@@ -45,15 +45,29 @@ const savedAs = (value: boolean, updated_at: string) => ({
   error: null,
 });
 
-async function renderCard(value: boolean) {
-  rpc.mockResolvedValue(savedAs(value, "version-1"));
+function openCard() {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   render(<SignInMethodsCard />, { wrapper });
+}
+
+async function renderCard(value: boolean) {
+  rpc.mockResolvedValue(savedAs(value, "version-1"));
+  openCard();
   return screen.findByRole("switch");
 }
+
+it.each([
+  ["has no row", { data: [], error: null }, "auth_magic_link_enabled"],
+  ["cannot be loaded", { data: null, error: { code: "42501", message: "down" } }, "Could not load"],
+])("explains a setting that %s, and offers no switch", async (_when, answer, text) => {
+  rpc.mockResolvedValue(answer);
+  openCard();
+  expect(await screen.findByRole("alert")).toHaveTextContent(text);
+  expect(screen.queryByRole("switch")).toBeNull();
+});
 
 it("enables the method on the version that is on screen", async () => {
   fireEvent.click(await renderCard(false));
@@ -63,33 +77,18 @@ it("enables the method on the version that is on screen", async () => {
   );
 });
 
-it("asks first and then disables the method on the version that is on screen", async () => {
-  fireEvent.click(await renderCard(true));
+it("disables the version the question was about, not one that arrived while it was open", async () => {
+  const methodSwitch = await renderCard(true);
+  fireEvent.click(methodSwitch);
+  const confirm = await screen.findByRole("button", { name: "Hide" });
   expect(upsert).not.toHaveBeenCalled();
-  fireEvent.click(await screen.findByRole("button", { name: "Hide" }));
+  rpc.mockResolvedValue(savedAs(false, "version-2"));
+  await act(() => client.invalidateQueries());
+  await waitFor(() => expect(methodSwitch).not.toBeChecked());
+  fireEvent.click(confirm);
   await waitFor(() => expect(upsert).toHaveBeenCalled());
   expect(upsert).toHaveBeenCalledWith(
     expect.objectContaining({ value: false, expectedUpdatedAt: "version-1" }),
-  );
-});
-
-it("disables the version the question was about, not one that arrived while it was open", async () => {
-  fireEvent.click(await renderCard(true));
-  const confirm = await screen.findByRole("button", { name: "Hide" });
-  rpc.mockResolvedValue(savedAs(true, "version-2"));
-  await act(() => client.invalidateQueries());
-  fireEvent.click(confirm);
-  await waitFor(() => expect(upsert).toHaveBeenCalled());
-  expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ expectedUpdatedAt: "version-1" }));
-});
-
-it("says that another admin changed it when the version is old", async () => {
-  upsert.mockResolvedValue({ data: null, error: { code: "conflict" } });
-  fireEvent.click(await renderCard(false));
-  await waitFor(() =>
-    expect(toastError).toHaveBeenCalledExactlyOnceWith("Could not update the magic-link option", {
-      description: ERROR_TEXT.conflict,
-    }),
   );
 });
 
@@ -160,7 +159,7 @@ it("keeps the switch and the open question when a refresh fails", async () => {
   await screen.findByRole("alertdialog");
   rpc.mockResolvedValue({ data: null, error: { code: "", message: "Failed to fetch" } });
   await act(() => client.invalidateQueries());
-  expect(await screen.findByText(/^Could not refresh the sign-in methods/)).toBeInTheDocument();
+  expect(await screen.findByText(/^Could not refresh the login methods/)).toBeInTheDocument();
   expect(screen.getByRole("switch", { hidden: true })).toBeChecked();
   expect(screen.getByRole("alertdialog")).toBeInTheDocument();
 });

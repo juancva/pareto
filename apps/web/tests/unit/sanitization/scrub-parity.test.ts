@@ -12,15 +12,13 @@ const dirtyPayload = () => ({
   access_token: "tok_secret",
   cvv: "123",
   email: "juancamilo@example.test",
-  idempotency_key: "idem_abc123",
   request_id: "req_42",
-  trace_id: "trace_99",
   message: `contact alice@example.test with ${JWT}`,
   path: `/admin/users/${UUID}`,
   user_id: UUID,
-  shared_link: "/portal/o/org_7YWHMfk9JZe1LMQ5/organization",
-  queryKey: ["organizations", "invitation", INVITATION_CODE],
-  queryHash: JSON.stringify(["organizations", "invitation", INVITATION_CODE]),
+  shared_link: "/portal/w/ws_7YWHMfk9JZe1LMQ5/workspace",
+  queryKey: ["workspaces", "invitation", INVITATION_CODE],
+  queryHash: JSON.stringify(["workspaces", "invitation", INVITATION_CODE]),
   returnTo: `/login?return-url=%2Finvitation%3Ftoken%3D${INVITATION_CODE}`,
   action: "user.login",
   duration_ms: 42,
@@ -41,14 +39,6 @@ describe("scrub parity: DB_POLICY vs POSTHOG_POLICY (same dirty payload)", () =>
     expect(ph.password).toBe("[redacted]");
     expect(ph.access_token).toBe("[redacted]");
     expect(ph.cvv).toBe("[redacted]");
-  });
-
-  it("key-redaction: SAFE_KEYS correlation tokens survive in BOTH sinks", () => {
-    for (const out of [db, ph]) {
-      expect(out.idempotency_key).toBe("idem_abc123");
-      expect(out.request_id).toBe("req_42");
-      expect(out.trace_id).toBe("trace_99");
-    }
   });
 
   it("email keys: redacted in BOTH sinks", () => {
@@ -82,8 +72,8 @@ describe("scrub parity: DB_POLICY vs POSTHOG_POLICY (same dirty payload)", () =>
   it("UUID divergence: PostHog REDACTS UUIDs (anti-enumeration)", () => {
     expect(ph.user_id).toBe("[redacted]");
     expect(ph.path).toBe("/admin/users/[redacted]");
-    expect(ph.shared_link).toBe("/portal/o/[redacted]/organization");
-    expect(db.shared_link).toBe("/portal/o/org_7YWHMfk9JZe1LMQ5/organization");
+    expect(ph.shared_link).toBe("/portal/w/[redacted]/workspace");
+    expect(db.shared_link).toBe("/portal/w/ws_7YWHMfk9JZe1LMQ5/workspace");
     expect(ph.nested.entity_id).toBe("[redacted]");
   });
 
@@ -97,6 +87,7 @@ describe("scrub parity: DB_POLICY vs POSTHOG_POLICY (same dirty payload)", () =>
     for (const out of [db, ph]) {
       expect(out.action).toBe("user.login");
       expect(out.duration_ms).toBe(42);
+      expect(out.request_id).toBe("req_42");
     }
   });
 });

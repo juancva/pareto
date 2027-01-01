@@ -1,9 +1,16 @@
 "use client";
 
-import { useCallback, type ComponentProps, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2Icon, HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
+import {
+  Building2Icon,
+  HomeIcon,
+  MailIcon,
+  ScrollTextIcon,
+  SettingsIcon,
+  UsersIcon,
+} from "lucide-react";
 import { AppLogo } from "@/components/app-logo";
 
 import {
@@ -17,47 +24,46 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NavItem, type NavLink } from "@/components/nav-item";
 import { NavUser } from "@/components/nav-user";
-import { OrganizationSwitcher } from "@/components/organizations/organization-switcher";
+import { WorkspaceSwitcher } from "@/components/workspaces/workspace-switcher";
 import { useProfile } from "@repo/hooks";
-import { ADMIN_ROUTES, organizationPageOf, organizationRoot } from "@/lib/routes";
+import { brand } from "@/lib/brand";
+import { ADMIN_ROUTES, workspacePageOf, workspaceRoot } from "@/lib/routes";
 import { useNavState } from "@/lib/hooks/use-nav-state";
-import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
+import { useOpenWorkspace } from "@/lib/hooks/use-open-workspace";
 
 const adminItems: NavLink[] = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
-  { title: "Audit logs", url: ADMIN_ROUTES.auditLogs, icon: ScrollTextIcon },
+  { title: "Audit log", url: ADMIN_ROUTES.auditLog, icon: ScrollTextIcon },
+  { title: "Emails", url: ADMIN_ROUTES.emails, icon: MailIcon },
   { title: "App settings", url: ADMIN_ROUTES.settings, icon: SettingsIcon },
 ];
 
-interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
-  appName: string;
-}
-
-export function AppSidebar({ appName, ...props }: AppSidebarProps) {
+export function AppSidebar() {
   const pathname = usePathname();
   const { data: profile } = useProfile();
   const { isOnAdmin, dashboardUrl } = useNavState(profile?.appRole ?? "standard");
   const showAdminSection = profile?.appRole === "admin" && isOnAdmin;
   const { setOpenMobile } = useSidebar();
-  const { current } = useOpenOrganization();
+  const { current } = useOpenWorkspace();
   const mainItems = [
     {
       title: "Dashboard",
-      url: current ? organizationRoot(current.publicId) : dashboardUrl,
+      url: current ? workspaceRoot(current.publicId) : dashboardUrl,
       isActive: pathname === dashboardUrl,
       icon: HomeIcon,
     },
   ];
   if (current) {
     mainItems.push({
-      title: "Organization",
-      url: organizationPageOf(organizationRoot(current.publicId)),
-      isActive: pathname === organizationPageOf(dashboardUrl),
+      title: "Workspace",
+      url: workspacePageOf(workspaceRoot(current.publicId)),
+      isActive: pathname === workspacePageOf(dashboardUrl),
       icon: Building2Icon,
     });
   }
@@ -67,16 +73,16 @@ export function AppSidebar({ appName, ...props }: AppSidebarProps) {
   }, [setOpenMobile]);
 
   return (
-    <Sidebar collapsible="offcanvas" {...props}>
+    <Sidebar collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarTop appName={appName} onNavigate={closeMobileSidebar} />
+            <SidebarTop onNavigate={closeMobileSidebar} />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavSection label="Main">
+        <NavSection>
           {mainItems.map((item) => (
             <NavItem key={item.title} {...item} onNavigate={closeMobileSidebar} />
           ))}
@@ -95,16 +101,23 @@ export function AppSidebar({ appName, ...props }: AppSidebarProps) {
         )}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser />
+        <NavUser onNavigate={closeMobileSidebar} />
       </SidebarFooter>
     </Sidebar>
   );
 }
 
-function NavSection({ label, children }: { label: string; children: ReactNode }) {
+function NavSection({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+      {label && (
+        <>
+          <SidebarGroupLabel className="group-data-[collapsible=icon]:pointer-events-none">
+            {label}
+          </SidebarGroupLabel>
+          <SidebarSeparator className="absolute inset-x-0 -top-1 hidden group-data-[collapsible=icon]:block" />
+        </>
+      )}
       <SidebarGroupContent>
         <SidebarMenu>{children}</SidebarMenu>
       </SidebarGroupContent>
@@ -112,20 +125,23 @@ function NavSection({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-function SidebarTop({ appName, onNavigate }: { appName: string; onNavigate: () => void }) {
-  const { organizations, current, isLoading } = useOpenOrganization();
-  if (isLoading) return <Skeleton className="h-12 w-full" />;
-  if (organizations.length > 0) {
-    return (
-      <OrganizationSwitcher organizations={organizations} current={current} onSwitch={onNavigate} />
-    );
+function SidebarTop({ onNavigate }: { onNavigate: () => void }) {
+  const { isMobile } = useSidebar();
+  const { workspaces, current, isLoading } = useOpenWorkspace();
+  if (isLoading) return <Skeleton className="h-12 w-full md:h-8" />;
+  if (workspaces.length > 0) {
+    return <WorkspaceSwitcher workspaces={workspaces} current={current} onSwitch={onNavigate} />;
   }
 
   return (
-    <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
+    <SidebarMenuButton
+      asChild
+      tooltip={isMobile ? undefined : brand.appName}
+      className="data-[slot=sidebar-menu-button]:p-1.5!"
+    >
       <Link href="/" onClick={onNavigate}>
         <AppLogo className="size-5!" />
-        <span className="text-base font-semibold">{appName}</span>
+        <span className="text-base font-semibold">{brand.appName}</span>
       </Link>
     </SidebarMenuButton>
   );

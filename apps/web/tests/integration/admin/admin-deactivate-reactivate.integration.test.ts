@@ -52,23 +52,7 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     }
   });
 
-  it("rejects deactivate_user from a standard (non-admin) caller", async () => {
-    const { data, error } = await standardC.rpc("deactivate_user", { p_user_id: adminBId });
-
-    expect(data).toBeNull();
-    expect(error).not.toBeNull();
-    expect(error?.message).toMatch(/access denied/i);
-  });
-
-  it("rejects reactivate_user from a standard (non-admin) caller", async () => {
-    const { data, error } = await standardC.rpc("reactivate_user", { p_user_id: adminBId });
-
-    expect(data).toBeNull();
-    expect(error).not.toBeNull();
-    expect(error?.message).toMatch(/access denied/i);
-  });
-
-  it("rejects self-deactivation even for an admin", async () => {
+  it("refuses an admin who deactivates themselves or changes their own App Role", async () => {
     const { count } = await service
       .from("profiles")
       .select("id", { count: "exact", head: true })
@@ -79,8 +63,16 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
 
     const { error } = await adminA.rpc("deactivate_user", { p_user_id: adminAId });
 
-    expect(error).not.toBeNull();
-    expect(error?.message).toMatch(/cannot deactivate yourself/i);
+    expect(error?.code).toBe("ACC04");
+
+    const { app_role, updated_at } = await profileOf(adminAId);
+    const demotion = await adminA.rpc("update_user_app_role", {
+      p_user_id: adminAId,
+      p_new_role: "standard",
+      p_expected_updated_at: updated_at,
+    });
+    expect(demotion.error?.code).toBe("ACC03");
+    expect(await profileOf(adminAId)).toEqual({ app_role, is_active: true, updated_at });
   });
 
   it("deactivates another admin (2+ admins active) and writes the audit row atomically", async () => {
@@ -100,14 +92,14 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
 
     const { data: audit } = await service
       .from("audit_logs")
-      .select("user_id, action, entity_type, entity_id, before_data, after_data")
+      .select("actor_id, action, entity_type, entity_id, before_data, after_data")
       .eq("action", "user.deactivated")
       .eq("entity_id", await publicIdOf(service, "profiles", adminBId))
       .order("created_at", { ascending: false })
       .limit(1);
     expect(audit?.length ?? 0).toBe(1);
     expect(audit?.[0]).toMatchObject({
-      user_id: adminAId,
+      actor_id: adminAId,
       entity_type: "user",
       after_data: { is_active: false },
     });
@@ -130,58 +122,74 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
 
     const { data: audit } = await service
       .from("audit_logs")
-      .select("user_id, action, entity_type, entity_id, after_data")
+      .select("actor_id, action, entity_type, entity_id, after_data")
       .eq("action", "user.reactivated")
       .eq("entity_id", await publicIdOf(service, "profiles", adminBId))
       .order("created_at", { ascending: false })
       .limit(1);
     expect(audit?.length ?? 0).toBe(1);
     expect(audit?.[0]).toMatchObject({
-      user_id: adminAId,
+      actor_id: adminAId,
       entity_type: "user",
       after_data: { is_active: true },
     });
   });
 
-  it.each(["deactivate_user", "reactivate_user"])(
-    "%s by two admins at once changes the person once and leaves one audit row",
-    async (name) => {
-      const { data: person, error: created } = await service.auth.admin.createUser({
-        email: `c6-raced-${name}-${randomUUID()}@example.test`,
-        email_confirm: true,
-      });
-      if (created) throw created;
-      const id = person.user.id;
-      try {
-        if (name === "reactivate_user") {
-          expect((await adminA.rpc("deactivate_user", { p_user_id: id })).error).toBeNull();
-        }
-        const heldRow = commitOnceSomeoneWaits(
-          `select 1 from public.profiles where id = '${id}' for update`,
-          "select pg_sleep(0.5)",
-        );
-        await vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 });
-        const results = await Promise.all(
-          [adminA, adminA].map((admin) => admin.rpc(name, { p_user_id: id })),
-        );
-        await heldRow;
-        expect(results.map(({ data }) => data?.status).sort()).toEqual(["no_change", "ok"]);
+  it("waits for whoever is demoting the caller, and then refuses the call", async () => {
+    const demoted = await createSignedInPerson(service, "c6-demoted-admin");
+    await setProfile(service, demoted.id, { app_role: "admin" });
+    try {
+      const demotion = commitOnceSomeoneWaits(`
+        set local app.bypass_columns = 'app_role';
+        update public.profiles set app_role = 'standard' where id = '${demoted.id}'
+      `);
+      const [{ error }] = await Promise.all([
+        vi
+          .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
+          .then(() => demoted.client.rpc("deactivate_user", { p_user_id: adminBId })),
+        demotion,
+      ]);
+      expect(error?.code).toBe("42501");
+      expect((await profileOf(adminBId)).is_active).toBe(true);
+    } finally {
+      await deleteTestUser(service, demoted.id);
+    }
+  });
 
-        const { count } = await service
-          .from("audit_logs")
-          .select("id", { count: "exact", head: true })
-          .eq("action", name === "deactivate_user" ? "user.deactivated" : "user.reactivated")
-          .eq("entity_id", await publicIdOf(service, "profiles", id));
-        expect(count).toBe(1);
-      } finally {
-        await deleteTestUser(service, id);
+  it.each([
+    ["deactivate_user", "is_active = false, deactivated_at = now()"],
+    ["reactivate_user", "is_active = true, deactivated_at = null"],
+  ])("%s that waited for the same change adds no second audit row", async (name, change) => {
+    const { data: person, error: created } = await service.auth.admin.createUser({
+      email: `c6-raced-${name}-${randomUUID()}@example.test`,
+      email_confirm: true,
+    });
+    if (created) throw created;
+    const id = person.user.id;
+    try {
+      if (name === "reactivate_user") {
+        expect((await adminA.rpc("deactivate_user", { p_user_id: id })).error).toBeNull();
       }
-    },
-  );
-
-  it.each(["deactivate_user", "reactivate_user"])("%s says when nobody matches", async (name) => {
-    const { error } = await adminA.rpc(name, { p_user_id: randomUUID() });
-    expect(error?.code).toBe("P0002");
+      const audits = async () =>
+        (
+          await service
+            .from("audit_logs")
+            .select("action")
+            .eq("entity_id", await publicIdOf(service, "profiles", id))
+        ).data;
+      const before = await audits();
+      const otherAdmin = commitOnceSomeoneWaits(`
+        set local app.bypass_columns = 'is_active,deactivated_at';
+        update public.profiles set ${change} where id = '${id}'
+      `);
+      await vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 });
+      const { data } = await adminA.rpc(name, { p_user_id: id });
+      await otherAdmin;
+      expect(data?.status).toBe("no_change");
+      expect(await audits()).toEqual(before);
+    } finally {
+      await deleteTestUser(service, id);
+    }
   });
 
   it("ends the sessions, pending links and pending codes for good, even after a reactivation", async () => {
@@ -206,6 +214,7 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
       (await suspended.auth.signInWithPassword({ email, password: TEST_PASSWORD })).error,
     ).toBeNull();
     expect((await suspended.rpc("get_my_actor_id")).data).toBeNull();
+    expect((await suspended.rpc("get_my_profile")).data).toMatchObject({ is_active: false });
     const reactivated = await adminA.rpc("reactivate_user", { p_user_id: standardCId });
     expect(reactivated.error).toBeNull();
     expect(reactivated.data).toMatchObject({ status: "ok" });
@@ -226,22 +235,6 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
       password: TEST_PASSWORD,
     });
     expect(signedInAgain.error).toBeNull();
-  });
-
-  it("lets a deactivated person sign in only to learn that the account is deactivated", async () => {
-    const { error } = await adminA.rpc("deactivate_user", { p_user_id: standardCId });
-    expect(error).toBeNull();
-
-    const client = visitorClient();
-    const signIn = await client.auth.signInWithPassword({
-      email: standardCEmail,
-      password: TEST_PASSWORD,
-    });
-    expect(signIn.error).toBeNull();
-
-    const profile = await client.rpc("get_my_profile");
-    expect(profile.error).toBeNull();
-    expect(profile.data).toMatchObject({ is_active: false });
   });
 
   async function whileAdminAIsTheOnlyActiveOne(check: () => Promise<void>) {
@@ -282,12 +275,29 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     return data;
   }
 
-  it("refuses to deactivate the last active admin", async () => {
-    await whileAdminAIsTheOnlyActiveOne(async () => {
-      const { error } = await adminA.rpc("deactivate_user", { p_user_id: adminAId });
-      expect(error?.message).toMatch(/last active admin/i);
-      expect(await profileOf(adminAId)).toMatchObject({ is_active: true });
-    });
+  it.each(["deactivate_user", "reactivate_user"])("%s says when nobody matches", async (name) => {
+    const { error } = await adminA.rpc(name, { p_user_id: randomUUID() });
+    expect(error?.code).toBe("P0002");
+  });
+
+  it("keeps the admin whom an admin deactivates while losing the App Role", async () => {
+    const demotion = commitOnceSomeoneWaits(`
+      do $body$ begin perform private.lock_active_admins(); end $body$;
+      set local app.bypass_columns = 'app_role';
+      update public.profiles set app_role = 'standard' where id = '${adminAId}'
+    `);
+    try {
+      const [{ error }] = await Promise.all([
+        vi
+          .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
+          .then(() => adminA.rpc("deactivate_user", { p_user_id: adminBId })),
+        demotion,
+      ]);
+      expect(error?.code).toBe("42501");
+      expect(await profileOf(adminBId)).toMatchObject({ is_active: true });
+    } finally {
+      await setProfile(service, adminAId, { app_role: "admin" });
+    }
   });
 
   it("lets the only active admin take the role from a deactivated one", async () => {

@@ -17,7 +17,6 @@ import {
 export interface ScrubPolicy {
   redactionToken: string;
   valuePatterns: readonly RegExp[];
-  keepsEmails?: boolean;
   redactedKeys: readonly string[];
 }
 
@@ -85,13 +84,14 @@ const scrubValue = (
 
     return Object.fromEntries(
       Object.entries(value).map(([key, val]) => {
-        if (keyMatches(key, EMAIL_KEYS)) {
-          return [key, policy.keepsEmails ? val : policy.redactionToken];
-        }
-        if (keyMatches(key, SENSITIVE_KEYS) || policy.redactedKeys.includes(key)) {
-          return [key, policy.redactionToken];
-        }
-        return [key, scrubValue(val, policy, depth + 1, ancestors)];
+        const isRedacted =
+          keyMatches(key, EMAIL_KEYS) ||
+          keyMatches(key, SENSITIVE_KEYS) ||
+          policy.redactedKeys.includes(key);
+        return [
+          key,
+          isRedacted ? policy.redactionToken : scrubValue(val, policy, depth + 1, ancestors),
+        ];
       }),
     );
   } finally {

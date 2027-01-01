@@ -14,24 +14,29 @@ export const PORTAL_ROUTES = {
   account: `${PORTAL_BASE}/account`,
 } as const;
 
-const ORGANIZATION_ID = /^org_[1-9A-HJ-NP-Za-km-z]{16}$/;
-export const isOrganizationId = (value: string) => ORGANIZATION_ID.test(value);
+const WORKSPACE_ID = /^ws_[1-9A-HJ-NP-Za-km-z]{16}$/;
+export const isWorkspaceId = (value: string) => WORKSPACE_ID.test(value);
 
-export const organizationRoot = (publicId: string) => `${PORTAL_BASE}/o/${publicId}`;
+export const workspaceRoot = (publicId: string) => `${PORTAL_BASE}/w/${publicId}`;
 
-export const organizationPageOf = (root: string) => `${root}/organization`;
+export const workspacePageOf = (root: string) => `${root}/workspace`;
 
-interface OpenOrganization {
+interface OpenWorkspace {
   root: string;
   publicId: string;
 }
 
-export function openOrganization(pathname: string): OpenOrganization | null {
-  const [root, publicId = ""] = /^\/portal\/o\/([^/]+)(?=\/|$)/.exec(pathname) ?? [];
-  return root && isOrganizationId(publicId) ? { root, publicId } : null;
+export function openWorkspace(pathname: string): OpenWorkspace | null {
+  const [root, publicId = ""] = /^\/portal\/w\/([^/]+)(?=\/|$)/.exec(pathname) ?? [];
+  return root && isWorkspaceId(publicId) ? { root, publicId } : null;
 }
 
+export const WELCOME_ROUTE = "/welcome";
+
 export const INVITATION_ROUTE = "/invitation";
+
+export const invitationPath = (code: string) =>
+  `${INVITATION_ROUTE}?token=${encodeURIComponent(code)}`;
 
 export const AUTH_ROUTES = {
   logout: "/logout",
@@ -41,10 +46,33 @@ export const ADMIN_ROUTES = {
   root: ADMIN_BASE,
   dashboard: `${ADMIN_BASE}/dashboard`,
   users: `${ADMIN_BASE}/users`,
-  auditLogs: `${ADMIN_BASE}/audit-logs`,
+  auditLog: `${ADMIN_BASE}/audit-log`,
+  emails: `${ADMIN_BASE}/emails`,
   settings: `${ADMIN_BASE}/settings`,
   account: `${ADMIN_BASE}/account`,
 } as const;
+
+export const PEOPLE_TAB_PARAM = "people";
+
+export const APP_PEOPLE_TAB_LABELS = {
+  users: "Users",
+  pending: "Pending invitations",
+} as const;
+export type AppPeopleTab = keyof typeof APP_PEOPLE_TAB_LABELS;
+export const DEFAULT_APP_PEOPLE_TAB = "users" satisfies AppPeopleTab;
+
+export const WORKSPACE_PEOPLE_TAB_LABELS = {
+  members: "Members",
+  pending: "Pending invitations",
+} as const;
+export type WorkspacePeopleTab = keyof typeof WORKSPACE_PEOPLE_TAB_LABELS;
+export const DEFAULT_WORKSPACE_PEOPLE_TAB = "members" satisfies WorkspacePeopleTab;
+
+export const LEGAL_SUBTAB_PARAM = "subtab";
+
+export const emailEditorPath = (key: string) => `${ADMIN_ROUTES.emails}/${key}`;
+
+export const fillsTheScreen = (pathname: string) => pathname.startsWith(emailEditorPath(""));
 
 export const ACCOUNT_TABS = ["profile", "security", "appearance"] as const;
 export type AccountTab = (typeof ACCOUNT_TABS)[number];
@@ -62,7 +90,6 @@ export function isAccountTab(value: string): value is AccountTab {
 
 export const ADMIN_SETTINGS_TAB_LABELS = {
   general: "General",
-  notifications: "Notifications",
   legal: "Legal",
 } as const;
 export type AdminSettingsTab = keyof typeof ADMIN_SETTINGS_TAB_LABELS;

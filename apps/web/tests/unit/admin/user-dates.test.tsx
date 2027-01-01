@@ -1,3 +1,4 @@
+import { UsersIcon } from "lucide-react";
 import { afterEach, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 
@@ -5,15 +6,6 @@ import { columnsFor } from "@/app/(app)/admin/users/columns";
 import { DataTable } from "@/components/data-table/data-table";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AdminUser } from "@repo/hooks";
-
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
 
 const MINUTE = 60_000;
 const before = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -40,12 +32,11 @@ function showUser(dates: Partial<AdminUser>) {
       <DataTable
         columns={columnsFor("me", ignore)}
         data={[{ ...NEVER_SEEN, ...dates }]}
-        getRowId={({ id }) => id}
         isLoading={false}
         isShowingPreviousRows={false}
-        emptyMessage={{ filtered: "", empty: "" }}
-        hasActiveFilters={false}
-        onClearFilters={ignore}
+        emptyStates={{
+          empty: { icon: UsersIcon, title: "", description: "" },
+        }}
         pageCount={1}
         totalCount={1}
         pagination={{ pageIndex: 0, pageSize: 10 }}
@@ -57,15 +48,18 @@ function showUser(dates: Partial<AdminUser>) {
 
 afterEach(() => vi.useRealTimers());
 
-it.each(["lastActiveAt", "lastSignInAt", "createdAt"])(
-  "gives the exact date of %s to the keyboard and to a screen reader",
-  async (field) => {
-    showUser({ [field]: before(10.5 * MINUTE) });
-    const date = screen.getByRole("button", { name: "10 minutes ago" });
+it("gives each exact date to the keyboard and to a screen reader", () => {
+  showUser({
+    lastActiveAt: before(10.5 * MINUTE),
+    lastSignInAt: before(20.5 * MINUTE),
+    createdAt: before(30.5 * MINUTE),
+  });
+  for (const minutes of [10, 20, 30]) {
+    const date = screen.getByRole("button", { name: `${minutes} minutes ago` });
     act(() => date.focus());
     expect(date).toHaveAccessibleDescription(/\w{3} \d{1,2}, \d{4}, \d{1,2}:\d{2}/);
-  },
-);
+  }
+});
 
 it("does not call a recent login active", () => {
   showUser({ lastSignInAt: before(MINUTE) });

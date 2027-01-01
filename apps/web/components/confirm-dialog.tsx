@@ -14,12 +14,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { FormAlert } from "@/components/form-alert";
+import { useFocusReturn } from "@/lib/hooks/use-focus-return";
 
 interface ConfirmDialogProps {
   title: string;
   verb: string;
   variant?: "destructive" | "default";
-  change: { isPending: boolean; error: Error | null };
+  change?: { isPending: boolean; error: Error | null };
   onConfirm: () => void;
   onClose: () => void;
   children: ReactNode;
@@ -29,11 +30,13 @@ export function ConfirmDialog({
   title,
   verb,
   variant = "destructive",
-  change: { isPending, error },
+  change: { isPending, error } = { isPending: false, error: null },
   onConfirm,
   onClose,
   children,
 }: ConfirmDialogProps) {
+  const { rememberOpener, returnToOpener } = useFocusReturn();
+
   return (
     <AlertDialog
       open
@@ -41,7 +44,7 @@ export function ConfirmDialog({
         if (!next && !isPending) onClose();
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent onOpenAutoFocus={rememberOpener} onCloseAutoFocus={returnToOpener}>
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">{title}</AlertDialogTitle>
           <AlertDialogDescription className="wrap-anywhere">{children}</AlertDialogDescription>

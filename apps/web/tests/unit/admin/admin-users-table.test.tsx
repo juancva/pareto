@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useQueryStates } from "nuqs";
@@ -9,7 +9,7 @@ const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
-    rpc,
+    rpc: withOnePendingInvitation(rpc),
     channel: () => {
       const channel = { on: () => channel, subscribe: () => channel };
       return channel;
@@ -33,19 +33,11 @@ vi.mock("@/components/admin/reset-password-dialog", () => ({ ResetPasswordDialog
 vi.mock("@/components/admin/user-status-dialog", () => ({ UserStatusDialog: () => null }));
 
 import { adminUsersSearchParams } from "@/app/(app)/admin/users/search-params";
-import { AdminUsersTable } from "@/components/admin/admin-users-table";
+import { ManagedUsers } from "@/components/admin/managed-users";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ERROR_TEXT } from "@repo/db/errors";
-import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
+import { RAW_ADMIN_USER, rawUsersPage, withOnePendingInvitation } from "../../utils/raw-admin-user";
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
 window.scrollTo = vi.fn();
 Element.prototype.scrollIntoView = vi.fn();
 window.matchMedia = vi.fn().mockReturnValue({
@@ -74,10 +66,15 @@ const readAgain = () => act(() => queryClient.invalidateQueries());
 
 function open(searchParams = "", beside: ReactNode = null) {
   render(
-    <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate} hasMemory>
+    <NuqsTestingAdapter
+      searchParams={searchParams}
+      onUrlUpdate={onUrlUpdate}
+      hasMemory
+      defaultOptions={{ history: "push" }}
+    >
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <AdminUsersTable currentUserId="me" />
+          <ManagedUsers currentUserId="me" />
           {beside}
         </TooltipProvider>
       </QueryClientProvider>
@@ -114,10 +111,12 @@ beforeEach(() => {
   answer(["Zoe", "Ada"], 42);
 });
 
+afterEach(() => vi.useRealTimers());
+
 describe("AdminUsersTable", () => {
   it("shows a skeleton and then the rows in the order of the server", async () => {
     open("?sort-by=first_name&sort-dir=asc");
-    expect(screen.getAllByRole("columnheader")).toHaveLength(7);
+    expect(screen.getAllByText("Loading")[0]).toBeInTheDocument();
     await screen.findByText("Zoe Nolan");
     const [, first, second] = screen.getAllByRole("row");
     expect(first).toHaveTextContent("Zoe Nolan");
@@ -125,7 +124,8 @@ describe("AdminUsersTable", () => {
     expect(header("User")).toHaveAttribute("aria-sort", "ascending");
     expect(header("Role")).toHaveAttribute("aria-sort", "none");
     expect(header("Last login")).not.toHaveAttribute("aria-sort");
-    expect(header("Last login")).toHaveClass("hidden", "lg:table-cell");
+    expect(header("Last login")).toHaveClass("hidden", "@4xl:table-cell");
+    expect(header("Joined")).toHaveClass("@2xl:table-cell");
   });
 
   it("says beside the name, for a phone, that a user is deactivated", async () => {
@@ -153,6 +153,33 @@ describe("AdminUsersTable", () => {
     await expectLastRequest({ p_page, p_page_size: 10 });
   });
 
+  it("asks the server for the chosen role and status, from the first page", async () => {
+    open("?page=2");
+    await screen.findByText("Zoe Nolan");
+    const choose = (filter: string, option: string) => {
+      fireEvent.keyDown(screen.getByRole("combobox", { name: filter }), { key: "Enter" });
+      fireEvent.keyDown(screen.getByRole("option", { name: option }), { key: "Enter" });
+    };
+    choose("Filter by role", "Admin");
+    choose("Filter by status", "Deactivated");
+    await expectLastRequest({ p_role: "admin", p_status: "deactivated", p_page: 1 });
+  });
+
+  it("sorts from the list of a phone, which has no headers", async () => {
+    open("?page=2");
+    fireEvent.keyDown(await screen.findByRole("combobox", { name: "Sort by" }), { key: "Enter" });
+    expect(screen.getAllByRole("option").map(({ textContent }) => textContent)).toEqual([
+      "User",
+      "Role",
+      "Status",
+      "Joined",
+    ]);
+    fireEvent.click(screen.getByRole("option", { name: "User" }));
+    await expectLastRequest({ p_sort_by: "first_name", p_sort_dir: "asc", p_page: 1 });
+    fireEvent.click(await screen.findByRole("button", { name: "Ascending. Change to descending" }));
+    await expectLastRequest({ p_sort_by: "first_name", p_sort_dir: "desc" });
+  });
+
   it("reads a damaged sort as the default one, in the request and in the header", async () => {
     open("?sort-by=email&sort-dir=bad");
     await expectLastRequest({ p_sort_by: "created_at", p_sort_dir: "desc" });
@@ -176,15 +203,29 @@ describe("AdminUsersTable", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull());
   });
 
+  it("adds a step to the browser history for a page, not for a search or a corrected page", async () => {
+    const steps = () => onUrlUpdate.mock.calls.map(([{ options }]) => options.history);
+    open("?page=9");
+    await screen.findByText("Showing 41 to 42 of 42 results");
+    expect(steps()).toEqual(["replace"]);
+    fireEvent.click(screen.getByRole("button", { name: "Go to previous page" }));
+    await waitFor(() => expect(steps()).toEqual(["replace", "push"]));
+    searchFor("zoe");
+    await waitFor(() => expect(steps()).toEqual(["replace", "push", "replace"]));
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(steps()).toEqual(["replace", "push", "replace", "replace"]));
+  });
+
   it.each(["zo", "zoe"])(
     "forgets the text %s, not searched yet, with the filters",
     async (text) => {
       open("?role=admin");
       await screen.findByText("Zoe Nolan");
+      vi.useFakeTimers();
       searchFor(text);
       fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
       expect(searchBox()).toHaveValue("");
-      await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+      await act(() => vi.advanceTimersByTimeAsync(350));
       expect(rpc.mock.calls.every(([, args]) => args.p_search === "")).toBe(true);
     },
   );
@@ -221,7 +262,7 @@ describe("AdminUsersTable", () => {
     const reply = Promise.withResolvers<unknown>();
     rpc.mockReturnValue(reply.promise);
     fireEvent.click(screen.getByRole("button", { name: "Back to page 4" }));
-    await screen.findByText("Loading results…");
+    await screen.findByText("Loading results");
     await act(async () => reply.resolve(rawUsersPage([user("Eve")], 42)));
     expect(await screen.findByText("Showing 31 to 40 of 42 results")).toBeInTheDocument();
     expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_page: 4 });
@@ -233,26 +274,37 @@ describe("AdminUsersTable", () => {
     expect(await screen.findByRole("button", { name: "Go to next page" })).toBeDisabled();
   });
 
-  it("offers a way out of filters that match nobody, inside the empty table", async () => {
+  it("offers to invite whoever a filter does not find, and keeps the way out of the filters", async () => {
     answer([], 0);
     open("?role=admin");
-    const cell = await screen.findByRole("cell", { name: /No users match/ });
+    const cell = await screen.findByRole("cell", { name: /No matching users/ });
+    expect(within(cell).getByRole("button", { name: "Invite a user" })).toBeVisible();
     answer(["Zoe"], 1);
-    fireEvent.click(within(cell).getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(await screen.findByText("Zoe Nolan")).toBeInTheDocument();
     expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_role: undefined });
   });
 
   it.each([
-    ["", "No users yet."],
-    ["?role=admin", "No users match your search or filters."],
+    ["", "No users yet"],
+    ["?role=admin", "No matching users"],
   ])("with the filters '%s' an empty table says %s", async (searchParams, text) => {
     answer([], 0);
     open(searchParams);
     expect(await screen.findByRole("cell")).toHaveAttribute("colspan", "7");
     expect(screen.getByRole("cell")).toHaveTextContent(text);
-    expect(screen.getByText(text, { selector: "[role=status]" })).toBeInTheDocument();
-    expect(screen.getByText("No results")).toBeInTheDocument();
+    expect(
+      screen.getByText(new RegExp(`^${text}`), { selector: "[role=status]" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No results")).toBeNull();
+  });
+
+  it("opens the invitation from a list without users", async () => {
+    answer([], 0);
+    open();
+    const cell = await screen.findByRole("cell", { name: /No users yet/ });
+    fireEvent.click(within(cell).getByRole("button", { name: "Invite a user" }));
+    expect(await screen.findByRole("dialog", { name: "Invite a user" })).toBeInTheDocument();
   });
 
   it("keeps the rows and the text of an open dialog when a refresh fails, and offers to retry", async () => {
@@ -283,6 +335,26 @@ describe("AdminUsersTable", () => {
     expect(await screen.findByText("Zoe Nolan")).toBeInTheDocument();
   });
 
+  it("swaps the previous rows for a skeleton only when the new ones take long", async () => {
+    open();
+    await screen.findByText("Zoe Nolan");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    rpc.mockReturnValue(new Promise(() => undefined));
+    fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
+    await screen.findByText("Loading results");
+    expect(screen.getByText("Zoe Nolan")).toBeInTheDocument();
+    expect(document.querySelector("[data-slot=skeleton]")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect(screen.queryByText("Zoe Nolan")).toBeNull();
+    expect(document.querySelector("tbody [data-slot=skeleton]")).not.toBeNull();
+  });
+
+  it("opens the edition from the row, without its menu", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Zoe Nolan" }));
+    expect(await screen.findByLabelText("Name of Zoe")).toBeInTheDocument();
+  });
+
   it("locks the previous rows and says so until the rows of the new search arrive", async () => {
     open();
     await screen.findByText("Zoe Nolan");
@@ -292,13 +364,13 @@ describe("AdminUsersTable", () => {
     const reply = Promise.withResolvers<unknown>();
     rpc.mockReturnValue(reply.promise);
     fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
-    expect(await screen.findByText("Loading results…")).toHaveAttribute("role", "status");
+    expect(await screen.findByText("Loading results")).toHaveAttribute("role", "status");
     expect(rowsOf("Zoe")).toHaveAttribute("inert");
 
     await act(async () => reply.resolve(rawUsersPage([user("Eve")], 42)));
     expect(await screen.findByText("Eve Nolan")).toBeInTheDocument();
-    expect(rowsOf("Eve")).not.toHaveAttribute("inert");
-    expect(screen.queryByText("Loading results…")).toBeNull();
+    await waitFor(() => expect(rowsOf("Eve")).not.toHaveAttribute("inert"));
+    expect(screen.queryByText("Loading results")).toBeNull();
   });
 
   it("keeps an open menu on its person when someone else appears above", async () => {

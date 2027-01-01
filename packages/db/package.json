@@ -3,29 +3,29 @@
   "version": "0.0.0",
   "private": true,
   "exports": {
-    ".": "./src/client.ts",
-    "./call-function": "./src/call-function.ts",
-    "./errors": "./src/errors.ts",
-    "./parse-reply": "./src/parse-reply.ts",
-    "./storage": "./src/storage.ts",
-    "./types": "./src/types.ts"
+    ".": "./client.ts",
+    "./call-function": "./call-function.ts",
+    "./errors": "./errors.ts",
+    "./parse-reply": "./parse-reply.ts",
+    "./storage": "./storage.ts",
+    "./types": "./types.ts"
   },
   "dependencies": {
     "@repo/types": "workspace:*",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@supabase/supabase-js": ">=2.0.0",
-    "@supabase/ssr": ">=0.1.0"
+    "@supabase/ssr": ">=0.1.0",
+    "@supabase/supabase-js": ">=2.0.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {
-    "@supabase/supabase-js": "^2.105.3",
     "@supabase/ssr": "^0.12.7",
-    "@types/node": "^24",
-    "vitest": "^4.1.0"
+    "@supabase/supabase-js": "^2.121.0",
+    "@types/node": "^24.19.5",
+    "vitest": "^4.1.12"
   }
 }

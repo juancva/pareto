@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { AdminUser } from "@repo/hooks";
 import { EditUserFields } from "@/components/admin/edit-user/edit-user-fields";
+import { UserFacts } from "@/components/admin/edit-user/user-facts";
 import { useEditUserForm } from "@/components/admin/edit-user/use-edit-user-form";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ConflictDialog } from "@/components/conflict-dialog";
@@ -36,8 +37,17 @@ interface EditUserFormProps {
 }
 
 function EditUserForm({ user, isSelf, onClose, onLoadLatest }: EditUserFormProps) {
-  const { form, focusRefusedEmail, avatar, submit, isSaving, theirVersion, keepEditing, ...email } =
-    useEditUserForm(user, onClose);
+  const {
+    form,
+    focusRefusedEmail,
+    avatar,
+    submit,
+    isSaving,
+    canSubmit,
+    theirVersion,
+    keepEditing,
+    ...email
+  } = useEditUserForm(user, onClose);
   const isAnotherDialogOpen = email.awaitingEmailConfirm !== null || theirVersion !== undefined;
 
   return (
@@ -49,6 +59,7 @@ function EditUserForm({ user, isSelf, onClose, onLoadLatest }: EditUserFormProps
         form={form}
         submit={submit}
         isSubmitting={isSaving}
+        canSubmit={canSubmit}
         submitLabel="Save changes"
         submittingLabel="Saving..."
         onClose={onClose}
@@ -58,6 +69,7 @@ function EditUserForm({ user, isSelf, onClose, onLoadLatest }: EditUserFormProps
         <fieldset disabled={isSaving} className="flex min-w-0 flex-col gap-4">
           <EditUserFields user={user} isSelf={isSelf} avatar={avatar} />
         </fieldset>
+        <UserFacts user={user} />
       </FormDialog>
 
       {email.awaitingEmailConfirm && (
@@ -70,8 +82,8 @@ function EditUserForm({ user, isSelf, onClose, onLoadLatest }: EditUserFormProps
         >
           Change email from <span className="text-foreground font-medium">{user.email}</span> to{" "}
           <span className="text-foreground font-medium">{email.awaitingEmailConfirm.email}</span>?
-          This takes effect immediately, signs the user out and removes their password and linked
-          social sign-in. They set a new password with &quot;Forgot your password?&quot; and the new
+          This takes effect immediately, logs the user out and removes their password and linked
+          social login. They set a new password with &quot;Forgot your password?&quot; and the new
           email. The user is not notified.
         </ConfirmDialog>
       )}

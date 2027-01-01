@@ -1,32 +1,35 @@
-import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Inter } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
+import { DevToolbarSlot } from "@/components/dev-toolbar/dev-toolbar-slot";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
+import { brand } from "@/lib/brand";
 import { env } from "@/lib/env";
 import "./globals.css";
 
 const defaultUrl = env.NEXT_PUBLIC_SITE_URL;
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { appName } = await getPublicAppSettings();
-  return {
-    metadataBase: new URL(defaultUrl),
-    title: { template: `%s | ${appName}`, default: appName },
-    description:
-      "Next.js + Supabase boilerplate with secure defaults and best practices baked in, not bolted on.",
-  };
-}
+export const metadata: Metadata = {
+  metadataBase: new URL(defaultUrl),
+  title: { template: `%s | ${brand.appName}`, default: brand.appName },
+  description:
+    "Next.js + Supabase boilerplate with secure defaults and best practices baked in, not bolted on.",
+};
 
-const geistSans = Geist({
+export const viewport: Viewport = { interactiveWidget: "resizes-content" };
+
+const inter = Inter({
   variable: "--font-sans",
   display: "swap",
   subsets: ["latin"],
 });
+
+const BELOW_THE_HEADER = { top: 76 };
+const BELOW_THE_PHONE_HEADER = { top: 116 };
 
 export default function RootLayout({
   children,
@@ -34,7 +37,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={geistSans.variable}>
+    <html lang="en" suppressHydrationWarning className={inter.variable}>
       <body
         className="bg-background text-foreground font-sans antialiased"
         suppressHydrationWarning
@@ -53,9 +56,16 @@ export default function RootLayout({
               enableSystem
               disableTransitionOnChange
             >
-              <NuqsAdapter>{children}</NuqsAdapter>
+              <NuqsAdapter defaultOptions={{ history: "push" }}>{children}</NuqsAdapter>
               <CookieConsentBanner />
-              <Toaster richColors closeButton position="top-right" />
+              <DevToolbarSlot />
+              <Toaster
+                richColors
+                closeButton
+                position="top-right"
+                offset={BELOW_THE_HEADER}
+                mobileOffset={BELOW_THE_PHONE_HEADER}
+              />
             </ThemeProvider>
           </QueryProvider>
         </PostHogProvider>

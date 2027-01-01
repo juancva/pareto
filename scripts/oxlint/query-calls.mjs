@@ -1,3 +1,4 @@
+import { serverPageReads } from "./server-page-reads.mjs";
 import { ancestorsOf, isFactoryName, isFunction, keyOf, unwrap } from "./trace-values.mjs";
 
 const TANSTACK_QUERY = /^@tanstack\/(?:react-query|query-core)$/;
@@ -6,14 +7,17 @@ const QUERY_FUNCTION =
 const QUERY_OBSERVER = /^(?:Infinite)?Quer(?:y|ies)Observer$/;
 const CLIENT_METHOD = /^(?:(?:fetch|prefetch)(?:Infinite)?Query|ensure(?:Infinite)?QueryData)$/;
 const SHORT_CLIENT_METHOD = /^(?:query|infiniteQuery)$/;
+const CACHED_DATA = /^getQuer(?:y|ies)Data$/;
 const CLIENT_NAME = /queryClient$/i;
 
 const isQueryApi = (name) => QUERY_FUNCTION.test(name) || QUERY_OBSERVER.test(name);
 const isTanstack = ({ source }) => TANSTACK_QUERY.test(source?.value ?? "");
 const nameOfFunction = (fn) => fn.id?.name ?? fn.parent.id?.name ?? "";
 
-export function queryCalls({ report, tracer, sourceCode }) {
-  const { isFactory, isFactoryOutput, valueOf } = tracer;
+export function queryCalls(facts) {
+  const { report, sourceCode } = facts;
+  const checkServerPage = serverPageReads(facts);
+  const { isFactory, isFactoryOutput, valueOf } = facts.tracer;
 
   function isListOfOutputs(node) {
     const list = valueOf(node);
@@ -69,9 +73,7 @@ export function queryCalls({ report, tracer, sourceCode }) {
     ImportDeclaration(node) {
       if (isTanstack(node)) node.specifiers.forEach(checkImport);
     },
-    ExportAllDeclaration(node) {
-      if (isTanstack(node)) report(node, "alias", "useQuery");
-    },
+    ExportAllDeclaration: (node) => isTanstack(node) && report(node, "alias", "useQuery"),
     ExportNamedDeclaration(node) {
       for (const { local, exported } of node.specifiers) {
         if (isTanstack(node) && isQueryApi(local.name)) report(node, "alias", local.name);
@@ -86,6 +88,7 @@ export function queryCalls({ report, tracer, sourceCode }) {
         CLIENT_METHOD.test(name) ||
         (SHORT_CLIENT_METHOD.test(name) && CLIENT_NAME.test(callee.object.name ?? ""));
       if (isClientMethod && !isApproved(node.arguments[0])) report(node, "query", name);
+      if (isClientMethod || CACHED_DATA.test(name)) checkServerPage(node, name);
     },
     VariableDeclarator: ({ id, init }) => checkFactory(id.name ?? "", init),
     ReturnStatement(node) {

@@ -5,7 +5,7 @@ const codeLines = { skipBlankLines: true, skipComments: true };
 const vendoredUi = ["apps/*/components/ui/**"];
 const appCode = ["apps/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"];
 const appScripts = ["apps/**/*.{ts,tsx,mts,js,jsx,mjs}", "packages/**/*.{ts,tsx,mts,js,jsx,mjs}"];
-const tests = ["apps/*/tests/**", "**/__tests__/**", "**/*.test.{ts,tsx}"];
+const tests = ["{apps,packages}/*/tests/**", "**/*.test.{ts,tsx}"];
 const testSuites = ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"];
 const approvedComments = {
   "apps/web/lib/supabase/proxy.ts": 1,
@@ -48,14 +48,67 @@ const openChannel = {
   message:
     "Only subscribeToBroadcast opens a channel. LiveUpdates already listens for each query built with liveQueryOptions and for the server pages.",
 };
+const appShortcuts = [
+  "CallExpression[callee.property.name='addEventListener'][arguments.0.value=/^key/]",
+  "CallExpression[callee.name='addEventListener'][arguments.0.value=/^key/]",
+  "AssignmentExpression[left.property.name=/^onkey/]",
+].map((selector) => ({
+  selector,
+  message: "Add the key to SHORTCUT_OF_KEY in apps/web/lib/shortcuts.ts and listen there.",
+}));
+const ownersOfKeyListeners = [
+  "apps/web/lib/shortcuts.ts",
+  "apps/web/components/unsaved-changes-guard.tsx",
+];
+const lostCause = {
+  selector:
+    "CatchClause ThrowStatement > NewExpression[callee.name='AppError']:not(:has(Property[key.name='cause']))",
+  message: "Pass { cause: error }: without it nobody can see why it failed.",
+};
 const localDateText = {
   selector: "CallExpression[callee.property.name=/^toLocale(Date|Time)String$/]",
   message:
     "Server and browser can print different days. Use formatDate* from @repo/utils with the zone from useViewerTimeZone().",
 };
+const restrictedInApp = [...hardCodedColors, openChannel, localDateText, lostCause];
+const onlyThroughTheEntriesOfEmails = (
+  group: string[],
+  message: string,
+  paths: { name: string; message: string }[] = [],
+) => ({
+  "no-restricted-imports": ["error", { paths, patterns: [{ group, message }] }] as const,
+});
+
+const emailsNeedDeno = {
+  group: ["**/_shared/emails/**", "!**/_shared/emails/{catalog,validate}{,.ts}"],
+  message: "Import only catalog.ts and validate.ts: the rest of the emails needs Deno.",
+};
+const onlyThroughOurToast = {
+  name: "sonner",
+  message: "Import from @/components/ui/sonner: it drops a repeated toast.",
+};
+const sharedScreens = [
+  { name: "@/components/ui/table", message: "Use DataTable: it is a list on a phone." },
+  { name: "@/components/ui/pagination", message: "Use DataTable: it owns the pages." },
+  { name: "@/components/ui/empty", message: "Use EmptyState: every empty screen looks the same." },
+  {
+    name: "@/components/ui/dialog",
+    message:
+      "Use FormDialog or TaskDialog: they fill a phone. To ask yes or no, use ConfirmDialog.",
+  },
+];
+const ownersOfSharedScreens = [
+  "apps/web/components/data-table/**",
+  "apps/web/components/empty-state.tsx",
+  "apps/web/components/task-dialog.tsx",
+  "apps/web/components/dev-toolbar/device-frame.tsx",
+  "apps/web/components/admin/emails/email-history.tsx",
+  ...vendoredUi,
+  "{apps,packages}/*/tests/**",
+];
 
 export default defineConfig({
-  plugins: ["import", "jsx-a11y", "nextjs", "react", "typescript"],
+  plugins: ["import", "jsx-a11y", "nextjs", "react", "typescript", "vitest"],
   jsPlugins: [
     { name: "eslint-js", specifier: "oxlint-plugin-eslint" },
     { name: "next-js", specifier: "@next/eslint-plugin-next" },
@@ -86,6 +139,7 @@ export default defineConfig({
       { argsIgnorePattern: "^_", varsIgnorePattern: "^_", ignoreRestSiblings: true },
     ],
     "no-var": "error",
+    "preserve-caught-error": ["error", { requireCatchParameter: true }],
     "prefer-const": "error",
     "prefer-rest-params": "error",
     "prefer-spread": "error",
@@ -128,6 +182,7 @@ export default defineConfig({
     "react/jsx-no-duplicate-props": "error",
     "react/jsx-no-undef": "error",
     "react/no-children-prop": "error",
+    "react/no-danger": "error",
     "react/no-danger-with-children": "error",
     "react/no-direct-mutation-state": "error",
     "react/no-find-dom-node": "error",
@@ -178,9 +233,44 @@ export default defineConfig({
         "local/no-comments": "error",
       },
     },
+    {
+      files: ["**/*"],
+      excludeFiles: ["supabase/functions/_shared/emails/**"],
+      rules: onlyThroughTheEntriesOfEmails(
+        ["**/emails/internal/**"],
+        "Import catalog.ts, compose.ts or validate.ts: compose.ts checks a text before it renders it.",
+      ),
+    },
+    {
+      files: ["apps/**", "packages/**"],
+      excludeFiles: ["apps/web/components/ui/sonner.tsx", ...ownersOfSharedScreens],
+      rules: onlyThroughTheEntriesOfEmails(emailsNeedDeno.group, emailsNeedDeno.message, [
+        onlyThroughOurToast,
+        ...sharedScreens,
+      ]),
+    },
+    {
+      files: ownersOfSharedScreens,
+      excludeFiles: ["apps/web/components/ui/sonner.tsx"],
+      rules: onlyThroughTheEntriesOfEmails(emailsNeedDeno.group, emailsNeedDeno.message, [
+        onlyThroughOurToast,
+      ]),
+    },
+    { files: ["apps/web/components/html-renderer.tsx"], rules: { "react/no-danger": "off" } },
+    {
+      files: ["supabase/functions/_shared/email-elements.tsx"],
+      rules: { "react/no-danger": "off" },
+    },
+    {
+      files: ["supabase/functions/_shared/email-layout.tsx"],
+      rules: { "nextjs/no-head-element": "off", "nextjs/no-img-element": "off" },
+    },
     { files: vendoredUi, rules: { "local/no-comments": ["error", { onlyDisables: true }] } },
     { files: appScripts, excludeFiles: tests, rules: { "local/live-reads": "error" } },
-    { files: testSuites, rules: { "max-lines-per-function": "off" } },
+    {
+      files: testSuites,
+      rules: { "max-lines-per-function": "off", "vitest/no-disabled-tests": "error" },
+    },
     {
       files: appCode,
       excludeFiles: vendoredUi,
@@ -190,10 +280,14 @@ export default defineConfig({
       files: appCode,
       excludeFiles: [...vendoredUi, ...tests],
       rules: {
-        "eslint-js/no-restricted-syntax": ["error", ...hardCodedColors, openChannel, localDateText],
+        "eslint-js/no-restricted-syntax": ["error", ...restrictedInApp, ...appShortcuts],
         "typescript/no-unsafe-type-assertion": "error",
         "typescript/no-non-null-assertion": "error",
       },
+    },
+    {
+      files: ownersOfKeyListeners,
+      rules: { "eslint-js/no-restricted-syntax": ["error", ...restrictedInApp] },
     },
     {
       files: ["supabase/functions/**/*.{ts,tsx}"],

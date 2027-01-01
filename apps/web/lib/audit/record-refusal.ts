@@ -1,4 +1,3 @@
-import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 import { logAudit } from "@/lib/logging";
 import { checkRateLimit } from "../../../../supabase/functions/_shared/rate-limit.ts";
 
@@ -26,9 +25,9 @@ export async function recordRefusal({
   if (!recorded && !checkRateLimit(`${key}:suppressed`, SUPPRESSION_NOTICE_LIMIT).allowed) return;
 
   await logAudit({
-    userId: actorId,
-    action: AUDIT_ACTIONS.ACCESS_REFUSED,
-    entityType: ENTITY_TYPES.USER,
+    actorId,
+    action: "access.refused",
+    entityType: "user",
     entityId: targetUserId,
     afterData: {
       attempted_action: attemptedAction,

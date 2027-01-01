@@ -19,7 +19,7 @@ const badgeVariants = cva(
         success:
           "bg-success/10 text-success focus-visible:ring-success/20 dark:bg-success/20 [a]:hover:bg-success/20",
         warning:
-          "bg-warning/10 text-warning focus-visible:ring-warning/20 dark:bg-warning/20 [a]:hover:bg-warning/20",
+          "bg-warning/15 text-warning-foreground focus-visible:ring-warning/20 dark:text-warning [a]:hover:bg-warning/25",
       },
     },
     defaultVariants: {

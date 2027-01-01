@@ -11,17 +11,17 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
-import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
+import { useOpenWorkspace } from "@/lib/hooks/use-open-workspace";
 import { buildCrumbs } from "@/lib/navigation/breadcrumbs";
-import { organizationRoot } from "@/lib/routes";
+import { workspaceRoot } from "@/lib/routes";
 
 interface AppBreadcrumbsProps {
   pathname: string;
 }
 
 export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
-  const { current } = useOpenOrganization();
-  const href = current && organizationRoot(current.publicId);
+  const { current } = useOpenWorkspace();
+  const href = current && workspaceRoot(current.publicId);
   const pages = buildCrumbs(pathname, href);
   const crumbs = current && href ? [{ label: current.name, href }, ...pages] : pages;
 
@@ -39,10 +39,10 @@ export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
         <BreadcrumbList className="flex-nowrap">
           {crumbs.flatMap((crumb, index) => {
             const isLast = index === crumbs.length - 1;
-            const isOrganization = current !== undefined && index === 0;
-            const visibility = isLast || isOrganization ? undefined : "hidden md:block";
+            const isWorkspace = current !== undefined && index === 0;
+            const visibility = isLast || isWorkspace ? undefined : "hidden md:block";
             const item = (
-              <BreadcrumbItem key={index} className={cn(visibility, isOrganization && "min-w-0")}>
+              <BreadcrumbItem key={index} className={cn(visibility, isWorkspace && "min-w-0")}>
                 {isLast ? (
                   <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
                 ) : (

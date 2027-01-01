@@ -9,6 +9,9 @@ const TRANSIENT_DAEMON_RE =
 const LOCATION = "location.pathname + location.search";
 const OPERATIONS_WITHOUT_SECRETS = new Set(["check", "click", "close", "find", "tab", "wait"]);
 
+const awayFromTheDevToolbar = (selector: string) =>
+  `document.querySelector(${JSON.stringify(selector)})?.scrollIntoView({ block: "center" })`;
+
 const withoutQueries = (text: string) => text.replace(/[?#][^\s"'<>]+/g, "");
 
 interface RunOptions {
@@ -105,6 +108,10 @@ export async function evalJs(expression: string, opts?: RunOptions): Promise<str
   }
 }
 
+export async function setViewport(width: number, height: number, opts?: RunOptions): Promise<void> {
+  await run(["set", "viewport", String(width), String(height)], opts);
+}
+
 export async function close(opts?: RunOptions): Promise<void> {
   await run(["close"], opts).catch(() => undefined);
 }
@@ -114,15 +121,43 @@ export async function readDocumentCookie(opts?: RunOptions): Promise<string> {
 }
 
 export async function fill(selector: string, text: string, opts?: RunOptions): Promise<void> {
-  await run(["fill", selector, text], opts);
+  await waitForHydration(selector, undefined, opts);
+  const isTyped = await evalJs(
+    `(() => {
+      const field = document.querySelector(${JSON.stringify(selector)});
+      field.focus();
+      field.select();
+      return document.execCommand("insertText", false, ${JSON.stringify(text)});
+    })()`,
+    opts,
+  );
+  if (isTyped !== "true") throw new Error(`The browser could not type in ${selector}`);
 }
 
 export async function click(selector: string, opts?: RunOptions): Promise<void> {
+  await evalJs(awayFromTheDevToolbar(selector), opts);
   await run(["click", selector], opts);
+}
+
+export async function hover(selector: string, opts?: RunOptions): Promise<void> {
+  await run(["hover", selector], opts);
+}
+
+export async function moveMouse(x: number, y: number, opts?: RunOptions): Promise<void> {
+  await run(["mouse", "move", String(x), String(y)], opts);
+}
+
+export async function press(key: string, opts?: RunOptions): Promise<void> {
+  await run(["press", key], opts);
 }
 
 export async function clickButton(name: string, opts?: RunOptions): Promise<void> {
   await run(["find", "role", "button", "click", "--name", name, "--exact"], opts);
+}
+
+export async function clickOption(name: string): Promise<void> {
+  await waitUntilStill("[role=listbox]");
+  await run(["find", "role", "option", "click", "--name", name, "--exact"]);
 }
 
 export async function check(selector: string, opts?: RunOptions): Promise<void> {
@@ -134,33 +169,53 @@ export async function waitForSelector(
   timeoutMs = 20_000,
   opts?: RunOptions,
 ): Promise<void> {
-  await run(["wait", selector], { ...opts, timeoutMs });
+  try {
+    await run(["wait", selector], { ...opts, timeoutMs });
+  } catch (cause) {
+    throw new Error(`The page never had ${selector}. ${await whatThePageShows(opts)}`, { cause });
+  }
+}
+
+async function whatThePageShows(opts?: RunOptions): Promise<string> {
+  const page = await evalJs(
+    `${LOCATION} + "\\n" + document.body.innerText.slice(0, 500)`,
+    opts,
+  ).catch(() => "nothing that the browser can read");
+  return `It shows: ${withoutQueries(page)}`;
 }
 
 async function waitUntilContains(
   expression: string,
   substring: string,
   timeoutMs: number,
+  opts?: RunOptions,
 ): Promise<string> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const value = await evalJs(expression);
+    const value = await evalJs(expression, opts);
     if (value.includes(substring)) return value;
     await new Promise((resolve) => setTimeout(resolve, 400));
   }
-  const page = await evalJs(`${LOCATION} + "\\n" + document.body.innerText.slice(0, 500)`);
   throw new Error(
-    `The page never had "${substring}" in ${timeoutMs}ms. It shows: ${withoutQueries(page)}`,
+    `The page never had "${substring}" in ${timeoutMs}ms. ${await whatThePageShows(opts)}`,
   );
 }
 
 export const waitForUrlContains = (substring: string, timeoutMs = 15_000) =>
   waitUntilContains(LOCATION, substring, timeoutMs);
 
-export const waitForHydration = (selector: string, timeoutMs = 20_000) =>
+export const waitForHydration = (selector: string, timeoutMs = 20_000, opts?: RunOptions) =>
   waitUntilContains(
     `Object.keys(document.querySelector(${JSON.stringify(selector)}) ?? {}).join()`,
     "__reactProps",
+    timeoutMs,
+    opts,
+  );
+
+export const waitUntilStill = (selector: string, timeoutMs = 20_000) =>
+  waitUntilContains(
+    `document.querySelector(${JSON.stringify(selector)})?.getAnimations().length === 0`,
+    "true",
     timeoutMs,
   );
 

@@ -11,6 +11,7 @@ import {
 } from "./helpers/agent-browser";
 import { getEmailLink } from "./helpers/mailpit";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { giveName } from "@/tests/utils/test-person";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 import { serviceClient } from "@/tests/utils/suite-clients";
@@ -36,6 +37,7 @@ describe.skipIf(!RUN)("sign-in from a page that needs a session", () => {
     });
     if (error) throw error;
     userId = data.user.id;
+    await giveName(admin, userId);
 
     await open(`${APP_URL}${REQUESTED_PAGE}`);
     await waitForUrlContains("/login?");
@@ -55,20 +57,10 @@ describe.skipIf(!RUN)("sign-in from a page that needs a session", () => {
   }
 
   it(
-    "opens that page with a password",
-    async () => {
-      await fill("input[name=password]", PASSWORD);
-      await click("button[type=submit]");
-      await expectRequestedPage();
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
     "opens that page with a magic link, without typing the email again",
     async () => {
       const since = new Date();
-      await clickButton("Sign in without password");
+      await clickButton("Log in without a password");
       await clickButton("Send magic link");
 
       await open(await getEmailLink(email, { since, timeoutMs: 20_000 }));

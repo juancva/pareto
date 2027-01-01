@@ -1,12 +1,13 @@
-Deno.env.set("STORAGE_REMOVE_LEFTOVERS_TEST", "1");
-Deno.env.set("ENV", "development");
+Deno.env.set("ENV", "production");
+Deno.env.delete("ALLOWED_ORIGINS");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key","cleanup":"test-second-key"}');
 Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 
-import { assertEquals } from "jsr:@std/assert@1";
+import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { FakeTime } from "jsr:@std/testing@1/time";
 
-import { withStubbedFetch } from "../_shared/stub-fetch.ts";
+import { answerWithLogs, withStubbedFetch } from "../_shared/tests/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
 
@@ -14,6 +15,11 @@ const FUNCTION_URL = "http://localhost/storage-remove-leftovers";
 const LEFTOVERS = "/rest/v1/rpc/get_leftover_uploads";
 const call = (apikey = "test-secret-key") =>
   handler(new Request(FUNCTION_URL, { method: "POST", headers: { apikey } }));
+
+function onceThenNothing(leftovers: Record<"bucket" | "storage_path", string>[]) {
+  const batches = [leftovers];
+  return () => Response.json(batches.shift() ?? []);
+}
 
 const refused = {
   "no key": {},
@@ -32,6 +38,42 @@ for (const [what, headers] of Object.entries(refused)) {
   });
 }
 
+Deno.test("alerts to check the Vault when it refuses a secret key", async () => {
+  using _aMinuteLater = new FakeTime(Date.now() + 61_000);
+  const headers = { apikey: "sb_secret_revoked" };
+  const { logs } = await answerWithLogs(
+    handler,
+    new Request(FUNCTION_URL, { method: "POST", headers }),
+  );
+  assertEquals(
+    logs.map(({ source }) => source),
+    ["storage-remove-leftovers"],
+  );
+  assertStringIncludes(String(logs[0]?.message), "check secret_key in the Vault");
+});
+
+Deno.test("refuses in silence a call without a key", async () => {
+  using _twoMinutesLater = new FakeTime(Date.now() + 122_000);
+  for (const headers of [refused["no key"], refused["an empty key"]]) {
+    const request = new Request(FUNCTION_URL, { method: "POST", headers });
+    const { response, logs } = await answerWithLogs(handler, request);
+    assertEquals([response.status, logs], [401, []]);
+  }
+});
+
+Deno.test("answers 500 and leaves one record when the list of leftovers fails", async () => {
+  const { response, logs } = await answerWithLogs(
+    handler,
+    new Request(FUNCTION_URL, { method: "POST", headers: { apikey: "test-secret-key" } }),
+    { [LEFTOVERS]: () => Response.json({ message: "down", code: "XX000" }, { status: 500 }) },
+  );
+  assertEquals(response.status, 500);
+  assertEquals(
+    logs.map(({ source, message }) => [source, message]),
+    [["storage-remove-leftovers", "get_leftover_uploads RPC failed"]],
+  );
+});
+
 Deno.test("accepts any secret key of the project, so one can be rotated", async () => {
   await withStubbedFetch({ [LEFTOVERS]: () => Response.json([]) }, async () => {
     assertEquals((await call("test-second-key")).status, 200);
@@ -49,12 +91,11 @@ Deno.test({
   async fn() {
     await withStubbedFetch(
       {
-        [LEFTOVERS]: () =>
-          Response.json([
-            { bucket: "files", storage_path: "u/a.pdf" },
-            { bucket: "avatars", storage_path: "u/b.pdf" },
-            { bucket: "files", storage_path: "u/c.pdf" },
-          ]),
+        [LEFTOVERS]: onceThenNothing([
+          { bucket: "avatars", storage_path: "u/b.pdf" },
+          { bucket: "files", storage_path: "u/a.pdf" },
+          { bucket: "files", storage_path: "u/c.pdf" },
+        ]),
         "/storage/v1/object/": () => Response.json([]),
       },
       async (requests) => {
@@ -64,13 +105,17 @@ Deno.test({
           requests.map(({ path, authorization, body }) => [path, authorization, body]),
           [
             [LEFTOVERS, "Bearer test-secret-key", "{}"],
+            ["/storage/v1/object/avatars", "Bearer test-secret-key", '{"prefixes":["u/b.pdf"]}'],
             [
               "/storage/v1/object/files",
               "Bearer test-secret-key",
               '{"prefixes":["u/a.pdf","u/c.pdf"]}',
             ],
-            ["/storage/v1/object/avatars", "Bearer test-secret-key", '{"prefixes":["u/b.pdf"]}'],
-            [LEFTOVERS, "Bearer test-secret-key", "{}"],
+            [
+              LEFTOVERS,
+              "Bearer test-secret-key",
+              '{"p_after_bucket":"files","p_after_path":"u/c.pdf"}',
+            ],
           ],
         );
       },
@@ -78,32 +123,29 @@ Deno.test({
   },
 });
 
-Deno.test({
-  name: "a bucket that fails is logged and does not stop the others",
-  sanitizeOps: false,
-  sanitizeResources: false,
-  async fn() {
-    await withStubbedFetch(
-      {
-        [LEFTOVERS]: () =>
-          Response.json([
-            { bucket: "files", storage_path: "u/a.pdf" },
-            { bucket: "avatars", storage_path: "u/b.pdf" },
-          ]),
-        "/storage/v1/object/files": () => Response.json({ message: "down" }, { status: 500 }),
-        "/storage/v1/object/avatars": () => Response.json([]),
-        "/rest/v1/rpc/log_event": () => Response.json(null),
+Deno.test("a bucket that fails is logged and does not stop the others", async () => {
+  let avatarsRemoved = false;
+  const { response, logs } = await answerWithLogs(
+    handler,
+    new Request(FUNCTION_URL, { method: "POST", headers: { apikey: "test-secret-key" } }),
+    {
+      [LEFTOVERS]: onceThenNothing([
+        { bucket: "files", storage_path: "u/a.pdf" },
+        { bucket: "avatars", storage_path: "u/b.pdf" },
+      ]),
+      "/storage/v1/object/files": () => Response.json({ message: "down" }, { status: 500 }),
+      "/storage/v1/object/avatars": () => {
+        avatarsRemoved = true;
+        return Response.json([]);
       },
-      async (requests, backgroundWork) => {
-        const res = await call();
-        assertEquals((await res.json()).data, { failed_buckets: ["files"] });
-        await backgroundWork();
-        const paths = requests.map(({ path }) => path);
-        assertEquals(paths.includes("/storage/v1/object/avatars"), true);
-        assertEquals(paths.includes("/rest/v1/rpc/log_event"), true);
-      },
-    );
-  },
+    },
+  );
+  assertEquals((await response.json()).data, { failed_buckets: ["files"] });
+  assertEquals(avatarsRemoved, true);
+  assertEquals(
+    logs.map(({ message, context }) => [message, context]),
+    [["leftover files were not removed", { bucket: "files", error: "down" }]],
+  );
 });
 
 async function removedPathsPerBatch(batches: (batch: number) => string[]) {
@@ -126,15 +168,12 @@ async function removedPathsPerBatch(batches: (batch: number) => string[]) {
 }
 
 Deno.test({
-  name: "goes on with the next batch, and tries a file that stays only once",
+  name: "goes on with the next batch until one is empty",
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
-    const batches = [["stuck", "a"], ["stuck", "b"], ["stuck"]];
-    assertEquals(await removedPathsPerBatch((batch) => batches[batch] ?? []), [
-      ["stuck", "a"],
-      ["b"],
-    ]);
+    const batches = [["a", "b"], ["c"]];
+    assertEquals(await removedPathsPerBatch((batch) => batches[batch] ?? []), batches);
   },
 });
 

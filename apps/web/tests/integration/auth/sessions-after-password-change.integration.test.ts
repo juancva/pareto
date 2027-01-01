@@ -9,7 +9,7 @@ const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const OLD_PASSWORD = "Password123!";
 const NEW_PASSWORD = "Cd12345678.";
 
-describe.skipIf(!RUN)("Supabase Auth closes the other sessions by itself (integration)", () => {
+describe.skipIf(!RUN)("a person changes their password (integration)", () => {
   const service = serviceClient();
   let userId: string;
   let email: string;
@@ -20,6 +20,9 @@ describe.skipIf(!RUN)("Supabase Auth closes the other sessions by itself (integr
     if (error) throw new Error(`sign in failed: ${error.message}`);
     return client;
   }
+
+  const passwordOpensTheAccount = async (password: string) =>
+    (await visitorClient().auth.signInWithPassword({ email, password })).error === null;
 
   async function sessionOfRecoveryLink(): Promise<SupabaseClient> {
     const link = await service.auth.admin.generateLink({ type: "recovery", email });
@@ -49,17 +52,33 @@ describe.skipIf(!RUN)("Supabase Auth closes the other sessions by itself (integr
   it.each([
     ["the current password", sessionWithPassword, OLD_PASSWORD],
     ["a recovery link", sessionOfRecoveryLink, undefined],
-  ])("when the password changes with %s", async (_proof, openSession, current_password) => {
-    const elsewhere = await sessionWithPassword();
-    const here = await openSession();
-    expect((await elsewhere.auth.refreshSession()).error).toBeNull();
+  ])(
+    "closes the other sessions when it changes with %s",
+    async (_proof, openSession, current_password) => {
+      const elsewhere = await sessionWithPassword();
+      const here = await openSession();
+      expect((await elsewhere.auth.refreshSession()).error).toBeNull();
 
-    const changed = await here.auth.updateUser({ password: NEW_PASSWORD, current_password });
-    expect(changed.error).toBeNull();
+      const changed = await here.auth.updateUser({ password: NEW_PASSWORD, current_password });
+      expect(changed.error).toBeNull();
 
-    expect((await elsewhere.auth.refreshSession()).error).not.toBeNull();
-    const stillOpen = await here.auth.refreshSession();
-    expect(stillOpen.error).toBeNull();
-    expect(stillOpen.data.session?.user.id).toBe(userId);
+      expect((await elsewhere.auth.refreshSession()).error).not.toBeNull();
+      const stillOpen = await here.auth.refreshSession();
+      expect(stillOpen.error).toBeNull();
+      expect(stillOpen.data.session?.user.id).toBe(userId);
+      expect(await passwordOpensTheAccount(NEW_PASSWORD)).toBe(true);
+    },
+  );
+
+  it.each([
+    ["no current password", undefined, "current_password_required"],
+    ["a wrong one", "Zz12345678.", "current_password_invalid"],
+  ])("refuses the change with %s", async (_what, current_password, code) => {
+    const client = await sessionWithPassword();
+    const { error } = await client.auth.updateUser({ password: NEW_PASSWORD, current_password });
+
+    expect(error?.code).toBe(code);
+    expect(await passwordOpensTheAccount(OLD_PASSWORD)).toBe(true);
+    expect(await passwordOpensTheAccount(NEW_PASSWORD)).toBe(false);
   });
 });

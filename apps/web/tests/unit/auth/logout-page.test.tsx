@@ -20,7 +20,7 @@ it("never leaves while the session can be open, and leaves once when it ends", a
   let finish!: () => void;
   performLogout.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
   render(<LogoutPage />);
-  expect(screen.getByRole("status")).toHaveTextContent("Signing out");
+  expect(screen.getByRole("status")).toHaveTextContent("Logging out");
 
   await act(() => vi.advanceTimersByTimeAsync(60_000));
   expect(push).not.toHaveBeenCalled();
@@ -34,7 +34,7 @@ it("offers to try again when the session could not be ended", async () => {
   performLogout.mockRejectedValue(new AppError("unavailable"));
   render(<LogoutPage />);
   await act(() => vi.advanceTimersByTimeAsync(0));
-  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sign out");
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Log out");
   expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.unavailable);
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   expect(push).not.toHaveBeenCalled();

@@ -14,7 +14,7 @@ export const NEW_PASSWORD_ERRORS = {
   same_password: "password",
 } as const;
 
-export const PASSWORD_UPDATED = "Password updated. Your other sessions were signed out.";
+export const PASSWORD_UPDATED = "Password updated. Your other sessions were logged out.";
 
 type NewPasswordValues = Pick<ChangePasswordWithCurrentValues, "password" | "confirmPassword"> &
   Partial<ChangePasswordWithCurrentValues>;

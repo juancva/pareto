@@ -17,6 +17,7 @@ import { EmailField } from "@/components/auth/email-field";
 import { FormAlert } from "@/components/form-alert";
 import { SubmitForm } from "@/components/submit-form";
 import { Button } from "@/components/ui/button";
+import { confirmPage } from "../../../../supabase/functions/_shared/confirm-link.ts";
 
 interface MagicLinkFormProps {
   initialEmail?: string;
@@ -25,13 +26,11 @@ interface MagicLinkFormProps {
 }
 
 function sendMagicLink(email: string, returnUrl: string | null, captchaToken?: string) {
-  const confirmPage = new URL("/confirm", env.NEXT_PUBLIC_SITE_URL);
-  if (returnUrl) confirmPage.searchParams.set("next", returnUrl);
   return requestAccountEmail("magic-link", () =>
     createClient().auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: confirmPage.href,
+        emailRedirectTo: confirmPage(env.NEXT_PUBLIC_SITE_URL, { next: returnUrl }),
         shouldCreateUser: false,
         captchaToken,
       },
@@ -71,7 +70,7 @@ function RequestMagicLink({
 }) {
   const returnUrl = useReturnUrl();
   const { humanCheck, asHuman } = useHumanCheck();
-  const { form, isSubmitting, submit } = useSubmitForm<EmailOnlyValues>({
+  const { form, isSubmitting, canSubmit, submit } = useSubmitForm<EmailOnlyValues>({
     source: "magic-link",
     schema: emailOnlySchema,
     defaultValues: { email: initialEmail },
@@ -83,8 +82,8 @@ function RequestMagicLink({
 
   return (
     <AuthStep
-      title="Sign in without password"
-      description="Enter your email and we'll send you a magic link to sign in instantly."
+      title="Log in without a password"
+      description="Enter your email and we'll send you a magic link to log in instantly."
     >
       <SubmitForm form={form} submit={submit}>
         <div
@@ -94,7 +93,7 @@ function RequestMagicLink({
           <EmailField control={form.control} name="email" autoFocus />
           {humanCheck}
           <AuthFormError form={form} />
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
+          <Button type="submit" className="w-full" disabled={!canSubmit}>
             {isSubmitting ? "Sending..." : "Send magic link"}
           </Button>
         </div>
@@ -132,7 +131,7 @@ function MagicLinkSent({
             {"If "}
             <span className="text-foreground font-medium">{email}</span>
             {
-              " is associated with an account, you'll receive a magic link to sign in. Click the link in the email to continue."
+              " is associated with an account, you'll receive a magic link to log in. Click the link in the email to continue."
             }
           </p>
           {newLink.wasSent && (

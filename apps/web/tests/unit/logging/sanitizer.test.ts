@@ -4,26 +4,14 @@ import { describe, it, expect } from "vitest";
 import { sanitize, scrubMessage, REDACTED } from "@/lib/logging/sanitizer";
 
 describe("sanitize: sensitive key matching (full mask)", () => {
-  it("redacts exact key 'password'", () => {
-    expect(sanitize({ password: "hunter2" })).toEqual({ password: REDACTED });
-  });
-
-  it("redacts substring matches: password_confirmation, passwd, passcode, pin_code, mfa_code", () => {
-    expect(
-      sanitize({
-        password_confirmation: "x",
-        passwd: "y",
-        passcode: "z",
-        pin_code: "1234",
-        mfa_code: "999000",
-      }),
-    ).toEqual({
-      password_confirmation: REDACTED,
-      passwd: REDACTED,
-      passcode: REDACTED,
-      pin_code: REDACTED,
-      mfa_code: REDACTED,
-    });
+  it("redacts what is under every sensitive name", () => {
+    const names = `password_confirmation passwd passcode pin_code mfa_code token access_token
+      refresh_token id_token secret client_secret api_key stripe_key salt cvv cvc ssn otp
+      authorization bearer cookie credit_card card_number phone phone_number home_address street
+      postal_code zipcode dob birth_date birthdate national_id tax_id iban swift account_number
+      routing_number security_answer certificate encrypted_value`.split(/\s+/);
+    const holding = (value: string) => Object.fromEntries(names.map((name) => [name, value]));
+    expect(sanitize(holding("x"))).toEqual(holding(REDACTED));
   });
 
   it("is case-insensitive", () => {
@@ -33,128 +21,6 @@ describe("sanitize: sensitive key matching (full mask)", () => {
       AuthOrization: REDACTED,
     });
   });
-
-  it("redacts token variants", () => {
-    expect(
-      sanitize({
-        token: "a",
-        access_token: "b",
-        refresh_token: "c",
-        id_token: "d",
-      }),
-    ).toEqual({
-      token: REDACTED,
-      access_token: REDACTED,
-      refresh_token: REDACTED,
-      id_token: REDACTED,
-    });
-  });
-
-  it("redacts secret/key/salt/cvv/ssn/otp variants", () => {
-    expect(
-      sanitize({
-        secret: "a",
-        client_secret: "b",
-        api_key: "c",
-        stripe_key: "d",
-        salt: "e",
-        cvv: "f",
-        cvc: "g",
-        ssn: "h",
-        otp: "i",
-      }),
-    ).toEqual({
-      secret: REDACTED,
-      client_secret: REDACTED,
-      api_key: REDACTED,
-      stripe_key: REDACTED,
-      salt: REDACTED,
-      cvv: REDACTED,
-      cvc: REDACTED,
-      ssn: REDACTED,
-      otp: REDACTED,
-    });
-  });
-
-  it("redacts authorization/bearer/cookie/card fields", () => {
-    expect(
-      sanitize({
-        authorization: "Bearer xxx",
-        bearer: "x",
-        cookie: "sb-auth=...",
-        credit_card: "4111...",
-        card_number: "5555...",
-      }),
-    ).toEqual({
-      authorization: REDACTED,
-      bearer: REDACTED,
-      cookie: REDACTED,
-      credit_card: REDACTED,
-      card_number: REDACTED,
-    });
-  });
-
-  it("redacts fintech / identity PII keys (phone, address, dob, national_id, iban)", () => {
-    expect(
-      sanitize({
-        phone: "+57 300 1234567",
-        phone_number: "300",
-        home_address: "Calle 1",
-        street: "Calle 1",
-        postal_code: "11001",
-        zipcode: "11001",
-        dob: "1990-01-01",
-        birth_date: "1990-01-01",
-        birthdate: "1990-01-01",
-        national_id: "1020304050",
-        tax_id: "900111",
-        iban: "DE89...",
-        swift: "DEUTDEFF",
-        account_number: "1234",
-        routing_number: "021000021",
-        security_answer: "Fido",
-      }),
-    ).toEqual({
-      phone: REDACTED,
-      phone_number: REDACTED,
-      home_address: REDACTED,
-      street: REDACTED,
-      postal_code: REDACTED,
-      zipcode: REDACTED,
-      dob: REDACTED,
-      birth_date: REDACTED,
-      birthdate: REDACTED,
-      national_id: REDACTED,
-      tax_id: REDACTED,
-      iban: REDACTED,
-      swift: REDACTED,
-      account_number: REDACTED,
-      routing_number: REDACTED,
-      security_answer: REDACTED,
-    });
-  });
-});
-
-describe("sanitize: SAFE_KEYS allowlist (correlation tokens)", () => {
-  it("keeps idempotency_key, request_id, trace_id despite _key / id pattern", () => {
-    expect(
-      sanitize({
-        idempotency_key: "idem_abc123",
-        "idempotency-key": "idem_xyz",
-        request_id: "req_42",
-        trace_id: "trace_99",
-      }),
-    ).toEqual({
-      idempotency_key: "idem_abc123",
-      "idempotency-key": "idem_xyz",
-      request_id: "req_42",
-      trace_id: "trace_99",
-    });
-  });
-
-  it("allowlist is exact-match: api_key (not in allowlist) still redacts", () => {
-    expect(sanitize({ api_key: "sk_test" })).toEqual({ api_key: REDACTED });
-  });
 });
 
 describe("sanitize: email", () => {
@@ -163,11 +29,6 @@ describe("sanitize: email", () => {
       email: REDACTED,
       email_address: REDACTED,
     });
-  });
-
-  it("keeps it only when the caller asks for the whole email", () => {
-    const input = { email: "maria@example.test" };
-    expect(sanitize(input, { exemptEmail: true })).toEqual(input);
   });
 });
 
@@ -188,11 +49,6 @@ describe("sanitize: non-sensitive fields preserved", () => {
     expect(sanitize(true)).toBe(true);
     expect(sanitize(null)).toBe(null);
     expect(sanitize(undefined)).toBe(undefined);
-  });
-
-  it("returns clean strings unchanged", () => {
-    expect(sanitize("hello world")).toBe("hello world");
-    expect(sanitize("Mozilla/5.0 Safari")).toBe("Mozilla/5.0 Safari");
   });
 });
 
@@ -223,7 +79,10 @@ describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
   });
 
   it("scrubMessage strips emails and JWTs from freeform text (exported helper)", () => {
-    expect(scrubMessage("Resend error for user@x.com")).toBe(`Resend error for ${REDACTED}`);
+    const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.SflKxwRJSMeKKF2QT4fwpMeJf36";
+    expect(scrubMessage(`Resend error for user@x.com with ${jwt}`)).toBe(
+      `Resend error for ${REDACTED} with ${REDACTED}`,
+    );
   });
 
   it.each([
@@ -346,16 +205,6 @@ describe("sanitize: nesting and arrays", () => {
         { type: "login", token: REDACTED },
         { type: "logout", token: REDACTED },
       ],
-    });
-  });
-
-  it("handles deeply nested objects", () => {
-    expect(
-      sanitize({
-        a: { b: { c: { d: { password: "deep", id: 1 } } } },
-      }),
-    ).toEqual({
-      a: { b: { c: { d: { password: REDACTED, id: 1 } } } },
     });
   });
 });

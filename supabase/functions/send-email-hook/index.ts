@@ -1,39 +1,32 @@
-import { render } from "npm:@react-email/components@1.0.10";
-import React from "npm:react@19.3.1";
-import "npm:react-dom@19.3.1";
-
 import { logger } from "../_shared/logger.ts";
-import { type Brand, getBrand } from "../_shared/get-brand.ts";
+import {
+  composeDashboardInvitation,
+  composeEmail,
+  prepareEmail,
+} from "../_shared/emails/compose.ts";
+import type { EmailKey } from "../_shared/emails/catalog.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
 import { createServiceClient } from "../_shared/supabase-client.ts";
-import { makeTrackError, trackUnverifiedWebhook } from "../_shared/track-error.ts";
+import { makeLogError, logUnverifiedWebhook } from "../_shared/log-error.ts";
 
-import { verifyStandardWebhook } from "./verify-webhook.ts";
-import { buildActionUrl, isLinkAction, type LinkAction } from "./build-action-url.ts";
-import { buildFrom } from "../_shared/build-from.ts";
+import { verifyWebhook } from "../_shared/verify-webhook.ts";
+import {
+  buildConfirmLink,
+  type ConfirmLinkType,
+  isConfirmLinkType,
+} from "../_shared/confirm-link.ts";
 import { createSignUpCode, TooManyCodesError } from "./create-sign-up-code.ts";
-import { pruneExpired, recordSent, shouldSuppress } from "./dedup.ts";
-
-import ConfirmationEmail from "./templates/confirmation.tsx";
-import MagicLinkEmail from "./templates/magic-link.tsx";
-import PasswordResetEmail from "./templates/password-reset.tsx";
-import EmailChangeEmail from "./templates/email-change.tsx";
-import EmailChangedEmail from "./templates/email-changed.tsx";
-import PasswordChangedEmail from "./templates/password-changed.tsx";
-import InviteEmail from "./templates/invite.tsx";
-import ReauthenticationEmail from "./templates/reauthentication.tsx";
 
 const SOURCE = "send-email-hook";
 const admin = createServiceClient();
-const trackError = makeTrackError(SOURCE, admin);
+const logError = makeLogError(SOURCE);
+const service = { admin, logError };
 
 const MAX_BODY_BYTES = 32_768;
 
-const DEDUP_TTL_MS = 5 * 60 * 1000;
-
-const dedupStore = new Map<string, number>();
+const MAX_FIRST_PASSWORD_CHECK_MS = 1000;
 
 type SendEmailHookPayload = {
   user: {
@@ -51,16 +44,10 @@ type SendEmailHookPayload = {
   };
 };
 
-type TemplateChoice = {
-  subject: string;
-  // oxlint-disable-next-line typescript/no-explicit-any -- each template has its own props; Deno rejects ReactElement<unknown>
-  element: React.ReactElement<any>;
-};
-
 type EmailPlan = {
   recipient: string;
-  dedupKey: string;
-  compose: (brand: Brand) => TemplateChoice | Promise<TemplateChoice>;
+  sameEmail: string;
+  compose: () => ReturnType<typeof composeEmail>;
 };
 
 const EMAIL_CHANGED_NOTICE = "email_changed_notification";
@@ -69,7 +56,7 @@ const CODE_ACTIONS = ["signup", "reauthentication"] as const;
 
 type CodeAction = (typeof CODE_ACTIONS)[number];
 type Notice = typeof EMAIL_CHANGED_NOTICE | typeof PASSWORD_CHANGED_NOTICE;
-type EmailAction = LinkAction | CodeAction | Notice;
+type EmailAction = ConfirmLinkType | CodeAction | Notice;
 
 function isNotice(action: string): action is Notice {
   return action === EMAIL_CHANGED_NOTICE || action === PASSWORD_CHANGED_NOTICE;
@@ -115,7 +102,7 @@ function validatePayload(
   if (!isRecord(emailData) || typeof action !== "string") {
     return { ok: false, status: 400, reason: "missing_action_type" };
   }
-  if (!isLinkAction(action) && !isCodeAction(action) && !isNotice(action)) {
+  if (!isConfirmLinkType(action) && !isCodeAction(action) && !isNotice(action)) {
     return { ok: false, status: 422, reason: "no_template_for_action", action };
   }
   const missing = missingField(user, emailData);
@@ -140,34 +127,10 @@ function validatePayload(
   };
 }
 
-function selectTemplate(
-  actionType: LinkAction,
-  props: Brand & { actionUrl: string },
-  newEmail: string,
-): TemplateChoice {
-  switch (actionType) {
-    case "recovery":
-      return {
-        subject: "Reset your password",
-        element: React.createElement(PasswordResetEmail, props),
-      };
-    case "magiclink":
-      return {
-        subject: "Your sign-in link",
-        element: React.createElement(MagicLinkEmail, props),
-      };
-    case "email_change":
-      return {
-        subject: "Approve your email change",
-        element: React.createElement(EmailChangeEmail, { ...props, newEmail }),
-      };
-    case "invite":
-      return {
-        subject: "You have been invited",
-        element: React.createElement(InviteEmail, props),
-      };
-  }
-}
+const TEMPLATE_OF_LINK = {
+  recovery: "reset_password",
+  magiclink: "sign_in_link",
+} as const satisfies Partial<Record<ConfirmLinkType, EmailKey>>;
 
 function planEmailChangedNotice(
   { user, email_data }: SendEmailHookPayload,
@@ -176,48 +139,36 @@ function planEmailChangedNotice(
   const oldEmail = email_data.old_email ?? "";
   return {
     recipient: oldEmail,
-    dedupKey: deliveryId,
-    compose: (brand) => ({
-      subject: "Your email address was changed",
-      element: React.createElement(EmailChangedEmail, {
-        ...brand,
-        newEmail: user.email,
-      }),
-    }),
+    sameEmail: deliveryId,
+    compose: () => composeEmail("email_changed", { new_email: user.email }, service),
   };
 }
 
 async function isFirstPassword({ user, email_data }: SendEmailHookPayload): Promise<boolean> {
   if (email_data.email_action_type !== PASSWORD_CHANGED_NOTICE) return false;
-  const { data: isFirst, error } = await admin.rpc("is_awaiting_first_password", {
-    p_subject: user.id ?? "",
-  });
-  if (error) trackError("could not tell a first password from a change", { error: error.message });
+  const { data: isFirst, error } = await admin
+    .rpc("is_awaiting_first_password", { p_subject: user.id ?? "" })
+    .abortSignal(AbortSignal.timeout(MAX_FIRST_PASSWORD_CHECK_MS));
+  if (error) logError("could not tell a first password from a change", { error: error.message });
   return isFirst === true;
 }
 
 function planPasswordChangedNotice({ user }: SendEmailHookPayload, deliveryId: string): EmailPlan {
   return {
     recipient: user.email,
-    dedupKey: deliveryId,
-    compose: (brand) => ({
-      subject: "Your password was changed",
-      element: React.createElement(PasswordChangedEmail, brand),
-    }),
+    sameEmail: deliveryId,
+    compose: () => composeEmail("password_changed", {}, service),
   };
 }
 
 function planSignUpEmail({ user, email_data }: SendEmailHookPayload): EmailPlan {
   return {
     recipient: user.email,
-    dedupKey: `${email_data.token_hash}:signup`,
-    compose: async (brand) => ({
-      subject: "Confirm your email",
-      element: React.createElement(ConfirmationEmail, {
-        ...brand,
-        code: await createSignUpCode(admin, user.email, email_data.token_hash),
-      }),
-    }),
+    sameEmail: `${email_data.token_hash}:signup`,
+    compose: async () => {
+      const secret = await createSignUpCode(admin, user.email, email_data.token_hash);
+      return composeEmail("confirm_email", { secret }, service);
+    },
   };
 }
 
@@ -225,46 +176,45 @@ function planReauthenticationEmail({ user, email_data }: SendEmailHookPayload): 
   const code = email_data.token ?? "";
   return {
     recipient: user.email,
-    dedupKey: `${user.email}:${code}:reauthentication`,
-    compose: (brand) => ({
-      subject: "Your verification code",
-      element: React.createElement(ReauthenticationEmail, {
-        ...brand,
-        code,
-      }),
-    }),
+    sameEmail: `${user.email}:${code}:reauthentication`,
+    compose: () => composeEmail("verification_code", { secret: code }, service),
   };
 }
 
 function planLinkEmail(
-  { user, email_data }: SendEmailHookPayload,
-  actionType: LinkAction,
-  recipient: string,
-  tokenHash: string,
+  {
+    recipient,
+    tokenHash,
+    redirectTo,
+  }: Record<"recipient" | "tokenHash", string> & {
+    redirectTo?: string;
+  },
+  actionType: ConfirmLinkType,
+  compose: (secret: string) => ReturnType<EmailPlan["compose"]>,
 ): EmailPlan {
   return {
     recipient,
-    dedupKey: `${tokenHash}:${actionType}`,
-    compose: (brand) => {
+    sameEmail: `${tokenHash}:${actionType}`,
+    compose: () => {
       const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
-      const actionUrl = buildActionUrl(actionType, tokenHash, siteUrl, email_data.redirect_to);
-      return selectTemplate(actionType, { ...brand, actionUrl }, user.new_email ?? user.email);
+      return compose(buildConfirmLink(actionType, tokenHash, siteUrl, redirectTo));
     },
   };
 }
 
-function planEmailChange(payload: SendEmailHookPayload): EmailPlan[] {
-  const { user, email_data } = payload;
+function planEmailChange({ user, email_data }: SendEmailHookPayload): EmailPlan[] {
+  const newEmail = user.new_email ?? "";
   const hashForNewAddress = email_data.token_hash;
   const hashForCurrentAddress = email_data.token_hash_new;
-  const toNewAddress = planLinkEmail(
-    payload,
-    "email_change",
-    user.new_email ?? "",
-    hashForNewAddress,
-  );
+  let prepared: ReturnType<typeof prepareEmail<"confirm_new_email">> | undefined;
+  const planFor = (recipient: string, tokenHash: string) =>
+    planLinkEmail({ recipient, tokenHash }, "email_change", async (secret) => {
+      prepared ??= prepareEmail("confirm_new_email", service);
+      return (await prepared)({ secret, new_email: newEmail });
+    });
+  const toNewAddress = planFor(newEmail, hashForNewAddress);
   return isFilled(hashForCurrentAddress)
-    ? [planLinkEmail(payload, "email_change", user.email, hashForCurrentAddress), toNewAddress]
+    ? [planFor(user.email, hashForCurrentAddress), toNewAddress]
     : [toNewAddress];
 }
 
@@ -282,32 +232,43 @@ function planEmails(payload: SendEmailHookPayload, deliveryId: string): EmailPla
       return [planReauthenticationEmail(payload)];
     case "email_change":
       return planEmailChange(payload);
-    default:
-      return [planLinkEmail(payload, action, user.email, email_data.token_hash)];
+    default: {
+      const { token_hash: tokenHash, redirect_to: redirectTo } = email_data;
+      const compose =
+        action === "invite"
+          ? composeDashboardInvitation
+          : (secret: string) => composeEmail(TEMPLATE_OF_LINK[action], { secret }, service);
+      return [planLinkEmail({ recipient: user.email, tokenHash, redirectTo }, action, compose)];
+    }
   }
 }
 
-async function sendPlanned(plan: EmailPlan, action: string, brand: Brand): Promise<boolean> {
-  const { subject, element } = await plan.compose(brand);
-  const { error } = await sendViaTransport({
+async function idempotencyKeyOf({ sameEmail }: EmailPlan): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sameEmail));
+  const hex = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0"));
+  return `auth-email/${hex.join("")}`;
+}
+
+type Outcome = "sent" | "failed" | "in_flight";
+
+async function sendPlanned(plan: EmailPlan, action: string): Promise<Outcome> {
+  const { error, isInFlight } = await sendViaTransport({
     to: plan.recipient,
-    subject,
-    html: await render(element),
-    text: await render(element, { plainText: true }),
-    from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
+    ...(await plan.compose()),
     template: action,
+    idempotencyKey: await idempotencyKeyOf(plan),
   });
   if (error) {
-    trackError("transport reported failure", {
+    logError("transport reported failure", {
       action,
       code: error.code,
       provider_error: error.providerError,
     });
-    return false;
+    return "failed";
   }
-  recordSent(dedupStore, plan.dedupKey, Date.now());
+  if (isInFlight) return "in_flight";
   logger.info(SOURCE, "email sent", { action });
-  return true;
+  return "sent";
 }
 
 export async function handler(req: Request): Promise<Response> {
@@ -325,19 +286,11 @@ export async function handler(req: Request): Promise<Response> {
   }
   const rawBody = capped.raw;
 
-  const secret = Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "";
-  const deliveryId = req.headers.get("webhook-id");
-  const verification = await verifyStandardWebhook(
-    rawBody,
-    {
-      id: deliveryId,
-      timestamp: req.headers.get("webhook-timestamp"),
-      signature: req.headers.get("webhook-signature"),
-    },
-    secret,
-  );
+  const versionedSecret = Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "";
+  const secret = versionedSecret.replace(/^v1,(?=whsec_)/, "");
+  const verification = await verifyWebhook(req.headers, "webhook", rawBody, secret);
   if (!verification.valid) {
-    trackUnverifiedWebhook(SOURCE, trackError, verification.reason);
+    logUnverifiedWebhook(SOURCE, logError, verification.reason);
     return jsonResponse(401, { error: "Invalid signature" });
   }
 
@@ -345,13 +298,13 @@ export async function handler(req: Request): Promise<Response> {
   try {
     parsed = JSON.parse(rawBody);
   } catch {
-    trackError("payload is not valid JSON", {});
+    logError("payload is not valid JSON", {});
     return jsonResponse(400, { error: "Invalid JSON" });
   }
   const validated = validatePayload(parsed);
   if (!validated.ok) {
     const { status, reason, action } = validated;
-    trackError("payload refused", { reason, action });
+    logError("payload refused", { reason, action });
     return jsonResponse(status, { error: reason });
   }
   const action = validated.payload.email_data.email_action_type;
@@ -361,29 +314,19 @@ export async function handler(req: Request): Promise<Response> {
     return jsonResponse(200, {});
   }
 
-  const now = Date.now();
-  if (dedupStore.size > 256) pruneExpired(dedupStore, now, DEDUP_TTL_MS);
-  const pending = planEmails(validated.payload, deliveryId ?? "").filter(
-    ({ dedupKey }) => !shouldSuppress(dedupStore, dedupKey, now, DEDUP_TTL_MS),
-  );
-  if (pending.length === 0) {
-    logger.info(SOURCE, "duplicate suppressed", { action });
-    return jsonResponse(200, {});
-  }
-
   try {
-    const brand = await getBrand();
-    const sent = await Promise.all(pending.map((plan) => sendPlanned(plan, action, brand)));
-    return sent.every(Boolean)
-      ? jsonResponse(200, {})
-      : jsonResponse(502, { error: "Email could not be sent" });
+    const outcomes = await Promise.all(
+      planEmails(validated.payload, verification.id).map((plan) => sendPlanned(plan, action)),
+    );
+    if (outcomes.includes("failed")) return jsonResponse(502, { error: "Email could not be sent" });
+    return outcomes.includes("in_flight") ? askAuthToRetry() : jsonResponse(200, {});
   } catch (err) {
     if (err instanceof TooManyCodesError) {
       logger.warn(SOURCE, "too many sign-up codes for one address", { action });
       return refuseThroughAuth(429, "too_many_codes");
     }
     const message = err instanceof Error ? err.message : String(err);
-    trackError("unhandled failure while sending", {
+    logError("unhandled failure while sending", {
       action,
       error: message,
     });
@@ -395,6 +338,12 @@ function refuseThroughAuth(httpCode: number, message: string): Response {
   return jsonResponse(200, { error: { http_code: httpCode, message } });
 }
 
+function askAuthToRetry(): Response {
+  const response = jsonResponse(503, { error: "The same email is still being sent" });
+  response.headers.set("Retry-After", "2");
+  return response;
+}
+
 function jsonResponse(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -402,6 +351,4 @@ function jsonResponse(status: number, body: Record<string, unknown>): Response {
   });
 }
 
-if (!Deno.env.get("SEND_EMAIL_HOOK_TEST")) {
-  Deno.serve(handler);
-}
+if (import.meta.main) Deno.serve(handler);

@@ -5,16 +5,11 @@ import { errorDetail } from "@repo/db/errors";
 import { readOAuthClaims } from "@/lib/auth/read-oauth-claims";
 import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
 import { logError } from "@/lib/logging";
-import type { createClient } from "@/lib/supabase/server";
-
-type ServerClient = Awaited<ReturnType<typeof createClient>>;
+import type { DbClient } from "@repo/db/types";
 
 const LONGEST_WAY_BACK_FROM_A_PROVIDER_MS = 5 * 60_000;
 
-async function openedAccountWithProvider(
-  supabase: ServerClient,
-  session: Session,
-): Promise<boolean> {
+async function openedAccountWithProvider(supabase: DbClient, session: Session): Promise<boolean> {
   const claims = await readOAuthClaims(supabase);
   if (!claims) return false;
   const accountAge = claims.iat * 1000 - Date.parse(session.user.created_at);
@@ -22,7 +17,7 @@ async function openedAccountWithProvider(
 }
 
 export async function welcomeProviderAccount(
-  supabase: ServerClient,
+  supabase: DbClient,
   session: Session | null,
 ): Promise<void> {
   if (!session?.access_token) return;
@@ -32,11 +27,8 @@ export async function welcomeProviderAccount(
     const { error } = await requestWelcomeEmail(supabase);
     if (error) throw error;
   } catch (error) {
-    void logError(
-      "auth/callback",
-      "The welcome email was not sent",
-      { error: errorDetail(error).message },
-      { alert: true },
-    );
+    void logError("auth/callback", "The welcome email was not sent", {
+      error: errorDetail(error).message,
+    });
   }
 }

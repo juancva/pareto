@@ -14,7 +14,11 @@ const ACCESS: Record<string, Access> = {
     validInput: { slug: "terms", contentHtml: "<p>Text</p>" },
   },
   "apps/web/lib/settings/server-actions.ts updateAppSettingAction": {
-    validInput: { key: "app_name", value: "Acme" },
+    validInput: {
+      key: "auth_magic_link_enabled",
+      value: false,
+      expectedUpdatedAt: "2026-01-01T00:00:00Z",
+    },
   },
   "apps/web/lib/admin/server-actions.ts changeUserEmailAction": {
     validInput: {
@@ -22,9 +26,6 @@ const ACCESS: Record<string, Access> = {
       newEmail: "new@example.test",
       expectedUpdatedAt: "2026-01-01T00:00:00Z",
     },
-  },
-  "apps/web/lib/admin/server-actions.ts generateRecoveryLinkAction": {
-    validInput: { userId: "00000000-0000-4000-8000-000000000001" },
   },
   "apps/web/lib/admin/server-actions.ts sendPasswordResetEmailAction": {
     validInput: { userId: "00000000-0000-4000-8000-000000000001" },

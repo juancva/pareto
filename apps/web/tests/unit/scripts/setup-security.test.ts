@@ -1,48 +1,24 @@
 // @vitest-environment node
-import { execFileSync, spawnSync } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { REPO_ROOT } from "../../utils/checkout-addresses";
+import { fakeCommand, git, inATerminal, pathWith } from "../../utils/script-sandbox";
 
 vi.setConfig({ testTimeout: 30_000 });
 
 const SCRIPT = "scripts/setup-security.sh";
-const ANSWER_IN_A_TERMINAL = `
-import os, pty, re, sys
-yes_to, *command = sys.argv[1:]
-pid, terminal = pty.fork()
-if pid == 0: os.execvp(command[0], command)
-question = ""
-while True:
-    try: shown = os.read(terminal, 1024).decode(errors="replace")
-    except OSError: break
-    if not shown: break
-    sys.stdout.write(shown)
-    question += shown
-    if question.endswith("[y/N] "):
-        os.write(terminal, b"y\\n" if re.search(yes_to, question.splitlines()[-1]) else b"n\\n")
-        question = ""
-sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
-`;
-const FAKE_GH = `#!/bin/bash
-api=repos/tester/new-app
+const FAKE_GH = `api=repos/tester/new-app
 case "$*" in
   "repo view"*) echo tester/new-app ;;
   "api $api") cat "$SANDBOX/info" ;;
   "api $api/vulnerability-alerts --silent") exit 1 ;;
   "api $api/code-scanning/default-setup --jq .state") echo "$CODEQL" ;;
-  "api $api/rules/branches/main --paginate --slurp") echo '[[]]' ;;
-  "api $api/rulesets"*) echo 0 ;;
+  "api $api/rules/branches/main --paginate --slurp") cat "$SANDBOX/rules" ;;
+  "api $api/rulesets?includes_parents=false"*) ;;
+  "api -X POST $api/rulesets --silent --input -") echo "$*" >> "$SANDBOX/writes"; jq '[.rules]' > "$SANDBOX/rules" ;;
   "variable list"*) cat "$SANDBOX/scans" ;;
   "variable get"*) cat "$SANDBOX/scans" ;;
   "variable set"*) echo "$*" >> "$SANDBOX/writes"; echo "\${!#}" > "$SANDBOX/scans" ;;
@@ -62,14 +38,15 @@ const PUBLIC = {
 
 let sandbox: string;
 
-beforeEach(() => {
+beforeAll(() => {
   sandbox = mkdtempSync(join(tmpdir(), "setup-security-"));
   cpSync(join(REPO_ROOT, SCRIPT), join(sandbox, SCRIPT));
-  mkdirSync(join(sandbox, "bin"));
-  writeFileSync(join(sandbox, "bin/gh"), FAKE_GH, { mode: 0o755 });
-  execFileSync("git", ["init", "-q"], { cwd: sandbox });
+  cpSync(join(REPO_ROOT, "scripts/protect-main.sh"), join(sandbox, "scripts/protect-main.sh"));
+  fakeCommand(join(sandbox, "bin"), "gh", FAKE_GH);
+  git(sandbox, "init", "-q", "--template=");
 });
-afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
+beforeEach(() => rmSync(join(sandbox, "writes"), { force: true }));
 
 const NOTHING = "matches no question^";
 const EVERYTHING = "";
@@ -78,12 +55,20 @@ interface Setup {
   scans?: string;
   repo?: object;
   codeql?: string;
+  rules?: object[];
   yesTo?: string;
   terminal?: boolean;
 }
 
 function setup(given: Setup) {
-  const { scans = "", repo = FREE_PRIVATE, codeql = "", yesTo = NOTHING, terminal = true } = given;
+  const {
+    scans = "",
+    repo = FREE_PRIVATE,
+    codeql = "",
+    rules = [],
+    yesTo = NOTHING,
+    terminal = true,
+  } = given;
   const info = {
     full_name: "tester/new-app",
     default_branch: "main",
@@ -93,16 +78,17 @@ function setup(given: Setup) {
   };
   writeFileSync(join(sandbox, "info"), JSON.stringify(info));
   writeFileSync(join(sandbox, "scans"), scans);
+  writeFileSync(join(sandbox, "rules"), JSON.stringify([rules]));
   const script = ["bash", join(sandbox, SCRIPT)];
   const [command = "", ...args] = terminal
-    ? ["python3", "-c", ANSWER_IN_A_TERMINAL, yesTo, ...script]
+    ? inATerminal({ question: "[y/N] ", yesTo, yes: "y", no: "n" }, script)
     : script;
   const { status, stdout, stderr } = spawnSync(command, args, {
     env: {
       ...process.env,
       SANDBOX: sandbox,
       CODEQL: codeql,
-      PATH: `${join(sandbox, "bin")}:${process.env.PATH}`,
+      PATH: pathWith(join(sandbox, "bin")),
     },
     input: "",
     encoding: "utf8",
@@ -122,19 +108,17 @@ it("writes nothing without a terminal, even when every answer would be yes", () 
   expect(output).toContain("Pending owner approval");
 });
 
-it.each([
-  ["a private repo without scanners", {}],
-  ["a private repo with both", { scans: "semgrep gitleaks" }],
-  [
-    "a repo that GitHub now scans",
-    { scans: "semgrep gitleaks", repo: PUBLIC, codeql: "configured" },
-  ],
-])("writes nothing when the owner says no to everything: %s", (_what, given) => {
-  const { status, writes } = setup(given);
+it("writes nothing when the owner says no to everything", () => {
+  const { status, writes } = setup({
+    scans: "semgrep gitleaks",
+    repo: PUBLIC,
+    codeql: "configured",
+  });
   expect({ status, writes }).toEqual({ status: 0, writes: [] });
 });
 
-it("adds the scanners that the owner chooses", () => {
+it("adds the scanners that the owner chooses, and nothing before the last yes", () => {
+  expect(setup({ yesTo: "Use Semgrep" }).writes).toEqual([]);
   expect(setup({ yesTo: "Semgrep|Set Web CI" }).scans).toBe("semgrep");
   expect(setup({ scans: "semgrep", yesTo: "Use Gitleaks|Set Web CI" }).scans).toBe(
     "semgrep gitleaks",
@@ -147,9 +131,13 @@ it("keeps Semgrep while CodeQL is not running, also right after asking for it", 
     repo: PRIVATE_WITH_CODEQL,
     codeql: "not-configured",
   };
-  expect(setup({ ...given, yesTo: "CodeQL|Remove semgrep|Set Web CI" }).scans).toBe(
-    "semgrep gitleaks",
-  );
+  expect(setup({ ...given, yesTo: "CodeQL|Remove semgrep|Set Web CI" })).toMatchObject({
+    status: 0,
+    writes: [
+      "api -X PATCH repos/tester/new-app/code-scanning/default-setup -f state=configured --silent",
+    ],
+    scans: "semgrep gitleaks",
+  });
 });
 
 it("removes only the scanner that the owner names", () => {
@@ -169,4 +157,41 @@ it("stops when it does not know a scanner that is already set", () => {
   const { status, output, writes } = setup({ scans: "trivy", yesTo: "Set Web CI" });
   expect({ status, writes }).toEqual({ status: 1, writes: [] });
   expect(output).toContain("Review existing SECURITY_SCANS");
+});
+
+const BOTH_SCANNERS_OF_GITHUB = {
+  visibility: "private",
+  security_and_analysis: {
+    code_security: { status: "enabled" },
+    secret_scanning: { status: "enabled" },
+  },
+};
+
+it("offers its own scanner when the owner declines the one of GitHub", () => {
+  const yesTo = "Use Semgrep|Use Gitleaks|Set Web CI";
+  expect(setup({ repo: BOTH_SCANNERS_OF_GITHUB, codeql: "not-configured", yesTo }).scans).toBe(
+    "semgrep gitleaks",
+  );
+});
+
+it("does not offer its own scanner when the owner takes the one of GitHub", () => {
+  const yesTo = "Enable (default CodeQL|GitHub secret)";
+  const { status, output } = setup({
+    repo: BOTH_SCANNERS_OF_GITHUB,
+    codeql: "not-configured",
+    yesTo,
+  });
+  expect(status).toBe(0);
+  expect(output).not.toMatch(/Use (Semgrep|Gitleaks)/);
+});
+
+it("names what main does not require, protects it, and has nothing to offer the next time", () => {
+  const protectedNow = setup({ yesTo: "for main" });
+  expect(protectedNow.output).toContain("main does not require: resolved review threads");
+  expect(protectedNow.writes).toEqual([
+    "api -X POST repos/tester/new-app/rulesets --silent --input -",
+  ]);
+  const [rules] = JSON.parse(readFileSync(join(sandbox, "rules"), "utf8"));
+  rmSync(join(sandbox, "writes"));
+  expect(setup({ rules, yesTo: "for main" }).writes).toEqual([]);
 });

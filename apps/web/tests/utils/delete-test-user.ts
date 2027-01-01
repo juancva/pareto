@@ -20,11 +20,11 @@ export async function deleteTestColleagues(
 ) {
   const ids = userIds.filter((id) => id !== undefined);
   const { error } = await service
-    .from("organization_members")
+    .from("workspace_members")
     .update({ deleted_at: new Date().toISOString() })
     .in("user_id", ids)
     .is("deleted_at", null);
-  if (error) throw new Error(`could not free the test organization: ${error.message}`);
+  if (error) throw new Error(`could not free the test workspace: ${error.message}`);
   const closed = await service.from("profiles").delete().in("id", ids);
   if (closed.error) throw new Error(`could not close test accounts: ${closed.error.message}`);
   await Promise.all(ids.map((id) => deleteLogin(service, id)));

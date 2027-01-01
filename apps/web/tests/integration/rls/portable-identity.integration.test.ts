@@ -3,18 +3,15 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, it, vi } from "vitest";
 
 import {
-  organizationIdsOf,
-  ownOrganizationId,
+  workspaceIdsOf,
+  ownWorkspaceId,
   publicIdOf,
   setMembership,
 } from "@/tests/utils/memberships";
 import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
+import { giveName } from "@/tests/utils/test-person";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import {
-  changeMemberRole,
-  renameOrganization,
-  updateMyProfile,
-} from "@/tests/utils/versioned-edits";
+import { changeMemberRole, renameWorkspace, updateMyProfile } from "@/tests/utils/versioned-edits";
 import { suiteAddress } from "@/tests/utils/suite-address";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
@@ -22,7 +19,7 @@ const run = requireSuiteEnv("SUPABASE_INTEGRATION");
 const password = "Password123!";
 const supabaseUrl = suiteAddress("SUPABASE_URL");
 const publishable = process.env.SUPABASE_PUBLISHABLE_KEY ?? "unset";
-const issuer = "SELECT issuer FROM identity_private.issuers WHERE key = 'supabase'";
+const issuer = "SELECT issuer FROM private.issuers WHERE key = 'supabase'";
 const withToken = (accessToken: string) =>
   createClient(supabaseUrl, publishable, { accessToken: async () => accessToken });
 
@@ -39,13 +36,15 @@ async function joinProfile(acting: SupabaseClient, actorId: string) {
   }
 }
 
+let signingKey: string | undefined;
+
 function localToken(token: string, patch: ClaimPatch): string {
-  const key = runSqlLocally("SELECT current_setting('app.settings.jwt_secret', true)");
-  if (!key) throw new Error("The local Supabase test signing key is missing");
+  signingKey ??= runSqlLocally("SELECT current_setting('app.settings.jwt_secret', true)");
+  if (!signingKey) throw new Error("The local Supabase test signing key is missing");
   const claims = JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString("utf8"));
   const encoded = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const message = `${encoded({ alg: "HS256", typ: "JWT" })}.${encoded({ ...claims, ...patch })}`;
-  return `${message}.${createHmac("sha256", key).update(message).digest("base64url")}`;
+  return `${message}.${createHmac("sha256", signingKey).update(message).digest("base64url")}`;
 }
 
 it.skipIf(!run)(
@@ -61,7 +60,8 @@ it.skipIf(!run)(
     const userId = data.user!.id;
     const token = data.session!.access_token;
     const retired = withToken(token);
-    const orgId = await ownOrganizationId(first);
+    await giveName(service, userId);
+    const workspaceId = await ownWorkspaceId(first);
     const peer = await remainingOwner.auth.signUp({
       email: `remaining-owner-${randomUUID()}@example.test`,
       password,
@@ -72,7 +72,7 @@ it.skipIf(!run)(
     let laterId: string | undefined;
 
     try {
-      await setMembership(service, orgId, peerId, "owner");
+      await setMembership(service, workspaceId, peerId, "owner");
       expect((await first.rpc("get_my_actor_id")).data).toBe(userId);
       expect(
         (
@@ -87,16 +87,16 @@ it.skipIf(!run)(
 
       expect((await service.auth.admin.deleteUser(userId)).error).toBeNull();
       expect((await retired.rpc("get_my_actor_id")).data).toBeNull();
-      expect(await organizationIdsOf(retired)).not.toContain(orgId);
+      expect(await workspaceIdsOf(retired)).not.toContain(workspaceId);
       expect((await service.from("profiles").select("id").eq("id", userId).single()).data).toEqual({
         id: userId,
       });
       expect(
         (
           await service
-            .from("organization_members")
+            .from("workspace_members")
             .select("user_id")
-            .eq("organization_id", orgId)
+            .eq("workspace_id", workspaceId)
             .eq("user_id", userId)
         ).data,
       ).toEqual([{ user_id: userId }]);
@@ -108,21 +108,21 @@ it.skipIf(!run)(
       expect(laterId).toBeTruthy();
       expect(laterId).not.toBe(userId);
       expect((await later.rpc("get_my_actor_id")).data).toBe(laterId);
-      expect(await organizationIdsOf(later)).not.toContain(orgId);
+      expect(await workspaceIdsOf(later)).not.toContain(workspaceId);
       expect(
-        (await renameOrganization(service, later, orgId, "Other account")).error,
+        (await renameWorkspace(service, later, workspaceId, "Other account")).error,
       ).not.toBeNull();
-      const invitation = await remainingOwner.rpc("invite_to_organization", {
-        p_org_id: orgId,
+      const invitation = await remainingOwner.rpc("invite_to_workspace", {
+        p_workspace_id: workspaceId,
         p_email: email,
-        p_org_role: "member",
+        p_workspace_role: "member",
       });
       expect(invitation.error).toBeNull();
-      expect(await organizationIdsOf(later)).not.toContain(orgId);
+      expect(await workspaceIdsOf(later)).not.toContain(workspaceId);
       expect(
         (
-          await remainingOwner.rpc("remove_organization_member", {
-            p_org_id: orgId,
+          await remainingOwner.rpc("remove_workspace_member", {
+            p_workspace_id: workspaceId,
             p_user_id: userId,
           })
         ).error,
@@ -131,12 +131,12 @@ it.skipIf(!run)(
         (await later.rpc("answer_my_invitation", { p_code: invitation.data.code, p_accept: true }))
           .error,
       ).toBeNull();
-      expect(await organizationIdsOf(later)).toContain(orgId);
+      expect(await workspaceIdsOf(later)).toContain(workspaceId);
     } finally {
       await service.storage.from("avatars").remove([path]);
       const ids = laterId ? [userId, laterId, peerId] : [userId, peerId];
       await service
-        .from("organization_members")
+        .from("workspace_members")
         .update({ deleted_at: new Date().toISOString() })
         .in("user_id", ids);
       await service.from("profiles").delete().in("id", ids);
@@ -169,18 +169,19 @@ it.skipIf(!run)(
       runSqlLocally(`SELECT public_id FROM public.profiles WHERE id = '${actorId}'`);
     const publicIdBefore = publicId();
     const nextSubject = randomUUID();
-    const orgId = await ownOrganizationId(original);
+    await giveName(service, actorId);
+    const workspaceId = await ownWorkspaceId(original);
     const path = `${actorId}/${randomUUID()}.webp`;
     const newPath = `${actorId}/${randomUUID()}.webp`;
     const foreignIssuer = `https://issuer-${suffix}.example.com`;
     const evidence = `verified-mapping-${suffix}`;
     const raceIssuer = `https://race-${suffix}.example.com`;
     const bind = (issuerSql: string, subject: string, target: string, proof: string) =>
-      `SELECT identity_private.bind_verified_login((${issuerSql}), '${subject}', '${target}', '${proof}')`;
-    const retire = `UPDATE identity_private.logins SET retired_at = now()
+      `SELECT private.bind_verified_login((${issuerSql}), '${subject}', '${target}', '${proof}')`;
+    const retire = `UPDATE private.logins SET retired_at = now()
       WHERE issuer_key = 'supabase' AND subject = '${actorId}'`;
     const rename = (acting: SupabaseClient, name: string) =>
-      renameOrganization(service, acting, orgId, name);
+      renameWorkspace(service, acting, workspaceId, name);
 
     try {
       const avatar = original.storage.from("avatars");
@@ -197,9 +198,9 @@ it.skipIf(!run)(
       expect(rejected.error).toBeNull();
       expect(rejected.data).toBeNull();
       expect(await joinProfile(original, actorId)).toMatchObject({ status: "SUBSCRIBED" });
-      await setMembership(service, orgId, colleagueId, "owner");
+      await setMembership(service, workspaceId, colleagueId, "owner");
 
-      runSqlLocally(`INSERT INTO identity_private.issuers VALUES ('${suffix}', '${foreignIssuer}'), ('race-${suffix}', '${raceIssuer}');
+      runSqlLocally(`INSERT INTO private.issuers VALUES ('${suffix}', '${foreignIssuer}'), ('race-${suffix}', '${raceIssuer}');
       UPDATE storage.objects SET created_at = now() - interval '2 days'
       WHERE bucket_id = 'avatars' AND name = '${path}';`);
       const foreignBind = bind(
@@ -216,7 +217,7 @@ it.skipIf(!run)(
       });
       const otherIssuer = withToken(signedForeign);
       expect((await otherIssuer.rpc("get_my_actor_id")).data).toBeNull();
-      expect(await organizationIdsOf(otherIssuer)).not.toContain(orgId);
+      expect(await workspaceIdsOf(otherIssuer)).not.toContain(workspaceId);
       expect((await rename(otherIssuer, "Wrong issuer")).error).not.toBeNull();
 
       const disputedSubject = randomUUID();
@@ -253,12 +254,12 @@ it.skipIf(!run)(
       expect((await rename(original, "Retired actor")).error).not.toBeNull();
       expect(
         (
-          await colleague.rpc("remove_organization_member", {
+          await colleague.rpc("remove_workspace_member", {
             p_user_id: colleagueId,
-            p_org_id: orgId,
+            p_workspace_id: workspaceId,
           })
         ).error?.code,
-      ).toBe("ORG01");
+      ).toBe("WSP01");
 
       const failedProvisioning = await service.auth.admin.createUser({
         id: nextSubject,
@@ -281,12 +282,12 @@ it.skipIf(!run)(
       expect(created.data.user?.id).toBe(nextSubject);
       expect(
         (
-          await colleague.rpc("remove_organization_member", {
+          await colleague.rpc("remove_workspace_member", {
             p_user_id: colleagueId,
-            p_org_id: orgId,
+            p_workspace_id: workspaceId,
           })
         ).error?.code,
-      ).toBe("ORG01");
+      ).toBe("WSP01");
       expect(
         (await service.auth.admin.updateUserById(nextSubject, { email_confirm: true })).error,
       ).toBeNull();
@@ -335,7 +336,7 @@ it.skipIf(!run)(
       expect(
         (
           await changeMemberRole(service, replacement, {
-            organizationId: orgId,
+            workspaceId: workspaceId,
             userId: colleagueId,
             newRole: "member",
           })
@@ -344,24 +345,24 @@ it.skipIf(!run)(
       expect((await rename(colleague, "Stale owner token")).error).not.toBeNull();
       expect(
         (
-          await replacement.rpc("remove_organization_member", {
+          await replacement.rpc("remove_workspace_member", {
             p_user_id: colleagueId,
-            p_org_id: orgId,
+            p_workspace_id: workspaceId,
           })
         ).error,
       ).toBeNull();
-      expect(await organizationIdsOf(colleague)).not.toContain(orgId);
+      expect(await workspaceIdsOf(colleague)).not.toContain(workspaceId);
       const removal = await service
         .from("audit_logs")
-        .select("user_id")
-        .eq("action", "organization.member_removed")
+        .select("actor_id")
+        .eq("action", "workspace.member_removed")
         .eq("entity_id", await publicIdOf(service, "profiles", colleagueId))
         .single();
-      expect(removal.data).toEqual({ user_id: actorId });
+      expect(removal.data).toEqual({ actor_id: actorId });
     } finally {
       await service.storage.from("avatars").remove([path, newPath]);
       await service
-        .from("organization_members")
+        .from("workspace_members")
         .update({ deleted_at: new Date().toISOString() })
         .in("user_id", [actorId, colleagueId])
         .is("deleted_at", null);
@@ -439,5 +440,23 @@ it.skipIf(!run)(
       await service.from("profiles").delete().eq("id", userId);
       await service.auth.admin.deleteUser(userId);
     }
+  },
+);
+
+it.skipIf(!run)(
+  "a row belongs to a profile, and only what leaves with one login to a login",
+  () => {
+    const LEAVES_WITH_ONE_LOGIN = ["private.password_tries"];
+    const tables = runSqlLocally(`
+    select distinct conrelid::regclass from pg_constraint
+    join pg_class on pg_class.oid = conrelid
+    join pg_namespace on pg_namespace.oid = relnamespace
+    where contype = 'f' and confrelid = 'auth.users'::regclass
+      and nspname not in ('auth', 'storage')
+  `);
+    expect(
+      tables.split("\n"),
+      "Reference profiles.id, not auth.users: a person can replace their login, and the row stays with the old one.",
+    ).toEqual(LEAVES_WITH_ONE_LOGIN);
   },
 );

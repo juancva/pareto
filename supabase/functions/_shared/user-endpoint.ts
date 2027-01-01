@@ -1,132 +1,111 @@
-import { readWithBodyCap } from "./body-cap.ts";
-import { corsHeaders } from "./cors.ts";
-import { envelopeError, envelopeOk } from "./envelope.ts";
+import { allowBrowsers } from "./cors.ts";
+import { endpoint, type EndpointCall, type Handler, readObject } from "./endpoint.ts";
+import { envelopeError, envelopeUnexpected } from "./envelope.ts";
 import { isOutage } from "./is-outage.ts";
-import { isRecord } from "./is-record.ts";
-import { checkRateLimit, rateLimitHeaders, type RateLimitResult } from "./rate-limit.ts";
-import { createAuthClient, createServiceClient } from "./supabase-client.ts";
-import { makeTrackError, trackOncePerMinute } from "./track-error.ts";
+import { checkRateLimit } from "./rate-limit.ts";
+import { createAuthClient } from "./supabase-client.ts";
+import { logOncePerMinute } from "./log-error.ts";
 
 const MAX_BODY_BYTES = 32_000;
 
-type ServiceClient = ReturnType<typeof createServiceClient>;
+const OVER_CALL_LIMIT = "rate_limit_exceeded";
 
-export interface UserCall {
+const STATUS_OF_REFUSAL: Record<string, number> = {
+  "22023": 400,
+  "28000": 401,
+  "42501": 403,
+  "40001": 409,
+  [OVER_CALL_LIMIT]: 429,
+};
+
+type DatabaseError = Record<"code" | "message" | "details", string>;
+
+export interface UserCall extends EndpointCall {
   userId: string;
   confirmedEmail: string | null;
   body: Record<string, unknown>;
   supabase: ReturnType<typeof createAuthClient>;
-  admin: ServiceClient;
-  trackError: ReturnType<typeof makeTrackError>;
-  ok: <T>(data: T) => Response;
-  fail: (code: string, message: string, status: number) => Response;
-  failUnexpectedly: () => Response;
+  refuse: (error: DatabaseError, whatFailed: string, ownCodes?: Record<string, number>) => Response;
 }
 
-function answersFor(origin: string | null): Pick<UserCall, "ok" | "fail" | "failUnexpectedly"> {
-  const fail: UserCall["fail"] = (code, message, status) =>
-    envelopeError(code, message, status, { origin });
-  return {
-    ok: (data) => envelopeOk(data, { origin }),
-    fail,
-    failUnexpectedly: () => fail("unexpected", "An unexpected error occurred.", 500),
-  };
+const isMissingGrant = ({ code, message }: DatabaseError) =>
+  code === "42501" && message.startsWith("permission denied for");
+
+function refusalFor({ code, message, details }: DatabaseError, status: number): Response {
+  const refusal = envelopeError(code, message, status);
+  if (status === 429 && details) refusal.headers.set("Retry-After", details);
+  return refusal;
 }
 
-function tooManyRequests(limit: RateLimitResult, origin: string | null): Response {
-  const response = envelopeError(
-    "rate_limit_exceeded",
-    "Too many requests. Please slow down.",
-    429,
-    { origin },
-  );
-  for (const [name, value] of Object.entries(rateLimitHeaders(limit))) {
-    response.headers.set(name, value);
-  }
-  response.headers.set("Retry-After", String(Math.ceil((limit.resetAt - Date.now()) / 1000)));
-  return response;
-}
-
-function parseObject(raw: string): Record<string, unknown> | null {
-  try {
-    const value: unknown = JSON.parse(raw || "{}");
-    return isRecord(value) ? value : null;
-  } catch {
-    return null;
-  }
-}
+const unavailable = () => envelopeError("unavailable", "Please try again in a moment.", 503);
 
 async function openCall(
   req: Request,
   { source, maxRequestsPerMinute }: { source: string; maxRequestsPerMinute: number },
-  shared: Pick<UserCall, "admin" | "trackError">,
+  call: EndpointCall,
 ): Promise<UserCall | Response> {
-  const origin = req.headers.get("Origin");
-  const answers = answersFor(origin);
-
+  const { logError, errorContext } = call;
   const authHeader = req.headers.get("Authorization");
   if (!authHeader?.startsWith("Bearer ")) {
-    return answers.fail("unauthorized", "Missing or invalid Authorization header", 401);
+    return envelopeError("unauthorized", "Missing or invalid Authorization header", 401);
   }
   const supabase = createAuthClient(authHeader);
   const { data, error } = await supabase.auth.getUser();
   if (error && isOutage(error)) {
-    trackOncePerMinute(
-      `${source}:auth-outage`,
-      shared.trackError,
-      "Auth could not check the session",
-      { status: error.status, error: error.message },
-    );
-    return answers.fail("unavailable", "Please try again in a moment.", 503);
+    logOncePerMinute(`${source}:auth-outage`, logError, "Auth could not check the session", {
+      status: error.status,
+      error: error.message,
+    });
+    return unavailable();
   }
-  if (error || !data.user) return answers.fail("unauthorized", "Unauthorized", 401);
+  if (error || !data.user) return envelopeError("unauthorized", "Unauthorized", 401);
   const { email, email_confirmed_at } = data.user;
   const { data: userId, error: actorError } = await supabase.rpc("get_my_actor_id");
   if (actorError) {
-    shared.trackError("App actor could not be checked", { code: actorError.code });
-    return answers.fail("unavailable", "Please try again in a moment.", 503);
+    if (actorError.code === OVER_CALL_LIMIT) return refusalFor(actorError, 429);
+    logError("App actor could not be checked", { code: actorError.code });
+    return unavailable();
   }
-  if (!userId) return answers.fail("forbidden", "Not authorized.", 403);
+  if (!userId) return envelopeError("forbidden", "Not authorized.", 403);
+  errorContext.user_id = userId;
 
   const limit = checkRateLimit(`${source}:${userId}`, {
     maxRequests: maxRequestsPerMinute,
     windowSeconds: 60,
   });
-  if (!limit.allowed) return tooManyRequests(limit, origin);
+  if (!limit.allowed) {
+    const refusal = envelopeError(
+      "rate_limit_exceeded",
+      "Too many requests. Please slow down.",
+      429,
+    );
+    const secondsToWait = Math.ceil((limit.resetAt - Date.now()) / 1000);
+    refusal.headers.set("Retry-After", String(secondsToWait));
+    return refusal;
+  }
 
-  const capped = await readWithBodyCap(req, MAX_BODY_BYTES);
-  if (!capped.ok) return answers.fail("payload_too_large", "Request payload too large", 413);
-  const body = parseObject(capped.raw);
-  if (!body) return answers.fail("invalid_body", "Invalid JSON body", 400);
+  const body = await readObject(req, MAX_BODY_BYTES);
+  if (body instanceof Response) return body;
 
+  const refuse: UserCall["refuse"] = (refused, whatFailed, ownCodes = {}) => {
+    const status = ownCodes[refused.code] ?? STATUS_OF_REFUSAL[refused.code];
+    if (status && !isMissingGrant(refused)) return refusalFor(refused, status);
+    logError(whatFailed, { ...errorContext, code: refused.code, error: refused.message });
+    return envelopeUnexpected();
+  };
   const confirmedEmail = (email_confirmed_at && email) || null;
-  return { userId, confirmedEmail, body, supabase, ...shared, ...answers };
+  return { ...call, userId, confirmedEmail, body, supabase, refuse };
 }
 
 export function userEndpoint(
   source: string,
   handle: (call: UserCall) => Promise<Response>,
   { maxRequestsPerMinute = 20 } = {},
-): (req: Request) => Promise<Response> {
-  const admin = createServiceClient();
-  const trackError = makeTrackError(source, admin);
-
-  return async (req) => {
-    if (req.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders(req.headers.get("Origin")) });
-    }
-    if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-
-    const call = await openCall(req, { source, maxRequestsPerMinute }, { admin, trackError });
-    if (call instanceof Response) return call;
-    try {
-      return await handle(call);
-    } catch (err) {
-      trackError(`Unexpected error in ${source}`, {
-        user_id: call.userId,
-        error: err instanceof Error ? err.message : String(err),
-      });
-      return call.failUnexpectedly();
-    }
-  };
+): Handler {
+  return allowBrowsers(
+    endpoint(source, async (req, endpointCall) => {
+      const call = await openCall(req, { source, maxRequestsPerMinute }, endpointCall);
+      return call instanceof Response ? call : handle(call);
+    }),
+  );
 }

@@ -3,6 +3,57 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      app_invitations: {
+        Row: {
+          accepted_at: string | null;
+          app_role: string;
+          code_hash: string;
+          created_at: string;
+          email: string;
+          expires_at: string;
+          first_name: string | null;
+          id: string;
+          invited_by: string | null;
+          last_name: string | null;
+          revoked_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at?: string | null;
+          app_role: string;
+          code_hash: string;
+          created_at?: string;
+          email: string;
+          expires_at: string;
+          first_name?: string | null;
+          id?: string;
+          invited_by?: string | null;
+          last_name?: string | null;
+          revoked_at?: string | null;
+        };
+        Update: {
+          accepted_at?: string | null;
+          app_role?: string;
+          code_hash?: string;
+          created_at?: string;
+          email?: string;
+          expires_at?: string;
+          first_name?: string | null;
+          id?: string;
+          invited_by?: string | null;
+          last_name?: string | null;
+          revoked_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "app_invitations_invited_by_fkey";
+            columns: ["invited_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       app_settings: {
         Row: {
           created_at: string;
@@ -74,104 +125,85 @@ export type Database = {
       audit_logs: {
         Row: {
           action: string;
+          actor_id: string | null;
+          actor_public_id: string | null;
           after_data: Json | null;
           before_data: Json | null;
           created_at: string;
           entity_id: string | null;
           entity_type: string | null;
           id: string;
-          ip_address: string | null;
-          user_id: string | null;
-          user_public_id: string | null;
+          workspace_public_id: string | null;
         };
         ComputedFields: never;
         Insert: {
           action: string;
+          actor_id?: string | null;
+          actor_public_id?: string | null;
           after_data?: Json | null;
           before_data?: Json | null;
           created_at?: string;
           entity_id?: string | null;
           entity_type?: string | null;
           id?: string;
-          ip_address?: string | null;
-          user_id?: string | null;
-          user_public_id?: string | null;
+          workspace_public_id?: string | null;
         };
         Update: {
           action?: string;
+          actor_id?: string | null;
+          actor_public_id?: string | null;
           after_data?: Json | null;
           before_data?: Json | null;
           created_at?: string;
           entity_id?: string | null;
           entity_type?: string | null;
           id?: string;
-          ip_address?: string | null;
-          user_id?: string | null;
-          user_public_id?: string | null;
+          workspace_public_id?: string | null;
         };
         Relationships: [];
       };
-      email_events: {
+      email_template_versions: {
         Row: {
-          created_at: string;
-          email_id: string;
-          event_type: string;
-          id: number;
-          occurred_at: string;
-          svix_id: string;
+          body: Json | null;
+          button_label: string | null;
+          button_url: string | null;
+          id: string;
+          name: string;
+          published_at: string;
+          published_by: string | null;
+          subject: string | null;
+          template_key: string;
+          version: number;
         };
         ComputedFields: never;
         Insert: {
-          created_at?: string;
-          email_id: string;
-          event_type: string;
-          id?: never;
-          occurred_at: string;
-          svix_id: string;
+          body?: Json | null;
+          button_label?: string | null;
+          button_url?: string | null;
+          id?: string;
+          name: string;
+          published_at?: string;
+          published_by?: string | null;
+          subject?: string | null;
+          template_key: string;
+          version: number;
         };
         Update: {
-          created_at?: string;
-          email_id?: string;
-          event_type?: string;
-          id?: never;
-          occurred_at?: string;
-          svix_id?: string;
-        };
-        Relationships: [];
-      };
-      email_logs: {
-        Row: {
-          created_at: string;
-          id: number;
-          provider_id: string | null;
-          subject: string;
-          template: string;
-          to_email: string;
-          user_id: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          created_at?: string;
-          id?: never;
-          provider_id?: string | null;
-          subject: string;
-          template: string;
-          to_email: string;
-          user_id?: string | null;
-        };
-        Update: {
-          created_at?: string;
-          id?: never;
-          provider_id?: string | null;
-          subject?: string;
-          template?: string;
-          to_email?: string;
-          user_id?: string | null;
+          body?: Json | null;
+          button_label?: string | null;
+          button_url?: string | null;
+          id?: string;
+          name?: string;
+          published_at?: string;
+          published_by?: string | null;
+          subject?: string | null;
+          template_key?: string;
+          version?: number;
         };
         Relationships: [
           {
-            foreignKeyName: "email_logs_user_id_fkey";
-            columns: ["user_id"];
+            foreignKeyName: "email_template_versions_published_by_fkey";
+            columns: ["published_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
@@ -285,178 +317,10 @@ export type Database = {
           },
         ];
       };
-      organization_invitations: {
-        Row: {
-          accepted_at: string | null;
-          code_hash: string;
-          created_at: string;
-          email: string;
-          expires_at: string;
-          id: string;
-          invited_by: string | null;
-          org_role: string;
-          organization_id: string;
-          revoked_at: string | null;
-          can_be_used: boolean | null;
-          is_open: boolean | null;
-        };
-        ComputedFields: "can_be_used" | "is_open";
-        Insert: {
-          accepted_at?: string | null;
-          code_hash: string;
-          created_at?: string;
-          email: string;
-          expires_at: string;
-          id?: string;
-          invited_by?: string | null;
-          org_role: string;
-          organization_id: string;
-          revoked_at?: string | null;
-        };
-        Update: {
-          accepted_at?: string | null;
-          code_hash?: string;
-          created_at?: string;
-          email?: string;
-          expires_at?: string;
-          id?: string;
-          invited_by?: string | null;
-          org_role?: string;
-          organization_id?: string;
-          revoked_at?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "organization_invitations_invited_by_fkey";
-            columns: ["invited_by"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "organization_invitations_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: false;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      organization_members: {
-        Row: {
-          created_at: string;
-          deleted_at: string | null;
-          deleted_by: string | null;
-          id: string;
-          org_role: string;
-          organization_id: string;
-          user_id: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          created_at?: string;
-          deleted_at?: string | null;
-          deleted_by?: string | null;
-          id?: string;
-          org_role: string;
-          organization_id: string;
-          user_id: string;
-        };
-        Update: {
-          created_at?: string;
-          deleted_at?: string | null;
-          deleted_by?: string | null;
-          id?: string;
-          org_role?: string;
-          organization_id?: string;
-          user_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "organization_members_deleted_by_fkey";
-            columns: ["deleted_by"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "organization_members_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: false;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "organization_members_user_id_fkey";
-            columns: ["user_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      organizations: {
-        Row: {
-          created_at: string;
-          created_by: string | null;
-          deleted_at: string | null;
-          deleted_by: string | null;
-          id: string;
-          name: string;
-          public_id: string;
-          updated_at: string;
-          updated_by: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          created_at?: string;
-          created_by?: string | null;
-          deleted_at?: string | null;
-          deleted_by?: string | null;
-          id?: string;
-          name: string;
-          public_id?: string;
-          updated_at?: string;
-          updated_by?: string | null;
-        };
-        Update: {
-          created_at?: string;
-          created_by?: string | null;
-          deleted_at?: string | null;
-          deleted_by?: string | null;
-          id?: string;
-          name?: string;
-          public_id?: string;
-          updated_at?: string;
-          updated_by?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "organizations_created_by_fkey";
-            columns: ["created_by"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "organizations_deleted_by_fkey";
-            columns: ["deleted_by"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "organizations_updated_by_fkey";
-            columns: ["updated_by"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       profiles: {
         Row: {
           app_role: string;
+          app_role_changed_at: string | null;
           avatar_url: string | null;
           created_at: string;
           created_by: string | null;
@@ -478,6 +342,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           app_role?: string;
+          app_role_changed_at?: string | null;
           avatar_url?: string | null;
           created_at?: string;
           created_by?: string | null;
@@ -498,6 +363,7 @@ export type Database = {
         };
         Update: {
           app_role?: string;
+          app_role_changed_at?: string | null;
           avatar_url?: string | null;
           created_at?: string;
           created_by?: string | null;
@@ -569,34 +435,6 @@ export type Database = {
           created_at?: string;
           failed_attempts?: number;
           token_hash?: string;
-        };
-        Relationships: [];
-      };
-      system_logs: {
-        Row: {
-          context: NonNullable<Json>;
-          created_at: string;
-          id: number;
-          level: string;
-          message: string;
-          source: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          context?: NonNullable<Json>;
-          created_at?: string;
-          id?: never;
-          level: string;
-          message: string;
-          source: string;
-        };
-        Update: {
-          context?: NonNullable<Json>;
-          created_at?: string;
-          id?: never;
-          level?: string;
-          message?: string;
-          source?: string;
         };
         Relationships: [];
       };
@@ -751,12 +589,178 @@ export type Database = {
           },
         ];
       };
+      workspace_invitations: {
+        Row: {
+          accepted_at: string | null;
+          code_hash: string;
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+          invited_by: string | null;
+          revoked_at: string | null;
+          workspace_id: string;
+          workspace_role: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at?: string | null;
+          code_hash: string;
+          created_at?: string;
+          email: string;
+          expires_at: string;
+          id?: string;
+          invited_by?: string | null;
+          revoked_at?: string | null;
+          workspace_id: string;
+          workspace_role: string;
+        };
+        Update: {
+          accepted_at?: string | null;
+          code_hash?: string;
+          created_at?: string;
+          email?: string;
+          expires_at?: string;
+          id?: string;
+          invited_by?: string | null;
+          revoked_at?: string | null;
+          workspace_id?: string;
+          workspace_role?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workspace_invitations_invited_by_fkey";
+            columns: ["invited_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workspace_invitations_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workspace_members: {
+        Row: {
+          created_at: string;
+          deleted_at: string | null;
+          deleted_by: string | null;
+          id: string;
+          user_id: string;
+          workspace_id: string;
+          workspace_role: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          id?: string;
+          user_id: string;
+          workspace_id: string;
+          workspace_role: string;
+        };
+        Update: {
+          created_at?: string;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          id?: string;
+          user_id?: string;
+          workspace_id?: string;
+          workspace_role?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workspace_members_deleted_by_fkey";
+            columns: ["deleted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workspace_members_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workspace_members_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workspaces: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          deleted_by: string | null;
+          id: string;
+          name: string;
+          public_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          id?: string;
+          name: string;
+          public_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          id?: string;
+          name?: string;
+          public_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workspaces_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workspaces_deleted_by_fkey";
+            columns: ["deleted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workspaces_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
-      active_admin_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
       admin_update_user_profile: {
         Args: {
           p_avatar_url?: string;
@@ -769,33 +773,7 @@ export type Database = {
         Returns: Json;
       };
       answer_my_invitation: { Args: { p_accept: boolean; p_code: string }; Returns: string };
-      app_roles: { Args: Record<PropertyKey, never>; Returns: string[] };
-      assert_internal_role: { Args: { p_allow_direct?: boolean }; Returns: undefined };
-      assert_profile_fields: {
-        Args: {
-          p_avatar_url: string;
-          p_first_name: string;
-          p_last_name: string;
-          p_user_id: string;
-        };
-        Returns: undefined;
-      };
-      can_be_used: {
-        Args: {
-          p_invitation: Omit<
-            Database["public"]["Tables"]["organization_invitations"]["Row"],
-            Database["public"]["Tables"]["organization_invitations"]["ComputedFields"]
-          >;
-        };
-        Returns: boolean;
-      };
       check_user_consent: { Args: { p_slug: string; p_version: number }; Returns: boolean };
-      cleanup_orphan_user_files: {
-        Args: Record<PropertyKey, never>;
-        Returns: {
-          deleted_count: number;
-        }[];
-      };
       close_supabase_login_sessions: {
         Args: { p_expected_subject: string; p_user_id: string };
         Returns: undefined;
@@ -814,7 +792,11 @@ export type Database = {
       };
       custom_access_token_hook: { Args: { event: Json }; Returns: Json };
       deactivate_user: { Args: { p_user_id: string }; Returns: Json };
-      find_my_organization: { Args: { p_public_id: string }; Returns: Json };
+      export_admin_users: {
+        Args: { p_role?: string; p_search?: string; p_status?: string };
+        Returns: Json;
+      };
+      find_my_workspace: { Args: { p_public_id: string }; Returns: Json };
       get_admin_audit_logs: {
         Args: {
           p_action?: string;
@@ -840,6 +822,10 @@ export type Database = {
         Returns: Json;
       };
       get_all_legal_pages: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_app_invitations: {
+        Args: { p_page?: number; p_page_size?: number; p_search?: string };
+        Returns: Json;
+      };
       get_app_settings: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -849,8 +835,17 @@ export type Database = {
           value: Json;
         }[];
       };
+      get_email_template_history: {
+        Args: { p_cursor?: string; p_page_size?: number; p_template_key: string };
+        Returns: Json;
+      };
+      get_email_template_version: {
+        Args: { p_template_key: string; p_version: number };
+        Returns: Json;
+      };
+      get_email_templates: { Args: Record<PropertyKey, never>; Returns: Json };
       get_leftover_uploads: {
-        Args: Record<PropertyKey, never>;
+        Args: { p_after_bucket?: string; p_after_path?: string };
         Returns: {
           bucket: string;
           storage_path: string;
@@ -859,14 +854,9 @@ export type Database = {
       get_legal_page: { Args: { p_slug: string }; Returns: Json };
       get_my_actor_id: { Args: Record<PropertyKey, never>; Returns: string };
       get_my_invitation: { Args: { p_code: string }; Returns: Json };
-      get_my_organizations: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_profile: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
       get_notification_flag: { Args: { p_key: string }; Returns: boolean };
-      get_organization_invitations: { Args: { p_org_id: string }; Returns: Json };
-      get_organization_members: {
-        Args: { p_org_id: string; p_page?: number; p_page_size?: number; p_search?: string };
-        Returns: Json;
-      };
       get_public_app_settings: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -874,109 +864,63 @@ export type Database = {
           value: Json;
         }[];
       };
-      get_supabase_login_subject: { Args: { p_user_id: string }; Returns: string };
-      has_other_active_owner: { Args: { p_org_id: string; p_user_id: string }; Returns: boolean };
-      has_visible_text: { Args: { p_html: string }; Returns: boolean };
-      has_welcome_email: { Args: { p_user_id: string }; Returns: boolean };
-      immutable_unaccent: { Args: { "": string }; Returns: string };
-      invite_to_organization: {
-        Args: { p_email: string; p_org_id: string; p_org_role: string };
+      get_security_notice_recipient: {
+        Args: { p_auth_user_id: string };
+        Returns: {
+          email: string;
+          user_id: string;
+        }[];
+      };
+      get_supabase_login_subject: {
+        Args: { p_actor_id: string; p_expected_updated_at?: string; p_user_id: string };
+        Returns: {
+          email: string;
+          subject: string;
+        }[];
+      };
+      get_workspace_invitations: { Args: { p_workspace_id: string }; Returns: Json };
+      get_workspace_members: {
+        Args: { p_page?: number; p_page_size?: number; p_search?: string; p_workspace_id: string };
         Returns: Json;
       };
-      is_active_admin: { Args: { p_user_id: string }; Returns: boolean };
+      has_welcome_email: { Args: { p_user_id: string }; Returns: boolean };
+      invite_to_app: {
+        Args: {
+          p_app_role: string;
+          p_email: string;
+          p_first_name?: string;
+          p_last_name?: string;
+          p_replaces?: string;
+        };
+        Returns: Json;
+      };
+      invite_to_workspace: {
+        Args: { p_email: string; p_workspace_id: string; p_workspace_role: string };
+        Returns: Json;
+      };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_awaiting_first_password: { Args: { p_subject: string }; Returns: boolean };
-      is_last_active_admin: { Args: { p_user_id: string }; Returns: boolean };
-      is_open: {
-        Args: {
-          p_invitation: Omit<
-            Database["public"]["Tables"]["organization_invitations"]["Row"],
-            Database["public"]["Tables"]["organization_invitations"]["ComputedFields"]
-          >;
-        };
-        Returns: boolean;
-      };
-      is_org_admin: { Args: { p_org_id: string }; Returns: boolean };
-      lock_organization_as_manager: { Args: { p_org_id: string }; Returns: string };
-      lock_organization_as_member: { Args: { p_org_id: string }; Returns: string };
-      lock_organizations_of: { Args: { p_user_id: string }; Returns: undefined };
       log_audit_event: {
         Args: {
           p_action: string;
+          p_actor_id: string;
           p_after_data?: Json;
           p_before_data?: Json;
           p_entity_id?: string;
           p_entity_type?: string;
-          p_ip_address?: string;
-          p_user_id: string;
         };
         Returns: undefined;
       };
-      log_email: {
-        Args: {
-          p_provider_id?: string;
-          p_subject: string;
-          p_template: string;
-          p_to_email: string;
-          p_user_id?: string;
-        };
-        Returns: undefined;
-      };
-      log_event: {
-        Args: { p_context?: Json; p_level: string; p_message: string; p_source: string };
-        Returns: undefined;
-      };
+      mark_welcome_sent: { Args: { p_user_id: string }; Returns: undefined };
       my_memberships: {
         Args: Record<PropertyKey, never>;
         Returns: {
-          org_role: string;
-          organization_id: string;
+          workspace_id: string;
+          workspace_role: string;
         }[];
       };
-      my_open_invitation: {
-        Args: { p_code: string };
-        Returns: {
-          accepted_at: string | null;
-          code_hash: string;
-          created_at: string;
-          email: string;
-          expires_at: string;
-          id: string;
-          invited_by: string | null;
-          org_role: string;
-          organization_id: string;
-          revoked_at: string | null;
-        };
-        SetofOptions: {
-          from: "*";
-          to: "organization_invitations";
-          isOneToOne: true;
-          isSetofReturn: false;
-        };
-      };
-      new_public_id: { Args: { p_type: string }; Returns: string };
-      offset_page: {
-        Args: { p_page: number; p_page_size: number; p_total: number };
-        Returns: {
-          page_size: number;
-          reply: Json;
-          row_offset: number;
-        }[];
-      };
-      only_unlinks_deleted_users: {
-        Args: { p_columns: string[]; p_new: Json; p_old: Json };
-        Returns: boolean;
-      };
-      open_my_organization: { Args: { p_last_visited?: string }; Returns: string };
-      org_roles_managed_by: { Args: { p_org_role: string }; Returns: string[] };
-      person_search_text: {
-        Args: { p_email: string; p_first_name: string; p_last_name: string };
-        Returns: string;
-      };
-      purge_email_events: { Args: Record<PropertyKey, never>; Returns: number };
-      purge_email_logs: { Args: Record<PropertyKey, never>; Returns: number };
-      purge_organization_invitations: { Args: Record<PropertyKey, never>; Returns: number };
-      purge_system_logs: { Args: Record<PropertyKey, never>; Returns: number };
+      open_my_workspace: { Args: { p_last_visited?: string }; Returns: string };
+      password_verification_attempt_hook: { Args: { event: Json }; Returns: Json };
       reactivate_user: { Args: { p_user_id: string }; Returns: Json };
       record_consent: {
         Args: {
@@ -988,15 +932,6 @@ export type Database = {
         };
         Returns: undefined;
       };
-      record_email_event: {
-        Args: {
-          p_email_id: string;
-          p_event_type: string;
-          p_occurred_at: string;
-          p_svix_id: string;
-        };
-        Returns: boolean;
-      };
       redeem_sign_up_code: {
         Args: { p_code: string; p_email: string };
         Returns: {
@@ -1004,14 +939,24 @@ export type Database = {
           token_hash: string;
         }[];
       };
-      remove_organization_member: { Args: { p_org_id: string; p_user_id: string }; Returns: Json };
-      require_active_user: { Args: Record<PropertyKey, never>; Returns: string };
-      require_admin: { Args: Record<PropertyKey, never>; Returns: string };
-      revoke_organization_invitation: {
-        Args: { p_invitation_id: string; p_org_id: string };
+      remove_workspace_member: {
+        Args: { p_user_id: string; p_workspace_id: string };
+        Returns: Json;
+      };
+      revoke_workspace_invitation: {
+        Args: { p_invitation_id: string; p_workspace_id: string };
         Returns: undefined;
       };
-      search_pattern: { Args: { p_search: string }; Returns: string };
+      save_email_template_version: {
+        Args: {
+          p_actor_id: string;
+          p_content: Json;
+          p_expected_version: number;
+          p_name: string;
+          p_template_key: string;
+        };
+        Returns: Json;
+      };
       soft_delete_user_file: { Args: { p_file_id: string }; Returns: Json };
       touch_user_activity: { Args: Record<PropertyKey, never>; Returns: undefined };
       update_app_setting: {
@@ -1024,7 +969,12 @@ export type Database = {
         }[];
       };
       update_member_role: {
-        Args: { p_expected_role: string; p_new_role: string; p_org_id: string; p_user_id: string };
+        Args: {
+          p_expected_role: string;
+          p_new_role: string;
+          p_user_id: string;
+          p_workspace_id: string;
+        };
         Returns: Json;
       };
       update_my_profile: {
@@ -1038,12 +988,12 @@ export type Database = {
         };
         Returns: Json;
       };
-      update_organization_name: {
-        Args: { p_expected_updated_at: string; p_name: string; p_org_id: string };
-        Returns: Json;
-      };
       update_user_app_role: {
         Args: { p_expected_updated_at: string; p_new_role: string; p_user_id: string };
+        Returns: Json;
+      };
+      update_workspace_name: {
+        Args: { p_expected_updated_at: string; p_name: string; p_workspace_id: string };
         Returns: Json;
       };
       upsert_legal_page: {
@@ -1057,55 +1007,7 @@ export type Database = {
         };
         Returns: Json;
       };
-      who_hears_about_app_settings: {
-        Args: { p_changed: Database["public"]["Tables"]["app_settings"]["Row"][] };
-        Returns: {
-          is_public: boolean;
-          person_id: string;
-        }[];
-      };
-      who_hears_about_audit_logs: {
-        Args: { p_changed: Database["public"]["Tables"]["audit_logs"]["Row"][] };
-        Returns: {
-          is_public: boolean;
-          person_id: string;
-        }[];
-      };
-      who_hears_about_legal_pages: {
-        Args: { p_changed: Database["public"]["Tables"]["legal_pages"]["Row"][] };
-        Returns: {
-          is_public: boolean;
-          person_id: string;
-        }[];
-      };
-      who_hears_about_organization_invitations: {
-        Args: { p_changed: Database["public"]["Tables"]["organization_invitations"]["Row"][] };
-        Returns: {
-          is_public: boolean;
-          person_id: string;
-        }[];
-      };
-      who_hears_about_organization_members: {
-        Args: { p_changed: Database["public"]["Tables"]["organization_members"]["Row"][] };
-        Returns: {
-          is_public: boolean;
-          person_id: string;
-        }[];
-      };
-      who_hears_about_organizations: {
-        Args: { p_changed: Database["public"]["Tables"]["organizations"]["Row"][] };
-        Returns: {
-          is_public: boolean;
-          person_id: string;
-        }[];
-      };
-      who_hears_about_profiles: {
-        Args: { p_changed: Database["public"]["Tables"]["profiles"]["Row"][] };
-        Returns: {
-          is_public: boolean;
-          person_id: string;
-        }[];
-      };
+      withdraw_app_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
     };
     Enums: {
       [_ in never]: never;

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type ComponentProps, type ComponentType, type FormEvent } from "react";
 import type { Editor } from "@tiptap/react";
 import { Link2 } from "lucide-react";
 
@@ -9,39 +9,82 @@ import { ToolbarButton } from "@/components/ui/minimal-tiptap/components/toolbar
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RICH_TEXT_LINK_INPUT_PATTERN } from "@/lib/rich-text/formats";
 
+export interface LinkAddressProps {
+  address: string;
+  problem: string | null;
+  onChange: (address: string) => void;
+}
+
+export interface LinkField {
+  Address: ComponentType<LinkAddressProps>;
+  problemOf: (address: string) => string | null;
+  defaultText: (address: string) => string;
+}
+
+function SavedLinkAddress({ address, onChange }: LinkAddressProps) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="rich-text-link-url">URL</Label>
+      <Input
+        id="rich-text-link-url"
+        type="url"
+        required
+        aria-required="true"
+        pattern={RICH_TEXT_LINK_INPUT_PATTERN}
+        title="Start with http://, https:// or mailto:"
+        placeholder="https://example.com"
+        value={address}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  );
+}
+
+const SAVED_LINK_FIELD: LinkField = {
+  Address: SavedLinkAddress,
+  problemOf: () => null,
+  defaultText: (address) => address,
+};
+
+export function LinkPopoverContent(props: ComponentProps<typeof PopoverContent>) {
+  return (
+    <PopoverContent
+      collisionPadding={8}
+      className="max-h-(--radix-popover-content-available-height) w-80 max-w-[calc(100vw-2rem)] overflow-y-auto"
+      {...props}
+    />
+  );
+}
+
 interface LinkFormProps {
+  links: LinkField;
   initialUrl: string;
   initialText: string;
   onSave: (url: string, text: string) => void;
   onRemove?: () => void;
 }
 
-function LinkForm({ initialUrl, initialText, onSave, onRemove }: LinkFormProps) {
+function LinkForm({
+  links: { Address, problemOf },
+  initialUrl,
+  initialText,
+  onSave,
+  onRemove,
+}: LinkFormProps) {
   const [url, setUrl] = useState(initialUrl);
   const [text, setText] = useState(initialText);
+  const [isRefused, setIsRefused] = useState(false);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     event.stopPropagation();
-    onSave(url, text);
+    if (problemOf(url)) setIsRefused(true);
+    else onSave(url, text);
   }
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <div className="grid gap-2">
-        <Label htmlFor="rich-text-link-url">URL</Label>
-        <Input
-          id="rich-text-link-url"
-          type="url"
-          required
-          aria-required="true"
-          pattern={RICH_TEXT_LINK_INPUT_PATTERN}
-          title="Start with http://, https:// or mailto:"
-          placeholder="https://example.com"
-          value={url}
-          onChange={(event) => setUrl(event.target.value)}
-        />
-      </div>
+      <Address address={url} problem={isRefused ? problemOf(url) : null} onChange={setUrl} />
       <div className="grid gap-2">
         <Label htmlFor="rich-text-link-text">Text (optional)</Label>
         <Input
@@ -64,7 +107,12 @@ function LinkForm({ initialUrl, initialText, onSave, onRemove }: LinkFormProps) 
   );
 }
 
-export function LinkPopover({ editor }: { editor: Editor }) {
+interface LinkPopoverProps {
+  editor: Editor;
+  links?: LinkField;
+}
+
+export function LinkPopover({ editor, links = SAVED_LINK_FIELD }: LinkPopoverProps) {
   const [open, setOpen] = useState(false);
   const isLink = editor.isActive("link");
 
@@ -76,7 +124,10 @@ export function LinkPopover({ editor }: { editor: Editor }) {
   function handleSave(href: string, text: string) {
     const link = { type: "link", attrs: { href } };
     if (text !== "" && text === selectedText) editor.commands.setLink({ href });
-    else editor.commands.insertContent({ type: "text", text: text || href, marks: [link] });
+    else {
+      const shown = text || links.defaultText(href);
+      editor.commands.insertContent({ type: "text", text: shown, marks: [link] });
+    }
     setOpen(false);
   }
 
@@ -95,7 +146,7 @@ export function LinkPopover({ editor }: { editor: Editor }) {
           <Link2 className="size-5" aria-hidden />
         </ToolbarButton>
       </PopoverTrigger>
-      <PopoverContent
+      <LinkPopoverContent
         align="end"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -103,12 +154,13 @@ export function LinkPopover({ editor }: { editor: Editor }) {
         }}
       >
         <LinkForm
+          links={links}
           initialUrl={isLink ? editor.getAttributes("link").href : ""}
           initialText={selectedText}
           onSave={handleSave}
           onRemove={isLink ? handleRemove : undefined}
         />
-      </PopoverContent>
+      </LinkPopoverContent>
     </Popover>
   );
 }

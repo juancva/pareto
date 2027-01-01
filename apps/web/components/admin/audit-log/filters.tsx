@@ -10,6 +10,7 @@ import { SearchInput } from "@/components/data-table/search-input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
+import { AUDIT_LOG_TOOLBAR } from "@/lib/data-table/toolbar-shapes";
 import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
 import { cn, formatDate } from "@repo/utils";
 
@@ -17,40 +18,36 @@ export function AuditLogFilters({ filterState }: { filterState: AuditLogFilterSt
   const { filters } = filterState;
 
   return (
-    <div className="border-border-divider border-b pb-6">
-      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
+    <div className="@container">
+      <div className={AUDIT_LOG_TOOLBAR.row}>
         <SearchInput
           placeholder="Search by user, action, or ID..."
-          aria-label="Search audit logs"
+          aria-label="Search the audit log"
           key={filterState.searchBoxKey}
           onChange={filterState.changeSearch}
-          className="lg:flex-1"
+          className={AUDIT_LOG_TOOLBAR.slots.search}
         />
-
-        <div className="grid w-full min-w-0 grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:gap-3">
-          <OptionFilter
-            label="Filter by action"
-            allLabel="All actions"
-            value={filters.action}
-            options={AUDIT_ACTION_OPTIONS}
-            onChange={filterState.changeAction}
-            className="lg:w-44"
-          />
-          <OptionFilter
-            label="Filter by entity type"
-            allLabel="All entities"
-            value={filters["entity-type"]}
-            options={ENTITY_TYPE_OPTIONS}
-            onChange={filterState.changeEntityType}
-            className="lg:w-36"
-          />
-        </div>
-
+        <OptionFilter
+          label="Filter by action"
+          allLabel="All actions"
+          value={filters.action}
+          options={AUDIT_ACTION_OPTIONS}
+          onChange={filterState.changeAction}
+          className={AUDIT_LOG_TOOLBAR.slots.action}
+        />
+        <OptionFilter
+          label="Filter by entity type"
+          allLabel="All entities"
+          value={filters["entity-type"]}
+          options={ENTITY_TYPE_OPTIONS}
+          onChange={filterState.changeEntityType}
+          className={AUDIT_LOG_TOOLBAR.slots.entityType}
+        />
         <DateRangeFilter range={filterState.dateRange} onChange={filterState.changeDateRange} />
 
         {filterState.hasActiveFilters && (
-          <Button variant="ghost" size="sm" onClick={filterState.clearFilters}>
-            <X className="mr-1 size-4" />
+          <Button variant="ghost" className="col-span-2" onClick={filterState.clearFilters}>
+            <X />
             Clear filters
           </Button>
         )}
@@ -73,7 +70,8 @@ function DateRangeFilter({ range, onChange }: DateRangeFilterProps) {
           variant="outline"
           aria-label={chosen ? `Filter by date range: ${chosen}` : "Filter by date range"}
           className={cn(
-            "w-full justify-start text-left font-normal lg:w-60",
+            "w-full justify-start text-left font-normal",
+            AUDIT_LOG_TOOLBAR.slots.dates,
             !chosen && "text-muted-foreground",
           )}
         >
