@@ -3,6 +3,7 @@ import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query
 import { myInvitationQueryOptions, profileKeys, toProfile } from "@repo/hooks";
 
 import { SignedOutInvitation } from "@/components/auth/signed-out-invitation";
+import { DeactivationGuard } from "@/components/deactivation-guard";
 import { InvitationCard } from "@/components/organizations/invitation-card";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { failPage } from "@/lib/errors/fail-page";
@@ -39,7 +40,9 @@ export default async function Page({
 
   return (
     <HydrationBoundary state={dehydrate(queryClientThatLogsNothing)}>
-      <InvitationCard code={code} />
+      <DeactivationGuard>
+        <InvitationCard code={code} />
+      </DeactivationGuard>
     </HydrationBoundary>
   );
 }

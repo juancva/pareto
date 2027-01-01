@@ -38,6 +38,20 @@ describe("useSubmitForm", () => {
     });
 
     expect(result.current.form.formState.errors.root?.message).toBe(ERROR_TEXT.invalid_credentials);
+    expect(result.current.canSubmit).toBe(true);
+  });
+
+  it("cannot be sent until every value is valid", () => {
+    const { result } = renderHook(() =>
+      useSubmitForm({
+        schema,
+        defaultValues: { email: "u@test.dev", password: "" },
+        onSubmit: vi.fn(),
+      }),
+    );
+    expect(result.current.canSubmit).toBe(false);
+    act(() => result.current.form.setValue("password", "abcdefgh"));
+    expect(result.current.canSubmit).toBe(true);
   });
 
   const openForm = (

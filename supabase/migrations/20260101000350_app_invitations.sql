@@ -328,7 +328,7 @@ AS $$
 BEGIN
   IF private.is_app_invitation(p_code) THEN
     RETURN (
-      SELECT json_build_object('app_role', i.app_role, 'invited_by', p.email)
+      SELECT json_build_object('app_role', i.app_role, 'invited_by', p.email, 'expires_at', i.expires_at)
       FROM private.my_open_app_invitation(p_code) i
       JOIN public.profiles p ON p.id = i.invited_by
     );
@@ -338,7 +338,8 @@ BEGIN
     SELECT json_build_object(
       'organization_name', o.name,
       'org_role', i.org_role,
-      'invited_by', p.email
+      'invited_by', p.email,
+      'expires_at', i.expires_at
     )
     FROM private.my_open_invitation(p_code) i
     JOIN public.organizations o ON o.id = i.organization_id

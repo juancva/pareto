@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { authPageHref } from "@/lib/auth/auth-page-href";
 import { performLogout } from "@/lib/auth/logout";
 import { homeOfRole } from "@/lib/auth/resolve-destination";
+import { useHasPassed } from "@/lib/hooks/use-is-usable";
 import { brand } from "@/lib/brand";
 import { rememberLastOrganization } from "@/lib/organizations/last-visited";
 import { invitationPath, PORTAL_ROUTES } from "@/lib/routes";
@@ -67,10 +68,16 @@ function useSwitchAccount(code: string) {
   return { isSigningOut, problem, switchAccount };
 }
 
+const EXPIRED: InvitationReading = { refusal: "invitation_closed" };
+
 function useInvitation(code: string, { isPaused }: { isPaused: boolean }) {
   const invitation = useMyInvitation(code, { enabled: !isPaused });
   const profile = useProfile();
-  const reading = invitation.data;
+  const answer = invitation.data;
+  const isExpired = useHasPassed(
+    answer && "invitation" in answer ? answer.invitation.expiresAt : undefined,
+  );
+  const reading = isExpired ? EXPIRED : answer;
   const person = profile.data;
 
   return {

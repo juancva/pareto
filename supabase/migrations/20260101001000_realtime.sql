@@ -13,6 +13,8 @@ DECLARE
   v_topics  text[];
   v_unsent  int;
   v_problem text;
+  v_nobody_connected_for_days constant boolean :=
+    to_regclass('realtime.messages_' || to_char(timezone('utc', now()), 'YYYY_MM_DD')) IS NULL;
 BEGIN
   BEGIN
     EXECUTE format(
@@ -39,7 +41,7 @@ BEGIN
       WHERE m.topic = expected AND m.extension = 'broadcast' AND m.private
         AND m.inserted_at >= timezone('utc', now()) AND m.payload->>'id' = v_id
     );
-    IF v_unsent > 0 THEN
+    IF v_unsent > 0 AND NOT v_nobody_connected_for_days THEN
       v_problem := format('realtime.send dropped %s of %s notices', v_unsent, cardinality(v_topics));
     END IF;
   EXCEPTION WHEN OTHERS THEN
@@ -58,6 +60,23 @@ END;
 $$;
 COMMENT ON FUNCTION private.announce_change() IS 'Keep extension and private in the count: without them it cannot use the partial index of realtime.messages.';
 
+CREATE FUNCTION private.announce_changes_of(p_table regclass)
+RETURNS void
+LANGUAGE plpgsql SET search_path = ''
+AS $$
+BEGIN
+  EXECUTE format(
+    'CREATE TRIGGER announce_insert AFTER INSERT ON %1$s
+       REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
+     CREATE TRIGGER announce_update AFTER UPDATE ON %1$s
+       REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
+     CREATE TRIGGER announce_delete AFTER DELETE ON %1$s
+       REFERENCING OLD TABLE AS before_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();',
+    p_table
+  );
+END;
+$$;
+
 CREATE FUNCTION private.active_people(p_ids uuid[])
 RETURNS SETOF uuid
 LANGUAGE sql STABLE SET search_path = ''
@@ -69,46 +88,53 @@ CREATE FUNCTION private.who_hears_about_profiles(p_changed public.profiles[])
 RETURNS TABLE(person_id uuid, is_public boolean)
 LANGUAGE sql STABLE SET search_path = ''
 AS $$
-  SELECT changed.id, false FROM unnest(p_changed) changed
+  WITH changed AS (
+    SELECT id, count(*) = 1 OR count(DISTINCT to_jsonb(version) - '{theme_preference,updated_at,updated_by}'::text[]) > 1 AS others_see_it
+    FROM unnest(p_changed) version
+    GROUP BY id
+  ),
+  seen AS (
+    SELECT id FROM changed WHERE others_see_it
+  ),
+  shared_organizations AS (
+    SELECT DISTINCT o.id
+    FROM seen
+    JOIN public.organization_members mine ON mine.user_id = seen.id AND mine.deleted_at IS NULL
+    JOIN public.organizations o ON o.id = mine.organization_id AND o.deleted_at IS NULL
+  )
+  SELECT id, false FROM changed
   UNION
   SELECT person_id, false
   FROM private.active_people(ARRAY(
     SELECT id FROM private.active_admin_ids() id
     UNION
     SELECT colleague.user_id
-    FROM unnest(p_changed) changed
-    JOIN public.organization_members mine ON mine.user_id = changed.id AND mine.deleted_at IS NULL
-    JOIN public.organizations o ON o.id = mine.organization_id AND o.deleted_at IS NULL
+    FROM shared_organizations o
     JOIN public.organization_members colleague ON colleague.organization_id = o.id AND colleague.deleted_at IS NULL
     UNION
     SELECT invited.id
-    FROM unnest(p_changed) changed
-    JOIN public.organization_invitations i ON i.invited_by = changed.id
+    FROM seen
+    JOIN public.organization_invitations i ON i.invited_by = seen.id
     JOIN public.profiles invited ON invited.email = i.email
     WHERE private.is_open(i)
     UNION
     SELECT invited.id
-    FROM unnest(p_changed) changed
+    FROM seen
     JOIN public.organization_members owner
-      ON owner.user_id = changed.id AND owner.org_role = 'owner' AND owner.deleted_at IS NULL
+      ON owner.user_id = seen.id AND owner.org_role = 'owner' AND owner.deleted_at IS NULL
     JOIN public.organization_invitations i ON i.organization_id = owner.organization_id
     JOIN public.profiles invited ON invited.email = i.email
     WHERE private.is_open(i)
     UNION
     SELECT invited.id
-    FROM unnest(p_changed) changed
-    JOIN public.app_invitations i ON i.invited_by = changed.id
+    FROM seen
+    JOIN public.app_invitations i ON i.invited_by = seen.id
     JOIN public.profiles invited ON invited.email = i.email
     WHERE private.is_app_invitation_open(i)
   )) person_id;
 $$;
 
-CREATE TRIGGER announce_insert AFTER INSERT ON public.profiles
-  REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_update AFTER UPDATE ON public.profiles
-  REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_delete AFTER DELETE ON public.profiles
-  REFERENCING OLD TABLE AS before_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
+SELECT private.announce_changes_of('public.profiles');
 
 CREATE FUNCTION private.who_hears_about_organizations(p_changed public.organizations[])
 RETURNS TABLE(person_id uuid, is_public boolean)
@@ -128,12 +154,7 @@ AS $$
   )) person_id;
 $$;
 
-CREATE TRIGGER announce_insert AFTER INSERT ON public.organizations
-  REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_update AFTER UPDATE ON public.organizations
-  REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_delete AFTER DELETE ON public.organizations
-  REFERENCING OLD TABLE AS before_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
+SELECT private.announce_changes_of('public.organizations');
 
 CREATE FUNCTION private.who_hears_about_organization_members(p_changed public.organization_members[])
 RETURNS TABLE(person_id uuid, is_public boolean)
@@ -160,12 +181,7 @@ AS $$
   )) person_id;
 $$;
 
-CREATE TRIGGER announce_insert AFTER INSERT ON public.organization_members
-  REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_update AFTER UPDATE ON public.organization_members
-  REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_delete AFTER DELETE ON public.organization_members
-  REFERENCING OLD TABLE AS before_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
+SELECT private.announce_changes_of('public.organization_members');
 
 CREATE FUNCTION private.who_hears_about_organization_invitations(p_changed public.organization_invitations[])
 RETURNS TABLE(person_id uuid, is_public boolean)
@@ -185,12 +201,7 @@ AS $$
   )) person_id;
 $$;
 
-CREATE TRIGGER announce_insert AFTER INSERT ON public.organization_invitations
-  REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_update AFTER UPDATE ON public.organization_invitations
-  REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_delete AFTER DELETE ON public.organization_invitations
-  REFERENCING OLD TABLE AS before_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
+SELECT private.announce_changes_of('public.organization_invitations');
 
 CREATE FUNCTION private.who_hears_about_app_settings(p_changed public.app_settings[])
 RETURNS TABLE(person_id uuid, is_public boolean)
@@ -201,12 +212,7 @@ AS $$
   SELECT NULL, true FROM unnest(p_changed) changed WHERE changed.is_public AND changed.deleted_at IS NULL;
 $$;
 
-CREATE TRIGGER announce_insert AFTER INSERT ON public.app_settings
-  REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_update AFTER UPDATE ON public.app_settings
-  REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_delete AFTER DELETE ON public.app_settings
-  REFERENCING OLD TABLE AS before_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
+SELECT private.announce_changes_of('public.app_settings');
 
 CREATE FUNCTION private.who_hears_about_legal_pages(p_changed public.legal_pages[])
 RETURNS TABLE(person_id uuid, is_public boolean)
@@ -217,12 +223,7 @@ AS $$
   SELECT NULL, true FROM unnest(p_changed) changed WHERE changed.is_published AND changed.deleted_at IS NULL;
 $$;
 
-CREATE TRIGGER announce_insert AFTER INSERT ON public.legal_pages
-  REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_update AFTER UPDATE ON public.legal_pages
-  REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_delete AFTER DELETE ON public.legal_pages
-  REFERENCING OLD TABLE AS before_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
+SELECT private.announce_changes_of('public.legal_pages');
 
 CREATE FUNCTION private.who_hears_about_audit_logs(p_changed public.audit_logs[])
 RETURNS TABLE(person_id uuid, is_public boolean)
@@ -231,12 +232,7 @@ AS $$
   SELECT id, false FROM private.active_admin_ids() id;
 $$;
 
-CREATE TRIGGER announce_insert AFTER INSERT ON public.audit_logs
-  REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_update AFTER UPDATE ON public.audit_logs
-  REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_delete AFTER DELETE ON public.audit_logs
-  REFERENCING OLD TABLE AS before_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
+SELECT private.announce_changes_of('public.audit_logs');
 
 CREATE FUNCTION private.who_hears_about_email_template_versions(p_changed public.email_template_versions[])
 RETURNS TABLE(person_id uuid, is_public boolean)
@@ -245,12 +241,7 @@ AS $$
   SELECT id, false FROM private.active_admin_ids() id;
 $$;
 
-CREATE TRIGGER announce_insert AFTER INSERT ON public.email_template_versions
-  REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_update AFTER UPDATE ON public.email_template_versions
-  REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_delete AFTER DELETE ON public.email_template_versions
-  REFERENCING OLD TABLE AS before_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
+SELECT private.announce_changes_of('public.email_template_versions');
 
 CREATE FUNCTION private.who_hears_about_app_invitations(p_changed public.app_invitations[])
 RETURNS TABLE(person_id uuid, is_public boolean)
@@ -266,9 +257,4 @@ AS $$
   JOIN public.profiles invited ON invited.email = changed.email AND invited.is_active AND invited.deleted_at IS NULL;
 $$;
 
-CREATE TRIGGER announce_insert AFTER INSERT ON public.app_invitations
-  REFERENCING NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_update AFTER UPDATE ON public.app_invitations
-  REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
-CREATE TRIGGER announce_delete AFTER DELETE ON public.app_invitations
-  REFERENCING OLD TABLE AS before_change FOR EACH STATEMENT EXECUTE FUNCTION private.announce_change();
+SELECT private.announce_changes_of('public.app_invitations');

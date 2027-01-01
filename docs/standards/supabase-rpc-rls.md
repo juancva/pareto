@@ -43,7 +43,7 @@ In a `userEndpoint()`, when the person should see why the database said no, answ
 
 ## Response shapes
 
-An RPC returns its data with no wrapper and raises an error to refuse. An Edge Function or HTTP handler returns `{data, error}` and an HTTP status.
+An RPC returns its data with no wrapper and raises an error to refuse. The error undoes its writes: a refusal that must leave an audit row ends in `private.answer_recorded_refusal()`. An Edge Function or HTTP handler returns `{data, error}` and an HTTP status.
 
 Offset pages: count the matching rows first and pass the count to `private.offset_page()`. Copy `get_admin_users`.
 
@@ -68,7 +68,6 @@ A new public file, such as one under `/.well-known/`, goes in `PUBLIC_FILES` (`a
 
 - An expired session keeps `return-url`; a deliberate logout does not, because on a shared device the path can reveal what the previous person was doing.
 - Log out with `signOut({ scope: "local" })`: the default ends the sessions of the person on every device.
-- Recognize Supabase auth errors with `isAuthError()`, never with `"status" in err`, which matches any HTTP error.
 
 ### Role claim
 

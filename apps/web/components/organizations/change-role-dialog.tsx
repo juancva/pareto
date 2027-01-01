@@ -8,7 +8,6 @@ import { ConflictDialog } from "@/components/conflict-dialog";
 import { RolePicker } from "@/components/organizations/role-picker";
 import { TaskBody, TaskDialog, TaskError, TaskFooter } from "@/components/task-dialog";
 import { Button } from "@/components/ui/button";
-import { toast } from "@/components/ui/sonner";
 import { useSaveFailure } from "@/lib/hooks/use-save-failure";
 import { useChangeMemberRole } from "@/lib/hooks/use-manage-organization";
 import { rolesManagedBy } from "@/lib/organizations/org-roles";
@@ -22,10 +21,7 @@ interface ChangeRoleDialogProps {
 export function ChangeRoleDialog({ organization, member, onClose }: ChangeRoleDialogProps) {
   const [draft, setDraft] = useState<{ orgRole: OrgRole; expectedRole: OrgRole } | null>(null);
   const orgRole = draft?.orgRole ?? member.orgRole;
-  const { mutate, isPending, error } = useChangeMemberRole(organization.id, () => {
-    toast.success("Role changed");
-    onClose();
-  });
+  const { mutate, isPending, error } = useChangeMemberRole(organization.id, onClose);
   const { message, conflict } = useSaveFailure(error);
 
   const save = () => {

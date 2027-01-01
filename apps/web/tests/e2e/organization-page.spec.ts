@@ -114,6 +114,9 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
         .toBe("true");
       await click("[role=tab][id$=pending]");
       await shows("main").toContain(guest);
+      await waitForUrlContains("=pending");
+      await evalJs("history.back()");
+      await shows("[role=tab][aria-selected=true]").toBe("Members");
 
       await clickButton("Leave organization");
       await waitForSelector("[role=alertdialog]");

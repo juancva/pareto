@@ -1,13 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, type UseFormReturn } from "react-hook-form";
+import { useForm, useWatch, type UseFormReturn } from "react-hook-form";
 import { errorText, toAppError } from "@repo/db/errors";
 import { isConflict, type AdminUser } from "@repo/hooks";
 import { adminEditUserSchema, type AdminEditUserInput } from "@repo/validators";
 import { EMAIL_ERRORS } from "@/components/auth/email-field";
-import { toast } from "@/components/ui/sonner";
 import { partsSummary, type PartsFailure } from "@/lib/errors/save-parts";
 import {
   changedParts,
@@ -32,14 +31,16 @@ function showFailure(form: UseFormReturn<AdminEditUserInput>, failure: PartsFail
 }
 
 export function useEditUserForm(user: AdminUser, onClose: () => void) {
-  const { saveUser, readLatest, isSaving, readSaved } = useSaveUser(user);
+  const { saveUser, readLatest, isSaving, saved } = useSaveUser(user);
+  const schema = adminEditUserSchema(saved);
   const form = useForm<AdminEditUserInput>({
-    resolver: (values, context, options) =>
-      zodResolver(adminEditUserSchema(readSaved()))(values, context, options),
+    resolver: zodResolver(schema),
     mode: "onTouched",
     defaultValues: valuesOf(user),
   });
   const avatar = useStagedAvatar();
+  const typed = schema.safeParse(useWatch({ control: form.control }));
+  const hasChanges = typed.success && changedParts(saved, typed.data, avatar.staged).length > 0;
   const [awaitingEmailConfirm, setAwaitingEmailConfirm] = useState<AdminEditUserInput | null>(null);
   const [theirVersion, setTheirVersion] = useState<AdminUser>();
 
@@ -55,7 +56,6 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
         showFailure(form, failure);
         await offerTheirVersion(failure.error);
       } else {
-        toast.success("Changes saved.");
         onClose();
       }
     } catch (error) {
@@ -65,25 +65,15 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
     setAwaitingEmailConfirm(null);
   };
 
-  const submitValid = form.handleSubmit(async (values) => {
-    if (isNewEmailOfAdmin(readSaved(), values)) {
+  const submit = form.handleSubmit(async (values) => {
+    if (isNewEmailOfAdmin(saved, values)) {
       form.setError("email", { message: EMAIL_OF_AN_ADMIN }, { shouldFocus: true });
-    } else if (changedParts(readSaved(), values, avatar.staged).includes("email")) {
+    } else if (changedParts(saved, values, avatar.staged).includes("email")) {
       setAwaitingEmailConfirm(values);
     } else {
       await save(values);
     }
   });
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (isSaving) return;
-    if (changedParts(readSaved(), form.getValues(), avatar.staged).length === 0) {
-      toast.info("No changes to save.");
-      return;
-    }
-    await submitValid(event);
-  };
 
   const focusRefusedEmail = (event: Event) => {
     if (!form.formState.errors.email) return;
@@ -97,6 +87,7 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
     avatar,
     submit,
     isSaving,
+    canSubmit: hasChanges && !isSaving,
     theirVersion,
     keepEditing: () => setTheirVersion(undefined),
     awaitingEmailConfirm,

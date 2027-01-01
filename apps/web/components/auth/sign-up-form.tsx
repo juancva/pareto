@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@repo/db";
@@ -42,24 +42,13 @@ async function sendWelcomeEmail(): Promise<void> {
 
 function useTermsAcceptance(shownVersions: string | null) {
   const [acceptedVersions, setAcceptedVersions] = useState<string | null>(null);
-  const [isMissing, setIsMissing] = useState(false);
-  const checkboxRef = useRef<HTMLButtonElement>(null);
   const isAccepted = shownVersions === null || acceptedVersions === shownVersions;
 
   return {
     acceptedVersions,
     isAccepted,
-    isMissing,
-    checkboxRef,
-    demand: () => {
-      setIsMissing(true);
-      checkboxRef.current?.focus();
-    },
     forget: () => setAcceptedVersions(null),
-    change: (checked: boolean) => {
-      setAcceptedVersions(checked ? shownVersions : null);
-      if (checked) setIsMissing(false);
-    },
+    change: (checked: boolean) => setAcceptedVersions(checked ? shownVersions : null),
   };
 }
 
@@ -82,10 +71,6 @@ function useSignUp(shownVersions: string | null) {
     defaultValues: { email: "", password: "", confirmPassword: "" },
     fieldOf: { ...NEW_PASSWORD_ERRORS, ...EMAIL_ERRORS },
     onSubmit: async (values) => {
-      if (!terms.isAccepted) {
-        terms.demand();
-        return;
-      }
       const check = await checkShownTerms(terms.acceptedVersions);
       if (check.error?.code === "terms_changed") {
         terms.forget();
@@ -102,6 +87,7 @@ function useSignUp(shownVersions: string | null) {
 
   return {
     ...authForm,
+    canSubmit: authForm.canSubmit && terms.isAccepted,
     terms,
     humanCheck,
     returnUrl,
@@ -114,8 +100,17 @@ function useSignUp(shownVersions: string | null) {
 
 export function SignUpForm({ shownVersions }: { shownVersions: string | null }) {
   const router = useRouter();
-  const { form, isSubmitting, submit, terms, humanCheck, returnUrl, destination, ...signUp } =
-    useSignUp(shownVersions);
+  const {
+    form,
+    isSubmitting,
+    canSubmit,
+    submit,
+    terms,
+    humanCheck,
+    returnUrl,
+    destination,
+    ...signUp
+  } = useSignUp(shownVersions);
 
   if (signUp.awaitingCode) {
     return (
@@ -137,16 +132,11 @@ export function SignUpForm({ shownVersions }: { shownVersions: string | null }) 
           <EmailField control={form.control} name="email" autoFocus />
           <NewPasswordFields label="Password" />
           {shownVersions !== null && (
-            <TermsConsent
-              checkboxRef={terms.checkboxRef}
-              checked={terms.isAccepted}
-              onCheckedChange={terms.change}
-              isMissing={terms.isMissing}
-            />
+            <TermsConsent checked={terms.isAccepted} onCheckedChange={terms.change} />
           )}
           {humanCheck}
           <AuthFormError form={form} />
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
+          <Button type="submit" className="w-full" disabled={!canSubmit}>
             {isSubmitting ? "Creating an account..." : "Sign up"}
           </Button>
         </div>

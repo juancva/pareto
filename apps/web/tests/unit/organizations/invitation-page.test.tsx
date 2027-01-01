@@ -1,44 +1,74 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const { rpc, getClaims, logError, requireActiveUser } = vi.hoisted(() => ({
+const { rpc, signOut, getClaims, logError, requireActiveUser } = vi.hoisted(() => ({
   rpc: vi.fn(),
+  signOut: vi.fn(async () => ({ error: null })),
   getClaims: vi.fn(),
   logError: vi.fn(),
   requireActiveUser: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
-vi.mock("@repo/db", () => ({ createClient: () => ({ rpc: () => new Promise(() => {}) }) }));
+vi.mock("@repo/db", () => ({
+  createClient: () => ({ rpc: () => new Promise(() => {}), auth: { signOut } }),
+}));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ rpc, auth: { getClaims } }),
 }));
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/logging", () => ({ logError }));
 vi.mock("@/lib/auth/logout", () => ({ performLogout: vi.fn() }));
 vi.mock("@/lib/auth/guards", () => ({ requireActiveUser }));
 
 import { AuthRetryableFetchError } from "@supabase/supabase-js";
+import { profileKeys } from "@repo/hooks";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { RAW_PROFILE } from "../../utils/raw-profile";
 import Page from "@/app/(auth)/invitation/page";
 
+let browserCache: QueryClient;
 const open = async (searchParams: { token?: string | string[] } = { token: "c0de" }) => {
   const page = await Page({ searchParams: Promise.resolve(searchParams) });
-  return render(<QueryClientProvider client={new QueryClient()}>{page}</QueryClientProvider>);
+  return render(<QueryClientProvider client={browserCache}>{page}</QueryClientProvider>);
 };
 beforeEach(() => {
   vi.clearAllMocks();
+  browserCache = new QueryClient();
   getClaims.mockResolvedValue({ data: { claims: { sub: "guest" } }, error: null });
   requireActiveUser.mockResolvedValue({ profile: { ...RAW_PROFILE, email: "guest@example.test" } });
 });
 
 it("shows the invitation before the browser has read anything", async () => {
-  const data = { organization_name: "Acme", org_role: "member", invited_by: "ada@example.test" };
+  const data = {
+    organization_name: "Acme",
+    org_role: "member",
+    invited_by: "ada@example.test",
+    expires_at: "2099-01-01T12:00:00+00:00",
+  };
   rpc.mockResolvedValue({ data, error: null });
   await open();
   expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
   expect(rpc).toHaveBeenCalledExactlyOnceWith("get_my_invitation", { p_code: "c0de" });
+});
+
+it("hides the invitation and ends the session of a person who is deactivated meanwhile", async () => {
+  rpc.mockResolvedValue({
+    data: {
+      organization_name: "Acme",
+      org_role: "member",
+      invited_by: "ada@example.test",
+      expires_at: "2099-01-01T12:00:00+00:00",
+    },
+    error: null,
+  });
+  await open();
+  act(() =>
+    browserCache.setQueryData<object>(profileKeys.mine(), (mine) => ({ ...mine, isActive: false })),
+  );
+  await waitFor(() => expect(signOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" }));
+  expect(screen.queryByRole("heading", { name: "Join Acme" })).not.toBeInTheDocument();
 });
 
 it("reads no invitation for a session that the app refuses", async () => {

@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import type { PaginationState } from "@tanstack/react-table";
+import { useMemo } from "react";
 import { MailOpenIcon } from "lucide-react";
+import { useQueryStates } from "nuqs";
 import { errorText } from "@repo/db/errors";
 import {
   useOrganizationInvitations,
@@ -10,6 +10,7 @@ import {
   type PendingInvitation,
 } from "@repo/hooks";
 
+import { pendingInvitationsSearchParams } from "@/app/(app)/portal/o/[organizationId]/organization/search-params";
 import { DataTable } from "@/components/data-table/data-table";
 import { invitationColumns } from "@/components/invitation-columns";
 import { LoadedContent } from "@/components/loaded-content";
@@ -20,12 +21,9 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { toast } from "@/components/ui/sonner";
 import { WithdrawInvitationDialog } from "@/components/withdraw-invitation-dialog";
 import { localPage } from "@/lib/data-table/local-page";
-import { PAGE_SIZE_OPTIONS } from "@/lib/data-table/page-size";
 import { useSendInvitation, useWithdrawInvitation } from "@/lib/hooks/use-manage-organization";
 import { useOpenRow } from "@/lib/hooks/use-open-row";
 import { rolesManagedBy } from "@/lib/organizations/org-roles";
-
-const FIRST_PAGE: PaginationState = { pageIndex: 0, pageSize: PAGE_SIZE_OPTIONS[0] };
 
 interface PendingInvitationsProps {
   organization: MyOrganization;
@@ -34,7 +32,9 @@ interface PendingInvitationsProps {
 
 export function PendingInvitations({ organization, onInvite }: PendingInvitationsProps) {
   const query = useOrganizationInvitations(organization.id);
-  const [pagination, setPagination] = useState(FIRST_PAGE);
+  const [{ "pending-page": page, "pending-page-size": pageSize }, setFilters] = useQueryStates(
+    pendingInvitationsSearchParams,
+  );
   const withdrawal = useWithdrawInvitation(organization.id);
   const [withdrawing, setWithdrawing] = useOpenRow(withdrawal.isIdle ? query.data : undefined);
   const columns = useMemo(
@@ -46,7 +46,7 @@ export function PendingInvitations({ organization, onInvite }: PendingInvitation
     <LoadedContent name="the invitations" query={query}>
       <DataTable
         columns={columns}
-        {...localPage(query.data ?? [], pagination)}
+        {...localPage(query.data ?? [], { pageIndex: page - 1, pageSize })}
         rowId={({ email }) => email}
         isLoading={!query.data}
         emptyStates={{
@@ -57,7 +57,9 @@ export function PendingInvitations({ organization, onInvite }: PendingInvitation
             action: <InvitePersonButton size="sm" onClick={onInvite} />,
           },
         }}
-        onPaginationChange={setPagination}
+        onPaginationChange={({ pageIndex, pageSize: wanted }, options) =>
+          void setFilters({ "pending-page": pageIndex + 1, "pending-page-size": wanted }, options)
+        }
       />
       {withdrawing && (
         <WithdrawInvitationDialog
