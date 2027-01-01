@@ -79,27 +79,6 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     }
   });
 
-  it("deleting a user keeps their email log without their id", async () => {
-    const leaving = await createUser("with-email-logs");
-    const row = await service
-      .from("email_logs")
-      .insert({
-        user_id: leaving.id,
-        to_email: "leaving@example.test",
-        subject: "Hi",
-        template: "lifecycle",
-      })
-      .select()
-      .single();
-    expect(row.error).toBeNull();
-
-    await deleteTestUser(service, leaving.id);
-    users.splice(users.indexOf(leaving), 1);
-
-    const after = await service.from("email_logs").select().eq("id", row.data.id).single();
-    expect(after.data).toEqual({ ...row.data, user_id: null });
-  });
-
   it("refuses storage writes and activity from a deactivated user", async () => {
     const paused = await createUser("paused");
     const upload = (name: string) =>

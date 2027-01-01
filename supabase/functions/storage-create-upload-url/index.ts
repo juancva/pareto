@@ -32,7 +32,7 @@ function readUploadRequest({ body }: UserCall): UploadRequest | Response {
 }
 
 async function createRow(
-  { admin, userId, trackError, refuse }: UserCall,
+  { admin, userId, logError, refuse }: UserCall,
   { fileName, mimeType, fileSize }: UploadRequest,
   storagePath: string,
 ): Promise<string | Response> {
@@ -45,7 +45,7 @@ async function createRow(
   });
   if (error) return refuse(error, "create_user_file RPC failed");
   if (isRecord(data) && typeof data.file_id === "string" && data.file_id) return data.file_id;
-  trackError("create_user_file did not return file_id", { user_id: userId });
+  logError("create_user_file did not return file_id", { user_id: userId });
   return envelopeUnexpected();
 }
 
@@ -61,7 +61,7 @@ async function createUploadUrl(call: UserCall): Promise<Response> {
     .from(BUCKET)
     .createSignedUploadUrl(storagePath, { upsert: false });
   if (error || !data) {
-    call.trackError("createSignedUploadUrl failed (orphan user_files row left for janitor)", {
+    call.logError("createSignedUploadUrl failed (orphan user_files row left for janitor)", {
       user_id: call.userId,
       storagePath,
       fileId,

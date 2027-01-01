@@ -5,10 +5,6 @@ AS $$
 BEGIN
   PERFORM private.report_background_failures();
 
-  PERFORM set_config('app.purge_context', 'true', true);
-  DELETE FROM public.system_logs WHERE created_at < now() - interval '90 days';
-  DELETE FROM public.email_logs WHERE created_at < now() - interval '180 days';
-  DELETE FROM public.email_events WHERE created_at < now() - interval '180 days';
   DELETE FROM public.workspace_invitations
   WHERE LEAST(accepted_at, revoked_at, expires_at) < now() - interval '90 days';
   DELETE FROM public.app_invitations
@@ -17,6 +13,7 @@ BEGIN
   DELETE FROM cron.job_run_details
   WHERE status IN ('succeeded', 'failed')
     AND COALESCE(end_time, start_time, '-infinity') < now() - interval '90 days';
+  DELETE FROM private.sent_alerts WHERE key LIKE 'cron:%' AND sent_at < now() - interval '2 days';
 END;
 $$;
 

@@ -39,7 +39,6 @@ const expectOneAlert = (context: unknown = expect.anything()) =>
     SOURCE,
     "The consent was not recorded",
     context,
-    { alert: true },
   );
 
 describe("recordShownConsent", () => {

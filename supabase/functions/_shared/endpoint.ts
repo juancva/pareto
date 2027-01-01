@@ -2,11 +2,11 @@ import { readWithBodyCap } from "./body-cap.ts";
 import { envelopeError, envelopeUnexpected } from "./envelope.ts";
 import { parseObject } from "./parse-object.ts";
 import { createServiceClient } from "./supabase-client.ts";
-import { type LogContext, makeTrackError } from "./track-error.ts";
+import { type LogContext, type LogError, makeLogError } from "./log-error.ts";
 
 export interface EndpointCall {
   admin: ReturnType<typeof createServiceClient>;
-  trackError: ReturnType<typeof makeTrackError>;
+  logError: LogError;
   errorContext: LogContext;
 }
 
@@ -17,7 +17,7 @@ export function endpoint(
   answer: (req: Request, call: EndpointCall) => Promise<Response>,
 ): Handler {
   const admin = createServiceClient();
-  const trackError = makeTrackError(source, admin);
+  const logError = makeLogError(source);
 
   return async (req) => {
     if (req.method !== "POST") {
@@ -25,9 +25,9 @@ export function endpoint(
     }
     const errorContext: LogContext = {};
     try {
-      return await answer(req, { admin, trackError, errorContext });
+      return await answer(req, { admin, logError, errorContext });
     } catch (err) {
-      trackError(`Unexpected error in ${source}`, {
+      logError(`Unexpected error in ${source}`, {
         ...errorContext,
         error: err instanceof Error ? err.message : String(err),
       });

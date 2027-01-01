@@ -17,7 +17,7 @@ function comesFromThisSite(request: NextRequest): boolean {
 
 async function requestedUser(request: NextRequest): Promise<TestUser | undefined> {
   const body: unknown = await request.json().catch(() => {
-    void logVisitorError(request.headers, SOURCE, "The body is not JSON", {});
+    void logVisitorError(request.headers, SOURCE, "The body is not JSON", {}, { alert: false });
     return null;
   });
   const { data } = requestSchema.safeParse(body);

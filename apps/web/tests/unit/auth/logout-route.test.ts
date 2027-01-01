@@ -72,15 +72,21 @@ describe("POST /api/auth/logout — origin/referer CSRF gate", () => {
       "auth.logout",
       "origin_mismatch",
       expect.objectContaining({ origin: "https://evil.test" }),
+      { alert: false },
     );
   });
 
   it("logs the origins only, because a path or a query can carry private data", async () => {
     await POST(makeRequest({ origin: "null", referer: "https://evil.test/reset?token=secret" }));
-    expect(mockLogError).toHaveBeenCalledWith("auth.logout", "origin_mismatch", {
-      origin: "unreadable",
-      referer: "https://evil.test",
-    });
+    expect(mockLogError).toHaveBeenCalledWith(
+      "auth.logout",
+      "origin_mismatch",
+      {
+        origin: "unreadable",
+        referer: "https://evil.test",
+      },
+      { alert: false },
+    );
   });
 
   it("allows (fail-open) when neither origin nor referer is present", async () => {
@@ -101,6 +107,15 @@ describe("POST /api/auth/logout — audit attribution", () => {
     expect(mockLogAudit).not.toHaveBeenCalled();
     expect(mockSignOut).toHaveBeenCalledTimes(1);
     expect(mockLogError).not.toHaveBeenCalled();
+  });
+
+  it("alerts nobody of a person over the limit of calls", async () => {
+    const error = { message: "rate_limit_exceeded", code: "rate_limit_exceeded" };
+    mockActor.mockResolvedValue({ ok: false, error });
+    await POST(makeRequest({ origin: "https://example.test" }));
+    expect(mockLogError.mock.calls).toMatchObject([
+      ["auth.logout", "rate_limit_exceeded", { code: "rate_limited" }, { alert: false }],
+    ]);
   });
 });
 

@@ -43,8 +43,6 @@ Only review finds a comment in shell, CSS, YAML or TOML.
 
 Assert through a signed-in user. `service_role` is only for setup and cleanup.
 
-- An UPDATE or DELETE that row security filters returns no error, only 0 rows: read the row with the admin client after it.
-
 ## Test data
 
 - Gate a suite with `requireSuiteEnv()`. Delete the users of each test.

@@ -1,7 +1,7 @@
 import { allowBrowsers } from "../_shared/cors.ts";
 import { endpoint, readObject } from "../_shared/endpoint.ts";
 import { envelopeError, envelopeOk, envelopeUnexpected } from "../_shared/envelope.ts";
-import { trackOncePerMinute } from "../_shared/track-error.ts";
+import { logOncePerMinute } from "../_shared/log-error.ts";
 
 const SOURCE = "redeem-sign-up-code";
 const MAX_BODY_BYTES = 2_000;
@@ -15,7 +15,7 @@ async function readAttempt(req: Request): Promise<{ email: string; code: string 
 }
 
 export const handler = allowBrowsers(
-  endpoint(SOURCE, async (req, { admin, trackError }) => {
+  endpoint(SOURCE, async (req, { admin, logError }) => {
     const attempt = await readAttempt(req);
     if (!attempt) return envelopeError("invalid_body", "Invalid request body", 400);
 
@@ -23,7 +23,7 @@ export const handler = allowBrowsers(
       .rpc("redeem_sign_up_code", { p_email: attempt.email, p_code: attempt.code })
       .single();
     if (error) {
-      trackOncePerMinute(SOURCE, trackError, "redeem_sign_up_code RPC failed", {
+      logOncePerMinute(SOURCE, logError, "redeem_sign_up_code RPC failed", {
         error: error.message,
         code: error.code,
       });

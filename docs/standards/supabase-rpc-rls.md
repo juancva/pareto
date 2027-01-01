@@ -2,9 +2,11 @@
 
 ## Data access goes through functions
 
+No browser role reads a table of a workspace. The function decides what its caller may see, because its owner, `postgres`, skips row security. The hosted advisor warns about each one a browser can call (lints 0028 and 0029): expected. `SECURITY INVOKER` would break them.
+
 A function that writes for a signed-in user starts with `require_active_user()`. A role check asks `is_admin()` or `my_memberships()`; both refuse a deactivated user.
 
-A write about a workspace starts with `lock_workspace_as_member()` or `lock_workspace_as_manager()`, or a person removed a moment before still writes. Filter a record id by `workspace_id` too.
+A write about a workspace starts with `lock_workspace_as_member()` or `lock_workspace_as_manager()`, or a person removed a moment before still writes.
 
 An audit row names the changed fields, not their values, when the values are personal data: audit rows are never deleted. It keeps a role or a status.
 
@@ -12,7 +14,7 @@ A permission never reads `audit_logs`: it keeps its own column.
 
 Never grant a function that counts tries to `anon` or `authenticated`: the caller can make the request fail afterwards and undo the count. For the same reason it answers with a status, never an error. `api_gate.limit_calls()` is the exception: it limits saved rows, and a call that fails saves none.
 
-**A bulk action is a single call with a cap of rows**, such as an import or an edit of many records. One call for each row reaches the limit, and stops halfway.
+**A bulk action is a single call with a cap of rows**, such as an import or an edit of many records. One call per row stops halfway, at the limit.
 
 In a `userEndpoint()`, when the person should see why the database said no, answer with `call.refuse()`, or a person over the limit gets a 500 instead of a 429.
 

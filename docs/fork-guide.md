@@ -9,8 +9,8 @@
 
 - Deactivating an account keeps its personal data, so it does not answer a legal request to be forgotten: [what erasing one leaves](operations-sop/portable-identity.md#what-happens-to-an-account).
 
-- **The word.** If every customer is a company, change Workspace to Organization only in the texts that people read, never in the code.
-- **Billing.** When you charge, add `billing_accounts` with the Stripe customer, and point each workspace to the one that pays. The payer may not be a member, so avoid the profile.
+- **The word.** If every customer is a company, change Workspace to Organization in the visible texts, never in the code.
+- **Billing.** When you charge, add `billing_accounts` with the Stripe customer, and point each workspace to its payer, who may not be a member.
 
 If your customers must not create workspaces, restrict `open_my_workspace` in the database, not only in the navigation.
 
@@ -28,7 +28,7 @@ Once the project is on GitHub, the owner runs `bash scripts/setup-security.sh` i
 
 ## Connect the providers
 
-Run `pnpm dev:start` once before any hosted Supabase command: without the hook secret that it creates, the CLI refuses `supabase/config.toml`.
+Run `pnpm dev:start` once before any hosted Supabase command: without its hook secret, the CLI refuses `supabase/config.toml`.
 
 The project needs a GitHub repo, because Vercel imports it: `scripts/create-project.sh` prints the command when it makes none. The owner logs in once to `vercel` and to `npx wrangler`.
 
@@ -157,6 +157,6 @@ Once you are the [first admin](operations-sop/first-deploy-checklist.md#first-ad
 
 ### Open it to people
 
-1. Go through [first-deploy-checklist.md](operations-sop/first-deploy-checklist.md), all but the alerts.
+1. Go through [first-deploy-checklist.md](operations-sop/first-deploy-checklist.md), all but the tests of the alerts.
 2. In Vercel set Deployment Protection back to Standard Protection. From here anyone can open the production address.
 3. Test the [alerts](operations-sop/first-deploy-checklist.md#alerts), which need the open address, and run the [smoke test](operations-sop/release-checklist.md#smoke-test).

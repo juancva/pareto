@@ -13,9 +13,12 @@ export function requireConfirmLink(
 
   const link = parseConfirmLink(params);
   if (!link) {
-    void logVisitorError(headers(), "auth/confirm", "Missing or invalid OTP params", {
+    const context = {
       rawType: params.get("type")?.slice(0, 50) ?? null,
       hasTokenHash: params.has("token_hash"),
+    };
+    void logVisitorError(headers(), "auth/confirm", "Missing or invalid OTP params", context, {
+      alert: false,
     });
     redirect("/error?reason=invalid-params");
   }

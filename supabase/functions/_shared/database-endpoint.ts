@@ -12,11 +12,11 @@ export function databaseEndpoint(
   handle: (call: DatabaseCall) => Promise<Response>,
 ): Handler {
   return endpoint(source, async (req, call) => {
-    const refusal = refuseWithoutSecretKey(req, call.trackError);
+    const refusal = refuseWithoutSecretKey(req, call.logError);
     if (refusal) return refusal;
     const body = await readObject(req, MAX_BODY_BYTES);
     if (body instanceof Response) {
-      call.trackError("the database sent a body that cannot be used", { status: body.status });
+      call.logError("the database sent a body that cannot be used", { status: body.status });
       return body;
     }
     return handle({ ...call, body });

@@ -46,7 +46,7 @@ const FEATURES: Feature[] = [
     id: "logging",
     title: "Logging",
     description:
-      "Errors and audit entries are kept in the database, with the logError() and logAudit() helpers.",
+      "Errors alert a person through PostHog, and the Audit Log keeps every sensitive action.",
     icon: FileText,
   },
 ];

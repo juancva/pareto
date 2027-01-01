@@ -57,6 +57,24 @@ describe.skipIf(!RUN)("what fails in silence when it is missing (integration)", 
     ).toBe("");
   });
 
+  it("every trigger function runs without a wrong name or type, which `db lint` does not check", () => {
+    const broken = runSqlLocally(`
+      \\set QUIET on
+      begin;
+      create extension plpgsql_check with schema extensions;
+      select distinct format('%s on %s: %s', tgfoid::regproc, tgrelid::regclass, message)
+      from pg_trigger
+      join pg_proc on pg_proc.oid = tgfoid
+      join pg_namespace on pg_namespace.oid = pronamespace
+      cross join lateral extensions.plpgsql_check_function_tb(
+        tgfoid, tgrelid, oldtable => tgoldtable, newtable => tgnewtable, other_warnings => false, extra_warnings => false
+      )
+      where not tgisinternal and nspowner in ('postgres'::regrole, 'pg_database_owner'::regrole);
+      rollback;
+    `);
+    expect(broken).toBe("");
+  });
+
   it("every function that nobody calls through the API is in private", () => {
     const uncallable = runSqlLocally(`
       select oid::regprocedure from pg_proc
