@@ -1,16 +1,13 @@
-import type { ComponentProps, KeyboardEvent, ReactNode } from "react";
+import type { ComponentProps, KeyboardEvent, MouseEvent, ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { SearchIcon } from "lucide-react";
 import { cn } from "@repo/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-interface StepHeaderProps {
+interface ToolbarStepProps {
   title: string;
-  back?: ReactNode;
-  filter?: ReactNode;
-}
-
-interface ToolbarStepProps extends StepHeaderProps {
+  filter: ReactNode;
   searchLabel: string;
   search: string;
   onSearch: (search: string) => void;
@@ -35,19 +32,13 @@ function moveWithArrows(event: KeyboardEvent<HTMLElement>) {
   next.focus();
 }
 
-export function StepHeader({ title, back, filter }: StepHeaderProps) {
-  return (
-    <div className="flex min-h-9 items-center gap-2 px-5">
-      {back}
-      <p className="min-w-0 flex-1 truncate text-base font-semibold">{title}</p>
-      {filter}
-    </div>
-  );
+export function changeInView({ currentTarget }: MouseEvent, change: () => void) {
+  flushSync(change);
+  currentTarget.parentElement?.scrollIntoView({ block: "nearest" });
 }
 
 export function ToolbarStep({
   title,
-  back,
   filter,
   searchLabel,
   search,
@@ -55,9 +46,12 @@ export function ToolbarStep({
   children,
 }: ToolbarStepProps) {
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col gap-3 pt-5">
-      <StepHeader title={title} back={back} filter={filter} />
-      <div className="flex min-w-0 flex-col gap-3" onKeyDown={moveWithArrows}>
+    <section aria-label={title} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 pt-5">
+      <div className="flex min-h-9 items-center gap-2 px-5">
+        <p className="min-w-0 flex-1 truncate text-base font-semibold">{title}</p>
+        {filter}
+      </div>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" onKeyDown={moveWithArrows}>
         <div className="relative mx-5">
           <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
           <Input
@@ -69,9 +63,7 @@ export function ToolbarStep({
             onChange={(event) => onSearch(event.target.value)}
           />
         </div>
-        <ul className="flex h-120 max-h-[60dvh] flex-col gap-1 overflow-y-auto px-3 pb-4">
-          {children}
-        </ul>
+        <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4">{children}</ul>
       </div>
     </section>
   );
