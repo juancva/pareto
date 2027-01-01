@@ -242,9 +242,13 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
       expect(await isAccepted(await publish(newText()))).toBe(false);
     });
 
-    it("is refused while the page is not published", async () => {
+    it("is refused while the page is not published, and nobody can read it", async () => {
       const version = await shownVersion();
       expect((await save(newText(), { isPublished: false })).error).toBeNull();
+      for (const reader of [visitor, admin]) {
+        const page = await reader.rpc("get_legal_page", { p_slug: "terms" });
+        expect(page).toMatchObject({ data: null, error: null });
+      }
       expect((await accept(version)).error?.code).toBe(REFUSED);
     });
   });
