@@ -32,7 +32,7 @@ const AUDIT_ACTION_LABELS = {
   "legal_page.updated": "Legal page updated",
   "email_template.saved": "Email saved",
   "access.refused": "Access refused",
-};
+} satisfies Record<`${AuditEntityType | "access"}.${string}`, string>;
 
 export type AuditAction = keyof typeof AUDIT_ACTION_LABELS;
 
