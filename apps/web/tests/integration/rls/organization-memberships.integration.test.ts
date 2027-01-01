@@ -300,21 +300,29 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     expect((await reactivate(member)).error).toBeNull();
   });
 
-  it("refuses a rename that waited while its author was removed", async () => {
-    await setMembership(service, benOrg, ana.id, "admin");
-    const removal = commitOnceSomeoneWaits(`
+  it.each([
+    {
+      attempt: "a rename",
+      role: "admin",
+      act: () => renameOrganization(service, ana.client, benOrg, "Too late"),
+    },
+    { attempt: "the exit of a member", role: "member", act: () => remove(ana, benOrg, ana) },
+  ] as const)(
+    "refuses $attempt that waited while its author was removed",
+    async ({ role, act }) => {
+      await setMembership(service, benOrg, ana.id, role);
+      const removal = commitOnceSomeoneWaits(`
       select 1 from public.organizations where id = '${benOrg}' for no key update;
       update public.organization_members set deleted_at = now()
       where organization_id = '${benOrg}' and user_id = '${ana.id}' and deleted_at is null
     `);
-    const [rename] = await Promise.all([
-      vi
-        .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
-        .then(() => renameOrganization(service, ana.client, benOrg, "Too late")),
-      removal,
-    ]);
-    expect(rename.error?.code).toBe(DENIED);
-  });
+      const [late] = await Promise.all([
+        vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(act),
+        removal,
+      ]);
+      expect(late.error?.code).toBe(DENIED);
+    },
+  );
 
   it.each(["reactivate_user", "deactivate_user"])(
     "%s refuses an admin who lost access while it waited",

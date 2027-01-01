@@ -10,11 +10,13 @@ A write about an organization starts with `lock_organization_as_member()` or `lo
 
 An audit row names the changed fields, not their values, when the values are personal data: audit rows are never deleted. It keeps a role or a status.
 
+Support that enters as a person is not built. An expired session must refuse, and each audit row must name both people, also in writes with the secret key. Never use a recovery link for it.
+
 A permission never reads `audit_logs`: it keeps its own column.
 
 Never grant a function that counts tries to `anon` or `authenticated`: the caller can make the request fail afterwards and undo the count. For the same reason it answers with a status, never an error. `api_gate.limit_calls()` is the exception: it limits saved rows, and a call that fails saves none.
 
-**A bulk action is a single call with a cap of rows**, such as an import or an edit of many records. One call for each row reaches the limit, and stops halfway.
+**A bulk action is a single call with a cap of rows**. One call for each row reaches the limit, and stops halfway.
 
 In a `userEndpoint()`, when the person should see why the database said no, answer with `call.refuse()`, or a person over the limit gets a 500 instead of a 429.
 
@@ -31,8 +33,7 @@ In a `userEndpoint()`, when the person should see why the database said no, answ
 
 ### Profiles and files
 
-- Nothing is stored in the `files` bucket without a `user_files` row, or the daily cleanup job deletes it after a day. A `CHECK` keeps that row inside the folder of its owner.
-- In `avatars`, the cleanup deletes after a day each photo in a user's folder that is not their current one.
+- Nothing is stored in the `files` bucket without a `user_files` row, or the daily cleanup job deletes it after a day.
 
 ### Accepted risks
 
