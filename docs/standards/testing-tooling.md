@@ -19,7 +19,7 @@ CI skips most of `dev-toolbar.spec.ts`, which needs `pnpm dev:start`: run it by 
 
 ## What gates what
 
-E2E does not run on a pull request to `dev`: run it on your machine when you touch a flow it covers.
+E2E does not run on a pull request to `dev`: run it on your machine when you touch a flow it covers. A merge into `dev` on your machine skips CI: if it changes SQL or permissions, run the integration suite first.
 
 Merge `main` into `dev`, wait for green there, and then open the PR to `main`, which reuses that result. After you change a runner, secret or image, run the last Web CI of `dev` again. After you change the base of a PR to `main`, close and reopen it, or its checks never start.
 
@@ -27,7 +27,7 @@ Merge `main` into `dev`, wait for green there, and then open the PR to `main`, w
 - Migrations and seed always run from zero: do not cache a database.
 - Runners of your own must be new for each job, with no access to a private network, because a pull request runs its code there.
 - Dependabot does not see the Edge Functions: once a month run `deno audit` in `supabase/functions`, raise the `npm:` versions by hand with `deno.lock`, and run `pnpm test:functions`.
-- A test that passes only on retry is a failure. Find the cause; do not add `retry`. A flaky test you cannot fix gets `test.skip` and an issue.
+- A test that passes only on retry is a failure. Find the cause: do not add `retry`.
 - A gated suite uses `requireSuiteEnv()` with `describe.skipIf`. It throws in CI when the flag is missing, so a badly configured job fails instead of passing with nothing run.
 
 ## Speed
@@ -38,7 +38,7 @@ Merge `main` into `dev`, wait for green there, and then open the PR to `main`, w
 
 ## Lint
 
-A comment survives only when all three are true: a competent agent would otherwise make a harmful edit; the cause is outside our code; and no name, type, test or error message can carry it. The owner approves it in `approvedComments`, or in `approvedSqlComments` for SQL. In shell, CSS, YAML and TOML only review enforces this.
+Only review finds a comment in shell, CSS, YAML or TOML.
 
 ## RLS and RPC tests
 

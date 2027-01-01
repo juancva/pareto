@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { toAppError, type AppErrorCode } from "@repo/db/errors";
 import type { AdminUser, AppInvitation } from "@repo/hooks";
@@ -133,7 +133,15 @@ export function InviteUserDialog({ sentBefore, onClose, ...account }: InviteUser
 }
 
 function AdminConfirmation({ isSubmitting }: { isSubmitting: boolean }) {
-  const { control } = useFormContext<InviteToAppValues>();
+  const { control, watch, getValues, trigger } = useFormContext<InviteToAppValues>();
+
+  useEffect(() => {
+    const recheck = () => getValues("repeatedEmail") && void trigger("repeatedEmail");
+    recheck();
+    const edits = watch((_values, { name }) => name === "email" && recheck());
+    return () => edits.unsubscribe();
+  }, [watch, getValues, trigger]);
+
   return (
     <>
       <WarningAlert>

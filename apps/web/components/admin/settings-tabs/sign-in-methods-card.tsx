@@ -29,11 +29,7 @@ export function SignInMethodsCard() {
               </div>
               <SettingToggle
                 setting={setting}
-                texts={{
-                  on: "Magic-link option shown.",
-                  off: "Magic-link option hidden.",
-                  failed: "Could not update the magic-link option",
-                }}
+                failedText="Could not update the magic-link option"
                 askBeforeOff={{
                   title: "Hide the magic-link option?",
                   verb: "Hide",

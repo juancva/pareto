@@ -154,6 +154,43 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.log_audit_event(uuid, text, text, text, jsonb, jsonb, text) TO service_role;
 
+CREATE FUNCTION private.answer_recorded_refusal(p_code text, p_message text, p_attempted_action text, p_user_id uuid)
+RETURNS json
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  c_recorded_per_minute constant integer := 10;
+  c_reasons constant jsonb := '{"42501": "forbidden", "ACC03": "cannot_modify_self", "P0002": "target_not_found"}';
+  v_actor_id             uuid := (SELECT public.get_my_actor_id());
+  v_is_answered_by_http  boolean := current_setting('request.method', true) = 'POST';
+  v_recorded_last_minute integer;
+BEGIN
+  IF v_actor_id IS NULL OR v_is_answered_by_http IS NOT TRUE THEN
+    RAISE EXCEPTION USING ERRCODE = p_code, MESSAGE = p_message;
+  END IF;
+
+  SELECT count(*) INTO v_recorded_last_minute
+  FROM public.audit_logs
+  WHERE user_id = v_actor_id AND action = 'access.refused' AND created_at > now() - interval '1 minute'
+    AND after_data ->> 'attempted_action' = p_attempted_action;
+
+  IF v_recorded_last_minute <= c_recorded_per_minute THEN
+    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+    VALUES (
+      v_actor_id,
+      'access.refused',
+      'user',
+      p_user_id::text,
+      jsonb_build_object('attempted_action', p_attempted_action, 'reason', c_reasons ->> p_code)
+        || CASE WHEN v_recorded_last_minute = c_recorded_per_minute THEN '{"further_refusals_suppressed": true}' ELSE '{}' END::jsonb
+    );
+  END IF;
+
+  PERFORM set_config('response.status', '403', true);
+  RETURN json_build_object('code', p_code, 'message', p_message, 'details', NULL, 'hint', NULL);
+END;
+$$;
+
 CREATE FUNCTION public.get_admin_audit_logs(
   p_cursor text DEFAULT NULL,
   p_page_size integer DEFAULT 20,

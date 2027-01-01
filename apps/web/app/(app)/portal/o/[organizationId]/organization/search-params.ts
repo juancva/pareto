@@ -7,6 +7,11 @@ export const membersSearchParams = {
   "page-size": parseAsPageSize,
 };
 
+export const pendingInvitationsSearchParams = {
+  "pending-page": parseAsPage,
+  "pending-page-size": parseAsPageSize,
+};
+
 export function toMembersParams(
   state: inferParserType<typeof membersSearchParams>,
   search: string,

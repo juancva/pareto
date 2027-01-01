@@ -9,7 +9,6 @@ import { useDeactivateUser, useReactivateUser } from "@/lib/hooks/use-admin-user
 const DEACTIVATE = {
   verb: "Deactivate",
   consequence: "This user will lose access immediately.",
-  done: "User deactivated",
   unchanged: "User was already deactivated",
   variant: "destructive",
 } as const;
@@ -17,7 +16,6 @@ const DEACTIVATE = {
 const REACTIVATE = {
   verb: "Reactivate",
   consequence: "This user will regain access.",
-  done: "User reactivated",
   unchanged: "User was already active",
   variant: "default",
 } as const;
@@ -41,7 +39,7 @@ export function UserStatusDialog({ user, onClose }: Props) {
   const confirm = () =>
     change.mutate(user.id, {
       onSuccess: ({ status }) => {
-        toast.success(status === "no_change" ? copy.unchanged : copy.done);
+        if (status === "no_change") toast.info(copy.unchanged);
         onClose();
       },
     });

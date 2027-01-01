@@ -37,8 +37,17 @@ interface EditUserFormProps {
 }
 
 function EditUserForm({ user, isSelf, onClose, onLoadLatest }: EditUserFormProps) {
-  const { form, focusRefusedEmail, avatar, submit, isSaving, theirVersion, keepEditing, ...email } =
-    useEditUserForm(user, onClose);
+  const {
+    form,
+    focusRefusedEmail,
+    avatar,
+    submit,
+    isSaving,
+    canSubmit,
+    theirVersion,
+    keepEditing,
+    ...email
+  } = useEditUserForm(user, onClose);
   const isAnotherDialogOpen = email.awaitingEmailConfirm !== null || theirVersion !== undefined;
 
   return (
@@ -50,6 +59,7 @@ function EditUserForm({ user, isSelf, onClose, onLoadLatest }: EditUserFormProps
         form={form}
         submit={submit}
         isSubmitting={isSaving}
+        canSubmit={canSubmit}
         submitLabel="Save changes"
         submittingLabel="Saving..."
         onClose={onClose}

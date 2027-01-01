@@ -235,6 +235,8 @@ BEGIN
   v_updated_at := private.change_app_role(v_caller_id, p_user_id, p_new_role);
 
   RETURN json_build_object('id', p_user_id, 'app_role', p_new_role, 'updated_at', v_updated_at);
+EXCEPTION WHEN insufficient_privilege OR no_data_found OR SQLSTATE 'ACC03' THEN
+  RETURN private.answer_recorded_refusal(SQLSTATE, SQLERRM, 'admin-users.change-role', p_user_id);
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.update_user_app_role(uuid, text, timestamptz) TO authenticated;

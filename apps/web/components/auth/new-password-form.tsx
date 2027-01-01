@@ -30,7 +30,7 @@ export function NewPasswordForm({
   onSave,
 }: NewPasswordFormProps) {
   const typed = failed?.password ?? "";
-  const { form, isSubmitting, submit } = useSubmitForm<UpdatePasswordValues>({
+  const { form, isSubmitting, canSubmit, submit } = useSubmitForm<UpdatePasswordValues>({
     source,
     schema: updatePasswordSchema,
     defaultValues: { password: typed, confirmPassword: typed },
@@ -49,7 +49,7 @@ export function NewPasswordForm({
     <SubmitForm form={form} submit={submit} className="flex flex-col gap-6">
       <NewPasswordFields label={label} autoFocus />
       <AuthFormError form={form} />
-      <Button type="submit" className="w-full" disabled={isSubmitting}>
+      <Button type="submit" className="w-full" disabled={!canSubmit}>
         {isSubmitting ? "Saving..." : `Save ${label.toLowerCase()}`}
       </Button>
     </SubmitForm>

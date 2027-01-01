@@ -15,14 +15,14 @@ type ToggledSetting = SettingRow<AppSettingUpdate["key"]>;
 
 interface SettingToggleProps {
   setting: ToggledSetting;
-  texts: { on: string; off: string; failed: string };
+  failedText: string;
   askBeforeOff?: { title: string; verb: string; consequence: ReactNode };
   "aria-label"?: string;
 }
 
 export function SettingToggle({
   setting,
-  texts,
+  failedText,
   askBeforeOff,
   "aria-label": ariaLabel,
 }: SettingToggleProps) {
@@ -36,13 +36,10 @@ export function SettingToggle({
     update.mutate(
       { key, value, expectedUpdatedAt: updatedAt },
       {
-        onSuccess: () => {
-          toast.success(value ? texts.on : texts.off);
-          setAsked(null);
-        },
+        onSuccess: () => setAsked(null),
         onError: (error) => {
           if (asked && !isConflict(error)) return;
-          toast.error(texts.failed, { description: errorText(error) });
+          toast.error(failedText, { description: errorText(error) });
           setAsked(null);
         },
       },

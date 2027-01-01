@@ -69,7 +69,7 @@ function useUpdatesInSequence({ id: userId, updatedAt }: AdminUser) {
 
 export function useSaveUser(user: AdminUser) {
   const queryClient = useQueryClient();
-  const savedRef = useRef(valuesOf(user));
+  const [saved, setSaved] = useState(() => valuesOf(user));
   const [isSaving, setIsSaving] = useState(false);
   const { saveProfile, saveRole, saveEmail } = useUpdatesInSequence(user);
 
@@ -91,7 +91,7 @@ export function useSaveUser(user: AdminUser) {
 
   async function saveInOrder(values: AdminEditUserInput, avatar: StagedAvatar) {
     const { appRole, email } = values;
-    const changed = changedParts(savedRef.current, values, avatar);
+    const changed = changedParts(saved, values, avatar);
     const avatarUrl = avatar.kind === "new" ? await replacePhoto(avatar.file) : undefined;
     const clearAvatar = avatar.kind === "removed";
 
@@ -107,8 +107,7 @@ export function useSaveUser(user: AdminUser) {
               replacedUrl: user.avatarUrl,
               readProfile,
             },
-            () =>
-              saveProfile({ ...changedNames(savedRef.current, values), avatarUrl, clearAvatar }),
+            () => saveProfile({ ...changedNames(saved, values), avatarUrl, clearAvatar }),
           ),
       },
       { key: "role", label: "role", save: () => saveRole(appRole) },
@@ -121,10 +120,10 @@ export function useSaveUser(user: AdminUser) {
 
   function rememberSaved(values: AdminEditUserInput, failure: PartsFailure<UserPart> | null) {
     const { appRole, email } = values;
-    const profile = changedNames(savedRef.current, values);
+    const profile = changedNames(saved, values);
     const valuesByPart = { profile, role: { appRole }, email: { email } };
-    if (!failure) savedRef.current = values;
-    for (const { key } of failure?.saved ?? []) Object.assign(savedRef.current, valuesByPart[key]);
+    const written = failure?.saved.map(({ key }) => valuesByPart[key]) ?? [values];
+    setSaved(Object.assign({}, saved, ...written));
   }
 
   function whileSaving<Result>(work: Promise<Result>): Promise<Result> {
@@ -132,13 +131,11 @@ export function useSaveUser(user: AdminUser) {
     return work.finally(() => setIsSaving(false));
   }
 
-  const readSaved = () => savedRef.current;
-
   return {
     saveUser: (values: AdminEditUserInput, avatar: StagedAvatar) =>
       whileSaving(saveInOrder(values, avatar)),
     readLatest: () => whileSaving(readProfile().catch(() => undefined)),
     isSaving,
-    readSaved,
+    saved,
   };
 }

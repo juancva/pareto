@@ -4,17 +4,24 @@
 
 Simple enough for a person who never uses technical software. The reference is an everyday app, such as Todoist or Venmo, not a developer tool or an admin console. This covers every screen outside `/admin`, where the operator needs dense tables.
 
-- **One place per subject.** What belongs together stays in one list: a pending invitation is a row beside the members, not another tab, because people miss what a tab hides.
+- **One place per subject.** What belongs together stays on one page: pending invitations are a tab beside the members, not another page.
 - **A list before a table.** Use a table only when people compare several columns.
-- **State in plain words, under the name**: "Invited, hasn't joined yet", not a `PENDING` badge. Color only for what needs action.
+- **State in plain words, under the name**: "No longer works. Send it again.", not an `EXPIRED` badge. Color only for what needs action.
 - **One main button per screen.** An action that solves a problem sits in the row that has it; the rest goes in the row menu.
-- **Search and filters appear when the list outgrows the screen**, not before.
+- **Search and filters, where they exist, stay visible.**
+
+## Voice
+
+- **Plain, not technical**: "This person already has an account."
+- **Calm, not alarming**: "Your account stays as it is."
+- **Honest, not vague**: "You lose access immediately and cannot come back on your own."
+- **Helpful, not blaming**: "Try another name or email, or clear the search."
 
 ## Foundation
 
-The palette is neutral with one accent: blue for primary actions. Everything else that has color carries a meaning (error, success, warning).
+The palette is neutral with one accent: blue for primary actions. Other colors carry a meaning.
 
-The greys are the neutral theme of shadcn and the blue is its blue theme. shadcn has a token only for errors: success is ours, and warning is the amber of its [theming guide](https://ui.shadcn.com/docs/theming), brighter in dark so that it reads as text. On a surface, a warning is `bg-warning/15` with `text-warning-foreground`, or `text-warning` in dark.
+shadcn has a token only for errors: success is ours, and warning is the amber of its [theming guide](https://ui.shadcn.com/docs/theming), brighter in dark so that it reads as text. On a surface, a warning is `bg-warning/15` with `text-warning-foreground`, or `text-warning` in dark.
 
 ## Tokens
 
@@ -24,10 +31,10 @@ A color with no token gets one first, with its `-foreground` pair, in three plac
 
 - `components/ui/` comes from the shadcn CLI: run it from `apps/web`, because this project uses Radix. Some files, such as `table.tsx`, differ from the registry: read `add <name> --diff` before you overwrite one.
 - Paid `@shadcnblocks` blocks go only in a private project, never in Pareto or a public repository, adapted or not: their license forbids it.
-- Where the shadcn skill differs from this file or `docs/standards/`, the project wins.
 - After `skills update`, put back the one local change of that skill: its `info` command ends in `-c "$(git rev-parse --show-toplevel)/apps/web"`. Without it the skill does not load from the root.
 - `<p>` has no base style in `globals.css` on purpose: tooltips render a bare `<p>`.
-- Visible English text is in sentence case: navigation, buttons, labels, toasts. Proper nouns and acronyms keep their capitals, and text a user wrote is never changed.
+- A success toast only says what the screen does not show: an email sent, a save in an open form, or an action that leaves the page.
+- Visible English text is in sentence case. Proper nouns and acronyms keep their capitals, and text a user wrote is never changed.
 
 ## Rebrand
 

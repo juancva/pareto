@@ -204,15 +204,14 @@ describe("SignUpForm", () => {
       await waitFor(() => expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith("3,2"));
     });
 
-    it("says why nothing happens when the person signs up without the box", async () => {
+    it("can be sent only with the account filled in and the box ticked", () => {
       render(<SignUpForm shownVersions="3,2" />);
+      const button = screen.getByRole("button", { name: "Sign up" });
+      expect(button).toBeDisabled();
       fillAccount();
-      fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
-
-      expect(await screen.findByRole("alert")).toHaveTextContent(/must accept the terms/);
-      expect(screen.getByRole("checkbox")).toHaveFocus();
-      expect(mockCheckShownTerms).not.toHaveBeenCalled();
-      expect(mockSignUp).not.toHaveBeenCalled();
+      expect(button).toBeDisabled();
+      fireEvent.click(screen.getByRole("checkbox"));
+      expect(button).toBeEnabled();
     });
   });
 

@@ -22,6 +22,7 @@ import {
 import { byLastEdit } from "@/lib/emails/by-last-edit";
 import { localPage } from "@/lib/data-table/local-page";
 import { parseAsPage, parseAsPageSize } from "@/lib/data-table/page-size";
+import { REPLACE_ENTRY, type UrlEntryOptions } from "@/lib/data-table/replace-entry";
 import { parseAsSortDirection } from "@/lib/data-table/sort-direction";
 import { EMAILS_TOOLBAR } from "@/lib/data-table/toolbar-shapes";
 import { useSearchText } from "@/lib/hooks/use-search-text";
@@ -32,15 +33,12 @@ const withoutAccents = (text: string) => text.normalize("NFD").replace(/\p{M}/gu
 
 function useEmailFilters() {
   const [{ category, page, "page-size": pageSize, "sort-dir": sortDir }, setFilters] =
-    useQueryStates(
-      {
-        category: parseAsStringLiteral(EMAIL_CATEGORIES),
-        page: parseAsPage,
-        "page-size": parseAsPageSize,
-        "sort-dir": parseAsSortDirection,
-      },
-      { history: "replace" },
-    );
+    useQueryStates({
+      category: parseAsStringLiteral(EMAIL_CATEGORIES),
+      page: parseAsPage,
+      "page-size": parseAsPageSize,
+      "sort-dir": parseAsSortDirection,
+    });
   const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
   const wanted = withoutAccents(search.trim());
 
@@ -49,8 +47,8 @@ function useEmailFilters() {
     category,
     changeCategory: (next: typeof category) => void setFilters({ category: next, page: null }),
     pagination: { pageIndex: page - 1, pageSize },
-    changePagination: ({ pageIndex, pageSize: size }: PaginationState) =>
-      void setFilters({ page: pageIndex + 1, "page-size": size }),
+    changePagination: ({ pageIndex, pageSize: size }: PaginationState, options?: UrlEntryOptions) =>
+      void setFilters({ page: pageIndex + 1, "page-size": size }, options),
     sortDir,
     sorting: [{ id: LAST_EDITED_COLUMN, desc: sortDir === "desc" }],
     changeSorting: ([column]: SortingState) =>
@@ -58,11 +56,11 @@ function useEmailFilters() {
     searchBoxKey,
     changeSearch: (text: string) => {
       changeSearch(text);
-      void setFilters({ page: null });
+      void setFilters({ page: null }, REPLACE_ENTRY);
     },
     clear: () => {
       clearSearch();
-      void setFilters({ category: null, page: null });
+      void setFilters({ category: null, page: null }, category ? undefined : REPLACE_ENTRY);
     },
     matches: ({ key, written }: EmailInUse) => {
       const template = emailTemplate(key);
