@@ -156,6 +156,7 @@ describe("the Supabase permission in the Content-Security-Policy", () => {
     const rules = policy.split("; ");
     expect(rules.find((rule) => rule.startsWith("connect-src"))).toContain(`${url} ${socket}`);
     expect(rules.find((rule) => rule.startsWith("img-src"))).toContain(url);
+    expect(rules.find((rule) => rule.startsWith("font-src"))).toContain(url);
     expect(policy).not.toContain("*.supabase.co");
   });
 });

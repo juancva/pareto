@@ -35,6 +35,23 @@ Deno.test("the logo and the font come from the site", () => {
   assertEquals(fontUrl, `https://app.example.com${EMAIL_FONT.path}`);
 });
 
+Deno.test(
+  "the logo and the font come from EMAIL_ASSETS_URL when the site is behind a login",
+  () => {
+    const folder = "https://project.supabase.co/storage/v1/object/public/app-assets";
+    try {
+      for (const address of [folder, `${folder}/`]) {
+        Deno.env.set("EMAIL_ASSETS_URL", address);
+        const { logoUrl, fontUrl } = brandOnSite("https://app.example.com");
+        assertEquals(logoUrl, `${folder}${brand.emailLogoPath}`);
+        assertEquals(fontUrl, `${folder}${EMAIL_FONT.path}`);
+      }
+    } finally {
+      Deno.env.delete("EMAIL_ASSETS_URL");
+    }
+  },
+);
+
 Deno.test("an environment without a site URL shows the name in place of the logo", async () => {
   for (const siteUrl of ["", "not an address"]) {
     const withoutLogo = brandOnSite(siteUrl);
