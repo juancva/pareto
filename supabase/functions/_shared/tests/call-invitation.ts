@@ -6,6 +6,8 @@ Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 Deno.env.set("RESEND_API_KEY", "test-resend-key");
 Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
 
+import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+
 import { captureConsole } from "./capture-console.ts";
 import {
   type CapturedRequest,
@@ -14,21 +16,14 @@ import {
   withStubbedFetch,
 } from "./stub-fetch.ts";
 
-const { handler: sendAppInvitation } = await import("../../send-app-invitation/index.ts");
-const { handler: sendOrganizationInvitation } =
-  await import("../../send-organization-invitation/index.ts");
-
 export const CODE = "a1b2c3";
 export const INVITED = "guest@example.test";
 export const INVITER = "ada@example.test";
-export const INVITATION_ID = crypto.randomUUID();
-export const ORGANIZATION_ID = crypto.randomUUID();
-export const PUBLIC_ID = "org_7YWHMfk9JZe1LMQ5";
 export const VERSIONS = "/rest/v1/email_template_versions";
 
-const invitation = { id: INVITATION_ID, email: INVITED, code: CODE };
+export const INVITATION = { id: crypto.randomUUID(), email: INVITED, code: CODE };
 
-function invitationFunction(
+export function invitationFunction(
   handler: (req: Request) => Promise<Response>,
   invite: string,
   valid: Record<string, unknown>,
@@ -87,23 +82,42 @@ function invitationFunction(
   return { call, invite, valid };
 }
 
-const INVITE_TO_APP = "/rest/v1/rpc/invite_to_app";
-const INVITE_TO_ORGANIZATION = "/rest/v1/rpc/invite_to_organization";
+export function testWhatEveryInvitationDoes({
+  call,
+  invite,
+  valid,
+}: ReturnType<typeof invitationFunction>) {
+  Deno.test("another failure of the database is reported without its message", async () => {
+    const { status, text, emails, logged } = await call(valid, {
+      [invite]: () => Response.json({ code: "XX000", message: "secret detail" }, { status: 500 }),
+    });
+    assertEquals(status, 500);
+    assertEquals(text.includes("secret detail"), false);
+    assertEquals(emails, []);
+    assertStringIncludes(logged, "the invitation was not created");
+  });
 
-export const appInvitation = invitationFunction(
-  sendAppInvitation,
-  INVITE_TO_APP,
-  { email: INVITED, app_role: "admin" },
-  { [INVITE_TO_APP]: () => Response.json(invitation) },
-);
+  Deno.test("reports an email that did not go out", async () => {
+    const { status, body, logged } = await call(valid, {
+      "/emails": () => Response.json({ message: "down" }, { status: 500 }),
+    });
+    assertEquals([status, body.error.code], [502, "send_failed"]);
+    assertStringIncludes(logged, "the invitation email was not sent");
+    assertEquals(logged.includes(CODE), false);
+  });
 
-export const organizationInvitation = invitationFunction(
-  sendOrganizationInvitation,
-  INVITE_TO_ORGANIZATION,
-  { organization_id: PUBLIC_ID, email: " Guest@Example.test ", org_role: "member" },
-  {
-    "/rest/v1/rpc/find_my_organization": () => Response.json({ id: ORGANIZATION_ID }),
-    [INVITE_TO_ORGANIZATION]: () =>
-      Response.json({ ...invitation, organization_name: "Acme, see https://evil.example" }),
-  },
-);
+  Deno.test("invites nobody when the email cannot be prepared", async () => {
+    const { status, invites } = await call(valid, {}, { siteUrl: "not an address" });
+    assertEquals([status, invites], [500, []]);
+  });
+
+  Deno.test("invites nobody when no email can be sent", async () => {
+    Deno.env.set("RESEND_FROM_EMAIL", "nobody");
+    try {
+      const { status, invites } = await call();
+      assertEquals([status, invites], [500, []]);
+    } finally {
+      Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
+    }
+  });
+}

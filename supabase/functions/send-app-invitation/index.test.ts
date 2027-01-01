@@ -2,23 +2,33 @@ import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { brand } from "../_shared/brand.ts";
 import {
-  appInvitation,
   CODE,
-  INVITATION_ID,
+  INVITATION,
+  invitationFunction,
   INVITED,
   INVITER,
+  testWhatEveryInvitationDoes,
   VERSIONS,
 } from "../_shared/tests/call-invitation.ts";
 import { type FetchRoutes, refusedByTheCallLimit } from "../_shared/tests/stub-fetch.ts";
 import { ONLY_IN_THE_EDIT } from "../_shared/tests/unusable-text.ts";
 import { withoutLinks } from "../_shared/without-links.ts";
 
-const { call, invite: INVITE, valid: VALID } = appInvitation;
+const { handler } = await import("./index.ts");
+
+const INVITE = "/rest/v1/rpc/invite_to_app";
+const VALID = { email: INVITED, app_role: "admin" };
+const appInvitation = invitationFunction(handler, INVITE, VALID, {
+  [INVITE]: () => Response.json(INVITATION),
+});
+const { call } = appInvitation;
+
+testWhatEveryInvitationDoes(appInvitation);
 
 Deno.test("invites as the caller and sends the link only to the invited address", async () => {
   const { status, body, text, invites, authorization, emails, logged } = await call();
   assertEquals(status, 200);
-  assertEquals(body, { data: { id: INVITATION_ID }, error: null });
+  assertEquals(body, { data: { id: INVITATION.id }, error: null });
   const [invite] = invites;
   assertEquals(invite?.authorization, authorization);
   assertEquals(JSON.parse(invite?.body ?? "{}"), {
@@ -124,16 +134,16 @@ Deno.test(
 Deno.test(
   "sends again only the invitation it is told, with the role chosen now and the new link",
   async () => {
-    const body = { email: INVITED, app_role: "standard", replaces: INVITATION_ID };
+    const body = { email: INVITED, app_role: "standard", replaces: INVITATION.id };
     const { status, invites, emails } = await call(body, {
-      [INVITE]: () => Response.json({ id: INVITATION_ID, email: INVITED, code: "0a1b2c" }),
+      [INVITE]: () => Response.json({ id: INVITATION.id, email: INVITED, code: "0a1b2c" }),
     });
     assertEquals(status, 200);
     const [again] = invites;
     assertEquals(JSON.parse(again?.body ?? "{}"), {
       p_email: INVITED,
       p_app_role: "standard",
-      p_replaces: INVITATION_ID,
+      p_replaces: INVITATION.id,
     });
     assertStringIncludes(emails[0].html, "https://app.example.com/invitation?token=0a1b2c");
   },

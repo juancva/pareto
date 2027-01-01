@@ -3,25 +3,37 @@ import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { brand } from "../_shared/brand.ts";
 import {
   CODE,
-  INVITATION_ID,
+  INVITATION,
+  invitationFunction,
   INVITED,
   INVITER,
-  ORGANIZATION_ID,
-  organizationInvitation,
-  PUBLIC_ID,
+  testWhatEveryInvitationDoes,
   VERSIONS,
 } from "../_shared/tests/call-invitation.ts";
 import { type FetchRoutes, refusedByTheCallLimit } from "../_shared/tests/stub-fetch.ts";
 import { ONLY_IN_THE_EDIT, whileTheFirstRenderFails } from "../_shared/tests/unusable-text.ts";
 import { withoutLinks } from "../_shared/without-links.ts";
 
-const { call, invite: INVITE, valid: VALID } = organizationInvitation;
+const { handler } = await import("./index.ts");
+
+const ORGANIZATION_ID = crypto.randomUUID();
+const PUBLIC_ID = "org_7YWHMfk9JZe1LMQ5";
+const INVITE = "/rest/v1/rpc/invite_to_organization";
+const VALID = { organization_id: PUBLIC_ID, email: " Guest@Example.test ", org_role: "member" };
+const organizationInvitation = invitationFunction(handler, INVITE, VALID, {
+  "/rest/v1/rpc/find_my_organization": () => Response.json({ id: ORGANIZATION_ID }),
+  [INVITE]: () =>
+    Response.json({ ...INVITATION, organization_name: "Acme, see https://evil.example" }),
+});
+const { call } = organizationInvitation;
+
+testWhatEveryInvitationDoes(organizationInvitation);
 
 Deno.test("invites as the caller and sends the link only to the invited address", async () => {
   const { status, body, text, invites, authorization, emails, logged } = await call();
   assertEquals(status, 200);
   assertEquals(body, {
-    data: { id: INVITATION_ID, organization_id: PUBLIC_ID },
+    data: { id: INVITATION.id, organization_id: PUBLIC_ID },
     error: null,
   });
   const [invite] = invites;
