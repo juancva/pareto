@@ -112,7 +112,8 @@ function UserDialogs({ target, params, ...dialog }: UserDialogsProps) {
   }
 
   const { currentUserId, onClose } = dialog;
-  const latest = data?.users.find(({ id }) => id === target.user.id) ?? target.user;
+  const found = data?.users.find(({ id }) => id === target.user.id);
+  const latest = found && found.updatedAt >= target.user.updatedAt ? found : target.user;
   switch (target.action) {
     case "edit":
       return <EditUserDialog user={latest} currentUserId={currentUserId} onClose={onClose} />;

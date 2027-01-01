@@ -44,7 +44,11 @@ const reactivate = vi.fn();
 let shownRow: ReturnType<typeof user>;
 let queryClient: QueryClient;
 
-async function anotherAdminChanges(change: { email?: string; is_active?: boolean }) {
+async function anotherAdminChanges(change: {
+  email?: string;
+  is_active?: boolean;
+  updated_at?: string;
+}) {
   shownRow = { ...shownRow, ...change };
   await act(() => queryClient.invalidateQueries());
 }
@@ -167,6 +171,16 @@ describe("deactivating a user from the table", () => {
     await anotherAdminChanges({ is_active: false });
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(toast.info).toHaveBeenCalledExactlyOnceWith("User was already deactivated");
+  });
+
+  it("opens again with the person of the row, not with the one of the last time", async () => {
+    openTableOf(user("u2", "maria@example.test"));
+    await askToDeactivate();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await anotherAdminChanges({ is_active: false, updated_at: "2030-01-01T00:00:00+00:00" });
+    await askTo("Reactivate");
+    expect(toast.info).not.toHaveBeenCalled();
   });
 
   it("still says it is done when the table hears of its own change first", async () => {
