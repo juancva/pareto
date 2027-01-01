@@ -209,20 +209,17 @@ RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_uid        uuid := private.require_active_user();
-  v_invitation public.app_invitations := private.my_open_app_invitation(p_code);
-  v_app_role   text;
+  v_uid             uuid := private.require_active_user();
+  v_invitation      public.app_invitations := private.my_open_app_invitation(p_code);
+  v_app_role        text;
+  v_role_changed_at timestamptz;
 BEGIN
-  SELECT app_role INTO v_app_role FROM public.profiles WHERE id = v_uid FOR NO KEY UPDATE;
+  SELECT app_role, app_role_changed_at INTO v_app_role, v_role_changed_at
+  FROM public.profiles WHERE id = v_uid FOR NO KEY UPDATE;
   PERFORM 1 FROM public.app_invitations WHERE id = v_invitation.id FOR UPDATE;
   v_invitation := private.my_open_app_invitation(p_code);
 
-  IF EXISTS (
-    SELECT 1
-    FROM public.audit_logs l
-    JOIN public.profiles p ON p.id = v_uid AND l.entity_id = p.public_id
-    WHERE l.entity_type = 'user' AND l.action = 'user.role_changed' AND l.created_at > v_invitation.created_at
-  ) THEN
+  IF v_role_changed_at > v_invitation.created_at THEN
     RAISE EXCEPTION 'This invitation no longer works' USING ERRCODE = 'INV01';
   END IF;
 

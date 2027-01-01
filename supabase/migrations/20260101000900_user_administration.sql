@@ -509,8 +509,8 @@ BEGIN
     RETURN v_updated_at;
   END IF;
 
-  PERFORM set_config('app.bypass_columns', 'app_role', true);
-  UPDATE public.profiles SET app_role = p_new_role WHERE id = p_user_id
+  PERFORM set_config('app.bypass_columns', 'app_role,app_role_changed_at', true);
+  UPDATE public.profiles SET app_role = p_new_role, app_role_changed_at = clock_timestamp() WHERE id = p_user_id
   RETURNING updated_at INTO v_updated_at;
   PERFORM set_config('app.bypass_columns', '', true);
 

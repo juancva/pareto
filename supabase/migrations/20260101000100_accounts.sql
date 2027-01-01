@@ -18,6 +18,7 @@ CREATE TABLE public.profiles (
   avatar_url       text        CHECK (char_length(avatar_url) <= 2048),
   theme_preference text        NOT NULL DEFAULT 'light' CHECK (theme_preference IN ('light', 'dark', 'system')),
   app_role         text        NOT NULL DEFAULT 'standard' CONSTRAINT profiles_app_role_check CHECK (app_role = ANY (private.app_roles())),
+  app_role_changed_at timestamptz,
   is_active        boolean     NOT NULL DEFAULT true,
   deactivated_at   timestamptz,
   deactivated_by   uuid        CONSTRAINT profiles_deactivated_by_fkey REFERENCES public.profiles(id) ON DELETE SET NULL,
@@ -244,7 +245,7 @@ BEGIN
   END IF;
 
   FOREACH v_column IN ARRAY ARRAY[
-    'email', 'app_role', 'is_active', 'deactivated_at', 'deactivated_by',
+    'email', 'app_role', 'app_role_changed_at', 'is_active', 'deactivated_at', 'deactivated_by',
     'deleted_at', 'deleted_by', 'created_at', 'created_by'
   ] LOOP
     IF pg_catalog.to_jsonb(NEW) -> v_column IS DISTINCT FROM pg_catalog.to_jsonb(OLD) -> v_column
