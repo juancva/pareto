@@ -120,6 +120,7 @@ describe("AdminUsersTable", () => {
     expect(header("Role")).toHaveAttribute("aria-sort", "none");
     expect(header("Last login")).not.toHaveAttribute("aria-sort");
     expect(header("Last login")).toHaveClass("hidden", "@4xl:table-cell");
+    expect(header("Joined")).toHaveClass("@2xl:table-cell");
   });
 
   it("says beside the name, for a phone, that a user is deactivated", async () => {

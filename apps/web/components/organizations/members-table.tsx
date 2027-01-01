@@ -21,6 +21,7 @@ import { RemoveMemberDialog } from "@/components/organizations/remove-member-dia
 import { RowMenu } from "@/components/row-menu";
 import { PersonCell } from "@/components/person-cell";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { statusLabel } from "@/lib/admin/utils";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 import { managesOrganization, rolesManagedBy } from "@/lib/organizations/org-roles";
 
@@ -65,6 +66,7 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
             filtered: {
               title: "No matching members",
               description: "Try another name or email.",
+              onClear: clearSearch,
             },
             empty: {
               icon: UsersIcon,
@@ -73,7 +75,6 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
             },
           }}
           hasActiveFilters={search !== ""}
-          onClearFilters={clearSearch}
           pageCount={data?.totalPages ?? 0}
           totalCount={data?.total}
           pagination={{ pageIndex: filters.page - 1, pageSize: filters["page-size"] }}
@@ -97,7 +98,7 @@ function MemberBadges({ member }: { member: OrganizationMember }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <OrgRoleBadge orgRole={member.orgRole} />
-      {!member.isActive && <span className="text-sm">Deactivated</span>}
+      {!member.isActive && <span className="text-sm">{statusLabel(false)}</span>}
     </span>
   );
 }
@@ -116,7 +117,6 @@ export function memberColumns(
     {
       id: "member",
       header: "Member",
-      enableSorting: false,
       cell: ({ row: { original } }) => (
         <PersonCell person={original} isViewer={original.id === viewerId}>
           <ListDetails>
@@ -129,7 +129,6 @@ export function memberColumns(
       id: "role",
       header: "Role",
       meta: { showsFrom: "table" },
-      enableSorting: false,
       cell: ({ row: { original } }) => <MemberBadges member={original} />,
     },
   ];
@@ -140,7 +139,6 @@ export function memberColumns(
     {
       id: "actions",
       header: () => <span className="sr-only">Actions</span>,
-      enableSorting: false,
       cell: ({ row: { original: member } }) =>
         canManage(viewerRole, viewerId, member) && (
           <RowMenu about={member.email}>

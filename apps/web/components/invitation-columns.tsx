@@ -46,7 +46,6 @@ export function invitationColumns<Invitation extends ListedInvitation>({
     {
       id: "email",
       header: "Invitation",
-      enableSorting: false,
       cell: ({ row: { original } }) => (
         <PersonName
           person={{ firstName: null, lastName: null, ...original }}
@@ -66,14 +65,12 @@ export function invitationColumns<Invitation extends ListedInvitation>({
       id: "role",
       header: "Role",
       meta: { showsFrom: "table" },
-      enableSorting: false,
       cell: ({ row: { original } }) => roleBadge(original),
     },
     {
       id: "expires",
       header: "Expires",
       meta: { showsFrom: "table" },
-      enableSorting: false,
       cell: ({ row: { original } }) => (
         <div className="text-muted-foreground text-sm whitespace-normal">
           <Expiry invitation={original} closedText={closedText(original)} />
@@ -84,13 +81,11 @@ export function invitationColumns<Invitation extends ListedInvitation>({
       id: "invited",
       header: "Invited",
       meta: { showsFrom: "table" },
-      enableSorting: false,
       cell: ({ row: { original } }) => <TimestampCell iso={original.invitedAt} />,
     },
     {
       id: "actions",
       header: () => <span className="sr-only">Actions</span>,
-      enableSorting: false,
       cell: ({ row: { original } }) => menu(original),
     },
   ];

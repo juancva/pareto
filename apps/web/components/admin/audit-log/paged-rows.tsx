@@ -7,21 +7,8 @@ import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
 import type { AuditLogFilterState } from "@/components/admin/audit-log/use-audit-log-filters";
 import { useEntryDetail } from "@/components/admin/audit-log/use-entry-detail";
 import { DataTable } from "@/components/data-table/data-table";
-import type { TableEmptyStates } from "@/components/data-table/results-table";
 import { LoadedContent } from "@/components/loaded-content";
 import { useCursorPages } from "@/lib/data-table/use-cursor-pages";
-
-const EMPTY_STATES: TableEmptyStates = {
-  filtered: {
-    title: "No matching logs",
-    description: "Try fewer filters or a different search.",
-  },
-  empty: {
-    icon: ScrollTextIcon,
-    title: "No activity yet",
-    description: "Changes to accounts, organizations and settings show up here.",
-  },
-};
 
 export function AuditLogPagedRows({ filterState }: { filterState: AuditLogFilterState }) {
   const { params, filters, hasActiveFilters, clearFilters, changePageSize } = filterState;
@@ -41,9 +28,19 @@ export function AuditLogPagedRows({ filterState }: { filterState: AuditLogFilter
           data={data?.data ?? []}
           isLoading={!data}
           isShowingPreviousRows={isPlaceholderData}
-          emptyStates={EMPTY_STATES}
+          emptyStates={{
+            filtered: {
+              title: "No matching logs",
+              description: "Try fewer filters or a different search.",
+              onClear: clearFilters,
+            },
+            empty: {
+              icon: ScrollTextIcon,
+              title: "No activity yet",
+              description: "Changes to accounts, organizations and settings show up here.",
+            },
+          }}
           hasActiveFilters={hasActiveFilters}
-          onClearFilters={clearFilters}
           pagination={{ pageIndex, pageSize }}
           pageCount={pageIndex + (hasNextPage ? 2 : 1)}
           totalCount={data?.totalCount ?? undefined}

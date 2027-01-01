@@ -16,7 +16,7 @@ import {
 import { Sidebar, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { SHORTCUT_OF_KEY } from "@/lib/shortcuts";
+import { SHORTCUT_OF_KEY, useShortcutScope } from "@/lib/shortcuts";
 import { stubEditorLayout } from "@/tests/utils/stub-editor-layout";
 
 beforeAll(() => {
@@ -35,10 +35,16 @@ afterEach(() => {
 
 const SidebarState = () => <output>{useSidebar().state}</output>;
 
+function ShortcutScope() {
+  useShortcutScope();
+  return null;
+}
+
 const renderApp = (content?: ReactNode) =>
   render(
     <TooltipProvider>
       <SidebarProvider>
+        <ShortcutScope />
         <SidebarToggle />
         <SidebarState />
         {content}
@@ -124,8 +130,17 @@ it("leaves the sidebar as it was while someone works in an editor", async () => 
   expectSidebarOpenAfterKeyOn(lists);
 });
 
-it("takes no key that the browser, the system or the clipboard owns", () => {
-  const owned = [..."acdefghijlmnopqrstuvwxyz0123456789,.`-=+[] "];
+it("lets the app hear a key of the editor that is no shortcut", async () => {
+  renderApp(<RichTextEditor label="Terms" content="" onChange={close} placeholder="" />);
+  const textbox = await screen.findByRole("textbox", { name: "Terms" }, { timeout: 10_000 });
+  const heardByTheApp = vi.fn();
+  window.addEventListener("keydown", heardByTheApp, { once: true });
+  fireEvent.keyDown(textbox, { key: "Escape" });
+  expect(heardByTheApp).toHaveBeenCalledOnce();
+});
+
+it("takes no key that edits text, or acts on the tab, the window or the page", () => {
+  const owned = [..."acfghlmnopqrstvwxz0123456789-=+"];
   const keys = Object.keys(SHORTCUT_OF_KEY).map((key) => key.toLowerCase());
   expect(keys.filter((key) => owned.includes(key))).toEqual([]);
 });

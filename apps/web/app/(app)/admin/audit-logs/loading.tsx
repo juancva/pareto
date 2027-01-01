@@ -8,7 +8,7 @@ import { AUDIT_LOGS_PAGE } from "@/lib/pages";
 export default function Loading() {
   return (
     <PageShell {...AUDIT_LOGS_PAGE}>
-      <TablePageSkeleton columns={columnsFor(() => undefined)} />
+      <TablePageSkeleton controlCount={3} columns={columnsFor(() => undefined)} />
     </PageShell>
   );
 }

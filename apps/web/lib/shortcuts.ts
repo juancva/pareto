@@ -2,7 +2,6 @@ import { useEffect } from "react";
 
 export const SHORTCUT_OF_KEY = {
   b: "Toggle sidebar",
-  k: "Reserved for the command menu",
 } as const;
 
 type ShortcutKey = keyof typeof SHORTCUT_OF_KEY;

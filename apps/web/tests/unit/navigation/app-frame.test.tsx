@@ -14,6 +14,12 @@ vi.mock("@/components/site-header", async () => {
 });
 
 import { AppFrame } from "@/components/app-frame";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const frame = () => <AppFrame isSidebarOpen>The page</AppFrame>;
 
@@ -31,4 +37,20 @@ it("keeps the sidebar as the person left it, also after bold text in an email", 
   usePathname.mockReturnValue("/admin/emails");
   rerender(frame());
   expect(screen.getByText("The sidebar is collapsed")).toBeVisible();
+});
+
+it("leaves the sidebar as it was while a menu of the page is open", () => {
+  usePathname.mockReturnValue("/admin/users");
+  render(
+    <AppFrame isSidebarOpen>
+      <DropdownMenu open>
+        <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Edit</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </AppFrame>,
+  );
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "b", metaKey: true });
+  expect(screen.getByText("The sidebar is expanded")).toBeInTheDocument();
 });

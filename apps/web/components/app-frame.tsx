@@ -8,6 +8,7 @@ import { ConnectionProvider } from "@/components/connection-notice";
 import { SiteHeader } from "@/components/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { fillsTheScreen } from "@/lib/routes";
+import { useShortcutScope } from "@/lib/shortcuts";
 
 interface AppFrameProps {
   isSidebarOpen: boolean;
@@ -17,6 +18,7 @@ interface AppFrameProps {
 export function AppFrame({ isSidebarOpen, children }: AppFrameProps) {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(isSidebarOpen);
+  useShortcutScope();
 
   if (fillsTheScreen(pathname)) {
     return (

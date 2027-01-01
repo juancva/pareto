@@ -9,7 +9,6 @@ import { EMAIL_COLUMNS, LAST_EDITED_COLUMN } from "@/components/admin/emails/ema
 import { LoadedSetting } from "@/components/admin/settings-tabs/loaded-setting";
 import { DataTable } from "@/components/data-table/data-table";
 import { OptionFilter } from "@/components/data-table/option-filter";
-import type { TableEmptyStates } from "@/components/data-table/results-table";
 import { SearchInput } from "@/components/data-table/search-input";
 import { LoadedContent } from "@/components/loaded-content";
 import { preloadEmailEditor } from "@/components/rich-text-editor";
@@ -27,17 +26,6 @@ import { parseAsSortDirection } from "@/lib/data-table/sort-direction";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 
 const CATEGORY_OPTIONS = EMAIL_CATEGORIES.map((value) => ({ value, label: value }));
-const EMPTY_STATES: TableEmptyStates = {
-  filtered: {
-    title: "No matching emails",
-    description: "Try another word or pick a different category.",
-  },
-  empty: {
-    icon: MailIcon,
-    title: "No emails yet",
-    description: "The emails that the app sends show up here.",
-  },
-};
 
 const withoutAccents = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -128,9 +116,19 @@ export function EmailList() {
           columns={EMAIL_COLUMNS}
           {...localPage(found, filters.pagination)}
           isLoading={!query.data}
-          emptyStates={EMPTY_STATES}
+          emptyStates={{
+            filtered: {
+              title: "No matching emails",
+              description: "Try another word or pick a different category.",
+              onClear: filters.clear,
+            },
+            empty: {
+              icon: MailIcon,
+              title: "No emails yet",
+              description: "The emails that the app sends show up here.",
+            },
+          }}
           hasActiveFilters={filters.areActive}
-          onClearFilters={filters.clear}
           onPaginationChange={filters.changePagination}
           sorting={filters.sorting}
           onSortingChange={filters.changeSorting}

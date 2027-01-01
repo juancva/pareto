@@ -17,23 +17,22 @@ export function AuditLogFilters({ filterState }: { filterState: AuditLogFilterSt
   const { filters } = filterState;
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
-      <SearchInput
-        placeholder="Search by user, action, or ID..."
-        aria-label="Search audit logs"
-        key={filterState.searchBoxKey}
-        onChange={filterState.changeSearch}
-        className="lg:max-w-sm lg:flex-1"
-      />
-
-      <div className="grid w-full min-w-0 grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:gap-3">
+    <div className="@container">
+      <div className="grid grid-cols-2 items-start gap-2 @3xl:flex @3xl:flex-wrap">
+        <SearchInput
+          placeholder="Search by user, action, or ID..."
+          aria-label="Search audit logs"
+          key={filterState.searchBoxKey}
+          onChange={filterState.changeSearch}
+          className="col-span-2 @3xl:w-40 @3xl:max-w-sm @3xl:grow"
+        />
         <OptionFilter
           label="Filter by action"
           allLabel="All actions"
           value={filters.action}
           options={AUDIT_ACTION_OPTIONS}
           onChange={filterState.changeAction}
-          className="lg:w-44"
+          className="@3xl:w-44"
         />
         <OptionFilter
           label="Filter by entity type"
@@ -41,18 +40,17 @@ export function AuditLogFilters({ filterState }: { filterState: AuditLogFilterSt
           value={filters["entity-type"]}
           options={ENTITY_TYPE_OPTIONS}
           onChange={filterState.changeEntityType}
-          className="lg:w-36"
+          className="@3xl:w-36"
         />
+        <DateRangeFilter range={filterState.dateRange} onChange={filterState.changeDateRange} />
+
+        {filterState.hasActiveFilters && (
+          <Button variant="ghost" className="col-span-2" onClick={filterState.clearFilters}>
+            <X />
+            Clear filters
+          </Button>
+        )}
       </div>
-
-      <DateRangeFilter range={filterState.dateRange} onChange={filterState.changeDateRange} />
-
-      {filterState.hasActiveFilters && (
-        <Button variant="ghost" size="sm" onClick={filterState.clearFilters}>
-          <X className="mr-1 size-4" />
-          Clear filters
-        </Button>
-      )}
     </div>
   );
 }
@@ -71,7 +69,7 @@ function DateRangeFilter({ range, onChange }: DateRangeFilterProps) {
           variant="outline"
           aria-label={chosen ? `Filter by date range: ${chosen}` : "Filter by date range"}
           className={cn(
-            "w-full justify-start text-left font-normal lg:w-60",
+            "col-span-2 w-full justify-start text-left font-normal @3xl:w-60",
             !chosen && "text-muted-foreground",
           )}
         >

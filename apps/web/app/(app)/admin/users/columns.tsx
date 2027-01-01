@@ -27,24 +27,20 @@ const DATA_COLUMNS: ColumnDef<AdminUser>[] = [
   {
     id: "last_active",
     header: "Last active",
-    accessorKey: "lastActiveAt",
     meta: { showsFrom: "wide-table" },
-    enableSorting: false,
     cell: ({ row }) => <TimestampCell iso={row.original.lastActiveAt} activeNow />,
   },
   {
     id: "last_login",
     header: "Last login",
-    accessorKey: "lastSignInAt",
     meta: { showsFrom: "wide-table" },
-    enableSorting: false,
     cell: ({ row }) => <TimestampCell iso={row.original.lastSignInAt} />,
   },
   {
     id: "joined",
     header: "Joined",
     accessorKey: "createdAt",
-    meta: { showsFrom: "wide-table" },
+    meta: { showsFrom: "table" },
     cell: ({ row }) => <TimestampCell iso={row.original.createdAt} />,
   },
 ];

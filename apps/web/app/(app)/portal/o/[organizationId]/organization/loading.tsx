@@ -7,7 +7,7 @@ import { PageShell } from "@/components/page-shell";
 export default function Loading() {
   return (
     <PageShell title="Organization">
-      <TablePageSkeleton columns={memberColumns("member", "", () => undefined)} />
+      <TablePageSkeleton controlCount={0} columns={memberColumns("member", "", () => undefined)} />
     </PageShell>
   );
 }

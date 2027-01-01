@@ -33,11 +33,8 @@ const tableOf = (people: Person[]) => (
     isLoading={false}
     isShowingPreviousRows={false}
     emptyStates={{
-      filtered: { title: "", description: "" },
       empty: { icon: UsersIcon, title: "", description: "" },
     }}
-    hasActiveFilters={false}
-    onClearFilters={ignore}
     pageCount={1}
     totalCount={people.length}
     pagination={{ pageIndex: 0, pageSize: 10 }}
