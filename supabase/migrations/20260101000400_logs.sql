@@ -4,7 +4,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
   IF TG_OP = 'DELETE' AND current_setting('app.purge_context', true) = 'true'
-     AND TG_TABLE_NAME IN ('system_logs', 'email_logs', 'email_events') THEN
+     AND TG_TABLE_NAME = 'system_logs' THEN
     RETURN OLD;
   END IF;
 

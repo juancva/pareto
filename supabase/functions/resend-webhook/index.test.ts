@@ -9,11 +9,7 @@ import { FakeTime } from "jsr:@std/testing@1/time";
 
 import { captureConsole } from "../_shared/tests/capture-console.ts";
 import { nowTs, signWebhook } from "../_shared/tests/sign-webhook.ts";
-import {
-  answerWithStubbedLogs,
-  type FetchRoutes,
-  withStubbedFetch,
-} from "../_shared/tests/stub-fetch.ts";
+import { answerWithStubbedLogs, withStubbedFetch } from "../_shared/tests/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
 const answerTo = async (req: Request) => (await answerWithStubbedLogs(handler, req)).response;
@@ -54,7 +50,7 @@ Deno.test("an oversized body is refused before its signature is checked", async 
 });
 
 for (const body of ["null", "[]", '"text"', '{"type":"email.sent","data":null}']) {
-  Deno.test(`valid signature over ${body} returns 200 ignored instead of failing`, async () => {
+  Deno.test(`valid signature over ${body} answers 200 instead of failing`, async () => {
     Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
     const ts = nowTs();
     const svixSignature = await svixSign("msg_odd", ts, body);
@@ -62,7 +58,7 @@ for (const body of ["null", "[]", '"text"', '{"type":"email.sent","data":null}']
       makeRequest({ svixId: "msg_odd", svixTimestamp: ts, svixSignature, body }),
     );
     assertEquals(res.status, 200);
-    assertEquals((await res.json()).data.ignored, true);
+    assertEquals((await res.json()).data.alerted, false);
   });
 }
 
@@ -81,127 +77,65 @@ Deno.test("the signature is checked over the raw bytes, not over re-serialized J
   assertEquals(res.status, 200);
 });
 
-const RECORD_PATH = "/rest/v1/rpc/record_email_event";
-const LOG_PATH = "/rest/v1/rpc/log_event";
-
-async function deliver(event: unknown, answer: FetchRoutes[string]) {
+async function deliver(event: unknown, postHogAnswers?: () => Response) {
   Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
+  if (postHogAnswers) Deno.env.set("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
   const ts = nowTs();
   const body = JSON.stringify(event);
-  const svixSignature = await svixSign("msg_record", ts, body);
-  let response = new Response();
-  let recorded: unknown[] = [];
-  let errors: unknown[] = [];
-  await captureConsole(() =>
+  const svixSignature = await svixSign("msg_1", ts, body);
+  const request = makeRequest({ svixId: "msg_1", svixTimestamp: ts, svixSignature, body });
+  let status = 0;
+  let alerts: string[] = [];
+  const logged = await captureConsole(() =>
     withStubbedFetch(
-      { [RECORD_PATH]: answer, [LOG_PATH]: () => Response.json(null) },
-      async (requests, backgroundWork) => {
-        response = await handler(
-          makeRequest({ svixId: "msg_record", svixTimestamp: ts, svixSignature, body }),
-        );
-        await backgroundWork();
-        const sentTo = (target: string) =>
-          requests.filter(({ path }) => path === target).map(({ body }) => JSON.parse(body));
-        recorded = sentTo(RECORD_PATH);
-        errors = sentTo(LOG_PATH);
+      { "/batch/": postHogAnswers ?? (() => Response.json({})) },
+      async (requests) => {
+        status = (await handler(request)).status;
+        alerts = requests.filter(({ path }) => path === "/batch/").map(({ body }) => body);
       },
     ),
   );
-  return { status: response.status, json: await response.json(), recorded, errors, ts };
+  Deno.env.delete("NEXT_PUBLIC_POSTHOG_KEY");
+  return { status, alerts, logged };
 }
 
-const opened = {
-  type: "email.opened",
-  created_at: "2026-01-01T00:00:00Z",
-  data: { email_id: "e1" },
-};
-
-Deno.test("a tracked event is recorded with the time of the provider", async () => {
-  const result = await deliver(opened, () => Response.json(true));
-  assertEquals(result.status, 200);
-  assertEquals(result.json, { data: { recorded: true }, error: null });
-  assertEquals(result.recorded, [
-    {
-      p_svix_id: "msg_record",
-      p_email_id: "e1",
-      p_event_type: "opened",
-      p_occurred_at: opened.created_at,
-    },
-  ]);
-});
-
-Deno.test("the link of a click and the addresses never reach the database", async () => {
-  const clicked = {
-    ...opened,
-    type: "email.clicked",
-    data: {
-      email_id: "e1",
-      to: ["person@example.test"],
-      subject: "Confirm your email",
-      click: { link: "https://example.com/confirm?token_hash=secret", ipAddress: "10.1.1.1" },
-    },
-  };
-  const { recorded } = await deliver(clicked, () => Response.json(true));
-  assertEquals(recorded, [
-    {
-      p_svix_id: "msg_record",
-      p_email_id: "e1",
-      p_event_type: "clicked",
-      p_occurred_at: opened.created_at,
-    },
-  ]);
-});
-
-Deno.test("an event without its own time takes the time of the signature", async () => {
-  const { created_at: _, ...undated } = opened;
-  const { recorded, ts } = await deliver(undated, () => Response.json(true));
-  const [event] = recorded as Array<{ p_occurred_at: string }>;
-  assertEquals(event?.p_occurred_at, new Date(Number(ts) * 1000).toISOString());
-});
-
-Deno.test("a repeated event answers 200 and says it was not recorded again", async () => {
-  const { status, json } = await deliver(opened, () => Response.json(false));
-  assertEquals(status, 200);
-  assertEquals(json.data, { recorded: false });
+const ADDRESS = ["person", "x.test"].join("@");
+const accepted = () => Response.json({ status: 1 });
+const eventOf = (type: string) => ({
+  type: `email.${type}`,
+  data: { email_id: "e1", to: [ADDRESS] },
 });
 
 for (const type of ["bounced", "complained", "failed", "suppressed"]) {
-  const failed = { ...opened, type: `email.${type}`, data: { email_id: "e1", to: ["p@x.test"] } };
-
-  Deno.test(`an email ${type} alerts once, without the address`, async () => {
-    const first = await deliver(failed, () => Response.json(true));
-    assertEquals([first.status, first.errors.length], [200, 1]);
-    assertStringIncludes(JSON.stringify(first.errors), `an email ${type}`);
-    assertEquals(JSON.stringify(first.errors).includes("p@x.test"), false);
-
-    const repeated = await deliver(failed, () => Response.json(false));
-    assertEquals([repeated.status, repeated.errors], [200, []]);
+  Deno.test(`an email ${type} tells a person, without the address`, async () => {
+    const { status, alerts, logged } = await deliver(eventOf(type), accepted);
+    assertEquals([status, alerts.length], [200, 1]);
+    assertStringIncludes(logged, '"email_id":"e1","svix_id":"msg_1"');
+    assertEquals((logged + alerts[0]).includes(ADDRESS), false);
   });
 }
 
-Deno.test("an event that cannot be recorded answers 500, so the provider retries", async () => {
-  const failures = [
-    () => Response.json({ code: "XX000", message: "down" }, { status: 500 }),
-    () => {
-      throw new TypeError("connection refused");
-    },
-  ];
-  for (const fail of failures) {
-    const { status, json, errors } = await deliver(opened, fail);
-    assertEquals(status, 500);
-    assertEquals(json.error.code, "event_not_recorded");
-    assertEquals(errors.length, 1);
-    assertStringIncludes(JSON.stringify(errors), '"type":"opened","svix_id":"msg_record"');
-  }
+Deno.test("an event that needs nobody is not an alert", async () => {
+  const { status, alerts, logged } = await deliver(eventOf("delivered"), accepted);
+  assertEquals([status, alerts, logged], [200, [], ""]);
 });
 
-Deno.test("an event of a known type that names no email is reported, and not retried", async () => {
-  const nameless = { ...opened, type: "email.bounced", data: {} };
-  const { status, json, recorded, errors } = await deliver(nameless, () => Response.json(true));
-  assertEquals([status, json.data], [200, { recorded: false, ignored: true }]);
-  assertEquals([recorded.length, errors.length], [0, 1]);
-  assertStringIncludes(JSON.stringify(errors), '"type":"bounced","svix_id":"msg_record"');
-});
+Deno.test(
+  "an alert that PostHog refuses answers 500, so Resend sends the event again",
+  async () => {
+    const refuse = () => Response.json({ type: "authentication_error" }, { status: 401 });
+    assertEquals((await deliver(eventOf("bounced"), refuse)).status, 500);
+  },
+);
+
+Deno.test(
+  "without a PostHog key the failure is in the log, and Resend does not retry",
+  async () => {
+    const { status, alerts, logged } = await deliver(eventOf("bounced"));
+    assertEquals([status, alerts], [200, []]);
+    assertStringIncludes(logged, "an email bounced");
+  },
+);
 
 Deno.test("a signed body that is not JSON answers 400", async () => {
   Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);

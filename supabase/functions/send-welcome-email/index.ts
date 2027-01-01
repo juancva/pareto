@@ -31,9 +31,18 @@ async function sendWelcome({ userId, admin, trackError }: UserCall, to: string) 
     to,
     ...(await composeEmail("welcome", {}, { admin, trackError })),
     template: "welcome",
-    userId,
     idempotencyKey: `welcome-email/${userId}`,
   });
+}
+
+async function rememberWelcome({ userId, admin, trackError }: UserCall) {
+  const { error } = await admin.rpc("mark_welcome_sent", { p_user_id: userId });
+  if (error) {
+    trackError("nobody will know that Welcome was sent, so it can go out again", {
+      user_id: userId,
+      error: error.message,
+    });
+  }
 }
 
 async function welcome(call: UserCall): Promise<Response> {
@@ -48,6 +57,7 @@ async function welcome(call: UserCall): Promise<Response> {
     trackError("the welcome email was not sent", { user_id: userId, code: error.code });
     return envelopeError("send_failed", error.message, 502);
   }
+  if (data) await rememberWelcome(call);
   return envelopeOk({ sent: data !== null });
 }
 

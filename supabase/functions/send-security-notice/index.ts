@@ -37,7 +37,6 @@ async function sendNotice(
     to: recipient.email,
     ...(await composeEmail(notice, {}, { admin, trackError })),
     template: notice,
-    userId: recipient.user_id,
   });
   if (sent.error) {
     trackError("a security notice was not sent", {

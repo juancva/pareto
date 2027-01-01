@@ -155,7 +155,6 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) 
   let retryAfter: string | null = null;
   let requests: CapturedRequest[] = [];
   const healthyRoutes: FetchRoutes = {
-    "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
     "/rest/v1/rpc/log_event": () => Response.json(null),
     "/rest/v1/rpc/create_sign_up_code": () => Response.json("384206"),
     "/rest/v1/rpc/is_awaiting_first_password": () => Response.json(false),
@@ -184,7 +183,6 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) 
     sendKeys: requests
       .filter(({ path }) => path === "/emails")
       .map(({ headers }) => headers.get("idempotency-key")),
-    records: bodiesOf("/rest/v1/rpc/log_email"),
     errors: bodiesOf("/rest/v1/rpc/log_event"),
     subjectsAsked: bodiesOf("/rest/v1/rpc/is_awaiting_first_password"),
   };
@@ -198,7 +196,6 @@ Deno.test("the hook logs name the action, never the recipient", async () => {
   const logged = await captureConsole(() =>
     withStubbedFetch(
       {
-        "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
         "/rest/v1/email_template_versions": () => Response.json([]),
         "/emails": () => Response.json({ id: "email_1" }),
       },
@@ -332,12 +329,11 @@ Deno.test(
 );
 
 Deno.test("Auth is asked to retry while the same email is still being sent", async () => {
-  const { status, retryAfter, records } = await deliver(codeEmail("recovery", "384206"), {
+  const { status, retryAfter } = await deliver(codeEmail("recovery", "384206"), {
     "/emails": () =>
       Response.json({ name: "concurrent_idempotent_requests", message: "busy" }, { status: 409 }),
   });
   assertEquals([status, retryAfter], [503, "2"]);
-  assertEquals(records, []);
 });
 
 const codeEmail = (action: string, token: string, tokenHash = `hash-${crypto.randomUUID()}`) => ({
@@ -359,7 +355,7 @@ Deno.test("a sign-up code says what to do when its page is closed", async () => 
 
 for (const action of ["signup", "reauthentication"]) {
   Deno.test(`${action} sends the code, never a link`, async () => {
-    const { status, emails, records } = await deliver(codeEmail(action, "384206", "code-hash"));
+    const { status, emails } = await deliver(codeEmail(action, "384206", "code-hash"));
     assertEquals(status, 200);
     assertEquals(emails.length, 1);
     assertStringIncludes(emails[0].html, withoutLinks(brand.appName));
@@ -367,8 +363,7 @@ for (const action of ["signup", "reauthentication"]) {
     assertStringIncludes(emails[0].text, "384206");
     assertEquals(emails[0].html.includes("code-hash"), false);
     assertEquals(emails[0].html.includes("/confirm"), false);
-    assertEquals(records[0].p_template, action);
-    assertEquals(JSON.stringify([emails[0].subject, records]).includes("384206"), false);
+    assertEquals(emails[0].subject.includes("384206"), false);
   });
 }
 
@@ -489,17 +484,9 @@ function assertKeepsItsSecret(
 for (const [what, payload] of Object.entries(everyEmail).filter(([key]) => key in TEMPLATE_OF)) {
   Deno.test(`the ${what} email uses its own template`, async () => {
     const request = freshly(payload);
-    const { emails, templateReads, records } = await deliver(request);
+    const { emails, templateReads } = await deliver(request);
     assertEquals(templateReads, [`eq.${TEMPLATE_OF[what]}`]);
-    assertEquals(
-      [emails.length, records.map(({ p_template }) => p_template)],
-      [1, [request.email_data.email_action_type]],
-    );
-    assertEquals(records[0].p_user_id, undefined, "Auth has not committed the new user yet");
-    assertEquals(
-      JSON.stringify(records).includes(request.email_data.token_hash || "no token"),
-      false,
-    );
+    assertEquals(emails.length, 1);
     assertEquals(emails[0].subject, originalSubjectOf(what));
     assertKeepsItsSecret(what, request, emails[0]);
     assertEquals(/\{\{|\}\}/.test(emails[0].text), false);
@@ -529,15 +516,10 @@ Deno.test("the dashboard invitation ignores the App invitation that an admin edi
     button_label: "Open",
     button_url: null,
   };
-  const { emails, errors, records, templateReads } = await deliver(request, {
+  const { emails, errors, templateReads } = await deliver(request, {
     "/rest/v1/email_template_versions": () => Response.json([stored]),
   });
   assertEquals([templateReads, errors], [[], []]);
-  assertEquals(
-    records.map(({ p_template, p_user_id }) => [p_template, p_user_id]),
-    [["invite", undefined]],
-  );
-  assertEquals(JSON.stringify(records).includes(request.email_data.token_hash), false);
   assertEquals(emails[0].subject, `You're invited to ${brand.appName}`);
   assertKeepsItsSecret("invite", request, emails[0]);
   assertStringIncludes(emails[0].text, "This invitation expires in 60 minutes.");
@@ -616,7 +598,7 @@ const edited = (...blocks: unknown[]) => ({
 const linkTo = (href: string) => paragraph("our guide", [{ type: "link", attrs: { href } }]);
 
 async function resetEmail(answer: () => Response | Promise<Response>, tokenHash: string) {
-  const { status, emails, errors, records } = await deliver(
+  const { status, emails, errors } = await deliver(
     {
       user: { email: "sarah@example.test" },
       email_data: { token_hash: tokenHash, email_action_type: "recovery" },
@@ -624,7 +606,7 @@ async function resetEmail(answer: () => Response | Promise<Response>, tokenHash:
     { "/rest/v1/email_template_versions": answer },
   );
   assertEquals([status, emails.length], [200, 1]);
-  assertEquals(JSON.stringify([errors, records]).includes(tokenHash), false);
+  assertEquals(JSON.stringify(errors).includes(tokenHash), false);
   for (const part of [emails[0].html, emails[0].text]) assertStringIncludes(part, tokenHash);
   const { subject, html, text }: Record<"subject" | "html" | "text", string> = emails[0];
   return { subject, html, text, errors };

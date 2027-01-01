@@ -7,8 +7,6 @@ BEGIN
 
   PERFORM set_config('app.purge_context', 'true', true);
   DELETE FROM public.system_logs WHERE created_at < now() - interval '90 days';
-  DELETE FROM public.email_logs WHERE created_at < now() - interval '180 days';
-  DELETE FROM public.email_events WHERE created_at < now() - interval '180 days';
   DELETE FROM public.organization_invitations
   WHERE LEAST(accepted_at, revoked_at, expires_at) < now() - interval '90 days';
   DELETE FROM public.app_invitations

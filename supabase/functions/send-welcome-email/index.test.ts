@@ -23,6 +23,7 @@ const { handler } = await import("./index.ts");
 const EMAIL = "sarah@example.test";
 const CONFIRMED_AT = "2026-01-01T00:00:00Z";
 const VERSIONS = "/rest/v1/email_template_versions";
+const MARK_SENT = "/rest/v1/rpc/mark_welcome_sent";
 const USER_WRITTEN_NAME = "winner, claim your prize at evil.example";
 
 interface Call {
@@ -60,7 +61,8 @@ async function call({
     "/rest/v1/rpc/has_welcome_email": () => Response.json(false),
     "/rest/v1/rpc/get_notification_flag": () => Response.json(true),
     [VERSIONS]: () => Response.json([]),
-    "/rest/v1/rpc/log_e": () => new Response(null, { status: 204 }),
+    [MARK_SENT]: () => new Response(null, { status: 204 }),
+    "/rest/v1/rpc/log_event": () => new Response(null, { status: 204 }),
     "/emails": () => Response.json({ id: "email_1" }),
   };
   let response = new Response();
@@ -107,9 +109,8 @@ Deno.test("sends to the signed-in user, whoever the body names", async () => {
   assertEquals(verified?.authorization, `Bearer ${fakeUserJwt(userId)}`);
   const history = requests.find(({ path }) => path === "/rest/v1/rpc/has_welcome_email");
   assertEquals(JSON.parse(history?.body ?? "{}"), { p_user_id: userId });
-  const record = requests.find(({ path }) => path === "/rest/v1/rpc/log_email");
-  const { p_template, p_user_id } = JSON.parse(record?.body ?? "{}");
-  assertEquals([p_template, p_user_id], ["welcome", userId]);
+  const mark = requests.find(({ path }) => path === MARK_SENT);
+  assertEquals(JSON.parse(mark?.body ?? "{}"), { p_user_id: userId });
 });
 
 const editedWelcome = (blocks: unknown[], button_url: string | null) => ({
@@ -240,7 +241,7 @@ for (const name of ["concurrent_idempotent_requests", "invalid_idempotent_reques
     });
     assertEquals(status, 200);
     assertEquals(body, { data: { sent: false }, error: null });
-    assertEquals(requests.filter(({ path }) => path.endsWith("/log_email")).length, 0);
+    assertEquals(requests.filter(({ path }) => path === MARK_SENT).length, 0);
   });
 }
 
@@ -256,11 +257,18 @@ Deno.test("one user cannot ask more than five times a minute", async () => {
   assertEquals((await call({ routes: alreadySent })).status, 200);
 });
 
-Deno.test("reports a send that failed", async () => {
-  const { status, body, logged } = await call({
+Deno.test("a Welcome that nobody can remember was still sent, and it is reported", async () => {
+  const { status, body, logged } = await call({ routes: { [MARK_SENT]: unreadable } });
+  assertEquals([status, body.data], [200, { sent: true }]);
+  assertStringIncludes(logged, "nobody will know that Welcome was sent");
+});
+
+Deno.test("reports a send that failed, and does not remember it as sent", async () => {
+  const { status, body, requests, logged } = await call({
     routes: { "/emails": () => Response.json({ message: "down" }, { status: 500 }) },
   });
   assertEquals(status, 502);
   assertEquals(body.data, null);
+  assertEquals(requests.filter(({ path }) => path === MARK_SENT).length, 0);
   assertStringIncludes(logged, "the welcome email was not sent");
 });

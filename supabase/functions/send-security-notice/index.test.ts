@@ -50,7 +50,7 @@ async function call({
   const healthyRoutes: FetchRoutes = {
     [RECIPIENT]: () => Response.json([{ user_id: USER_ID, email: EMAIL }]),
     "/rest/v1/email_template_versions": () => Response.json([]),
-    "/rest/v1/rpc/log_e": () => new Response(null, { status: 204 }),
+    "/rest/v1/rpc/log_event": () => new Response(null, { status: 204 }),
     "/emails": () => Response.json({ id: "email_1" }),
     "/batch/": () => Response.json({ status: 1 }),
   };
@@ -77,7 +77,6 @@ async function call({
     requests,
     asked: to(RECIPIENT).map((request) => JSON.parse(request.body)),
     emails: to("/emails").map((request) => JSON.parse(request.body)),
-    records: to("/rest/v1/rpc/log_email").map((request) => JSON.parse(request.body)),
     systemLogs: to("/rest/v1/rpc/log_event").map((request) => JSON.parse(request.body)),
     alerts: to("/batch/").map((request) => request.body),
     logged,
@@ -123,7 +122,7 @@ Deno.test("refuses other methods", async () => {
 
 Deno.test("writes to the address of the Login, whatever address the request names", async () => {
   const stranger = { email: "x@example.test", to: "x@example.test", user_id: "x" };
-  const { status, answer, asked, emails, records, logged, alerts } = await call({
+  const { status, answer, asked, emails, logged, alerts } = await call({
     body: { ...PAUSED, ...stranger },
   });
   assertEquals([status, answer], [200, SENT]);
@@ -131,10 +130,6 @@ Deno.test("writes to the address of the Login, whatever address the request name
   assertEquals(
     emails.map(({ to }) => to),
     [[EMAIL]],
-  );
-  assertEquals(
-    records.map(({ p_template, p_user_id }) => [p_template, p_user_id]),
-    [["password_paused", USER_ID]],
   );
   assertEquals([logged.includes("example.test"), alerts], [false, []]);
 });

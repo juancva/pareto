@@ -34,9 +34,9 @@ In a hosted project set the auth emails per hour in the dashboard, Authenticatio
    pnpm -w run supabase secrets set --env-file "$SECRETS" --remote=<ref>
    ```
 
-4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the `SEND_EMAIL_HOOK_SECRET` of the file. Then delete the file: `rm "$SECRETS"`. Turn on the "Email address changed" and "Password changed" security notifications too, or nobody is told when an account changes email or password: `config.toml` turns them on only for local.
+4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the `SEND_EMAIL_HOOK_SECRET` of the file. Then delete the file: `rm "$SECRETS"`. Turn on the "Email address changed" and "Password changed" security notifications too: `config.toml` does it only for local.
 
-**Delivery events (optional).** In Resend create a webhook that points to `resend-webhook`, and save its signing secret as `RESEND_WEBHOOK_SECRET`.
+**Alerts of lost emails (optional).** Create a Resend webhook for bounced, complained, failed and suppressed to `resend-webhook`, with its signing secret as `RESEND_WEBHOOK_SECRET`.
 
 ## Local
 
