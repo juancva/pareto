@@ -20,11 +20,11 @@ The database starts an email only for a Security Notice. Its caller catches the 
 
 ### Text that a stranger chose
 
-An email to an address that nobody confirmed prints no text that a user wrote: anyone can sign up with another person's address and send their own message. An invitation may name the organization, in its text only.
+An email to an unconfirmed address prints no text that a user wrote: anyone can sign up with another person's address and send their own message. Exceptions, never in a subject, button or link: an invitation names the organization and who invites; a change of address prints the new one.
 
 ### Add an email
 
-- Only an invitation or the welcome names the app in its subject, because that person may not know it yet. No other text of an original repeats the name: the sender, the logo and the footer already say it.
-- One button at most, a subject of 60 characters or fewer, and a `preheader` that differs from the subject.
+- Only an invitation or the welcome names the app in its subject, because that person may not know it yet. No other text of an original repeats it: the sender, logo and footer already do.
+- A subject of 60 characters or fewer, and a `preheader` that differs from it.
 - Keep Resend click tracking off: it rewrites the link and breaks the one-time token.
-- Send marketing email from another domain, so that its complaints do not hurt these emails.
+- Send marketing email from another domain, so its complaints never hurt these.
