@@ -27,7 +27,7 @@ A disabled control says why in a tooltip when the reason is not evident.
 
 ## Dialogs and sheets
 
-A form is a `FormDialog`, which fills a phone and cannot close while it saves. A yes or no is a small `ConfirmDialog`. A record to read is a `Sheet`.
+A record to read is a `Sheet`.
 
 - No dialog inside a dialog: show one step at a time.
 - A destructive action says who or what it affects and what happens, in an `AlertDialog`, never `window.confirm()`.
