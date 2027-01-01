@@ -14,11 +14,11 @@ import {
 } from "./queries/email-templates";
 import { legalPagesQueryOptions } from "./queries/legal";
 import {
-  organizationInvitationsQueryOptions,
-  organizationMembersQueryOptions,
-  type OrganizationMembersParams,
-} from "./queries/organization-people";
-import { myInvitationQueryOptions, myOrganizationsQueryOptions } from "./queries/organizations";
+  workspaceInvitationsQueryOptions,
+  workspaceMembersQueryOptions,
+  type WorkspaceMembersParams,
+} from "./queries/workspace-people";
+import { myInvitationQueryOptions, myWorkspacesQueryOptions } from "./queries/workspaces";
 import { profileQueryOptions } from "./queries/profile";
 
 export function useAdminAuditLogs(params: AuditLogParams) {
@@ -57,16 +57,16 @@ export function useMyInvitation(code: string, { enabled = true } = {}) {
   return useQuery(myInvitationQueryOptions(createClient(), code, { enabled }));
 }
 
-export function useMyOrganizations({ enabled = true } = {}) {
-  return useQuery(myOrganizationsQueryOptions(createClient(), { enabled }));
+export function useMyWorkspaces({ enabled = true } = {}) {
+  return useQuery(myWorkspacesQueryOptions(createClient(), { enabled }));
 }
 
-export function useOrganizationInvitations(organizationId: string) {
-  return useQuery(organizationInvitationsQueryOptions(createClient(), organizationId));
+export function useWorkspaceInvitations(workspaceId: string) {
+  return useQuery(workspaceInvitationsQueryOptions(createClient(), workspaceId));
 }
 
-export function useOrganizationMembers(organizationId: string, params: OrganizationMembersParams) {
-  return useQuery(organizationMembersQueryOptions(createClient(), organizationId, params));
+export function useWorkspaceMembers(workspaceId: string, params: WorkspaceMembersParams) {
+  return useQuery(workspaceMembersQueryOptions(createClient(), workspaceId, params));
 }
 
 export function useProfile() {

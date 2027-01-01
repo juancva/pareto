@@ -23,7 +23,7 @@ const FIXED_BY_THE_PERSON: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "cannot_deactivate_self",
   "too_many_to_export",
   "legal_page_empty",
-  "organization_needs_owner",
+  "workspace_needs_owner",
   "invitation_closed",
   "invitation_for_another",
   "already_member",

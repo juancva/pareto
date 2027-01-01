@@ -2,14 +2,14 @@
 
 ## Decide before you build
 
-| Question                                      | Default                    | Cost of changing later                                          |
-| --------------------------------------------- | -------------------------- | --------------------------------------------------------------- |
-| Can one user belong to several organizations? | Yes, with one role in each | High. It changes the schema and every policy                    |
-| Is sign-up open?                              | Yes                        | Low, but both kinds of invitation need it open (see Production) |
+| Question                                   | Default                    | Cost of changing later                                          |
+| ------------------------------------------ | -------------------------- | --------------------------------------------------------------- |
+| Can one user belong to several workspaces? | Yes, with one role in each | High. It changes the schema and every policy                    |
+| Is sign-up open?                           | Yes                        | Low, but both kinds of invitation need it open (see Production) |
 
 - Deactivating an account keeps its personal data, so it does not answer a legal request to be forgotten: [what erasing one leaves](operations-sop/portable-identity.md#what-happens-to-an-account).
 
-If your customers must not create organizations, restrict `open_my_organization` in the database, not only in the navigation.
+If your customers must not create workspaces, restrict `open_my_workspace` in the database, not only in the navigation.
 
 ## Make it yours
 
@@ -120,7 +120,7 @@ enabled = false
 - Keep the `enable_confirmations` of email and of SMS on, although nobody signs up by phone: with either one off, Supabase Auth names a taken email, and sign-up says who has an account.
 - Keep `otp_length` at 10. Nobody receives that code, because sign-up uses our own of six digits, but its endpoint is public and does not count tries by code.
 - Session limits need the Supabase Pro plan; on the free plan leave them out. Suggested: `8h` and `30m` for financial or health data, `12h` and `1h` for internal tools, `24h` and `8h` for consumer products.
-- Closed sign-up: set `enable_signup = false` only in `[remotes.production.auth]`. In `[remotes.production.auth.email]` it also turns off password login for everyone. With sign-up closed, a person without an account cannot accept an invitation, to an organization or to the app: create each account, the first admin included, in the Supabase dashboard. With it open, a stranger can register but sees no organization except their own.
+- Closed sign-up: set `enable_signup = false` only in `[remotes.production.auth]`. In `[remotes.production.auth.email]` it also turns off password login for everyone. With sign-up closed, a person without an account cannot accept an invitation, to a workspace or to the app: create each account, the first admin included, in the Supabase dashboard. With it open, a stranger can register but sees no workspace except their own.
 
 ### Password Pause
 

@@ -1,6 +1,6 @@
 export const READS = {
-  find_my_organization: {
-    tables: ["organization_members", "organizations", "profiles"],
+  find_my_workspace: {
+    tables: ["workspace_members", "workspaces", "profiles"],
     refetchMs: 300000,
   },
   get_admin_audit_logs: { tables: ["audit_logs", "profiles"], refetchMs: 300000 },
@@ -21,24 +21,24 @@ export const READS = {
   get_my_invitation: {
     tables: [
       "app_invitations",
-      "organization_invitations",
-      "organization_members",
-      "organizations",
+      "workspace_invitations",
+      "workspace_members",
+      "workspaces",
       "profiles",
     ],
     refetchMs: 300000,
   },
-  get_my_organizations: {
-    tables: ["organization_members", "organizations", "profiles"],
+  get_my_workspaces: {
+    tables: ["workspace_members", "workspaces", "profiles"],
     refetchMs: 300000,
   },
   get_my_profile: { tables: ["profiles"], refetchMs: 300000 },
-  get_organization_invitations: {
-    tables: ["organization_invitations", "organization_members", "organizations", "profiles"],
+  get_workspace_invitations: {
+    tables: ["workspace_invitations", "workspace_members", "workspaces", "profiles"],
     refetchMs: 300000,
   },
-  get_organization_members: {
-    tables: ["organization_members", "organizations", "profiles"],
+  get_workspace_members: {
+    tables: ["workspace_members", "workspaces", "profiles"],
     refetchMs: 300000,
   },
   get_public_app_settings: { tables: ["app_settings"], refetchMs: 300000 },
@@ -57,17 +57,17 @@ export const WRITES = [
   "deactivate_user",
   "export_admin_users",
   "invite_to_app",
-  "invite_to_organization",
-  "open_my_organization",
+  "invite_to_workspace",
+  "open_my_workspace",
   "reactivate_user",
-  "remove_organization_member",
-  "revoke_organization_invitation",
+  "remove_workspace_member",
+  "revoke_workspace_invitation",
   "soft_delete_user_file",
   "touch_user_activity",
   "update_app_setting",
   "update_member_role",
   "update_my_profile",
-  "update_organization_name",
+  "update_workspace_name",
   "update_user_app_role",
   "withdraw_app_invitation",
 ] as const;

@@ -69,7 +69,7 @@ describe.skipIf(!RUN)("Password recovery E2E", () => {
     await click("button[type=submit]");
 
     await waitForText("Password updated");
-    await waitForUrlContains("/portal/o/", 20_000);
+    await waitForUrlContains("/portal/w/", 20_000);
   }
 
   async function signInWith(email: string, password: string) {

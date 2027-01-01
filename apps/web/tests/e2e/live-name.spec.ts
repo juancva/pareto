@@ -10,7 +10,7 @@ import {
 } from "./auth/helpers/agent-browser";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { createOrganization, publicIdOf, setMembership } from "@/tests/utils/memberships";
+import { createWorkspace, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../utils/suite-address";
 import { serviceClient } from "@/tests/utils/suite-clients";
@@ -42,7 +42,7 @@ describe.skipIf(!RUN)("A name that a colleague changes (E2E)", () => {
   beforeEach(async () => {
     ada = await provisionOAuthFixture();
     grace = await provisionOAuthFixture();
-    acme = await createOrganization(admin, "Acme");
+    acme = await createWorkspace(admin, "Acme");
     await setMembership(admin, acme, ada.userId, "owner");
     await setMembership(admin, acme, grace.userId, "member");
     await signIn(ada, viewer);
@@ -53,7 +53,7 @@ describe.skipIf(!RUN)("A name that a colleague changes (E2E)", () => {
     await close(viewer);
     await close(editor);
     await deleteTestColleagues(admin, [ada.userId, grace.userId]);
-    await admin.from("organizations").delete().eq("id", acme);
+    await admin.from("workspaces").delete().eq("id", acme);
   });
 
   const waitUntilSettled = async () => {
@@ -90,8 +90,8 @@ describe.skipIf(!RUN)("A name that a colleague changes (E2E)", () => {
     async () => {
       await open(`${APP_URL}/portal/account/profile`, editor);
       await waitForSelector("#first-name", 20_000, editor);
-      const publicId = await publicIdOf(admin, "organizations", acme);
-      await open(`${APP_URL}/portal/o/${publicId}/organization`, viewer);
+      const publicId = await publicIdOf(admin, "workspaces", acme);
+      await open(`${APP_URL}/portal/w/${publicId}/workspace`, viewer);
       const page = () => evalJs("document.querySelector('main')?.innerText ?? ''", viewer);
       await expect.poll(page, { timeout: 20_000, interval: 300 }).toContain("(you)");
       await waitUntilSettled();

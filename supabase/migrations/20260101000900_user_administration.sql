@@ -271,7 +271,7 @@ DECLARE
   v_is_active boolean;
 BEGIN
   PERFORM private.require_admin();
-  PERFORM private.lock_organizations_of(p_user_id);
+  PERFORM private.lock_workspaces_of(p_user_id);
   PERFORM private.lock_active_admins();
 
   SELECT is_active INTO v_is_active
@@ -331,7 +331,7 @@ DECLARE
   v_is_active boolean;
 BEGIN
   PERFORM private.require_admin();
-  PERFORM private.lock_organizations_of(p_user_id);
+  PERFORM private.lock_workspaces_of(p_user_id);
 
   SELECT is_active INTO v_is_active
   FROM public.profiles

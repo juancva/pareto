@@ -63,7 +63,7 @@ describe("an event on its way to PostHog", () => {
 
   it("cleans every field of an exception, and keeps the id that finds its source map", () => {
     const frame = {
-      filename: "https://app.example.com/portal/o/org_7YWHMfk9JZe1LMQ5",
+      filename: "https://app.example.com/portal/w/ws_7YWHMfk9JZe1LMQ5",
       function: `open ${SESSION_ID}`,
       chunk_id: SESSION_ID,
       lineno: 7,
@@ -90,7 +90,7 @@ describe("an event on its way to PostHog", () => {
             type: "raw",
             frames: [
               {
-                filename: "https://app.example.com/portal/o/[redacted]",
+                filename: "https://app.example.com/portal/w/[redacted]",
                 function: "open [redacted]",
                 chunk_id: SESSION_ID,
                 lineno: 7,

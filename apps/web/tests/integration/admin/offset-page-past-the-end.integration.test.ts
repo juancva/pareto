@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
-import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
+import { ownWorkspaceId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { serviceClient } from "@/tests/utils/suite-clients";
 import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
@@ -25,7 +25,7 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
   const people: TestPerson[] = [];
   let emails: string[];
   let caller: SupabaseClient;
-  let orgId: string;
+  let workspaceId: string;
 
   beforeAll(async () => {
     for (const letter of ["a", "b", "c"]) {
@@ -35,8 +35,8 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
     const admin = people[0]!;
     caller = admin.client;
     await setProfile(service, admin.id, { app_role: "admin" });
-    orgId = await ownOrganizationId(caller);
-    for (const { id } of people) await setMembership(service, orgId, id, "owner");
+    workspaceId = await ownWorkspaceId(caller);
+    for (const { id } of people) await setMembership(service, workspaceId, id, "owner");
   });
 
   afterAll(async () => {
@@ -52,9 +52,9 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
         p_sort_by: "email",
         p_sort_dir: "asc",
       }),
-    get_organization_members: (page: number, search = RUN_ID) =>
-      caller.rpc("get_organization_members", {
-        p_org_id: orgId,
+    get_workspace_members: (page: number, search = RUN_ID) =>
+      caller.rpc("get_workspace_members", {
+        p_workspace_id: workspaceId,
         p_page: page,
         p_page_size: 2,
         p_search: search,

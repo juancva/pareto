@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
-import { myOrganizationsQueryOptions } from "@repo/hooks";
+import { myWorkspacesQueryOptions } from "@repo/hooks";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppFrame } from "@/components/app-frame";
@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [{ profile }, cookieStore] = await Promise.all([requireActiveUser(), cookies()]);
   const queryClient = getQueryClient();
   await seedMyProfile(queryClient, profile);
-  await queryClient.prefetchQuery(myOrganizationsQueryOptions(await createClient()));
+  await queryClient.prefetchQuery(myWorkspacesQueryOptions(await createClient()));
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

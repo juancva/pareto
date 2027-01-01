@@ -11,7 +11,7 @@ By default prefetch on the server with the factory and `HydrationBoundary`, and 
 
 ## Query keys
 
-The key of an organization's data starts with `organizationKeys.one(organizationId)`: that prefix is what gets cleared when the person loses access.
+The key of a workspace's data starts with `workspaceKeys.one(workspaceId)`: that prefix is what gets cleared when the person loses access.
 
 ## Hybrid page
 

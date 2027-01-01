@@ -1,14 +1,14 @@
-import type { OrgRole } from "@repo/types/auth";
+import type { WorkspaceRole } from "@repo/types/auth";
 
-export const TEST_ORGANIZATIONS = {
-  northwind: { publicId: "org_NorthwindSeed111", name: "Northwind" },
-  acme: { publicId: "org_AcmeSeed11111111", name: "Acme" },
-  juniper: { publicId: "org_JuniperSeed11111", name: "Juniper Studio" },
+export const TEST_WORKSPACES = {
+  northwind: { publicId: "ws_NorthwindSeed111", name: "Northwind" },
+  acme: { publicId: "ws_AcmeSeed11111111", name: "Acme" },
+  juniper: { publicId: "ws_JuniperSeed11111", name: "Juniper Studio" },
 } as const;
 
 interface TestMembership {
-  organization: keyof typeof TEST_ORGANIZATIONS;
-  orgRole: OrgRole;
+  workspace: keyof typeof TEST_WORKSPACES;
+  workspaceRole: WorkspaceRole;
 }
 
 export interface TestUser {
@@ -33,7 +33,7 @@ export const TEST_USERS: readonly TestUser[] = [
     lastName: "Peterson",
     email: "admin@example.test",
     isAppAdmin: true,
-    memberships: [{ organization: "northwind", orgRole: "owner" }],
+    memberships: [{ workspace: "northwind", workspaceRole: "owner" }],
     isPreferred: true,
   },
   {
@@ -41,7 +41,7 @@ export const TEST_USERS: readonly TestUser[] = [
     firstName: "Andrew",
     lastName: "Philips",
     email: "owner@example.test",
-    memberships: [{ organization: "acme", orgRole: "owner" }],
+    memberships: [{ workspace: "acme", workspaceRole: "owner" }],
     note: "Acme",
     isPreferred: true,
   },
@@ -51,8 +51,8 @@ export const TEST_USERS: readonly TestUser[] = [
     lastName: "Scott",
     email: "member@example.test",
     memberships: [
-      { organization: "northwind", orgRole: "member" },
-      { organization: "acme", orgRole: "admin" },
+      { workspace: "northwind", workspaceRole: "member" },
+      { workspace: "acme", workspaceRole: "admin" },
     ],
     note: "Northwind",
     isPreferred: true,
@@ -62,8 +62,8 @@ export const TEST_USERS: readonly TestUser[] = [
     firstName: "Marcus",
     lastName: "Hill",
     email: "owner-empty@example.test",
-    memberships: [{ organization: "juniper", orgRole: "owner" }],
-    note: "Empty organization",
+    memberships: [{ workspace: "juniper", workspaceRole: "owner" }],
+    note: "Empty workspace",
   },
   {
     id: "invited",
@@ -71,7 +71,7 @@ export const TEST_USERS: readonly TestUser[] = [
     lastName: "Turner",
     email: "invited@example.test",
     memberships: [],
-    invitation: { organization: "northwind", orgRole: "member" },
+    invitation: { workspace: "northwind", workspaceRole: "member" },
     note: "Invitation pending",
   },
   {
@@ -79,7 +79,7 @@ export const TEST_USERS: readonly TestUser[] = [
     firstName: "Ethan",
     lastName: "Brooks",
     email: "deactivated@example.test",
-    memberships: [{ organization: "northwind", orgRole: "member" }],
+    memberships: [{ workspace: "northwind", workspaceRole: "member" }],
     isDeactivated: true,
     note: "Deactivated",
   },

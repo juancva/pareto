@@ -80,10 +80,10 @@ export async function load(queryClient: QueryClient, client: never) {
   return queryClient.fetchQuery(profile);
 }`,
   `import { useQueries } from ${TANSTACK};
-import { organizationInvitationsQueryOptions, profileQueryOptions } from "@repo/hooks";
+import { workspaceInvitationsQueryOptions, profileQueryOptions } from "@repo/hooks";
 export const useBoth = (client: never, ids: string[]) => [
   useQueries({ queries: [profileQueryOptions(client)] }),
-  useQueries({ queries: ids.map((id) => organizationInvitationsQueryOptions(client, id)) }),
+  useQueries({ queries: ids.map((id) => workspaceInvitationsQueryOptions(client, id)) }),
 ];`,
   `import { liveQueryOptions } from "../reads/live-query";
 export const ordersQueryOptions = () => liveQueryOptions();
@@ -101,9 +101,9 @@ export const length = ({ from, to }: { from: number; to: number }) => to - from;
 ]);
 
 const SERVER_PAGE = `import type { QueryClient } from ${TANSTACK};
-import { myOrganizationsQueryOptions } from "@repo/hooks";
+import { myWorkspacesQueryOptions } from "@repo/hooks";
 export async function load(queryClient: QueryClient, client: never) {
-  const mine = myOrganizationsQueryOptions(client);`;
+  const mine = myWorkspacesQueryOptions(client);`;
 const inServerPage = (body: string) => `${SERVER_PAGE}\n  ${body}\n}`;
 const drawnByTheServer = plant(
   "drawn-by-the-server",
@@ -114,7 +114,7 @@ const drawnByTheServer = plant(
     "await queryClient.prefetchQuery(mine);\n  return queryClient.getQueriesData({ queryKey: mine.queryKey });",
     "const load = () => queryClient.fetchQuery(mine);\n  return load();",
     `const [first] = await queryClient.fetchQuery(mine);
-  if (!first) return "You have no organization";`,
+  if (!first) return "You have no workspace";`,
     `const [first] = await queryClient.fetchQuery(mine);
   const name = first?.name;
   return name;`,
@@ -122,7 +122,7 @@ const drawnByTheServer = plant(
 );
 const drawnByTheBrowser = plant("drawn-by-the-browser", [
   inServerPage("await queryClient.fetchQuery(mine);"),
-  `import { organizationInvitationsQueryOptions as invitationsQueryOptions } from "@repo/hooks";
+  `import { workspaceInvitationsQueryOptions as invitationsQueryOptions } from "@repo/hooks";
 ${inServerPage(`const all = await queryClient.fetchQuery(mine);
   const first = queryClient.getQueryData(mine.queryKey)?.find(({ name }) => name);
   if (first) {

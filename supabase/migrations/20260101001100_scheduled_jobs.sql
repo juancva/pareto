@@ -9,7 +9,7 @@ BEGIN
   DELETE FROM public.system_logs WHERE created_at < now() - interval '90 days';
   DELETE FROM public.email_logs WHERE created_at < now() - interval '180 days';
   DELETE FROM public.email_events WHERE created_at < now() - interval '180 days';
-  DELETE FROM public.organization_invitations
+  DELETE FROM public.workspace_invitations
   WHERE LEAST(accepted_at, revoked_at, expires_at) < now() - interval '90 days';
   DELETE FROM public.app_invitations
   WHERE LEAST(accepted_at, revoked_at, expires_at) < now() - interval '90 days';

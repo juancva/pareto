@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { deleteTestColleagues, deleteTestUser } from "@/tests/utils/delete-test-user";
-import { orgRoleOf, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
+import { workspaceRoleOf, ownWorkspaceId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
 import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
@@ -9,14 +9,14 @@ import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const DENIED = "42501";
-const NEEDS_OWNER = "ORG01";
+const NEEDS_OWNER = "WSP01";
 
 describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integration)", () => {
   const service = serviceClient();
   const users: TestPerson[] = [];
   let first: TestPerson;
   let second: TestPerson;
-  let orgId: string;
+  let workspaceId: string;
 
   async function createUser(label: string): Promise<TestPerson> {
     const user = await createSignedInPerson(service, `lifecycle-${label}`);
@@ -27,8 +27,8 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
   beforeAll(async () => {
     first = await createUser("first");
     second = await createUser("second");
-    orgId = await ownOrganizationId(first.client);
-    await setMembership(service, orgId, second.id, "owner");
+    workspaceId = await ownWorkspaceId(first.client);
+    await setMembership(service, workspaceId, second.id, "owner");
   });
 
   afterAll(() =>
@@ -141,30 +141,30 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
 
   it("refuses an owner who was demoted while they waited to demote the other", async () => {
     const demotion = commitOnceSomeoneWaits(`
-      select 1 from public.organizations where id = '${orgId}' for no key update;
-      update public.organization_members set org_role = 'member'
-      where organization_id = '${orgId}' and user_id = '${second.id}'
+      select 1 from public.workspaces where id = '${workspaceId}' for no key update;
+      update public.workspace_members set workspace_role = 'member'
+      where workspace_id = '${workspaceId}' and user_id = '${second.id}'
     `);
     const [late] = await Promise.all([
       vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(() =>
         second.client.rpc("update_member_role", {
           p_user_id: first.id,
           p_new_role: "member",
-          p_org_id: orgId,
+          p_workspace_id: workspaceId,
           p_expected_role: "owner",
         }),
       ),
       demotion,
     ]);
     expect(late.error?.code).toBe(DENIED);
-    expect(await orgRoleOf(service, orgId, first.id)).toBe("owner");
+    expect(await workspaceRoleOf(service, workspaceId, first.id)).toBe("owner");
   });
 
-  describe("an organization with members keeps an owner", () => {
+  describe("a workspace with members keeps an owner", () => {
     const refusal = { code: NEEDS_OWNER };
     let owner: TestPerson;
     let member: TestPerson;
-    let sharedOrgId: string;
+    let sharedWorkspaceId: string;
 
     const deactivate = (user: TestPerson) =>
       service
@@ -180,8 +180,8 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     beforeAll(async () => {
       owner = await createUser("owner");
       member = await createUser("member");
-      sharedOrgId = await ownOrganizationId(owner.client);
-      await setMembership(service, sharedOrgId, member.id, "member");
+      sharedWorkspaceId = await ownWorkspaceId(owner.client);
+      await setMembership(service, sharedWorkspaceId, member.id, "member");
     });
 
     it("refuses to delete its only owner while a deactivated member could come back", async () => {
@@ -199,7 +199,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
 
     it("keeps the last owner whose deactivation waited for that of another", async () => {
       const third = await createUser("third");
-      await setMembership(service, sharedOrgId, third.id, "owner");
+      await setMembership(service, sharedWorkspaceId, third.id, "owner");
       const otherDeactivation = commitOnceSomeoneWaits(`
         set local app.bypass_columns = 'is_active,deactivated_at';
         update public.profiles set is_active = false, deactivated_at = now() where id = '${third.id}'

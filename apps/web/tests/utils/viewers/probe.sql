@@ -13,15 +13,15 @@ CREATE FUNCTION probe.id(p_name text) RETURNS uuid LANGUAGE sql IMMUTABLE
 AS $$ SELECT md5('viewer test: ' || p_name)::uuid $$;
 GRANT EXECUTE ON FUNCTION probe.id(text) TO authenticated, service_role;
 
-CREATE FUNCTION probe.public_id(p_organization text) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER
-AS $$ SELECT public_id FROM public.organizations WHERE id = probe.id(p_organization) $$;
+CREATE FUNCTION probe.public_id(p_workspace text) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER
+AS $$ SELECT public_id FROM public.workspaces WHERE id = probe.id(p_workspace) $$;
 GRANT EXECUTE ON FUNCTION probe.public_id(text) TO authenticated;
 
 CREATE TABLE probe.person (name text PRIMARY KEY, id uuid, email text);
 INSERT INTO probe.person
 SELECT name, probe.id(name), 'viewer-' || lower(name) || '@example.test'
 FROM unnest(ARRAY[
-  'admin', 'otherAdmin', 'formerAdmin', 'owner', 'member', 'southOwner', 'orgAdmin', 'southMember',
+  'admin', 'otherAdmin', 'formerAdmin', 'owner', 'member', 'southOwner', 'workspaceAdmin', 'southMember',
   'invited', 'otherInvited', 'outsider', 'deactivated', 'former', 'newcomer'
 ]) name;
 
@@ -49,26 +49,26 @@ SET LOCAL app.bypass_columns = 'app_role,is_active,deactivated_at';
 UPDATE public.profiles SET app_role = 'admin' WHERE id IN (probe.id('admin'), probe.id('otherAdmin'), probe.id('formerAdmin'));
 UPDATE public.profiles SET app_role = 'standard' WHERE id = probe.id('formerAdmin');
 
-INSERT INTO public.organizations (id, name) VALUES (probe.id('north'), 'North'), (probe.id('south'), 'South');
-INSERT INTO public.organization_members (organization_id, user_id, org_role, deleted_at)
-SELECT probe.id(organization), probe.id(person), org_role, deleted_at
+INSERT INTO public.workspaces (id, name) VALUES (probe.id('north'), 'North'), (probe.id('south'), 'South');
+INSERT INTO public.workspace_members (workspace_id, user_id, workspace_role, deleted_at)
+SELECT probe.id(workspace), probe.id(person), workspace_role, deleted_at
 FROM (VALUES
   ('north', 'owner', 'owner', NULL),
   ('north', 'member', 'member', NULL),
   ('south', 'southOwner', 'owner', NULL),
-  ('south', 'orgAdmin', 'admin', NULL),
+  ('south', 'workspaceAdmin', 'admin', NULL),
   ('south', 'member', 'member', NULL),
   ('south', 'southMember', 'member', NULL),
   ('south', 'deactivated', 'member', NULL),
   ('south', 'former', 'member', now())
-) membership (organization, person, org_role, deleted_at);
+) membership (workspace, person, workspace_role, deleted_at);
 UPDATE public.profiles SET is_active = false, deactivated_at = now() WHERE id = probe.id('deactivated');
 SET LOCAL app.bypass_columns = '';
 
-INSERT INTO public.organization_invitations (id, organization_id, email, org_role, invited_by, code_hash, expires_at, created_at)
+INSERT INTO public.workspace_invitations (id, workspace_id, email, workspace_role, invited_by, code_hash, expires_at, created_at)
 SELECT probe.id('invitation of ' || person.name), probe.id('south'), person.email, 'member', probe.id(inviter),
        sha256(convert_to('code of ' || person.name, 'UTF8')), now() + interval '7 days', now() - interval '1 day'
-FROM (VALUES ('invited', 'orgAdmin'), ('otherInvited', 'southOwner')) invitation (name, inviter)
+FROM (VALUES ('invited', 'workspaceAdmin'), ('otherInvited', 'southOwner')) invitation (name, inviter)
 JOIN probe.person USING (name);
 
 INSERT INTO public.audit_logs (user_id, action)
@@ -100,9 +100,9 @@ END $$;
 SELECT probe.plan_once(slow) FROM unnest(ARRAY[
   'private.usable_supabase_subject(uuid)',
   'private.supabase_subject(uuid)', 'private.has_other_active_owner(uuid, uuid)',
-  'private.can_be_used(public.organization_invitations)', 'private.can_app_invitation_be_used(public.app_invitations)', 'public.is_admin()',
-  'public.get_my_actor_id()', 'private.is_org_admin(uuid)', 'private.confirmed_email(uuid)', 'public.my_memberships()',
-  'public.get_my_organizations()'
+  'private.can_be_used(public.workspace_invitations)', 'private.can_app_invitation_be_used(public.app_invitations)', 'public.is_admin()',
+  'public.get_my_actor_id()', 'private.is_workspace_admin(uuid)', 'private.confirmed_email(uuid)', 'public.my_memberships()',
+  'public.get_my_workspaces()'
 ]::regprocedure[]) slow;
 
 INSERT INTO realtime.messages (id, topic, extension, event, private)
@@ -126,9 +126,9 @@ AS $$
     SELECT role FROM unnest(private.app_roles()) role
     WHERE role NOT IN (SELECT p.app_role FROM probe.person JOIN public.profiles p USING (id))
     UNION
-    SELECT role FROM unnest(private.org_roles_managed_by('owner')) role
+    SELECT role FROM unnest(private.workspace_roles_managed_by('owner')) role
     WHERE role NOT IN (
-      SELECT m.org_role FROM probe.person JOIN public.organization_members m ON m.user_id = person.id AND m.deleted_at IS NULL
+      SELECT m.workspace_role FROM probe.person JOIN public.workspace_members m ON m.user_id = person.id AND m.deleted_at IS NULL
     )
   )
   SELECT coalesce(array_agg(role ORDER BY role), '{}') FROM missing;

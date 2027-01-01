@@ -1,23 +1,23 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { OrgRole } from "@repo/types/auth";
-import { orgRoleOf } from "./memberships";
+import type { WorkspaceRole } from "@repo/types/auth";
+import { workspaceRoleOf } from "./memberships";
 
-async function versionOf(service: SupabaseClient, table: "organizations" | "profiles", id: string) {
+async function versionOf(service: SupabaseClient, table: "workspaces" | "profiles", id: string) {
   const { data, error } = await service.from(table).select("updated_at").eq("id", id).single();
   if (error) throw new Error(`version lookup failed: ${error.message}`);
   return data.updated_at;
 }
 
-export async function renameOrganization(
+export async function renameWorkspace(
   service: SupabaseClient,
   client: SupabaseClient,
-  organizationId: string,
+  workspaceId: string,
   name: string,
 ) {
-  return client.rpc("update_organization_name", {
-    p_org_id: organizationId,
+  return client.rpc("update_workspace_name", {
+    p_workspace_id: workspaceId,
     p_name: name,
-    p_expected_updated_at: await versionOf(service, "organizations", organizationId),
+    p_expected_updated_at: await versionOf(service, "workspaces", workspaceId),
   });
 }
 
@@ -35,7 +35,7 @@ export async function changeAppRole(
 }
 
 interface MemberRoleChange {
-  organizationId: string;
+  workspaceId: string;
   userId: string;
   newRole: string;
 }
@@ -43,11 +43,11 @@ interface MemberRoleChange {
 export async function changeMemberRole(
   service: SupabaseClient,
   client: SupabaseClient,
-  { organizationId, userId, newRole }: MemberRoleChange,
+  { workspaceId, userId, newRole }: MemberRoleChange,
 ) {
-  const seenRole: OrgRole | null = await orgRoleOf(service, organizationId, userId);
+  const seenRole: WorkspaceRole | null = await workspaceRoleOf(service, workspaceId, userId);
   return client.rpc("update_member_role", {
-    p_org_id: organizationId,
+    p_workspace_id: workspaceId,
     p_user_id: userId,
     p_new_role: newRole,
     p_expected_role: seenRole ?? "member",

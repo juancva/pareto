@@ -60,12 +60,12 @@ describe("useNavState area resolution", () => {
     expect(s.showPortalLink).toBe(false);
   });
 
-  it("keeps the Dashboard link inside the organization that is open", () => {
-    const open = "/portal/o/org_7YWHMfk9JZe1LMQ5";
+  it("keeps the Dashboard link inside the workspace that is open", () => {
+    const open = "/portal/w/ws_7YWHMfk9JZe1LMQ5";
     expect(navState(open, "standard").dashboardUrl).toBe(open);
     expect(navState(`${open}/anything`, "standard").dashboardUrl).toBe(open);
     expect(navState("/portal/account/profile", "standard").dashboardUrl).toBe(PORTAL_ROUTES.home);
-    expect(navState("/portal/o/not-an-id", "standard").dashboardUrl).toBe(PORTAL_ROUTES.home);
+    expect(navState("/portal/w/not-an-id", "standard").dashboardUrl).toBe(PORTAL_ROUTES.home);
   });
 });
 

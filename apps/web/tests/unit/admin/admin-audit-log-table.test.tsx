@@ -396,12 +396,8 @@ describe("AdminAuditLogTable filters", () => {
 
   it.each([
     ["Filter by action", "App role changed", { p_action: "user.role_changed" }],
-    [
-      "Filter by action",
-      "Organization role changed",
-      { p_action: "organization.member_role_changed" },
-    ],
-    ["Filter by entity type", "Organization", { p_entity_type: "organization" }],
+    ["Filter by action", "Workspace role changed", { p_action: "workspace.member_role_changed" }],
+    ["Filter by entity type", "Workspace", { p_entity_type: "workspace" }],
   ])("%s asks only for that filter, and All removes it", async (label, option, asked) => {
     const choose = async (name: string | RegExp) => {
       fireEvent.keyDown(screen.getByRole("combobox", { name: label }), { key: "Enter" });

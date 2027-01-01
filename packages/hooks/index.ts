@@ -1,8 +1,8 @@
 export * from "./lib/query-config";
 
 export * from "./lib/queries/legal";
-export * from "./lib/queries/organizations";
-export * from "./lib/queries/organization-people";
+export * from "./lib/queries/workspaces";
+export * from "./lib/queries/workspace-people";
 export * from "./lib/queries/profile";
 export * from "./lib/queries/app-settings";
 export * from "./lib/queries/email-templates";

@@ -44,7 +44,7 @@ export const READ_EXCEPTIONS: ReadExceptions = {
     },
     {
       function: "my_memberships",
-      reason: "Tells policies and functions which Organizations the caller belongs to.",
+      reason: "Tells policies and functions which Workspaces the caller belongs to.",
       ...APPROVED,
     },
   ],
@@ -101,14 +101,14 @@ export const READ_EXCEPTIONS: ReadExceptions = {
       ...APPROVED,
     },
     {
-      read: "get_organization_invitations",
+      read: "get_workspace_invitations",
       table: "auth.users",
       refetchMs: DEFAULT_REFETCH_MS,
       reason: "Tells if the inviter can still sign in, so if the invitation can be used.",
       ...APPROVED,
     },
     {
-      read: "get_organization_invitations",
+      read: "get_workspace_invitations",
       table: "private.logins",
       refetchMs: DEFAULT_REFETCH_MS,
       reason: "Finds the login of the inviter. It sends no notice.",

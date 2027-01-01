@@ -24,7 +24,7 @@ const PAGES_LEFT_OUT: Record<string, string> = {
   "/confirm": "it needs the token of an email",
   "/legal": "it only redirects to the terms",
   "/logout": "it ends the session as soon as it opens",
-  "/portal": "it redirects to an organization, and creates one for a person who never had any",
+  "/portal": "it redirects to a workspace, and creates one for a person who never had any",
   "/update-password": "it needs the session that the link of an email opens",
 };
 
@@ -75,8 +75,8 @@ const MAYA = user("member");
 const MARCUS = user("owner-empty");
 const SOFIA = user("invited");
 const ETHAN = user("deactivated");
-const NORTHWIND = "/portal/o/org_NorthwindSeed111";
-const ACME = "/portal/o/org_AcmeSeed11111111";
+const NORTHWIND = "/portal/w/ws_NorthwindSeed111";
+const ACME = "/portal/w/ws_AcmeSeed11111111";
 
 const namesFor = (choice: Parameters<typeof screensFor>[0], search?: string) =>
   screensFor(choice, { search })
@@ -95,10 +95,10 @@ const insideOf = (choice: Parameters<typeof screensFor>[0], label: string, searc
     .map((item) => `${item.kind}: ${item.label} ${item.path}`);
 
 describe("the screens that a user may open", () => {
-  it("opens the pages of a member in the first organization of that member", () => {
+  it("opens the pages of a member in the first workspace of that member", () => {
     expect(namesFor(MAYA)).toEqual([
       "Portal: Dashboard",
-      "Portal: Organization",
+      "Portal: Workspace",
       "Portal: Account",
       "Public: Landing",
       "Public: Sign up",
@@ -107,7 +107,7 @@ describe("the screens that a user may open", () => {
       "Public: Error",
     ]);
     expect(pathOf(MAYA, "Dashboard")).toBe(NORTHWIND);
-    expect(pathOf(MARCUS, "Organization")).toBe("/portal/o/org_JuniperSeed11111/organization");
+    expect(pathOf(MARCUS, "Workspace")).toBe("/portal/w/ws_JuniperSeed11111/workspace");
   });
 
   it("adds the administration only for the App Admin", () => {
@@ -177,11 +177,11 @@ describe("the screens that a user may open", () => {
     ]);
   });
 
-  it("offers the pending invitations only to a person who manages the organization", () => {
-    expect(insideOf(ANDREW, "Organization")).toEqual([
-      `Tab: Pending invitations ${ACME}/organization?people=pending`,
+  it("offers the pending invitations only to a person who manages the workspace", () => {
+    expect(insideOf(ANDREW, "Workspace")).toEqual([
+      `Tab: Pending invitations ${ACME}/workspace?people=pending`,
     ]);
-    expect(insideOf(MAYA, "Organization")).toEqual([]);
+    expect(insideOf(MAYA, "Workspace")).toEqual([]);
   });
 
   it.each([SIGNED_OUT, ...TEST_USERS])("gives addresses that belong to their page", (choice) => {
@@ -233,10 +233,10 @@ describe("the page where the person is", () => {
     [MAYA, "/admin/users?page=2", { label: "Users", isLocked: true }],
     [RACHEL, "/admin/users?page=2", { label: "Users", isLocked: false }],
     [MAYA, "/admin/settings/legal", { label: "Legal", isLocked: true }],
-    [MAYA, `${ACME}/organization`, { label: "Organization", isLocked: false }],
+    [MAYA, `${ACME}/workspace`, { label: "Workspace", isLocked: false }],
     [
       MAYA,
-      `${NORTHWIND}/organization?people=pending`,
+      `${NORTHWIND}/workspace?people=pending`,
       { label: "Pending invitations", isLocked: true },
     ],
     [MAYA, "/admin/emails/welcome", { label: "Email editor", isLocked: true }],
@@ -244,13 +244,13 @@ describe("the page where the person is", () => {
     expect(hereFor(choice, address)).toEqual([{ ...item, path: address }]);
   });
 
-  it("keeps the page of the user beside the same page of an organization that refuses", () => {
+  it("keeps the page of the user beside the same page of a workspace that refuses", () => {
     const dashboards = screensFor(ANDREW, { address: NORTHWIND }).filter(
       ({ area, label }) => area === "Portal" && label === "Dashboard",
     );
     expect(dashboards).toMatchObject([
-      { path: NORTHWIND, organization: "Northwind", isHere: true, isLocked: true },
-      { path: ACME, organization: "Acme", isHere: false, isLocked: false },
+      { path: NORTHWIND, workspace: "Northwind", isHere: true, isLocked: true },
+      { path: ACME, workspace: "Acme", isHere: false, isLocked: false },
     ]);
   });
 });
@@ -258,7 +258,7 @@ describe("the page where the person is", () => {
 describe("the screen at an address", () => {
   it.each([
     ["/", "Landing"],
-    [`${ACME}/organization`, "Organization"],
+    [`${ACME}/workspace`, "Workspace"],
     ["/portal/account", "Account"],
     ["/portal/account/security", "Security"],
     ["/admin/emails", "Emails"],
@@ -291,10 +291,10 @@ describe("whether a user may open an address", () => {
   it.each([
     [RACHEL, "/admin/users?people=pending", true],
     [MAYA, "/admin/users?people=pending", false],
-    [MAYA, `${ACME}/organization`, true],
-    [MAYA, `${NORTHWIND}/organization`, true],
-    [MAYA, `${NORTHWIND}/organization?people=pending`, false],
-    [MAYA, `${ACME}/organization?people=pending`, true],
+    [MAYA, `${ACME}/workspace`, true],
+    [MAYA, `${NORTHWIND}/workspace`, true],
+    [MAYA, `${NORTHWIND}/workspace?people=pending`, false],
+    [MAYA, `${ACME}/workspace?people=pending`, true],
     [ANDREW, NORTHWIND, false],
     [SOFIA, NORTHWIND, false],
     [SOFIA, `/invitation?token=${PENDING_INVITATION_CODE}`, true],
@@ -338,10 +338,10 @@ describe("changing the user on the page that is open", () => {
 describe("a page that refuses", () => {
   it.each([
     ["/admin/users", RACHEL],
-    [`${ACME}/organization?people=pending`, ANDREW],
+    [`${ACME}/workspace?people=pending`, ANDREW],
     [`/invitation?token=${PENDING_INVITATION_CODE}`, SOFIA],
     ["/login", SIGNED_OUT],
-    ["/portal/o/org_NobodyHere111111", undefined],
+    ["/portal/w/ws_NobodyHere111111", undefined],
   ])("%s has a user who may open it", (address, expected) => {
     expect(whoMayOpen(address)).toBe(expected);
   });
@@ -351,12 +351,12 @@ describe("a page that refuses", () => {
     [MAYA, "/login", "With Maya logged in, the app should skip this page."],
     [
       MAYA,
-      `${NORTHWIND}/organization?people=pending`,
+      `${NORTHWIND}/workspace?people=pending`,
       "Maya has no access to Portal › Pending invitations. The app should hide this tab.",
     ],
     [
       ANDREW,
-      `${NORTHWIND}/organization?people=pending`,
+      `${NORTHWIND}/workspace?people=pending`,
       "Andrew has no access to Portal › Pending invitations. The app should refuse.",
     ],
     [

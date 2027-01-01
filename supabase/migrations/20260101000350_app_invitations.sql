@@ -336,13 +336,13 @@ BEGIN
 
   RETURN (
     SELECT json_build_object(
-      'organization_name', o.name,
-      'org_role', i.org_role,
+      'workspace_name', w.name,
+      'workspace_role', i.workspace_role,
       'invited_by', p.email,
       'expires_at', i.expires_at
     )
     FROM private.my_open_invitation(p_code) i
-    JOIN public.organizations o ON o.id = i.organization_id
+    JOIN public.workspaces w ON w.id = i.workspace_id
     JOIN public.profiles p ON p.id = i.invited_by
   );
 END;
@@ -355,7 +355,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   v_uid        uuid := private.require_active_user();
-  v_invitation public.organization_invitations;
+  v_invitation public.workspace_invitations;
   v_joined     boolean := false;
 BEGIN
   IF p_accept IS NULL THEN
@@ -368,19 +368,19 @@ BEGIN
   END IF;
 
   v_invitation := private.my_open_invitation(p_code);
-  PERFORM 1 FROM public.organizations WHERE id = v_invitation.organization_id FOR NO KEY UPDATE;
+  PERFORM 1 FROM public.workspaces WHERE id = v_invitation.workspace_id FOR NO KEY UPDATE;
   PERFORM 1 FROM public.profiles WHERE id = v_uid FOR NO KEY UPDATE;
   v_invitation := private.my_open_invitation(p_code);
 
-  UPDATE public.organization_invitations
+  UPDATE public.workspace_invitations
   SET accepted_at = CASE WHEN p_accept THEN now() END,
       revoked_at  = CASE WHEN p_accept THEN NULL ELSE now() END
   WHERE id = v_invitation.id;
 
   IF p_accept THEN
-    INSERT INTO public.organization_members (organization_id, user_id, org_role)
-    VALUES (v_invitation.organization_id, v_uid, v_invitation.org_role)
-    ON CONFLICT (organization_id, user_id) WHERE deleted_at IS NULL DO NOTHING
+    INSERT INTO public.workspace_members (workspace_id, user_id, workspace_role)
+    VALUES (v_invitation.workspace_id, v_uid, v_invitation.workspace_role)
+    ON CONFLICT (workspace_id, user_id) WHERE deleted_at IS NULL DO NOTHING
     RETURNING true INTO v_joined;
   END IF;
 
@@ -388,16 +388,16 @@ BEGIN
     INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
     VALUES (
       v_uid,
-      CASE WHEN p_accept THEN 'organization.member_joined' ELSE 'organization.invitation_declined' END,
-      'organization',
-      v_invitation.organization_id::text,
+      CASE WHEN p_accept THEN 'workspace.member_joined' ELSE 'workspace.invitation_declined' END,
+      'workspace',
+      v_invitation.workspace_id::text,
       NULL,
-      jsonb_build_object('invitation_id', v_invitation.id, 'org_role', v_invitation.org_role)
+      jsonb_build_object('invitation_id', v_invitation.id, 'workspace_role', v_invitation.workspace_role)
     );
   END IF;
 
   RETURN CASE WHEN p_accept THEN
-    (SELECT public_id FROM public.organizations WHERE id = v_invitation.organization_id)
+    (SELECT public_id FROM public.workspaces WHERE id = v_invitation.workspace_id)
   END;
 END;
 $$;

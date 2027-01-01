@@ -117,9 +117,9 @@ const refused: Record<string, [content: unknown, field: string, message: string]
   "a variable with one brace": [written(paragraph("{app_name}"), BUTTON), "body", "{app_name}"],
   "braces that never close": [written(paragraph("Hi {{app_name"), BUTTON), "body", "{{app_name"],
   "an unknown variable in the subject": [
-    { ...written(BUTTON), subject: "{{organization}}" },
+    { ...written(BUTTON), subject: "{{workspace}}" },
     "subject",
-    "{{organization}}",
+    "{{workspace}}",
   ],
   "an unknown variable in the button": [
     { ...written(BUTTON), button_label: "{{x}}" },
@@ -189,34 +189,34 @@ const refusedElsewhere: Record<string, [key: EmailKey, content: unknown, message
   "a verification without its code": ["verification_code", written(), "needs its code"],
   "two codes": ["confirm_email", written(CODE, CODE), "only one code"],
   "a button in a code email": ["confirm_email", written(CODE, BUTTON), "no button"],
-  "the organization name in a subject": [
-    "organization_invitation",
-    { ...written(BUTTON), subject: "Join {{organization_name}}" },
-    "{{organization_name}} is written by people",
+  "the workspace name in a subject": [
+    "workspace_invitation",
+    { ...written(BUTTON), subject: "Join {{workspace_name}}" },
+    "{{workspace_name}} is written by people",
   ],
   "the address of the inviter in a subject": [
-    "organization_invitation",
+    "workspace_invitation",
     { ...written(BUTTON), subject: "From {{inviter_email}}" },
     "{{inviter_email}} is written by people",
   ],
-  "a link over the organization name": [
-    "organization_invitation",
-    written(BUTTON, paragraph("Join {{organization_name}}", GUIDE)),
-    "{{organization_name}} is written by people. Use it in the text, not in a link.",
+  "a link over the workspace name": [
+    "workspace_invitation",
+    written(BUTTON, paragraph("Join {{workspace_name}}", GUIDE)),
+    "{{workspace_name}} is written by people. Use it in the text, not in a link.",
   ],
   "a link over the address of the inviter": [
-    "organization_invitation",
+    "workspace_invitation",
     written(BUTTON, paragraph("{{inviter_email}}", [{ type: "bold" }, ...GUIDE])),
     "{{inviter_email}} is written by people. Use it in the text, not in a link.",
   ],
-  "the organization name in the button": [
-    "organization_invitation",
-    { ...written(BUTTON), button_label: "Join {{organization_name}}" },
-    "{{organization_name}} is written by people. Use it in the text, not in the button.",
+  "the workspace name in the button": [
+    "workspace_invitation",
+    { ...written(BUTTON), button_label: "Join {{workspace_name}}" },
+    "{{workspace_name}} is written by people. Use it in the text, not in the button.",
   ],
-  "the organization name in a link": [
-    "organization_invitation",
-    written(BUTTON, linkTo("https://example.com/{{organization_name}}")),
+  "the workspace name in a link": [
+    "workspace_invitation",
+    written(BUTTON, linkTo("https://example.com/{{workspace_name}}")),
     "Change the link",
   ],
   "a variable of another email": [
@@ -444,12 +444,12 @@ for (const [cases, expected] of [
 
 type SentBy<K extends Parameters<typeof composeEmail>[0]> = Parameters<typeof composeEmail<K>>[1];
 
-const _withEveryValue: SentBy<"organization_invitation"> = {
+const _withEveryValue: SentBy<"workspace_invitation"> = {
   secret: "",
-  organization_name: "",
+  workspace_name: "",
   inviter_email: "",
 };
-// @ts-expect-error -- the organization name is missing
-const _withoutName: SentBy<"organization_invitation"> = { secret: "", inviter_email: "" };
+// @ts-expect-error -- the workspace name is missing
+const _withoutName: SentBy<"workspace_invitation"> = { secret: "", inviter_email: "" };
 // @ts-expect-error -- the code is missing
 const _withoutCode: SentBy<"confirm_email"> = {};

@@ -90,7 +90,7 @@ const callsTo = (action: string) =>
   callFunction.mock.calls.map(([, body]) => body).filter((body) => body.action === action);
 
 describe("the editor of an email", () => {
-  it.each(["confirm_email", "organization_invitation", "welcome"] as const)(
+  it.each(["confirm_email", "workspace_invitation", "welcome"] as const)(
     "saves the original of %s, subject and button included, when the texts went through the editor",
     async (key) => {
       const editor = await openEditor(key);
@@ -475,39 +475,39 @@ describe("the code of an email", () => {
 
 describe("the text that people write", () => {
   it("is offered in the text of the email, and not in its subject", async () => {
-    const editor = await openEditor("organization_invitation");
+    const editor = await openEditor("workspace_invitation");
     await openVariables("Text");
-    fireEvent.click(await screen.findByRole("option", { name: /Organization name/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /Workspace name/ }));
     await waitFor(() => expect(editor.view.dom).toHaveFocus());
     act(() => subject().focus());
     await openVariables("Subject");
     expect(await screen.findByRole("option", { name: /App name/ })).toBeVisible();
-    expect(screen.queryByRole("option", { name: /Organization name/ })).toBeNull();
-    type("Subject", "Join {{organization_name}}");
-    expect(await screen.findByText(/\{\{organization_name\}\} is written by people/)).toBeVisible();
+    expect(screen.queryByRole("option", { name: /Workspace name/ })).toBeNull();
+    type("Subject", "Join {{workspace_name}}");
+    expect(await screen.findByText(/\{\{workspace_name\}\} is written by people/)).toBeVisible();
     expect(saveButton()).toBeDisabled();
   });
 });
 
 describe("the text that people write, in a link or a button", () => {
   it("is refused under a link, with its name", async () => {
-    const editor = await openEditor("organization_invitation");
-    pasteInto(editor, '<p><a href="https://example.com">{{organization_name}}</a></p>');
+    const editor = await openEditor("workspace_invitation");
+    pasteInto(editor, '<p><a href="https://example.com">{{workspace_name}}</a></p>');
     expect(
-      await screen.findByText(/\{\{organization_name\}\} is written by people.*not in a link/),
+      await screen.findByText(/\{\{workspace_name\}\} is written by people.*not in a link/),
     ).toBeVisible();
     expect(saveButton()).toBeDisabled();
   });
 
   it("is refused in the button, and not offered there", async () => {
-    await openEditor("organization_invitation");
+    await openEditor("workspace_invitation");
     act(() => screen.getByRole("textbox", { name: "Text of the button" }).focus());
     await openVariables("Text of the button");
     expect(await screen.findByRole("option", { name: /App name/ })).toBeVisible();
-    expect(screen.queryByRole("option", { name: /Organization name/ })).toBeNull();
-    type("Text of the button", "Join {{organization_name}}");
+    expect(screen.queryByRole("option", { name: /Workspace name/ })).toBeNull();
+    type("Text of the button", "Join {{workspace_name}}");
     expect(
-      await screen.findByText(/\{\{organization_name\}\} is written by people.*not in the button/),
+      await screen.findByText(/\{\{workspace_name\}\} is written by people.*not in the button/),
     ).toBeVisible();
     expect(saveButton()).toBeDisabled();
   });

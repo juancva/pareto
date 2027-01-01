@@ -4,7 +4,7 @@
 
 Tables are plural `snake_case`. Columns are `snake_case`. Booleans start with `is_` or `has_`. Timestamps end in `_at`, dates without time in `_on`. Stored option values are lowercase `snake_case`.
 
-A URL, a reply or an export shows the `public_id` of a User or an Organization, never the UUID. Resolve it at the boundary with the permissions of the caller: the id grants nothing.
+A URL, a reply or an export shows the `public_id` of a User or a Workspace, never the UUID. Resolve it at the boundary with the permissions of the caller: the id grants nothing.
 
 ## Columns
 
@@ -27,7 +27,7 @@ A new table stores `deactivated_at` and no `is_active`: `profiles` stores both o
 
 A new column of an append-only table that references a user goes in the list of `enforce_append_only()`, or deleting that user fails.
 
-A payment, an order or any critical creation needs an idempotency key with a unique constraint. Never retry `invite_to_organization` automatically: each call sends an email and cancels the earlier link.
+A payment, an order or any critical creation needs an idempotency key with a unique constraint. Never retry `invite_to_workspace` automatically: each call sends an email and cancels the earlier link.
 
 - An RPC that edits a row takes `p_expected_updated_at` with no default, reads the row `FOR NO KEY UPDATE` and raises `40001` when it differs. Copy `admin_update_user_profile`; when the form can also create the row, copy `upsert_legal_page`.
 - The form sends the `updated_at` from when the edit started, never the newest one from Realtime. Use `useEditVersion`, `saveVersioned` and `ConflictDialog`.

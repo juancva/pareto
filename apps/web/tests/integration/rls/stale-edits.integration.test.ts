@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
+import {
+  workspaceRoleOf,
+  ownWorkspaceId,
+  publicIdOf,
+  setMembership,
+} from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
 import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
@@ -15,15 +20,15 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
   let ada: TestPerson;
   let grace: TestPerson;
   let member: TestPerson;
-  let organizationId: string;
+  let workspaceId: string;
 
   beforeAll(async () => {
     ada = await createSignedInPerson(service, "stale-ada");
     grace = await createSignedInPerson(service, "stale-grace");
     member = await createSignedInPerson(service, "stale-member");
-    organizationId = await ownOrganizationId(ada.client);
-    await setMembership(service, organizationId, grace.id, "owner");
-    await setMembership(service, organizationId, member.id, "member");
+    workspaceId = await ownWorkspaceId(ada.client);
+    await setMembership(service, workspaceId, grace.id, "owner");
+    await setMembership(service, workspaceId, member.id, "member");
   });
 
   afterAll(() =>
@@ -39,14 +44,14 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
     return (await Promise.all([answer, other]))[0];
   }
 
-  describe("the name of an organization", () => {
+  describe("the name of a workspace", () => {
     const open = async ({ client }: TestPerson) => {
-      const { data } = await client.rpc("get_my_organizations");
-      return data.find(({ id }: { id: string }) => id === organizationId);
+      const { data } = await client.rpc("get_my_workspaces");
+      return data.find(({ id }: { id: string }) => id === workspaceId);
     };
     const rename = ({ client }: TestPerson, name: string | null, seen: string | null) =>
-      client.rpc("update_organization_name", {
-        p_org_id: organizationId,
+      client.rpc("update_workspace_name", {
+        p_workspace_id: workspaceId,
         p_name: name,
         p_expected_updated_at: seen,
       });
@@ -55,8 +60,8 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
         .from("audit_logs")
         .select("user_id, entity_type, before_data, after_data")
         .match({
-          action: "organization.renamed",
-          entity_id: await publicIdOf(service, "organizations", organizationId),
+          action: "workspace.renamed",
+          entity_id: await publicIdOf(service, "workspaces", workspaceId),
         });
       return data;
     };
@@ -78,7 +83,7 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
       expect(await renames()).toEqual([
         {
           user_id: ada.id,
-          entity_type: "organization",
+          entity_type: "workspace",
           before_data: null,
           after_data: { changed_fields: ["name"] },
         },
@@ -94,7 +99,7 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
     it("refuses the person whose save waited for another one", async () => {
       const { updated_at: seen } = await open(ada);
       const late = await answerAfter(
-        `update public.organizations set name = 'From Ada' where id = '${organizationId}'`,
+        `update public.workspaces set name = 'From Ada' where id = '${workspaceId}'`,
         () => rename(grace, "From Grace", seen),
       );
       expect(late.error?.code).toBe(CONFLICT);
@@ -105,7 +110,7 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
   it("refuses to change the role of a member that someone else changed meanwhile", async () => {
     const change = ({ client }: TestPerson, newRole: string, seenRole: string | null) =>
       client.rpc("update_member_role", {
-        p_org_id: organizationId,
+        p_workspace_id: workspaceId,
         p_user_id: member.id,
         p_new_role: newRole,
         p_expected_role: seenRole,
@@ -114,7 +119,7 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
 
     expect((await change(grace, "owner", "member")).error?.code).toBe(CONFLICT);
     expect((await change(grace, "owner", null)).error?.code).toBe(CONFLICT);
-    expect(await orgRoleOf(service, organizationId, member.id)).toBe("admin");
+    expect(await workspaceRoleOf(service, workspaceId, member.id)).toBe("admin");
     expect((await change(grace, "member", "admin")).error).toBeNull();
   });
 

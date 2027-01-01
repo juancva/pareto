@@ -5,7 +5,7 @@ export const USERS_PAGE = {
 
 export const AUDIT_LOGS_PAGE = {
   title: "Audit logs",
-  description: "Review recorded account, organization and administration changes.",
+  description: "Review recorded account, workspace and administration changes.",
 };
 
 export const EMAILS_PAGE = {

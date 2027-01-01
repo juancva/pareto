@@ -14,21 +14,21 @@ export const PORTAL_ROUTES = {
   account: `${PORTAL_BASE}/account`,
 } as const;
 
-const ORGANIZATION_ID = /^org_[1-9A-HJ-NP-Za-km-z]{16}$/;
-export const isOrganizationId = (value: string) => ORGANIZATION_ID.test(value);
+const WORKSPACE_ID = /^ws_[1-9A-HJ-NP-Za-km-z]{16}$/;
+export const isWorkspaceId = (value: string) => WORKSPACE_ID.test(value);
 
-export const organizationRoot = (publicId: string) => `${PORTAL_BASE}/o/${publicId}`;
+export const workspaceRoot = (publicId: string) => `${PORTAL_BASE}/w/${publicId}`;
 
-export const organizationPageOf = (root: string) => `${root}/organization`;
+export const workspacePageOf = (root: string) => `${root}/workspace`;
 
-interface OpenOrganization {
+interface OpenWorkspace {
   root: string;
   publicId: string;
 }
 
-export function openOrganization(pathname: string): OpenOrganization | null {
-  const [root, publicId = ""] = /^\/portal\/o\/([^/]+)(?=\/|$)/.exec(pathname) ?? [];
-  return root && isOrganizationId(publicId) ? { root, publicId } : null;
+export function openWorkspace(pathname: string): OpenWorkspace | null {
+  const [root, publicId = ""] = /^\/portal\/w\/([^/]+)(?=\/|$)/.exec(pathname) ?? [];
+  return root && isWorkspaceId(publicId) ? { root, publicId } : null;
 }
 
 export const INVITATION_ROUTE = "/invitation";
@@ -59,12 +59,12 @@ export const APP_PEOPLE_TAB_LABELS = {
 export type AppPeopleTab = keyof typeof APP_PEOPLE_TAB_LABELS;
 export const DEFAULT_APP_PEOPLE_TAB = "users" satisfies AppPeopleTab;
 
-export const ORGANIZATION_PEOPLE_TAB_LABELS = {
+export const WORKSPACE_PEOPLE_TAB_LABELS = {
   members: "Members",
   pending: "Pending invitations",
 } as const;
-export type OrganizationPeopleTab = keyof typeof ORGANIZATION_PEOPLE_TAB_LABELS;
-export const DEFAULT_ORGANIZATION_PEOPLE_TAB = "members" satisfies OrganizationPeopleTab;
+export type WorkspacePeopleTab = keyof typeof WORKSPACE_PEOPLE_TAB_LABELS;
+export const DEFAULT_WORKSPACE_PEOPLE_TAB = "members" satisfies WorkspacePeopleTab;
 
 export const LEGAL_SUBTAB_PARAM = "subtab";
 

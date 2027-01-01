@@ -14,7 +14,7 @@ import {
   waitForSelector,
 } from "./auth/helpers/agent-browser";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
-import { createOrganization, publicIdOf, setMembership } from "@/tests/utils/memberships";
+import { createWorkspace, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { serviceClient } from "@/tests/utils/suite-clients";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../utils/suite-address";
@@ -26,7 +26,7 @@ const E2E_TEST_TIMEOUT_MS = 90_000;
 const TRIGGER = "[data-sidebar=trigger]";
 const PANEL = "[data-slot=sidebar-container]";
 const PERSON = "[data-sidebar=footer] button";
-const ORGANIZATION = "[data-sidebar=header] button";
+const WORKSPACE = "[data-sidebar=header] button";
 const FIRST_LINK = "[data-sidebar=content] a";
 const WAIT = { timeout: 20_000, interval: 100 };
 const RAIL_WIDTH = "48";
@@ -138,19 +138,17 @@ describe.skipIf(!RUN)("The rail of the sidebar (E2E)", () => {
   );
 
   it(
-    "names the organization in its tooltip",
+    "names the workspace in its tooltip",
     async () => {
-      const acme = await createOrganization(serviceClient(), "Acme");
+      const acme = await createWorkspace(serviceClient(), "Acme");
       try {
         await setMembership(serviceClient(), acme, person.userId, "owner");
-        await open(
-          `${APP_URL}/portal/o/${await publicIdOf(serviceClient(), "organizations", acme)}`,
-        );
-        await waitForHydration(ORGANIZATION);
-        await evalJs(`document.querySelector("${ORGANIZATION}").focus()`);
+        await open(`${APP_URL}/portal/w/${await publicIdOf(serviceClient(), "workspaces", acme)}`);
+        await waitForHydration(WORKSPACE);
+        await evalJs(`document.querySelector("${WORKSPACE}").focus()`);
         await expect.poll(() => evalJs(TOOLTIP_OF_THE_FOCUSED_ICON), WAIT).toBe("Acme");
       } finally {
-        await serviceClient().from("organizations").delete().eq("id", acme);
+        await serviceClient().from("workspaces").delete().eq("id", acme);
       }
     },
     E2E_TEST_TIMEOUT_MS,

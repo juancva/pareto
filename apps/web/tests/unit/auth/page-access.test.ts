@@ -64,7 +64,7 @@ async function open(page: Page): Promise<string> {
       params: Promise.resolve({
         key: "reset_password",
         tab: ["profile"],
-        organizationId: "missing",
+        workspaceId: "missing",
       }),
       searchParams: Promise.resolve({}),
     });
@@ -130,7 +130,7 @@ describe("access to every page behind the login", () => {
   beforeEach(() => signInAs("standard", false));
 
   it("finds the pages of the portal", () => {
-    expect([...pages.keys()]).toContain("portal/o/[organizationId]/organization/page.tsx");
+    expect([...pages.keys()]).toContain("portal/w/[workspaceId]/workspace/page.tsx");
   });
 
   it("keeps no exception for a page that is gone", () => {

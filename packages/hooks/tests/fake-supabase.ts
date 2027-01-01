@@ -187,7 +187,7 @@ export class FakeSupabase {
         },
       ]);
     }
-    if (name === "get_my_organizations") return Response.json([]);
+    if (name === "get_my_workspaces") return Response.json([]);
     return Response.json({ code: "42883", message: `unknown ${name}` }, { status: 404 });
   }
 }

@@ -41,7 +41,7 @@ export function AuditLogPagedRows({ filterState }: { filterState: AuditLogFilter
             empty: {
               icon: ScrollTextIcon,
               title: "No activity yet",
-              description: "Changes to accounts, organizations and settings show up here.",
+              description: "Changes to accounts, workspaces and settings show up here.",
             },
           }}
           hasActiveFilters={hasActiveFilters}

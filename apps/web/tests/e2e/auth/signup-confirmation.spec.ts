@@ -81,9 +81,9 @@ describe.skipIf(!RUN)("Signup confirmation E2E", () => {
 
       await fill("input[name=code]", code);
       await clickButton("Confirm email");
-      const location = await waitForUrlContains("/portal/o/");
+      const location = await waitForUrlContains("/portal/w/");
 
-      expect(location.startsWith("/portal/o/")).toBe(true);
+      expect(location.startsWith("/portal/w/")).toBe(true);
       await expect
         .poll(() => consentsOf(adminClient, createdUser.id), { timeout: 15_000, interval: 500 })
         .toEqual(await publishedVersions(adminClient));

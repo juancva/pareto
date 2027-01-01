@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { createOrganization, setMembership } from "@/tests/utils/memberships";
+import { createWorkspace, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { holdInTransaction, runSqlLocally } from "@/tests/utils/run-sql";
 import { suiteAddress } from "@/tests/utils/suite-address";
@@ -34,23 +34,23 @@ function secondsToWaitIn(answer: Answer): number {
 describe.skipIf(!RUN)("the limits of each person on the Data API (integration)", () => {
   const service = serviceClient();
   const userIds: string[] = [];
-  const organizationIds: string[] = [];
+  const workspaceIds: string[] = [];
 
   afterAll(async () => {
     await deleteTestColleagues(service, userIds);
-    await service.from("organizations").delete().in("id", organizationIds).throwOnError();
+    await service.from("workspaces").delete().in("id", workspaceIds).throwOnError();
   });
 
   async function createOwner(label: string) {
     const person = await createSignedInPerson(service, `limits-${label}`);
     userIds.push(person.id);
-    const organizationId = await createOrganization(service, `Harbor ${randomUUID()}`);
-    organizationIds.push(organizationId);
-    await setMembership(service, organizationId, person.id, "owner");
+    const workspaceId = await createWorkspace(service, `Harbor ${randomUUID()}`);
+    workspaceIds.push(workspaceId);
+    await setMembership(service, workspaceId, person.id, "owner");
     const { data: created } = await service
-      .from("organizations")
+      .from("workspaces")
       .select("updated_at")
-      .eq("id", organizationId)
+      .eq("id", workspaceId)
       .single();
     const { data: signedIn } = await person.client.auth.getSession();
     let version = created!.updated_at as string;
@@ -71,10 +71,10 @@ describe.skipIf(!RUN)("the limits of each person on the Data API (integration)",
 
     return {
       subject: signedIn.session!.user.id,
-      read: () => call("get_my_organizations"),
+      read: () => call("get_my_workspaces"),
       async write(): Promise<Answer> {
-        const answer = await call("update_organization_name", {
-          p_org_id: organizationId,
+        const answer = await call("update_workspace_name", {
+          p_workspace_id: workspaceId,
           p_name: `Harbor ${randomUUID()}`,
           p_expected_updated_at: version,
         });
@@ -85,7 +85,7 @@ describe.skipIf(!RUN)("the limits of each person on the Data API (integration)",
         const { count, error } = await service
           .from("audit_logs")
           .select("*", { count: "exact", head: true })
-          .match({ action: "organization.renamed", user_id: person.id });
+          .match({ action: "workspace.renamed", user_id: person.id });
         if (error) throw error;
         return count;
       },

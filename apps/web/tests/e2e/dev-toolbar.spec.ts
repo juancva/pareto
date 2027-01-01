@@ -44,7 +44,7 @@ const FOLDED_AREA = `${AREA}[aria-expanded=false]`;
 const EXPLAINED = `${PANEL} button[title][aria-expanded=true]`;
 const TRY = `${EXPLAINED} + div button:first-child`;
 const INSTEAD = `${EXPLAINED} + div button:last-child`;
-const NORTHWIND = "/portal/o/org_NorthwindSeed111";
+const NORTHWIND = "/portal/w/ws_NorthwindSeed111";
 
 const HOLD_THE_REDEMPTION = `{
   const realFetch = window.fetch;
@@ -501,7 +501,7 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
 
       await toggle("section > div > ul > li:nth-child(2) > button");
       expect(await openAreas()).toBe("Portal");
-      expect(await inside()).toBe("Inside Organization,Inside Account");
+      expect(await inside()).toBe("Inside Workspace,Inside Account");
     },
     TEST_TIMEOUT_MS,
   );

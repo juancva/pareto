@@ -51,7 +51,7 @@ describe.skipIf(!RUN)("who finds a person by ID (integration)", () => {
     const wrong = [
       targetPublicId.slice(0, -1),
       `${targetPublicId}1`,
-      targetPublicId.replace("user_", "org_"),
+      targetPublicId.replace("user_", "workspace_"),
       people.target.id,
     ];
     for (const text of wrong) expect((await search(text)).total).toBe(0);

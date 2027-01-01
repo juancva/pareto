@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
+import { ownWorkspaceId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
@@ -18,8 +18,8 @@ const REFUSALS = [NO_PERMISSION, "28000"];
 const PERSONAS = [
   "signedOut",
   "member",
-  "orgOwner",
-  "otherOrgOwner",
+  "workspaceOwner",
+  "otherWorkspaceOwner",
   "admin",
   "deactivated",
 ] as const;
@@ -27,15 +27,15 @@ type Persona = (typeof PERSONAS)[number];
 type Signed = Exclude<Persona, "signedOut">;
 
 const EVERYONE: Persona[] = [...PERSONAS];
-const ACTIVE: Persona[] = ["member", "orgOwner", "otherOrgOwner", "admin"];
+const ACTIVE: Persona[] = ["member", "workspaceOwner", "otherWorkspaceOwner", "admin"];
 const SIGNED_IN: Persona[] = [...ACTIVE, "deactivated"];
-const ORG_OWNER: Persona[] = ["orgOwner"];
+const WORKSPACE_OWNER: Persona[] = ["workspaceOwner"];
 const ADMIN: Persona[] = ["admin"];
 
 const LONG_AGO = "2001-01-01T00:00:00Z";
 
 interface Fixture {
-  orgId: string;
+  workspaceId: string;
   ids: Record<Signed, string>;
 }
 
@@ -63,7 +63,7 @@ const FUNCTIONS: Record<string, Row> = {
   },
   deactivate_user: { allowed: ADMIN, args: ({ ids }) => ({ p_user_id: ids.deactivated }) },
   export_admin_users: { allowed: ADMIN },
-  find_my_organization: { allowed: SIGNED_IN, args: () => ({ p_public_id: "unknown" }) },
+  find_my_workspace: { allowed: SIGNED_IN, args: () => ({ p_public_id: "unknown" }) },
   get_admin_audit_logs: { allowed: ADMIN },
   get_admin_users: { allowed: ADMIN },
   get_all_legal_pages: { allowed: ADMIN },
@@ -82,11 +82,11 @@ const FUNCTIONS: Record<string, Row> = {
   get_app_settings: { allowed: ADMIN },
   get_legal_page: { allowed: EVERYONE, args: () => ({ p_slug: "terms" }) },
   get_my_actor_id: { allowed: SIGNED_IN },
-  get_my_organizations: { allowed: SIGNED_IN },
+  get_my_workspaces: { allowed: SIGNED_IN },
   get_my_profile: { allowed: SIGNED_IN },
-  get_organization_members: {
-    allowed: ["member", "orgOwner"],
-    args: ({ orgId }) => ({ p_org_id: orgId }),
+  get_workspace_members: {
+    allowed: ["member", "workspaceOwner"],
+    args: ({ workspaceId }) => ({ p_workspace_id: workspaceId }),
   },
   get_public_app_settings: { allowed: EVERYONE },
   invite_to_app: {
@@ -94,16 +94,23 @@ const FUNCTIONS: Record<string, Row> = {
     stopsAt: "22023",
     args: () => ({ p_email: "x", p_app_role: "standard" }),
   },
-  invite_to_organization: {
-    allowed: ORG_OWNER,
+  invite_to_workspace: {
+    allowed: WORKSPACE_OWNER,
     stopsAt: "22023",
-    args: ({ orgId }) => ({ p_org_id: orgId, p_email: "x", p_org_role: "member" }),
+    args: ({ workspaceId }) => ({
+      p_workspace_id: workspaceId,
+      p_email: "x",
+      p_workspace_role: "member",
+    }),
   },
-  get_organization_invitations: { allowed: ORG_OWNER, args: ({ orgId }) => ({ p_org_id: orgId }) },
-  revoke_organization_invitation: {
-    allowed: ORG_OWNER,
+  get_workspace_invitations: {
+    allowed: WORKSPACE_OWNER,
+    args: ({ workspaceId }) => ({ p_workspace_id: workspaceId }),
+  },
+  revoke_workspace_invitation: {
+    allowed: WORKSPACE_OWNER,
     stopsAt: "P0002",
-    args: ({ orgId }) => ({ p_org_id: orgId, p_invitation_id: UNKNOWN_ID }),
+    args: ({ workspaceId }) => ({ p_workspace_id: workspaceId, p_invitation_id: UNKNOWN_ID }),
   },
   get_my_invitation: { allowed: ACTIVE, stopsAt: "INV01", args: () => ({ p_code: "unknown" }) },
   answer_my_invitation: {
@@ -113,12 +120,12 @@ const FUNCTIONS: Record<string, Row> = {
   },
   is_admin: { allowed: SIGNED_IN },
   my_memberships: { allowed: SIGNED_IN },
-  open_my_organization: { allowed: ACTIVE },
+  open_my_workspace: { allowed: ACTIVE },
   reactivate_user: { allowed: ADMIN, args: ({ ids }) => ({ p_user_id: ids.member }) },
-  remove_organization_member: {
-    allowed: ORG_OWNER,
+  remove_workspace_member: {
+    allowed: WORKSPACE_OWNER,
     stopsAt: "P0002",
-    args: ({ orgId }) => ({ p_org_id: orgId, p_user_id: UNKNOWN_ID }),
+    args: ({ workspaceId }) => ({ p_workspace_id: workspaceId, p_user_id: UNKNOWN_ID }),
   },
   soft_delete_user_file: {
     allowed: ACTIVE,
@@ -127,11 +134,11 @@ const FUNCTIONS: Record<string, Row> = {
   },
   touch_user_activity: { allowed: SIGNED_IN },
   update_member_role: {
-    allowed: ORG_OWNER,
-    args: ({ orgId, ids }) => ({
+    allowed: WORKSPACE_OWNER,
+    args: ({ workspaceId, ids }) => ({
       p_user_id: ids.member,
       p_new_role: "member",
-      p_org_id: orgId,
+      p_workspace_id: workspaceId,
       p_expected_role: "member",
     }),
   },
@@ -140,10 +147,14 @@ const FUNCTIONS: Record<string, Row> = {
     stopsAt: "40001",
     args: () => ({ p_expected_updated_at: LONG_AGO }),
   },
-  update_organization_name: {
-    allowed: ORG_OWNER,
+  update_workspace_name: {
+    allowed: WORKSPACE_OWNER,
     stopsAt: "40001",
-    args: ({ orgId }) => ({ p_org_id: orgId, p_name: "x", p_expected_updated_at: LONG_AGO }),
+    args: ({ workspaceId }) => ({
+      p_workspace_id: workspaceId,
+      p_name: "x",
+      p_expected_updated_at: LONG_AGO,
+    }),
   },
   update_user_app_role: {
     allowed: ADMIN,
@@ -167,7 +178,7 @@ const FUNCTIONS: Record<string, Row> = {
 };
 
 interface ForeignRecords {
-  ownOrgId: string;
+  ownWorkspaceId: string;
   invitationId: string;
   memberId: string;
   fileId: string;
@@ -175,17 +186,17 @@ interface ForeignRecords {
 
 const RECORD_OF_ANOTHER: Record<string, (records: ForeignRecords) => Record<string, unknown>> = {
   confirm_user_file: ({ fileId }) => ({ p_file_id: fileId }),
-  remove_organization_member: ({ ownOrgId, memberId }) => ({
-    p_org_id: ownOrgId,
+  remove_workspace_member: ({ ownWorkspaceId, memberId }) => ({
+    p_workspace_id: ownWorkspaceId,
     p_user_id: memberId,
   }),
-  revoke_organization_invitation: ({ ownOrgId, invitationId }) => ({
-    p_org_id: ownOrgId,
+  revoke_workspace_invitation: ({ ownWorkspaceId, invitationId }) => ({
+    p_workspace_id: ownWorkspaceId,
     p_invitation_id: invitationId,
   }),
   soft_delete_user_file: ({ fileId }) => ({ p_file_id: fileId }),
-  update_member_role: ({ ownOrgId, memberId }) => ({
-    p_org_id: ownOrgId,
+  update_member_role: ({ ownWorkspaceId, memberId }) => ({
+    p_workspace_id: ownWorkspaceId,
     p_user_id: memberId,
     p_new_role: "admin",
     p_expected_role: "member",
@@ -195,7 +206,7 @@ const RECORD_OF_ANOTHER: Record<string, (records: ForeignRecords) => Record<stri
 describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)", () => {
   const service = serviceClient();
   const clients = {} as Record<Persona, SupabaseClient>;
-  const fixture: Fixture = { orgId: "", ids: {} as Fixture["ids"] };
+  const fixture: Fixture = { workspaceId: "", ids: {} as Fixture["ids"] };
 
   async function createPersona(persona: Signed) {
     const person = await createSignedInPerson(service, `matrix-${persona.toLowerCase()}`);
@@ -208,12 +219,12 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     for (const persona of PERSONAS.filter((name) => name !== "signedOut")) {
       await createPersona(persona);
     }
-    fixture.orgId = await ownOrganizationId(clients.orgOwner);
-    await ownOrganizationId(clients.otherOrgOwner);
-    await ownOrganizationId(clients.admin);
+    fixture.workspaceId = await ownWorkspaceId(clients.workspaceOwner);
+    await ownWorkspaceId(clients.otherWorkspaceOwner);
+    await ownWorkspaceId(clients.admin);
 
-    await setMembership(service, fixture.orgId, fixture.ids.member, "member");
-    await setMembership(service, fixture.orgId, fixture.ids.deactivated, "owner");
+    await setMembership(service, fixture.workspaceId, fixture.ids.member, "member");
+    await setMembership(service, fixture.workspaceId, fixture.ids.deactivated, "owner");
     await setProfile(service, fixture.ids.admin, { app_role: "admin" });
     await setProfile(service, fixture.ids.deactivated, {
       app_role: "admin",
@@ -297,35 +308,35 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     expect((await deactivated.rpc("my_memberships")).data).toEqual([]);
   });
 
-  it.each(["otherOrgOwner", "admin"] as const)(
-    "names to %s only the organization they belong to",
+  it.each(["otherWorkspaceOwner", "admin"] as const)(
+    "names to %s only the workspace they belong to",
     async (persona) => {
       const { data } = await clients[persona].rpc("my_memberships");
       expect(data).toHaveLength(1);
-      expect(data[0].organization_id).not.toBe(fixture.orgId);
+      expect(data[0].workspace_id).not.toBe(fixture.workspaceId);
     },
   );
 
-  describe("a record of another organization or person", () => {
+  describe("a record of another workspace or person", () => {
     const records = {} as ForeignRecords;
 
     const storedRecords = () =>
       runSqlLocally(`
-        select to_jsonb(i) from public.organization_invitations i where id = '${records.invitationId}'
+        select to_jsonb(i) from public.workspace_invitations i where id = '${records.invitationId}'
         union all
-        select to_jsonb(m) from public.organization_members m
-        where organization_id = '${fixture.orgId}' and user_id = '${records.memberId}'
+        select to_jsonb(m) from public.workspace_members m
+        where workspace_id = '${fixture.workspaceId}' and user_id = '${records.memberId}'
         union all
         select to_jsonb(f) from public.user_files f where id = '${records.fileId}'
       `).split("\n");
 
     beforeAll(async () => {
-      records.ownOrgId = await ownOrganizationId(clients.otherOrgOwner);
+      records.ownWorkspaceId = await ownWorkspaceId(clients.otherWorkspaceOwner);
       records.memberId = fixture.ids.member;
-      const invited = await clients.orgOwner.rpc("invite_to_organization", {
-        p_org_id: fixture.orgId,
+      const invited = await clients.workspaceOwner.rpc("invite_to_workspace", {
+        p_workspace_id: fixture.workspaceId,
         p_email: `foreign_${randomUUID()}@example.test`,
-        p_org_role: "member",
+        p_workspace_role: "member",
       });
       if (invited.error) throw new Error(`invitation setup failed: ${invited.error.message}`);
       records.invitationId = invited.data.id;
@@ -349,7 +360,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
         where p.pronamespace = 'public'::regnamespace
           and has_function_privilege('authenticated', p.oid, 'EXECUTE')
           and arg.type in ('uuid'::regtype, 'uuid[]'::regtype)
-          and arg.name <> 'p_org_id'
+          and arg.name <> 'p_workspace_id'
         order by 1
       `).split("\n");
       expect(
@@ -362,7 +373,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
       "%s answers as if it did not exist, and changes nothing",
       async (name, argsFor) => {
         const before = storedRecords();
-        const { data, error } = await clients.otherOrgOwner.rpc(name, argsFor(records));
+        const { data, error } = await clients.otherWorkspaceOwner.rpc(name, argsFor(records));
         expect(data).toBeNull();
         expect(error?.code).toBe("P0002");
         expect(storedRecords()).toEqual(before);

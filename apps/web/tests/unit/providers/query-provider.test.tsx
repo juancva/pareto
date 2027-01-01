@@ -126,7 +126,7 @@ it("reports a failed change whose hook does not report it, without what was sent
   await waitFor(() => expect(reportError).toHaveBeenCalledOnce());
   expect(reportError).toHaveBeenCalledWith(
     expect.objectContaining({ message: "missing table" }),
-    expect.objectContaining({ mutationKey: ["organizations", "answer-invitation"] }),
+    expect.objectContaining({ mutationKey: ["workspaces", "answer-invitation"] }),
   );
   expect(JSON.stringify(reportError.mock.calls)).not.toContain("secret-code");
 });

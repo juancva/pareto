@@ -83,7 +83,7 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
     const unknown = [
       "user_1111111111111111",
       `${actor}1`,
-      actor.replace("user_", "org_"),
+      actor.replace("user_", "workspace_"),
       people.actor.id,
     ];
     for (const id of unknown) {

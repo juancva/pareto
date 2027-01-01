@@ -154,10 +154,10 @@ describe("the list of emails", () => {
   it("keeps the category in the address, and combines it with the search", async () => {
     openList("?category=Invitations+and+welcome");
     await screen.findByRole("link", { name: "Welcome" });
-    expect(listedNames()).toEqual(["App invitation", "Organization invitation", "Welcome"]);
+    expect(listedNames()).toEqual(["App invitation", "Workspace invitation", "Welcome"]);
     vi.useFakeTimers();
-    searchFor("organization");
-    expect(listedNames()).toEqual(["Organization invitation"]);
+    searchFor("workspace");
+    expect(listedNames()).toEqual(["Workspace invitation"]);
   });
 
   it("filters by the category that an admin picks", async () => {

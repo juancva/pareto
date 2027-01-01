@@ -43,8 +43,8 @@ export const ERROR_TEXT = {
   cannot_deactivate_self: "You can't deactivate your own account.",
   too_many_to_export:
     "Too many users to export at once. Filter by search, role or status, and try again.",
-  organization_needs_owner:
-    "An organization needs an active owner. Make someone else an owner first, or reactivate the owner it has.",
+  workspace_needs_owner:
+    "A workspace needs an active owner. Make someone else an owner first, or reactivate the owner it has.",
   invitation_closed: "This invitation no longer works. Ask for a new one.",
   invitation_for_another: "This invitation is for a different email address.",
   already_member: "This person is already a member.",
@@ -94,7 +94,7 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["ACC02", "cannot_modify_admin"],
   ["ACC03", "cannot_change_own_role"],
   ["ACC04", "cannot_deactivate_self"],
-  ["ORG01", "organization_needs_owner"],
+  ["WSP01", "workspace_needs_owner"],
   ["EXP01", "too_many_to_export"],
   ["INV01", "invitation_closed"],
   ["INV02", "invitation_for_another"],

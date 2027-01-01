@@ -1,8 +1,8 @@
-INSERT INTO organizations (id, public_id, name)
+INSERT INTO workspaces (id, public_id, name)
 VALUES
-  ('00000000-0000-0000-0000-000000000001', 'org_NorthwindSeed111', 'Northwind'),
-  ('00000000-0000-0000-0000-000000000002', 'org_AcmeSeed11111111', 'Acme'),
-  ('00000000-0000-0000-0000-000000000003', 'org_JuniperSeed11111', 'Juniper Studio');
+  ('00000000-0000-0000-0000-000000000001', 'ws_NorthwindSeed111', 'Northwind'),
+  ('00000000-0000-0000-0000-000000000002', 'ws_AcmeSeed11111111', 'Acme'),
+  ('00000000-0000-0000-0000-000000000003', 'ws_JuniperSeed11111', 'Juniper Studio');
 
 SET session_replication_role = 'replica';
 
@@ -124,7 +124,7 @@ SELECT
 FROM auth.users u
 WHERE u.email LIKE 'bulk-%@example.test';
 
-INSERT INTO organization_members (organization_id, user_id, org_role)
+INSERT INTO workspace_members (workspace_id, user_id, workspace_role)
 VALUES
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000010', 'owner'),
   ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000011', 'owner'),
@@ -133,8 +133,8 @@ VALUES
   ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000013', 'owner'),
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000015', 'member');
 
-INSERT INTO organization_invitations (
-  organization_id, email, org_role, invited_by, code_hash, expires_at
+INSERT INTO workspace_invitations (
+  workspace_id, email, workspace_role, invited_by, code_hash, expires_at
 )
 VALUES
   (
@@ -145,7 +145,7 @@ VALUES
     now() + interval '10 years'
   );
 
-INSERT INTO organization_members (organization_id, user_id, org_role)
+INSERT INTO workspace_members (workspace_id, user_id, workspace_role)
 SELECT
   CASE WHEN substr(p.email, 6, 5)::int % 2 = 0
     THEN '00000000-0000-0000-0000-000000000001'::uuid

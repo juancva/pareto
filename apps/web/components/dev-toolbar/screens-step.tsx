@@ -99,7 +99,7 @@ function Page({ screen, isExpanded, onToggle, rowOf }: PageProps) {
   return (
     <li className="flex shrink-0 flex-col gap-1">
       <div className="flex items-start">
-        {rowOf(screen, screen, screen.organization)}
+        {rowOf(screen, screen, screen.workspace)}
         {inside.length > 0 ? (
           <Button
             size="icon"

@@ -384,7 +384,7 @@ export type Database = {
           },
         ];
       };
-      organization_invitations: {
+      workspace_invitations: {
         Row: {
           accepted_at: string | null;
           code_hash: string;
@@ -393,8 +393,8 @@ export type Database = {
           expires_at: string;
           id: string;
           invited_by: string | null;
-          org_role: string;
-          organization_id: string;
+          workspace_role: string;
+          workspace_id: string;
           revoked_at: string | null;
         };
         ComputedFields: never;
@@ -406,8 +406,8 @@ export type Database = {
           expires_at: string;
           id?: string;
           invited_by?: string | null;
-          org_role: string;
-          organization_id: string;
+          workspace_role: string;
+          workspace_id: string;
           revoked_at?: string | null;
         };
         Update: {
@@ -418,35 +418,35 @@ export type Database = {
           expires_at?: string;
           id?: string;
           invited_by?: string | null;
-          org_role?: string;
-          organization_id?: string;
+          workspace_role?: string;
+          workspace_id?: string;
           revoked_at?: string | null;
         };
         Relationships: [
           {
-            foreignKeyName: "organization_invitations_invited_by_fkey";
+            foreignKeyName: "workspace_invitations_invited_by_fkey";
             columns: ["invited_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "organization_invitations_organization_id_fkey";
-            columns: ["organization_id"];
+            foreignKeyName: "workspace_invitations_workspace_id_fkey";
+            columns: ["workspace_id"];
             isOneToOne: false;
-            referencedRelation: "organizations";
+            referencedRelation: "workspaces";
             referencedColumns: ["id"];
           },
         ];
       };
-      organization_members: {
+      workspace_members: {
         Row: {
           created_at: string;
           deleted_at: string | null;
           deleted_by: string | null;
           id: string;
-          org_role: string;
-          organization_id: string;
+          workspace_role: string;
+          workspace_id: string;
           user_id: string;
         };
         ComputedFields: never;
@@ -455,8 +455,8 @@ export type Database = {
           deleted_at?: string | null;
           deleted_by?: string | null;
           id?: string;
-          org_role: string;
-          organization_id: string;
+          workspace_role: string;
+          workspace_id: string;
           user_id: string;
         };
         Update: {
@@ -464,27 +464,27 @@ export type Database = {
           deleted_at?: string | null;
           deleted_by?: string | null;
           id?: string;
-          org_role?: string;
-          organization_id?: string;
+          workspace_role?: string;
+          workspace_id?: string;
           user_id?: string;
         };
         Relationships: [
           {
-            foreignKeyName: "organization_members_deleted_by_fkey";
+            foreignKeyName: "workspace_members_deleted_by_fkey";
             columns: ["deleted_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "organization_members_organization_id_fkey";
-            columns: ["organization_id"];
+            foreignKeyName: "workspace_members_workspace_id_fkey";
+            columns: ["workspace_id"];
             isOneToOne: false;
-            referencedRelation: "organizations";
+            referencedRelation: "workspaces";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "organization_members_user_id_fkey";
+            foreignKeyName: "workspace_members_user_id_fkey";
             columns: ["user_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
@@ -492,7 +492,7 @@ export type Database = {
           },
         ];
       };
-      organizations: {
+      workspaces: {
         Row: {
           created_at: string;
           created_by: string | null;
@@ -529,21 +529,21 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "organizations_created_by_fkey";
+            foreignKeyName: "workspaces_created_by_fkey";
             columns: ["created_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "organizations_deleted_by_fkey";
+            foreignKeyName: "workspaces_deleted_by_fkey";
             columns: ["deleted_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "organizations_updated_by_fkey";
+            foreignKeyName: "workspaces_updated_by_fkey";
             columns: ["updated_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
@@ -888,7 +888,7 @@ export type Database = {
         Args: { p_role?: string; p_search?: string; p_status?: string };
         Returns: Json;
       };
-      find_my_organization: { Args: { p_public_id: string }; Returns: Json };
+      find_my_workspace: { Args: { p_public_id: string }; Returns: Json };
       get_admin_audit_logs: {
         Args: {
           p_action?: string;
@@ -946,12 +946,12 @@ export type Database = {
       get_legal_page: { Args: { p_slug: string }; Returns: Json };
       get_my_actor_id: { Args: Record<PropertyKey, never>; Returns: string };
       get_my_invitation: { Args: { p_code: string }; Returns: Json };
-      get_my_organizations: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_profile: { Args: Record<PropertyKey, never>; Returns: Json };
       get_notification_flag: { Args: { p_key: string }; Returns: boolean };
-      get_organization_invitations: { Args: { p_org_id: string }; Returns: Json };
-      get_organization_members: {
-        Args: { p_org_id: string; p_page?: number; p_page_size?: number; p_search?: string };
+      get_workspace_invitations: { Args: { p_workspace_id: string }; Returns: Json };
+      get_workspace_members: {
+        Args: { p_workspace_id: string; p_page?: number; p_page_size?: number; p_search?: string };
         Returns: Json;
       };
       get_public_app_settings: {
@@ -986,8 +986,8 @@ export type Database = {
         };
         Returns: Json;
       };
-      invite_to_organization: {
-        Args: { p_email: string; p_org_id: string; p_org_role: string };
+      invite_to_workspace: {
+        Args: { p_email: string; p_workspace_id: string; p_workspace_role: string };
         Returns: Json;
       };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
@@ -1021,11 +1021,11 @@ export type Database = {
       my_memberships: {
         Args: Record<PropertyKey, never>;
         Returns: {
-          org_role: string;
-          organization_id: string;
+          workspace_role: string;
+          workspace_id: string;
         }[];
       };
-      open_my_organization: { Args: { p_last_visited?: string }; Returns: string };
+      open_my_workspace: { Args: { p_last_visited?: string }; Returns: string };
       password_verification_attempt_hook: { Args: { event: Json }; Returns: Json };
       reactivate_user: { Args: { p_user_id: string }; Returns: Json };
       record_consent: {
@@ -1054,9 +1054,12 @@ export type Database = {
           token_hash: string;
         }[];
       };
-      remove_organization_member: { Args: { p_org_id: string; p_user_id: string }; Returns: Json };
-      revoke_organization_invitation: {
-        Args: { p_invitation_id: string; p_org_id: string };
+      remove_workspace_member: {
+        Args: { p_workspace_id: string; p_user_id: string };
+        Returns: Json;
+      };
+      revoke_workspace_invitation: {
+        Args: { p_invitation_id: string; p_workspace_id: string };
         Returns: undefined;
       };
       save_email_template_version: {
@@ -1081,7 +1084,12 @@ export type Database = {
         }[];
       };
       update_member_role: {
-        Args: { p_expected_role: string; p_new_role: string; p_org_id: string; p_user_id: string };
+        Args: {
+          p_expected_role: string;
+          p_new_role: string;
+          p_workspace_id: string;
+          p_user_id: string;
+        };
         Returns: Json;
       };
       update_my_profile: {
@@ -1095,8 +1103,8 @@ export type Database = {
         };
         Returns: Json;
       };
-      update_organization_name: {
-        Args: { p_expected_updated_at: string; p_name: string; p_org_id: string };
+      update_workspace_name: {
+        Args: { p_expected_updated_at: string; p_name: string; p_workspace_id: string };
         Returns: Json;
       };
       update_user_app_role: {

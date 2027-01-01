@@ -17,8 +17,8 @@ vi.mock("@/lib/auth/profile-cache", () => ({ seedMyProfile: async () => undefine
 vi.mock("@repo/hooks", async (original) => ({
   ...(await original<typeof import("@repo/hooks")>()),
   useProfile: () => ({ data: { appRole: "standard" } }),
-  useMyOrganizations: () => ({ data: [], isLoading: false }),
-  myOrganizationsQueryOptions: () => ({ queryKey: ["organizations"], queryFn: async () => [] }),
+  useMyWorkspaces: () => ({ data: [], isLoading: false }),
+  myWorkspacesQueryOptions: () => ({ queryKey: ["workspaces"], queryFn: async () => [] }),
 }));
 vi.mock("@/components/theme-sync", () => ({ ThemeSync: () => null }));
 vi.mock("@/components/activity-heartbeat", () => ({ ActivityHeartbeat: () => null }));

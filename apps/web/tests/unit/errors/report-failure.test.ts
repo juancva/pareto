@@ -79,7 +79,7 @@ describe("reportFailure", () => {
   });
 
   it.each([
-    ["ORG01", "organization_needs_owner"],
+    ["WSP01", "workspace_needs_owner"],
     ["INV01", "invitation_closed"],
     ["INV02", "invitation_for_another"],
     ["INV03", "already_member"],

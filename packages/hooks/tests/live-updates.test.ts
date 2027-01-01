@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 
-import { useAdminUsers, useAppSettings, useMyOrganizations, useProfile } from "../index";
+import { useAdminUsers, useAppSettings, useMyWorkspaces, useProfile } from "../index";
 import { tokenOf, type FakeSupabase } from "./fake-supabase";
 import {
   ADA,
@@ -202,14 +202,14 @@ describe("how often a screen reads", () => {
   it("does not read a paused query, and reads it when it resumes", async () => {
     await signIn();
     let enabled = false;
-    const { rerender } = openScreen(() => useMyOrganizations({ enabled }));
+    const { rerender } = openScreen(() => useMyWorkspaces({ enabled }));
     await wait(2 * SECOND);
-    supabase.notice(ADA, "organizations");
+    supabase.notice(ADA, "workspaces");
     await wait(6 * MINUTE);
-    expect(supabase.readsOf("get_my_organizations")).toBe(0);
+    expect(supabase.readsOf("get_my_workspaces")).toBe(0);
     enabled = true;
     rerender();
     await wait(SECOND);
-    expect(supabase.readsOf("get_my_organizations")).toBe(1);
+    expect(supabase.readsOf("get_my_workspaces")).toBe(1);
   });
 });

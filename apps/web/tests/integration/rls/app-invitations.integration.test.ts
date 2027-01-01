@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppRole } from "@repo/types/auth";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { createOrganization, orgRoleOf, setMembership } from "@/tests/utils/memberships";
+import { createWorkspace, workspaceRoleOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
@@ -282,22 +282,22 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
     };
     const HOUR = 3600;
 
-    it("lets fifty go in a row, also when an Organization used up its own sends", async () => {
-      const organizationId = await createOrganization(service, "Busy");
-      await setMembership(service, organizationId, outsider.id, "owner");
+    it("lets fifty go in a row, also when a Workspace used up its own sends", async () => {
+      const workspaceId = await createWorkspace(service, "Busy");
+      await setMembership(service, workspaceId, outsider.id, "owner");
       runSqlLocally(`
-        insert into public.organization_invitations (organization_id, email, org_role, code_hash, expires_at, revoked_at)
-        select '${organizationId}', gen_random_uuid() || '@example.test', 'member', sha256(gen_random_uuid()::text::bytea), now(), now()
+        insert into public.workspace_invitations (workspace_id, email, workspace_role, code_hash, expires_at, revoked_at)
+        select '${workspaceId}', gen_random_uuid() || '@example.test', 'member', sha256(gen_random_uuid()::text::bytea), now(), now()
         from generate_series(1, 20)`);
-      const busy = await outsider.client.rpc("invite_to_organization", {
-        p_org_id: organizationId,
+      const busy = await outsider.client.rpc("invite_to_workspace", {
+        p_workspace_id: workspaceId,
         p_email: "one-more@example.test",
-        p_org_role: "member",
+        p_workspace_role: "member",
       });
       expect(busy.error?.code).toBe("INV04");
 
       for (const email of strangers(50)) await invited(email);
-      await service.from("organizations").delete().eq("id", organizationId);
+      await service.from("workspaces").delete().eq("id", workspaceId);
     });
 
     it("stops at 500 sends in 24 hours for the whole app, until the oldest leaves", async () => {
@@ -390,7 +390,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
         token_hash: link.data.properties!.hashed_token,
       });
       expect(spent?.code).toBe("otp_expired");
-      expect((await guest.client.rpc("get_my_organizations")).data).toEqual([]);
+      expect((await guest.client.rpc("get_my_workspaces")).data).toEqual([]);
       expect((await answer(guest, code)).error?.code).toBe(CLOSED);
       expect((await read(guest, code)).error?.code).toBe(CLOSED);
     });
@@ -490,20 +490,20 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
     });
 
     it("keeps each kind of invitation with its own rules for the same person", async () => {
-      const organizationId = await createOrganization(service, "Acme");
-      await setMembership(service, organizationId, outsider.id, "owner");
+      const workspaceId = await createWorkspace(service, "Acme");
+      await setMembership(service, workspaceId, outsider.id, "owner");
       const { guest, code } = await guestWith("admin");
-      const { data: toOrganization } = await outsider.client.rpc("invite_to_organization", {
-        p_org_id: organizationId,
+      const { data: toWorkspace } = await outsider.client.rpc("invite_to_workspace", {
+        p_workspace_id: workspaceId,
         p_email: guest.email,
-        p_org_role: "member",
+        p_workspace_role: "member",
       });
-      expect((await answer(guest, toOrganization.code)).error).toBeNull();
+      expect((await answer(guest, toWorkspace.code)).error).toBeNull();
       expect(await roleOf(guest)).toBe("standard");
       expect((await answer(guest, code)).error).toBeNull();
       expect(await roleOf(guest)).toBe("admin");
-      expect(await orgRoleOf(service, organizationId, guest.id)).toBe("member");
-      await service.from("organizations").delete().eq("id", organizationId);
+      expect(await workspaceRoleOf(service, workspaceId, guest.id)).toBe("member");
+      await service.from("workspaces").delete().eq("id", workspaceId);
     });
   });
 

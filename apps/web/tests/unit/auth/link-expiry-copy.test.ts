@@ -45,18 +45,18 @@ function intervalInForce(name: string, lifetime: RegExp): number {
 
 const lifeOfAnInvitationFrom = (issuer: string) => () =>
   intervalInForce(issuer, /now\(\) \+ interval '([^']+)'/);
-const lifeOfAnOrganizationInvitation = lifeOfAnInvitationFrom("invite_to_organization");
+const lifeOfAWorkspaceInvitation = lifeOfAnInvitationFrom("invite_to_workspace");
 const lifeOfAnAppInvitation = lifeOfAnInvitationFrom("invite_to_app");
 
 const LIFE_IN_INVITE_DIALOG: Record<string, () => number> = {
-  "apps/web/components/organizations/invite-dialog.tsx": lifeOfAnOrganizationInvitation,
+  "apps/web/components/workspaces/invite-dialog.tsx": lifeOfAWorkspaceInvitation,
   "apps/web/components/admin/invite-user-dialog.tsx": lifeOfAnAppInvitation,
 };
 
 const LIFE_AT_ITS_SOURCE: Record<string, () => number> = {
   confirm_email: () =>
     intervalInForce("redeem_sign_up_code", /c_lifetime\s+constant interval := interval '([^']+)'/),
-  organization_invitation: lifeOfAnOrganizationInvitation,
+  workspace_invitation: lifeOfAWorkspaceInvitation,
   reset_password: lifeInSupabaseAuth,
   sign_in_link: lifeInSupabaseAuth,
   confirm_new_email: lifeInSupabaseAuth,

@@ -9,7 +9,7 @@ A person, who stays the same when their way of signing in changes.
 _Avoid_: Customer, client
 
 **Public ID**:
-The text that names a User or an Organization outside the database. It never changes and is never given to another one.
+The text that names a User or a Workspace outside the database. It never changes and is never given to another one.
 _Avoid_: Short ID, external ID, alias, slug
 
 **Login**:
@@ -32,7 +32,7 @@ A Profile whose App Role is standard: it has no access to platform administratio
 _Avoid_: Regular user, Member
 
 **App Invitation**:
-An offer, sent by email from an App Admin, to open an account with one App Role. It can carry a name, which a Profile without one takes on acceptance. It joins no Organization.
+An offer, sent by email from an App Admin, to open an account with one App Role. It can carry a name, which a Profile without one takes on acceptance. It joins no Workspace.
 _Avoid_: Invitation on its own, sign-up link
 
 **Deactivated User**:
@@ -51,34 +51,34 @@ _Avoid_: Seed user, demo account, fake user
 The buttons that open any screen as a Test User or at the size of a device, never in production.
 _Avoid_: Debug bar, admin toolbar
 
-## Organizations
+## Workspaces
 
-**Organization**:
+**Workspace**:
 A group of Profiles that share a space.
 _Avoid_: Tenant, workspace, team
 
 **Membership**:
-The link between one Profile and one Organization, with one Org Role. Closing it removes access and keeps the record; coming back creates another.
+The link between one Profile and one Workspace, with one Workspace Role. Closing it removes access and keeps the record; coming back creates another.
 
 **Invitation**:
-An offer, sent by email, of a Membership with one Org Role: only for Organizations.
+An offer, sent by email, of a Membership with one Workspace Role: only for Workspaces.
 _Avoid_: App Invitation, invite link, sign-up link
 
-**Org Role**:
-What a Profile may do inside one Organization: owner, admin or member. The same Profile can have a different one in each.
+**Workspace Role**:
+What a Profile may do inside one Workspace: owner, admin or member. The same Profile can have a different one in each.
 _Avoid_: Role on its own
 
 **Owner**:
-A Profile whose Org Role is owner in that Organization. Only an Owner can grant or remove ownership, and an Organization can have several.
-_Avoid_: Creator, Org Admin
+A Profile whose Workspace Role is owner in that Workspace. Only an Owner can grant or remove ownership, and a Workspace can have several.
+_Avoid_: Creator, Workspace Admin
 
-**Org Admin**:
-A Profile whose Org Role is admin. Manages the roles of the Organization except ownership, and has no platform-wide access.
+**Workspace Admin**:
+A Profile whose Workspace Role is admin. Manages the roles of the Workspace except ownership, and has no platform-wide access.
 _Avoid_: Admin on its own, App Admin
 
 **Member**:
-A Profile whose Org Role is member: it belongs to the Organization and does not manage it.
-_Avoid_: Standard User, or Member for anyone who belongs to the Organization
+A Profile whose Workspace Role is member: it belongs to the Workspace and does not manage it.
+_Avoid_: Standard User, or Member for anyone who belongs to the Workspace
 
 ## Records and settings
 

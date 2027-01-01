@@ -1,10 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
+import {
+  workspaceRoleOf,
+  ownWorkspaceId,
+  publicIdOf,
+  setMembership,
+} from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
-import { changeAppRole, changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
+import { changeAppRole, changeMemberRole, renameWorkspace } from "@/tests/utils/versioned-edits";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 
@@ -17,10 +22,10 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   let owner: TestPerson;
   let member: TestPerson;
   let otherOwner: TestPerson;
-  let orgId: string;
+  let workspaceId: string;
   let memberPublicId: string;
 
-  const orgRole = (userId: string) => orgRoleOf(admin, orgId, userId);
+  const workspaceRole = (userId: string) => workspaceRoleOf(admin, workspaceId, userId);
 
   async function latestAudit(action: string) {
     const { data, error } = await admin
@@ -57,7 +62,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       createSignedInPerson(admin, "role-other-owner"),
     ]);
 
-    orgId = await ownOrganizationId(owner.client);
+    workspaceId = await ownWorkspaceId(owner.client);
     memberPublicId = await publicIdOf(admin, "profiles", member.id);
   });
 
@@ -72,28 +77,28 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     await setProfile(admin, owner.id, { app_role: "admin", is_active: true, deactivated_at: null });
     await setProfile(admin, member.id, { app_role: "standard" });
     await setProfile(admin, otherOwner.id, { app_role: "standard" });
-    await setMembership(admin, orgId, owner.id, "owner");
-    await setMembership(admin, orgId, member.id, "member");
-    await setMembership(admin, orgId, otherOwner.id, "owner");
+    await setMembership(admin, workspaceId, owner.id, "owner");
+    await setMembership(admin, workspaceId, member.id, "member");
+    await setMembership(admin, workspaceId, otherOwner.id, "owner");
   });
 
-  it("records the caller, not the target, when an org role changes", async () => {
+  it("records the caller, not the target, when a workspace role changes", async () => {
     const before = await auditCount();
     const { error } = await changeMemberRole(admin, owner.client, {
-      organizationId: orgId,
+      workspaceId: workspaceId,
       userId: member.id,
       newRole: "admin",
     });
     expect(error).toBeNull();
 
     expect(await auditCount()).toBe(before + 1);
-    const row = await latestAudit("organization.member_role_changed");
+    const row = await latestAudit("workspace.member_role_changed");
     expect(row.user_id).toBe(owner.id);
     expect(row.entity_type).toBe("user");
     expect(row.entity_id).toBe(memberPublicId);
     expect(row.before_data).toEqual({
-      org_role: "member",
-      org_id: await publicIdOf(admin, "organizations", orgId),
+      workspace_role: "member",
+      workspace_id: await publicIdOf(admin, "workspaces", workspaceId),
     });
   });
 
@@ -250,16 +255,16 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     });
   });
 
-  it("rejects an org admin demoting an owner, even when another owner exists", async () => {
-    await setMembership(admin, orgId, member.id, "admin");
+  it("rejects a workspace admin demoting an owner, even when another owner exists", async () => {
+    await setMembership(admin, workspaceId, member.id, "admin");
 
     const { error } = await changeMemberRole(admin, member.client, {
-      organizationId: orgId,
+      workspaceId: workspaceId,
       userId: otherOwner.id,
       newRole: "member",
     });
     expect(error?.code).toBe("42501");
-    expect(await orgRole(otherOwner.id)).toBe("owner");
+    expect(await workspaceRole(otherOwner.id)).toBe("owner");
   });
 
   describe("a refused change", () => {
@@ -280,7 +285,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       return data;
     };
     const makeAppAdmin = () => setProfile(admin, person.id, { app_role: "admin" });
-    const joinAsAdmin = () => setMembership(admin, orgId, person.id, "admin");
+    const joinAsAdmin = () => setMembership(admin, workspaceId, person.id, "admin");
 
     it.each([
       {
@@ -300,30 +305,30 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
         recorded: { attempted_action: "admin-users.change-role", reason: "cannot_modify_self" },
       },
       {
-        who: "an organization admin demotes an owner",
+        who: "a workspace admin demotes an owner",
         prepare: joinAsAdmin,
         change: () =>
           changeMemberRole(admin, person.client, {
-            organizationId: orgId,
+            workspaceId: workspaceId,
             userId: otherOwner.id,
             newRole: "member",
           }),
         about: () => otherOwner.id,
         code: "42501",
-        recorded: { attempted_action: "organization.change-role", reason: "forbidden" },
+        recorded: { attempted_action: "workspace.change-role", reason: "forbidden" },
       },
       {
-        who: "a stranger changes a role in the organization",
+        who: "a stranger changes a role in the workspace",
         prepare: async () => {},
         change: () =>
           changeMemberRole(admin, person.client, {
-            organizationId: orgId,
+            workspaceId: workspaceId,
             userId: member.id,
             newRole: "admin",
           }),
         about: () => member.id,
         code: "42501",
-        recorded: { attempted_action: "organization.change-role", reason: "forbidden" },
+        recorded: { attempted_action: "workspace.change-role", reason: "forbidden" },
       },
     ])("leaves an audit row when $who", async ({ prepare, change, about, code, recorded }) => {
       await prepare();
@@ -347,15 +352,15 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
         attempted_action: "admin-users.change-role",
       },
       {
-        where: "the organization",
+        where: "the workspace",
         prepare: joinAsAdmin,
         change: (userId: string) =>
           changeMemberRole(admin, person.client, {
-            organizationId: orgId,
+            workspaceId: workspaceId,
             userId,
             newRole: "member",
           }),
-        attempted_action: "organization.change-role",
+        attempted_action: "workspace.change-role",
       },
     ])(
       "leaves an audit row for a person who is not in $where",
@@ -402,40 +407,40 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
   it("lets an owner demote another owner while one remains", async () => {
     const { error } = await changeMemberRole(admin, owner.client, {
-      organizationId: orgId,
+      workspaceId: workspaceId,
       userId: otherOwner.id,
       newRole: "member",
     });
     expect(error).toBeNull();
-    expect(await orgRole(otherOwner.id)).toBe("member");
+    expect(await workspaceRole(otherOwner.id)).toBe("member");
   });
 
-  it("rejects a plain member renaming the organization and allows an org admin", async () => {
+  it("rejects a plain member renaming the workspace and allows a workspace admin", async () => {
     const rename = (user: TestPerson, name: string) =>
-      renameOrganization(admin, user.client, orgId, name);
+      renameWorkspace(admin, user.client, workspaceId, name);
 
     expect((await rename(member, "Renamed by member")).error?.code).toBe("42501");
 
-    await setMembership(admin, orgId, member.id, "admin");
+    await setMembership(admin, workspaceId, member.id, "admin");
     const allowed = await rename(member, "Renamed by admin");
     expect(allowed.error).toBeNull();
-    expect(allowed.data).toMatchObject({ id: orgId, name: "Renamed by admin" });
+    expect(allowed.data).toMatchObject({ id: workspaceId, name: "Renamed by admin" });
   });
 
-  it("rejects a deactivated org owner whose session is still valid", async () => {
+  it("rejects a deactivated workspace owner whose session is still valid", async () => {
     await setProfile(admin, owner.id, {
       is_active: false,
       deactivated_at: new Date().toISOString(),
     });
 
     const { error } = await changeMemberRole(admin, owner.client, {
-      organizationId: orgId,
+      workspaceId: workspaceId,
       userId: member.id,
       newRole: "admin",
     });
     expect(error?.code).toBe("28000");
 
-    expect(await orgRole(member.id)).toBe("member");
+    expect(await workspaceRole(member.id)).toBe("member");
   });
 
   describe("the first admin, made by who runs the database", () => {

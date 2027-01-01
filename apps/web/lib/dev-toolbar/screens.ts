@@ -3,32 +3,27 @@ import { adminUsersSearchParams } from "@/app/(app)/admin/users/search-params";
 import { authPageHref } from "@/lib/auth/auth-page-href";
 import type { EmailKey } from "@/lib/emails/email-templates";
 import { DEFAULT_LEGAL_SLUG, LEGAL_PAGES, LEGAL_SLUGS, legalPath } from "@/lib/legal/legal-pages";
-import { managesOrganization } from "@/lib/organizations/org-roles";
+import { managesWorkspace } from "@/lib/workspaces/workspace-roles";
 import {
   ACCOUNT_TAB_LABELS,
   ADMIN_ROUTES,
   ADMIN_SETTINGS_TAB_LABELS,
   APP_PEOPLE_TAB_LABELS,
   DEFAULT_APP_PEOPLE_TAB,
-  DEFAULT_ORGANIZATION_PEOPLE_TAB,
+  DEFAULT_WORKSPACE_PEOPLE_TAB,
   emailEditorPath,
   INVITATION_ROUTE,
   invitationPath,
   LEGAL_SUBTAB_PARAM,
-  openOrganization,
-  ORGANIZATION_PEOPLE_TAB_LABELS,
-  organizationPageOf,
-  organizationRoot,
+  openWorkspace,
+  WORKSPACE_PEOPLE_TAB_LABELS,
+  workspacePageOf,
+  workspaceRoot,
   PEOPLE_TAB_PARAM,
   PORTAL_ROUTES,
 } from "@/lib/routes";
 import { SIGNED_OUT, type TestUserChoice } from "./test-user-choice";
-import {
-  PENDING_INVITATION_CODE,
-  TEST_ORGANIZATIONS,
-  TEST_USERS,
-  type TestUser,
-} from "./test-users";
+import { PENDING_INVITATION_CODE, TEST_WORKSPACES, TEST_USERS, type TestUser } from "./test-users";
 
 export interface ScreenInside {
   kind: "Tab" | "Dialog" | "State";
@@ -46,7 +41,7 @@ export interface Place {
 export interface Screen extends Place {
   route: string;
   area: "Admin" | "Portal" | "Public";
-  organization?: string;
+  workspace?: string;
   inside: (Place & Pick<ScreenInside, "kind">)[];
 }
 
@@ -62,16 +57,16 @@ const hasSession = (choice: TestUserChoice): choice is TestUser =>
 const firstMembership = (choice: TestUserChoice) =>
   hasSession(choice) ? choice.memberships[0] : undefined;
 
-const organizationAt = (pathname: string) => {
-  const publicId = openOrganization(pathname)?.publicId;
-  return Object.values(TEST_ORGANIZATIONS).find((known) => known.publicId === publicId)?.name;
+const workspaceAt = (pathname: string) => {
+  const publicId = openWorkspace(pathname)?.publicId;
+  return Object.values(TEST_WORKSPACES).find((known) => known.publicId === publicId)?.name;
 };
 
 function membershipAt(choice: TestUserChoice, pathname: string) {
   if (!hasSession(choice)) return undefined;
-  const publicId = openOrganization(pathname)?.publicId;
+  const publicId = openWorkspace(pathname)?.publicId;
   return choice.memberships.find(
-    ({ organization }) => TEST_ORGANIZATIONS[organization].publicId === publicId,
+    ({ workspace }) => TEST_WORKSPACES[workspace].publicId === publicId,
   );
 }
 
@@ -82,10 +77,10 @@ const withSession = (path: string) => (choice: TestUserChoice) =>
   hasSession(choice) ? path : null;
 const forAppAdmin = (path: string) => (choice: TestUserChoice) =>
   hasSession(choice) && choice.isAppAdmin ? path : null;
-const inOrganization = (pathIn: (root: string) => string) => (choice: TestUserChoice) => {
+const inWorkspace = (pathIn: (root: string) => string) => (choice: TestUserChoice) => {
   const membership = firstMembership(choice);
   if (!membership) return null;
-  return pathIn(organizationRoot(TEST_ORGANIZATIONS[membership.organization].publicId));
+  return pathIn(workspaceRoot(TEST_WORKSPACES[membership.workspace].publicId));
 };
 const throughInvitation = (choice: TestUserChoice) =>
   !hasSession(choice) || choice.invitation ? invitationPath(PENDING_INVITATION_CODE) : null;
@@ -165,21 +160,17 @@ const SCREENS: readonly ScreenRow[] = [
     inside: routeTabs(ACCOUNT_TAB_LABELS),
   },
   {
-    route: "/portal/o/[organizationId]",
+    route: "/portal/w/[workspaceId]",
     area: "Portal",
     label: "Dashboard",
-    pathFor: inOrganization((root) => root),
+    pathFor: inWorkspace((root) => root),
   },
   {
-    route: "/portal/o/[organizationId]/organization",
+    route: "/portal/w/[workspaceId]/workspace",
     area: "Portal",
-    label: "Organization",
-    pathFor: inOrganization(organizationPageOf),
-    inside: queryTabs(
-      PEOPLE_TAB_PARAM,
-      ORGANIZATION_PEOPLE_TAB_LABELS,
-      DEFAULT_ORGANIZATION_PEOPLE_TAB,
-    ),
+    label: "Workspace",
+    pathFor: inWorkspace(workspacePageOf),
+    inside: queryTabs(PEOPLE_TAB_PARAM, WORKSPACE_PEOPLE_TAB_LABELS, DEFAULT_WORKSPACE_PEOPLE_TAB),
     insideIsForManagers: true,
   },
   {
@@ -288,10 +279,10 @@ export function mayOpen(choice: TestUserChoice, address: string): boolean | unde
   if (row.route === INVITATION_ROUTE && searchParams.get("token") !== PENDING_INVITATION_CODE) {
     return undefined;
   }
-  if (!openOrganization(root)) return row.pathFor(choice) !== null;
+  if (!openWorkspace(root)) return row.pathFor(choice) !== null;
   const membership = membershipAt(choice, root);
   if (!membership) return false;
-  return !item || !row.insideIsForManagers || managesOrganization(membership.orgRole);
+  return !item || !row.insideIsForManagers || managesWorkspace(membership.workspaceRole);
 }
 
 export function isRefused(choice: TestUserChoice, address: string): boolean {
@@ -333,7 +324,7 @@ export function expectedOf(choice: TestUserChoice, address: string): string {
 function rootsFor(choice: TestUserChoice, row: ScreenRow, address: string): string[] {
   const own = row.pathFor(choice);
   const here = placeAt(address);
-  if (here?.row === row && openOrganization(here.root)) {
+  if (here?.row === row && openWorkspace(here.root)) {
     return own && !mayOpen(choice, here.root) ? [here.root, own] : [here.root];
   }
   const root = own ?? WHO_CAN_ENTER.map(row.pathFor).find((path) => path !== null);
@@ -357,14 +348,14 @@ export function screensFor(
   return SCREENS.flatMap((row) =>
     rootsFor(choice, row, address).flatMap((root) => {
       const { route, area, label } = row;
-      const isInRow = here?.row === row && (!openOrganization(root) || here.root === root);
+      const isInRow = here?.row === row && (!openWorkspace(root) || here.root === root);
       const inside = (row.inside?.(root) ?? []).map((item) => ({
         ...placeOf(item.label, item.path, isInRow && here.item?.path === item.path),
         kind: item.kind,
       }));
       const page = placeOf(label, root, isInRow && !here.item);
-      const organization = organizationAt(root);
-      return onlyWhatMatches({ ...page, route, area, organization, inside }, root, search);
+      const workspace = workspaceAt(root);
+      return onlyWhatMatches({ ...page, route, area, workspace, inside }, root, search);
     }),
   );
 }

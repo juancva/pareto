@@ -117,7 +117,7 @@ BEGIN
   NEW.entity_id := COALESCE(
     CASE NEW.entity_type
       WHEN 'user' THEN (SELECT public_id FROM public.profiles WHERE id = v_entity_id)
-      WHEN 'organization' THEN (SELECT public_id FROM public.organizations WHERE id = v_entity_id)
+      WHEN 'workspace' THEN (SELECT public_id FROM public.workspaces WHERE id = v_entity_id)
     END,
     NEW.entity_id
   );

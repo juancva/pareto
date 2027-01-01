@@ -35,8 +35,8 @@ export const AUTHORIZATION_CALLERS: readonly AuthorizationCaller[] = [
   },
   {
     file: "apps/web/app/(app)/portal/page.tsx",
-    functions: ["open_my_organization"],
-    reason: "Creates the Organization of a first visit and picks the one to open.",
+    functions: ["open_my_workspace"],
+    reason: "Creates the Workspace of a first visit and picks the one to open.",
     ...APPROVED,
   },
   {

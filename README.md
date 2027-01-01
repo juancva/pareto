@@ -1,6 +1,6 @@
 # Pareto
 
-A Next.js and Supabase template to fork, with accounts, organizations, an admin area, email and file storage. It has no payments, AI features, in-app notifications or mobile app.
+A Next.js and Supabase template to fork, with accounts, workspaces, an admin area, email and file storage. It has no payments, AI features, in-app notifications or mobile app.
 
 ## Run it
 

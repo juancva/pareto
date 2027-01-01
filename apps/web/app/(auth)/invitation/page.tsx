@@ -4,7 +4,7 @@ import { myInvitationQueryOptions, profileKeys, toProfile } from "@repo/hooks";
 
 import { SignedOutInvitation } from "@/components/auth/signed-out-invitation";
 import { DeactivationGuard } from "@/components/deactivation-guard";
-import { InvitationCard } from "@/components/organizations/invitation-card";
+import { InvitationCard } from "@/components/workspaces/invitation-card";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { failPage } from "@/lib/errors/fail-page";
 import { defaultQueryOptions } from "@/lib/query-defaults";

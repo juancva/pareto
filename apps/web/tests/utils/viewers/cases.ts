@@ -5,7 +5,7 @@ export type Person =
   | "owner"
   | "member"
   | "southOwner"
-  | "orgAdmin"
+  | "workspaceAdmin"
   | "southMember"
   | "invited"
   | "otherInvited"
@@ -36,16 +36,16 @@ export interface ViewerCase {
 }
 
 const ADMINS = ["admin", "otherAdmin"] as const;
-const SOUTH = ["southOwner", "orgAdmin", "member", "southMember"] as const;
-const SOUTH_MANAGERS = ["southOwner", "orgAdmin"] as const;
+const SOUTH = ["southOwner", "workspaceAdmin", "member", "southMember"] as const;
+const SOUTH_MANAGERS = ["southOwner", "workspaceAdmin"] as const;
 const BOTH_INVITED = ["invited", "otherInvited"] as const;
 
 const id = (name: string) => `probe.id('${name}')`;
 const invitationCode = (name: string) => `code of ${name}`;
 
 export const READ_CALLS: Record<string, readonly string[]> = {
-  find_my_organization: ["north", "south"].map(
-    (name) => `find_my_organization(probe.public_id('${name}'))`,
+  find_my_workspace: ["north", "south"].map(
+    (name) => `find_my_workspace(probe.public_id('${name}'))`,
   ),
   get_admin_audit_logs: ["get_admin_audit_logs(p_page_size => 100, p_date_from => now())"],
   get_admin_users: ["get_admin_users(p_page_size => 100, p_search => 'viewer-')"],
@@ -59,24 +59,22 @@ export const READ_CALLS: Record<string, readonly string[]> = {
   get_my_invitation: ["invited", "otherInvited", "outsider"].map(
     (name) => `get_my_invitation('${invitationCode(name)}')`,
   ),
-  get_my_organizations: ["get_my_organizations()"],
+  get_my_workspaces: ["get_my_workspaces()"],
   get_my_profile: ["get_my_profile()"],
-  get_organization_invitations: ["north", "south"].map(
-    (name) => `get_organization_invitations(${id(name)})`,
+  get_workspace_invitations: ["north", "south"].map(
+    (name) => `get_workspace_invitations(${id(name)})`,
   ),
-  get_organization_members: ["north", "south"].map(
-    (name) => `get_organization_members(${id(name)})`,
-  ),
+  get_workspace_members: ["north", "south"].map((name) => `get_workspace_members(${id(name)})`),
   get_public_app_settings: ["get_public_app_settings()"],
 };
 
 const setProfile = (person: Person, values: string) =>
   `update public.profiles set ${values} where id = ${id(person)}`;
 const setMembership = (person: Person, values: string) =>
-  `update public.organization_members set ${values}
-   where user_id = ${id(person)} and organization_id = ${id("south")}`;
+  `update public.workspace_members set ${values}
+   where user_id = ${id(person)} and workspace_id = ${id("south")}`;
 const setInvitation = (person: Person, values: string) =>
-  `update public.organization_invitations set ${values} where id = ${id(`invitation of ${person}`)}`;
+  `update public.workspace_invitations set ${values} where id = ${id(`invitation of ${person}`)}`;
 const inviteOutsiderToTheApp = `insert into public.app_invitations (id, email, app_role, invited_by, code_hash, expires_at)
   values (${id("app invitation")}, 'viewer-outsider@example.test', 'admin', ${id("otherAdmin")},
           sha256(convert_to('${invitationCode("outsider")}', 'UTF8')), now() + interval '7 days')`;
@@ -89,7 +87,7 @@ const setPage = (slug: string, values: string) =>
 
 const PROFILE_CASES: ViewerCase[] = [
   {
-    name: "a person in two Organizations changes their name",
+    name: "a person in two Workspaces changes their name",
     steps: [
       {
         as: "member",
@@ -99,7 +97,7 @@ const PROFILE_CASES: ViewerCase[] = [
     ],
   },
   {
-    name: "a person outside every Organization changes their name",
+    name: "a person outside every Workspace changes their name",
     steps: [
       {
         as: "service",
@@ -148,11 +146,11 @@ const PROFILE_CASES: ViewerCase[] = [
     steps: [
       {
         before: `alter table public.profiles add column nickname text;
-          select probe.rewrite('get_organization_members', 'pr.avatar_url,', 'pr.avatar_url, pr.nickname,')`,
+          select probe.rewrite('get_workspace_members', 'pr.avatar_url,', 'pr.avatar_url, pr.nickname,')`,
         as: "service",
         do: setProfile("southMember", "nickname = 'Zed'"),
         hears: { profiles: [...SOUTH, ...ADMINS] },
-        alters: { get_organization_members: SOUTH },
+        alters: { get_workspace_members: SOUTH },
       },
     ],
   },
@@ -161,7 +159,7 @@ const PROFILE_CASES: ViewerCase[] = [
     steps: [
       {
         as: "service",
-        do: setProfile("orgAdmin", "email = 'viewer-z@example.test'"),
+        do: setProfile("workspaceAdmin", "email = 'viewer-z@example.test'"),
         hears: { profiles: [...SOUTH, "invited", ...ADMINS] },
       },
       {
@@ -177,7 +175,7 @@ const PROFILE_CASES: ViewerCase[] = [
       {
         before: setInvitation("invited", "expires_at = now() - interval '1 minute'"),
         as: "service",
-        do: setProfile("orgAdmin", "first_name = 'Zed'"),
+        do: setProfile("workspaceAdmin", "first_name = 'Zed'"),
         hears: { profiles: [...SOUTH, ...ADMINS] },
       },
     ],
@@ -218,12 +216,12 @@ const PROFILE_CASES: ViewerCase[] = [
     steps: [
       {
         as: "service",
-        do: setProfile("orgAdmin", "is_active = false, deactivated_at = now()"),
+        do: setProfile("workspaceAdmin", "is_active = false, deactivated_at = now()"),
         hears: { profiles: [...SOUTH, "invited", ...ADMINS] },
       },
       {
         as: "service",
-        do: setProfile("orgAdmin", "is_active = true, deactivated_at = null"),
+        do: setProfile("workspaceAdmin", "is_active = true, deactivated_at = null"),
         hears: { profiles: [...SOUTH, "invited", ...ADMINS] },
       },
     ],
@@ -274,13 +272,13 @@ const PROFILE_CASES: ViewerCase[] = [
     steps: [
       {
         as: "service",
-        do: `delete from public.profiles where id = ${id("orgAdmin")}`,
+        do: `delete from public.profiles where id = ${id("workspaceAdmin")}`,
         hears: {
-          profiles: ["orgAdmin", ...ADMINS],
-          organization_members: ["southOwner", "member", "southMember"],
-          organization_invitations: ["southOwner", "invited"],
+          profiles: ["workspaceAdmin", ...ADMINS],
+          workspace_members: ["southOwner", "member", "southMember"],
+          workspace_invitations: ["southOwner", "invited"],
         },
-        mayAlsoHear: { organization_members: ["invited"] },
+        mayAlsoHear: { workspace_members: ["invited"] },
       },
     ],
   },
@@ -303,29 +301,29 @@ const MEMBERSHIP_CASES: ViewerCase[] = [
     steps: [
       {
         as: "southOwner",
-        do: `select public.remove_organization_member(${id("south")}, ${id("southMember")})`,
-        hears: { organization_members: SOUTH, audit_logs: ADMINS },
+        do: `select public.remove_workspace_member(${id("south")}, ${id("southMember")})`,
+        hears: { workspace_members: SOUTH, audit_logs: ADMINS },
       },
       {
         as: "service",
-        do: setMembership("orgAdmin", "org_role = 'admin'"),
-        hears: { organization_members: ["southOwner", "orgAdmin", "member", "invited"] },
+        do: setMembership("workspaceAdmin", "workspace_role = 'admin'"),
+        hears: { workspace_members: ["southOwner", "workspaceAdmin", "member", "invited"] },
       },
       {
         as: "service",
-        do: `insert into public.organization_members (organization_id, user_id, org_role)
+        do: `insert into public.workspace_members (workspace_id, user_id, workspace_role)
              values (${id("south")}, ${id("southMember")}, 'member')`,
-        hears: { organization_members: SOUTH },
+        hears: { workspace_members: SOUTH },
       },
     ],
   },
   {
-    name: "the Owner changes the Org Role of a Member",
+    name: "the Owner changes the Workspace Role of a Member",
     steps: [
       {
         as: "southOwner",
         do: `select public.update_member_role(${id("southMember")}, 'admin', ${id("south")}, 'member')`,
-        hears: { organization_members: SOUTH, audit_logs: ADMINS },
+        hears: { workspace_members: SOUTH, audit_logs: ADMINS },
       },
     ],
   },
@@ -335,12 +333,12 @@ const MEMBERSHIP_CASES: ViewerCase[] = [
       {
         as: "service",
         do: setMembership("southOwner", "deleted_at = now()"),
-        hears: { organization_members: [...SOUTH, ...BOTH_INVITED] },
+        hears: { workspace_members: [...SOUTH, ...BOTH_INVITED] },
       },
       {
         as: "service",
         do: setMembership("southOwner", "deleted_at = null"),
-        hears: { organization_members: [...SOUTH, ...BOTH_INVITED] },
+        hears: { workspace_members: [...SOUTH, ...BOTH_INVITED] },
       },
     ],
   },
@@ -349,13 +347,13 @@ const MEMBERSHIP_CASES: ViewerCase[] = [
     steps: [
       {
         as: "service",
-        do: setMembership("southOwner", "org_role = 'member'"),
-        hears: { organization_members: [...SOUTH, ...BOTH_INVITED] },
+        do: setMembership("southOwner", "workspace_role = 'member'"),
+        hears: { workspace_members: [...SOUTH, ...BOTH_INVITED] },
       },
       {
         as: "service",
-        do: setMembership("southOwner", "org_role = 'owner'"),
-        hears: { organization_members: [...SOUTH, ...BOTH_INVITED] },
+        do: setMembership("southOwner", "workspace_role = 'owner'"),
+        hears: { workspace_members: [...SOUTH, ...BOTH_INVITED] },
       },
     ],
   },
@@ -364,13 +362,13 @@ const MEMBERSHIP_CASES: ViewerCase[] = [
     steps: [
       {
         as: "service",
-        do: setMembership("orgAdmin", "org_role = 'member'"),
-        hears: { organization_members: [...SOUTH, "invited"] },
+        do: setMembership("workspaceAdmin", "workspace_role = 'member'"),
+        hears: { workspace_members: [...SOUTH, "invited"] },
       },
       {
         as: "service",
-        do: setMembership("orgAdmin", "org_role = 'admin'"),
-        hears: { organization_members: [...SOUTH, "invited"] },
+        do: setMembership("workspaceAdmin", "workspace_role = 'admin'"),
+        hears: { workspace_members: [...SOUTH, "invited"] },
       },
     ],
   },
@@ -379,8 +377,8 @@ const MEMBERSHIP_CASES: ViewerCase[] = [
     steps: [
       {
         as: "service",
-        do: `delete from public.organization_members where user_id = ${id("southMember")}`,
-        hears: { organization_members: SOUTH },
+        do: `delete from public.workspace_members where user_id = ${id("southMember")}`,
+        hears: { workspace_members: SOUTH },
       },
     ],
   },
@@ -390,62 +388,62 @@ const MEMBERSHIP_CASES: ViewerCase[] = [
       {
         as: "service",
         do: setMembership("former", "deleted_by = user_id"),
-        hears: { organization_members: [] },
+        hears: { workspace_members: [] },
       },
     ],
   },
 ];
 
-const ORGANIZATION_CASES: ViewerCase[] = [
+const WORKSPACE_CASES: ViewerCase[] = [
   {
-    name: "the Owner renames the Organization",
+    name: "the Owner renames the Workspace",
     steps: [
       {
         as: "southOwner",
-        do: `select public.update_organization_name(${id("south")}, 'Zed', now())`,
-        hears: { organizations: [...SOUTH, ...BOTH_INVITED], audit_logs: ADMINS },
+        do: `select public.update_workspace_name(${id("south")}, 'Zed', now())`,
+        hears: { workspaces: [...SOUTH, ...BOTH_INVITED], audit_logs: ADMINS },
       },
     ],
   },
   {
-    name: "an Organization without people is created and deleted",
+    name: "a Workspace without people is created and deleted",
     steps: [
       {
         as: "service",
-        do: `insert into public.organizations (id, name) values (${id("empty")}, 'Empty')`,
-        hears: { organizations: [] },
+        do: `insert into public.workspaces (id, name) values (${id("empty")}, 'Empty')`,
+        hears: { workspaces: [] },
       },
       {
         as: "service",
-        do: `delete from public.organizations where id = ${id("empty")}`,
-        hears: { organizations: [] },
-      },
-    ],
-  },
-  {
-    name: "an Organization is closed",
-    steps: [
-      {
-        as: "service",
-        do: `update public.organizations set deleted_at = now() where id = ${id("south")}`,
-        hears: { organizations: [...SOUTH, ...BOTH_INVITED] },
+        do: `delete from public.workspaces where id = ${id("empty")}`,
+        hears: { workspaces: [] },
       },
     ],
   },
   {
-    name: "an Organization with Members and open invitations is deleted for good",
+    name: "a Workspace is closed",
     steps: [
       {
         as: "service",
-        do: `delete from public.organizations where id = ${id("south")}`,
+        do: `update public.workspaces set deleted_at = now() where id = ${id("south")}`,
+        hears: { workspaces: [...SOUTH, ...BOTH_INVITED] },
+      },
+    ],
+  },
+  {
+    name: "a Workspace with Members and open invitations is deleted for good",
+    steps: [
+      {
+        as: "service",
+        do: `delete from public.workspaces where id = ${id("south")}`,
         hears: {
-          organizations: [],
-          organization_members: SOUTH,
-          organization_invitations: BOTH_INVITED,
+          workspaces: [],
+          workspace_members: SOUTH,
+          workspace_invitations: BOTH_INVITED,
         },
         mayAlsoHear: {
-          organization_members: BOTH_INVITED,
-          organization_invitations: SOUTH_MANAGERS,
+          workspace_members: BOTH_INVITED,
+          workspace_invitations: SOUTH_MANAGERS,
         },
       },
     ],
@@ -454,9 +452,9 @@ const ORGANIZATION_CASES: ViewerCase[] = [
     name: "a person is invited",
     steps: [
       {
-        as: "orgAdmin",
-        do: `select public.invite_to_organization(${id("south")}, 'viewer-outsider@example.test', 'member')`,
-        hears: { organization_invitations: [...SOUTH_MANAGERS, "outsider"], audit_logs: ADMINS },
+        as: "workspaceAdmin",
+        do: `select public.invite_to_workspace(${id("south")}, 'viewer-outsider@example.test', 'member')`,
+        hears: { workspace_invitations: [...SOUTH_MANAGERS, "outsider"], audit_logs: ADMINS },
       },
     ],
   },
@@ -464,9 +462,9 @@ const ORGANIZATION_CASES: ViewerCase[] = [
     name: "an invitation is revoked",
     steps: [
       {
-        as: "orgAdmin",
-        do: `select public.revoke_organization_invitation(${id("south")}, ${id("invitation of invited")})`,
-        hears: { organization_invitations: [...SOUTH_MANAGERS, "invited"], audit_logs: ADMINS },
+        as: "workspaceAdmin",
+        do: `select public.revoke_workspace_invitation(${id("south")}, ${id("invitation of invited")})`,
+        hears: { workspace_invitations: [...SOUTH_MANAGERS, "invited"], audit_logs: ADMINS },
       },
     ],
   },
@@ -477,8 +475,8 @@ const ORGANIZATION_CASES: ViewerCase[] = [
         as: "invited",
         do: `select public.answer_my_invitation('${invitationCode("invited")}', true)`,
         hears: {
-          organization_invitations: [...SOUTH_MANAGERS, "invited"],
-          organization_members: [...SOUTH, "invited"],
+          workspace_invitations: [...SOUTH_MANAGERS, "invited"],
+          workspace_members: [...SOUTH, "invited"],
           audit_logs: ADMINS,
         },
       },
@@ -489,8 +487,8 @@ const ORGANIZATION_CASES: ViewerCase[] = [
     steps: [
       {
         as: "service",
-        do: `delete from public.organization_invitations where id = ${id("invitation of invited")}`,
-        hears: { organization_invitations: [...SOUTH_MANAGERS, "invited"] },
+        do: `delete from public.workspace_invitations where id = ${id("invitation of invited")}`,
+        hears: { workspace_invitations: [...SOUTH_MANAGERS, "invited"] },
       },
     ],
   },
@@ -742,7 +740,7 @@ const APP_CASES: ViewerCase[] = [
 export const VIEWER_CASES: readonly ViewerCase[] = [
   ...PROFILE_CASES,
   ...MEMBERSHIP_CASES,
-  ...ORGANIZATION_CASES,
+  ...WORKSPACE_CASES,
   ...APP_INVITATION_CASES,
   ...APP_CASES,
 ];

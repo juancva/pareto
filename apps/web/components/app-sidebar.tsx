@@ -30,12 +30,12 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { NavItem, type NavLink } from "@/components/nav-item";
 import { NavUser } from "@/components/nav-user";
-import { OrganizationSwitcher } from "@/components/organizations/organization-switcher";
+import { WorkspaceSwitcher } from "@/components/workspaces/workspace-switcher";
 import { useProfile } from "@repo/hooks";
 import { brand } from "@/lib/brand";
-import { ADMIN_ROUTES, organizationPageOf, organizationRoot } from "@/lib/routes";
+import { ADMIN_ROUTES, workspacePageOf, workspaceRoot } from "@/lib/routes";
 import { useNavState } from "@/lib/hooks/use-nav-state";
-import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
+import { useOpenWorkspace } from "@/lib/hooks/use-open-workspace";
 
 const adminItems: NavLink[] = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
@@ -50,20 +50,20 @@ export function AppSidebar() {
   const { isOnAdmin, dashboardUrl } = useNavState(profile?.appRole ?? "standard");
   const showAdminSection = profile?.appRole === "admin" && isOnAdmin;
   const { setOpenMobile } = useSidebar();
-  const { current } = useOpenOrganization();
+  const { current } = useOpenWorkspace();
   const mainItems = [
     {
       title: "Dashboard",
-      url: current ? organizationRoot(current.publicId) : dashboardUrl,
+      url: current ? workspaceRoot(current.publicId) : dashboardUrl,
       isActive: pathname === dashboardUrl,
       icon: HomeIcon,
     },
   ];
   if (current) {
     mainItems.push({
-      title: "Organization",
-      url: organizationPageOf(organizationRoot(current.publicId)),
-      isActive: pathname === organizationPageOf(dashboardUrl),
+      title: "Workspace",
+      url: workspacePageOf(workspaceRoot(current.publicId)),
+      isActive: pathname === workspacePageOf(dashboardUrl),
       icon: Building2Icon,
     });
   }
@@ -127,12 +127,10 @@ function NavSection({ label, children }: { label?: string; children: ReactNode }
 
 function SidebarTop({ onNavigate }: { onNavigate: () => void }) {
   const { isMobile } = useSidebar();
-  const { organizations, current, isLoading } = useOpenOrganization();
+  const { workspaces, current, isLoading } = useOpenWorkspace();
   if (isLoading) return <Skeleton className="h-12 w-full md:h-8" />;
-  if (organizations.length > 0) {
-    return (
-      <OrganizationSwitcher organizations={organizations} current={current} onSwitch={onNavigate} />
-    );
+  if (workspaces.length > 0) {
+    return <WorkspaceSwitcher workspaces={workspaces} current={current} onSwitch={onNavigate} />;
   }
 
   return (

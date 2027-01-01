@@ -40,8 +40,8 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
       await open(link);
       await waitForSelector("button[type=submit]");
       await click("button[type=submit]");
-      const location = await waitForUrlContains("/portal/o/", 20_000);
-      expect(location.startsWith("/portal/o/")).toBe(true);
+      const location = await waitForUrlContains("/portal/w/", 20_000);
+      expect(location.startsWith("/portal/w/")).toBe(true);
     },
     E2E_TEST_TIMEOUT_MS,
   );

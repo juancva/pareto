@@ -4,7 +4,7 @@
 
 A function that writes for a signed-in user starts with `require_active_user()`. A role check asks `is_admin()` or `my_memberships()`; both refuse a deactivated user.
 
-A write about an organization starts with `lock_organization_as_member()` or `lock_organization_as_manager()`, or a person removed a moment before still writes. Filter a record id by `organization_id` too.
+A write about a workspace starts with `lock_workspace_as_member()` or `lock_workspace_as_manager()`, or a person removed a moment before still writes. Filter a record id by `workspace_id` too.
 
 An audit row names the changed fields, not their values, when the values are personal data: audit rows are never deleted. It keeps a role or a status.
 
@@ -19,11 +19,11 @@ In a `userEndpoint()`, when the person should see why the database said no, answ
 - **A policy names its operation**, never `FOR ALL`, and an operation has one policy unless two groups of people need different rules. Postgres joins them with `OR`, so each one opens the table alone. Look at the existing ones first: `SELECT policyname, cmd, qual, with_check FROM pg_policies WHERE tablename = '<table>'`.
 - In a policy, wrap each helper call in a `SELECT`, such as `(SELECT public.get_my_actor_id())`, so it runs once for each statement and not for each row.
 
-### Organizations
+### Workspaces
 
-- Never decide access with an organization stored in the token: two tabs share it, and a removed role lasts until the token renews. `my_memberships()` asks the database every time.
-- Whatever changes an owner locks the organization before the profile, or two calls can deadlock.
-- If retiring a login leaves an organization without a usable owner, recover the login of its authorized owner before you change its memberships.
+- Never decide access with a workspace stored in the token: two tabs share it, and a removed role lasts until the token renews. `my_memberships()` asks the database every time.
+- Whatever changes an owner locks the workspace before the profile, or two calls can deadlock.
+- If retiring a login leaves a workspace without a usable owner, recover the login of its authorized owner before you change its memberships.
 
 ### Profiles and files
 
@@ -93,7 +93,7 @@ Add a new static page with live data to `STATIC_PAGES_WITH_LIVE_DATA` in `next.c
 
 ### Who hears about a change
 
-Do not add a topic for an organization: a former member could keep hearing it for up to an hour.
+Do not add a topic for a workspace: a former member could keep hearing it for up to an hour.
 
 ### Known limits
 

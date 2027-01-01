@@ -96,11 +96,11 @@ AS $$
   seen AS (
     SELECT id FROM changed WHERE others_see_it
   ),
-  shared_organizations AS (
-    SELECT DISTINCT o.id
+  shared_workspaces AS (
+    SELECT DISTINCT w.id
     FROM seen
-    JOIN public.organization_members mine ON mine.user_id = seen.id AND mine.deleted_at IS NULL
-    JOIN public.organizations o ON o.id = mine.organization_id AND o.deleted_at IS NULL
+    JOIN public.workspace_members mine ON mine.user_id = seen.id AND mine.deleted_at IS NULL
+    JOIN public.workspaces w ON w.id = mine.workspace_id AND w.deleted_at IS NULL
   )
   SELECT id, false FROM changed
   UNION
@@ -109,20 +109,20 @@ AS $$
     SELECT id FROM private.active_admin_ids() id
     UNION
     SELECT colleague.user_id
-    FROM shared_organizations o
-    JOIN public.organization_members colleague ON colleague.organization_id = o.id AND colleague.deleted_at IS NULL
+    FROM shared_workspaces w
+    JOIN public.workspace_members colleague ON colleague.workspace_id = w.id AND colleague.deleted_at IS NULL
     UNION
     SELECT invited.id
     FROM seen
-    JOIN public.organization_invitations i ON i.invited_by = seen.id
+    JOIN public.workspace_invitations i ON i.invited_by = seen.id
     JOIN public.profiles invited ON invited.email = i.email
     WHERE private.is_open(i)
     UNION
     SELECT invited.id
     FROM seen
-    JOIN public.organization_members owner
-      ON owner.user_id = seen.id AND owner.org_role = 'owner' AND owner.deleted_at IS NULL
-    JOIN public.organization_invitations i ON i.organization_id = owner.organization_id
+    JOIN public.workspace_members owner
+      ON owner.user_id = seen.id AND owner.workspace_role = 'owner' AND owner.deleted_at IS NULL
+    JOIN public.workspace_invitations i ON i.workspace_id = owner.workspace_id
     JOIN public.profiles invited ON invited.email = i.email
     WHERE private.is_open(i)
     UNION
@@ -136,7 +136,7 @@ $$;
 
 SELECT private.announce_changes_of('public.profiles');
 
-CREATE FUNCTION private.who_hears_about_organizations(p_changed public.organizations[])
+CREATE FUNCTION private.who_hears_about_workspaces(p_changed public.workspaces[])
 RETURNS TABLE(person_id uuid, is_public boolean)
 LANGUAGE sql STABLE SET search_path = ''
 AS $$
@@ -144,64 +144,64 @@ AS $$
   FROM private.active_people(ARRAY(
     SELECT m.user_id AS id
     FROM unnest(p_changed) changed
-    JOIN public.organization_members m ON m.organization_id = changed.id AND m.deleted_at IS NULL
+    JOIN public.workspace_members m ON m.workspace_id = changed.id AND m.deleted_at IS NULL
     UNION
     SELECT invited.id
     FROM unnest(p_changed) changed
-    JOIN public.organization_invitations i ON i.organization_id = changed.id
+    JOIN public.workspace_invitations i ON i.workspace_id = changed.id
     JOIN public.profiles invited ON invited.email = i.email
     WHERE private.is_open(i)
   )) person_id;
 $$;
 
-SELECT private.announce_changes_of('public.organizations');
+SELECT private.announce_changes_of('public.workspaces');
 
-CREATE FUNCTION private.who_hears_about_organization_members(p_changed public.organization_members[])
+CREATE FUNCTION private.who_hears_about_workspace_members(p_changed public.workspace_members[])
 RETURNS TABLE(person_id uuid, is_public boolean)
 LANGUAGE sql STABLE SET search_path = ''
 AS $$
   WITH changed AS (
-    SELECT organization_id, user_id, org_role FROM unnest(p_changed) WHERE deleted_at IS NULL
+    SELECT workspace_id, user_id, workspace_role FROM unnest(p_changed) WHERE deleted_at IS NULL
   )
   SELECT person_id, false
   FROM private.active_people(ARRAY(
     SELECT user_id AS id FROM changed
     UNION
     SELECT user_id
-    FROM public.organization_members
-    WHERE organization_id = ANY (ARRAY(SELECT organization_id FROM changed)) AND deleted_at IS NULL
+    FROM public.workspace_members
+    WHERE workspace_id = ANY (ARRAY(SELECT workspace_id FROM changed)) AND deleted_at IS NULL
     UNION
     SELECT invited.id
     FROM changed
-    JOIN public.organization_invitations i
-      ON i.organization_id = changed.organization_id
-     AND (changed.org_role = 'owner' OR i.invited_by = changed.user_id)
+    JOIN public.workspace_invitations i
+      ON i.workspace_id = changed.workspace_id
+     AND (changed.workspace_role = 'owner' OR i.invited_by = changed.user_id)
     JOIN public.profiles invited ON invited.email = i.email
     WHERE private.is_open(i)
   )) person_id;
 $$;
 
-SELECT private.announce_changes_of('public.organization_members');
+SELECT private.announce_changes_of('public.workspace_members');
 
-CREATE FUNCTION private.who_hears_about_organization_invitations(p_changed public.organization_invitations[])
+CREATE FUNCTION private.who_hears_about_workspace_invitations(p_changed public.workspace_invitations[])
 RETURNS TABLE(person_id uuid, is_public boolean)
 LANGUAGE sql STABLE SET search_path = ''
 AS $$
   WITH changed AS (
-    SELECT organization_id, email FROM unnest(p_changed) WHERE accepted_at IS NULL AND revoked_at IS NULL
+    SELECT workspace_id, email FROM unnest(p_changed) WHERE accepted_at IS NULL AND revoked_at IS NULL
   )
   SELECT person_id, false
   FROM private.active_people(ARRAY(
     SELECT user_id
-    FROM public.organization_members
-    WHERE organization_id = ANY (ARRAY(SELECT organization_id FROM changed))
-      AND private.org_roles_managed_by(org_role) <> '{}' AND deleted_at IS NULL
+    FROM public.workspace_members
+    WHERE workspace_id = ANY (ARRAY(SELECT workspace_id FROM changed))
+      AND private.workspace_roles_managed_by(workspace_role) <> '{}' AND deleted_at IS NULL
     UNION
     SELECT invited.id FROM changed JOIN public.profiles invited ON invited.email = changed.email
   )) person_id;
 $$;
 
-SELECT private.announce_changes_of('public.organization_invitations');
+SELECT private.announce_changes_of('public.workspace_invitations');
 
 CREATE FUNCTION private.who_hears_about_app_settings(p_changed public.app_settings[])
 RETURNS TABLE(person_id uuid, is_public boolean)

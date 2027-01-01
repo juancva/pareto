@@ -35,37 +35,37 @@ const MISTAKES: {
     objection: "admin did not hear about INSERT on audit_logs, which feeds get_admin_audit_logs",
   },
   {
-    mistake: "colleagues are looked up in one Organization of the person",
+    mistake: "colleagues are looked up in one Workspace of the person",
     plant: rewrite(
       "who_hears_about_profiles",
       "mine.user_id = seen.id AND",
-      `mine.id = (SELECT id FROM public.organization_members
-         WHERE user_id = seen.id AND organization_id = probe.id('south')) AND`,
+      `mine.id = (SELECT id FROM public.workspace_members
+         WHERE user_id = seen.id AND workspace_id = probe.id('south')) AND`,
     ),
-    during: "a person in two Organizations changes their name",
+    during: "a person in two Workspaces changes their name",
     objection:
-      "get_organization_members changed for owner, who heard nothing about UPDATE on profiles",
+      "get_workspace_members changed for owner, who heard nothing about UPDATE on profiles",
   },
   {
     mistake: "every invited person hears about the invitation of another",
     plant: rewrite(
-      "who_hears_about_organization_invitations",
+      "who_hears_about_workspace_invitations",
       "invited.email = changed.email",
-      `invited.email IN (SELECT email FROM public.organization_invitations i
-         WHERE i.organization_id = changed.organization_id)`,
+      `invited.email IN (SELECT email FROM public.workspace_invitations i
+         WHERE i.workspace_id = changed.workspace_id)`,
     ),
     during: "an invitation is revoked",
-    objection: "otherInvited heard about UPDATE on organization_invitations and must not",
+    objection: "otherInvited heard about UPDATE on workspace_invitations and must not",
   },
   {
     mistake: "an ordinary Member hears about invitations",
     plant: rewrite(
-      "who_hears_about_organization_invitations",
-      "private.org_roles_managed_by(org_role) <> '{}'",
+      "who_hears_about_workspace_invitations",
+      "private.workspace_roles_managed_by(workspace_role) <> '{}'",
       "true",
     ),
     during: "a person is invited",
-    objection: "southMember heard about INSERT on organization_invitations and must not",
+    objection: "southMember heard about INSERT on workspace_invitations and must not",
   },
   {
     mistake: "a person hears about an invitation to the app of another address",
@@ -87,12 +87,12 @@ const MISTAKES: {
   {
     mistake: "an invited person hears about a Member who is neither an Owner nor their inviter",
     plant: rewrite(
-      "who_hears_about_organization_members",
-      "(changed.org_role = 'owner' OR i.invited_by = changed.user_id)",
+      "who_hears_about_workspace_members",
+      "(changed.workspace_role = 'owner' OR i.invited_by = changed.user_id)",
       "true",
     ),
-    during: "the Owner changes the Org Role of a Member",
-    objection: "invited heard about UPDATE on organization_members and must not",
+    during: "the Owner changes the Workspace Role of a Member",
+    objection: "invited heard about UPDATE on workspace_members and must not",
   },
   {
     mistake: "only the rows after the change count, so whoever lost access hears nothing",
@@ -104,7 +104,7 @@ const MISTAKES: {
     during: "the Owner removes a Member, who then misses a change, and comes back",
     stopAfter: 1,
     objection:
-      "get_my_organizations changed for southMember, who heard nothing about UPDATE on organization_members",
+      "get_my_workspaces changed for southMember, who heard nothing about UPDATE on workspace_members",
   },
   {
     mistake: "unpublishing is not announced to visitors",
@@ -125,15 +125,15 @@ const MISTAKES: {
   },
   {
     mistake: "a former Member still hears",
-    plant: rewrite("who_hears_about_organizations", "AND m.deleted_at IS NULL", ""),
-    during: "the Owner renames the Organization",
-    objection: "former heard about UPDATE on organizations and must not",
+    plant: rewrite("who_hears_about_workspaces", "AND m.deleted_at IS NULL", ""),
+    during: "the Owner renames the Workspace",
+    objection: "former heard about UPDATE on workspaces and must not",
   },
   {
-    mistake: "a Deactivated User still hears about their Organization",
+    mistake: "a Deactivated User still hears about their Workspace",
     plant: rewrite("active_people", "AND is_active", ""),
-    during: "the Owner renames the Organization",
-    objection: "deactivated heard about UPDATE on organizations and must not",
+    during: "the Owner renames the Workspace",
+    objection: "deactivated heard about UPDATE on workspaces and must not",
   },
   {
     mistake: "a former App Admin and an outsider hear about the Audit Log",
@@ -144,10 +144,10 @@ const MISTAKES: {
   },
   {
     mistake: "a hard delete announces only the parent",
-    plant: "drop trigger announce_delete on public.organization_members",
-    during: "an Organization with Members and open invitations is deleted for good",
+    plant: "drop trigger announce_delete on public.workspace_members",
+    during: "a Workspace with Members and open invitations is deleted for good",
     objection:
-      "get_organization_members changed for member, who heard nothing about DELETE on organizations and DELETE on organization_members",
+      "get_workspace_members changed for member, who heard nothing about DELETE on workspaces and DELETE on workspace_members",
   },
   {
     mistake: "a statement that changes no row still announces",
@@ -166,7 +166,7 @@ const MISTAKES: {
   {
     mistake: "people cannot join their own topic",
     plant: 'drop policy "Profile topic owner only" on realtime.messages',
-    during: "a person outside every Organization changes their name",
+    during: "a person outside every Workspace changes their name",
     objection: "get_my_profile changed for outsider, who could not join their topic",
   },
 ];
@@ -234,12 +234,12 @@ describe.skipIf(!RUN)("who hears about each change (integration)", () => {
     expect(silent.map(({ mistake }) => mistake)).toEqual([]);
   });
 
-  it("has a person for every App Role and Org Role of the database", () => {
+  it("has a person for every App Role and Workspace Role of the database", () => {
     const missing = inViewerTest(
       `select probe.roles_without_person();
        select probe.rewrite('app_roles', 'ARRAY[''admin'',', 'ARRAY[''auditor'', ''admin'',');
        select probe.roles_without_person();
-       select probe.rewrite('org_roles_managed_by', 'ARRAY[''owner'',', 'ARRAY[''billing'', ''owner'',');
+       select probe.rewrite('workspace_roles_managed_by', 'ARRAY[''owner'',', 'ARRAY[''billing'', ''owner'',');
        select probe.roles_without_person()`,
       reads,
     );

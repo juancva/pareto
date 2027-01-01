@@ -8,11 +8,11 @@ describe("buildCrumbs", () => {
     expect(buildCrumbs(root)).toEqual([]);
   });
 
-  it("calls the root of an organization its Dashboard, and never shows the id", () => {
-    const root = "/portal/o/org_7YWHMfk9JZe1LMQ5";
+  it("calls the root of a workspace its Dashboard, and never shows the id", () => {
+    const root = "/portal/w/ws_7YWHMfk9JZe1LMQ5";
     expect(buildCrumbs(root)).toEqual([{ label: "Dashboard", href: root }]);
-    expect(buildCrumbs(`${root}/organization`)).toEqual([
-      { label: "Organization", href: `${root}/organization` },
+    expect(buildCrumbs(`${root}/workspace`)).toEqual([
+      { label: "Workspace", href: `${root}/workspace` },
     ]);
   });
 

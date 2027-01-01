@@ -17,7 +17,7 @@ export const EMAIL_VARIABLES = {
   support_email: { label: "Support email" },
   expires_in: { label: "Time until it expires" },
   new_email: { label: "New email address" },
-  organization_name: { label: "Organization name" },
+  workspace_name: { label: "Workspace name" },
   inviter_email: { label: "Email of the person who invites" },
 } as const;
 
@@ -25,7 +25,7 @@ export type EmailVariable = keyof typeof EMAIL_VARIABLES;
 
 export const SAMPLES_OF_WRITTEN_BY_PEOPLE = {
   new_email: "sarah.new@example.com",
-  organization_name: "Acme",
+  workspace_name: "Acme",
   inviter_email: "ada@example.com",
 } as const satisfies Partial<Record<EmailVariable, string>>;
 
@@ -291,20 +291,20 @@ export const EMAIL_CATALOG = {
       button_url: null,
     },
   },
-  organization_invitation: {
-    name: "Organization invitation",
+  workspace_invitation: {
+    name: "Workspace invitation",
     category: "Invitations and welcome",
-    trigger: "An Owner or Org Admin invites someone to an Organization",
-    preheader: "{{inviter_email}} invited you to join an organization.",
+    trigger: "An Owner or Workspace Admin invites someone to a Workspace",
+    preheader: "{{inviter_email}} invited you to join a workspace.",
     action: "link",
     expires_in: "7 days",
-    variables: ["app_name", "app_url", "expires_in", "organization_name", "inviter_email"],
+    variables: ["app_name", "app_url", "expires_in", "workspace_name", "inviter_email"],
     original: {
-      subject: "You're invited to an organization on {{app_name}}",
+      subject: "You're invited to a workspace on {{app_name}}",
       body: {
         type: "doc",
         content: [
-          paragraph("{{inviter_email}} invited you to join {{organization_name}}."),
+          paragraph("{{inviter_email}} invited you to join {{workspace_name}}."),
           BUTTON,
           paragraph(
             "This invitation expires in {{expires_in}} and only works for this email address. If you weren't expecting it, you can ignore this email. Nothing happens until you accept.",

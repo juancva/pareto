@@ -1,35 +1,32 @@
 import {
   PENDING_INVITATION_CODE,
-  TEST_ORGANIZATIONS,
+  TEST_WORKSPACES,
   TEST_USERS,
   type TestUser,
 } from "../apps/web/lib/dev-toolbar/test-users.ts";
 
-type TestOrganizations = Record<
-  keyof typeof TEST_ORGANIZATIONS,
-  { publicId: string; name: string }
->;
+type TestWorkspaces = Record<keyof typeof TEST_WORKSPACES, { publicId: string; name: string }>;
 
 export interface TestUserList {
   users: readonly TestUser[];
-  organizations: TestOrganizations;
+  workspaces: TestWorkspaces;
   invitationCode: string;
 }
 
 const LIST_OF_THE_TOOLBAR: TestUserList = {
   users: TEST_USERS,
-  organizations: TEST_ORGANIZATIONS,
+  workspaces: TEST_WORKSPACES,
   invitationCode: PENDING_INVITATION_CODE,
 };
 
 const asJsonb = (value: unknown) => `'${JSON.stringify(value).replaceAll("'", "''")}'::jsonb`;
 
-function hasOneMember(organization: keyof TestOrganizations, users: readonly TestUser[]): boolean {
+function hasOneMember(workspace: keyof TestWorkspaces, users: readonly TestUser[]): boolean {
   const memberships = users.flatMap((user) => user.memberships);
-  return memberships.filter((membership) => membership.organization === organization).length === 1;
+  return memberships.filter((membership) => membership.workspace === workspace).length === 1;
 }
 
-function wantedUsers({ users, organizations, invitationCode }: TestUserList): string {
+function wantedUsers({ users, workspaces, invitationCode }: TestUserList): string {
   const rows = users.map(({ invitation, memberships, ...user }) => ({
     email: user.email,
     first_name: user.firstName,
@@ -37,16 +34,16 @@ function wantedUsers({ users, organizations, invitationCode }: TestUserList): st
     app_role: user.isAppAdmin ? "admin" : "standard",
     is_deactivated: user.isDeactivated ?? false,
     memberships: Object.fromEntries(
-      memberships.map(({ organization, orgRole }) => [
-        organizations[organization].publicId,
-        orgRole,
+      memberships.map(({ workspace, workspaceRole }) => [
+        workspaces[workspace].publicId,
+        workspaceRole,
       ]),
     ),
     alone_in: memberships
-      .filter(({ organization }) => hasOneMember(organization, users))
-      .map(({ organization }) => organizations[organization].publicId),
-    invited_to: invitation && organizations[invitation.organization].publicId,
-    invited_as: invitation?.orgRole,
+      .filter(({ workspace }) => hasOneMember(workspace, users))
+      .map(({ workspace }) => workspaces[workspace].publicId),
+    invited_to: invitation && workspaces[invitation.workspace].publicId,
+    invited_as: invitation?.workspaceRole,
     code: invitation && invitationCode,
   }));
   return `jsonb_to_recordset(${asJsonb(rows)}) AS wanted(
@@ -66,21 +63,21 @@ WHERE (
   AND p.app_role = wanted.app_role
   AND p.is_active <> wanted.is_deactivated
   AND wanted.memberships = (
-    SELECT coalesce(jsonb_object_agg(o.public_id, m.org_role), '{}')
-    FROM public.organization_members m
-    JOIN public.organizations o ON o.id = m.organization_id AND o.deleted_at IS NULL
+    SELECT coalesce(jsonb_object_agg(w.public_id, m.workspace_role), '{}')
+    FROM public.workspace_members m
+    JOIN public.workspaces w ON w.id = m.workspace_id AND w.deleted_at IS NULL
     WHERE m.user_id = p.id AND m.deleted_at IS NULL
   )
   AND NOT EXISTS (
-    SELECT 1 FROM public.organization_members m
-    JOIN public.organizations o ON o.id = m.organization_id
-    WHERE o.public_id = ANY (wanted.alone_in) AND m.user_id <> p.id AND m.deleted_at IS NULL
+    SELECT 1 FROM public.workspace_members m
+    JOIN public.workspaces w ON w.id = m.workspace_id
+    WHERE w.public_id = ANY (wanted.alone_in) AND m.user_id <> p.id AND m.deleted_at IS NULL
   )
   AND (wanted.code IS NULL OR EXISTS (
-    SELECT 1 FROM public.organization_invitations i
-    JOIN public.organizations o ON o.id = i.organization_id
+    SELECT 1 FROM public.workspace_invitations i
+    JOIN public.workspaces w ON w.id = i.workspace_id
     WHERE i.code_hash = sha256(convert_to(wanted.code, 'UTF8')) AND private.can_be_used(i)
-      AND i.email = wanted.email AND i.org_role = wanted.invited_as AND o.public_id = wanted.invited_to
+      AND i.email = wanted.email AND i.workspace_role = wanted.invited_as AND w.public_id = wanted.invited_to
   ))
 ) IS NOT TRUE`;
 
@@ -91,9 +88,9 @@ DECLARE
   v_id          uuid;
   v_deactivated uuid[] := '{}';
 BEGIN
-  INSERT INTO public.organizations (public_id, name)
+  INSERT INTO public.workspaces (public_id, name)
   SELECT "publicId", name
-  FROM jsonb_to_recordset(${asJsonb(Object.values(list.organizations))}) AS o("publicId" text, name text)
+  FROM jsonb_to_recordset(${asJsonb(Object.values(list.workspaces))}) AS o("publicId" text, name text)
   ON CONFLICT (public_id) DO NOTHING;
 
   FOR v_user IN
@@ -122,17 +119,17 @@ BEGIN
       PERFORM private.promote_to_admin(v_user.email);
     END IF;
 
-    INSERT INTO public.organization_members (organization_id, user_id, org_role)
-    SELECT o.id, v_id, m.value
+    INSERT INTO public.workspace_members (workspace_id, user_id, workspace_role)
+    SELECT w.id, v_id, m.value
     FROM jsonb_each_text(v_user.memberships) m
-    JOIN public.organizations o ON o.public_id = m.key;
+    JOIN public.workspaces w ON w.public_id = m.key;
 
-    INSERT INTO public.organization_invitations (organization_id, email, org_role, invited_by, code_hash, expires_at)
-    SELECT o.id, v_user.email, v_user.invited_as, m.user_id, sha256(convert_to(v_user.code, 'UTF8')), now() + interval '10 years'
-    FROM public.organizations o
-    JOIN public.organization_members m ON m.organization_id = o.id AND m.org_role = 'owner' AND m.deleted_at IS NULL
+    INSERT INTO public.workspace_invitations (workspace_id, email, workspace_role, invited_by, code_hash, expires_at)
+    SELECT w.id, v_user.email, v_user.invited_as, m.user_id, sha256(convert_to(v_user.code, 'UTF8')), now() + interval '10 years'
+    FROM public.workspaces w
+    JOIN public.workspace_members m ON m.workspace_id = w.id AND m.workspace_role = 'owner' AND m.deleted_at IS NULL
     JOIN public.profiles p ON p.id = m.user_id AND p.is_active AND p.deleted_at IS NULL
-    WHERE o.public_id = v_user.invited_to
+    WHERE w.public_id = v_user.invited_to
     ORDER BY m.created_at, m.id
     LIMIT 1;
     IF v_user.invited_to IS NOT NULL AND NOT FOUND THEN
