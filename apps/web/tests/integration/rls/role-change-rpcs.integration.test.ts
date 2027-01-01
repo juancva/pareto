@@ -262,6 +262,93 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     expect(await orgRole(otherOwner.id)).toBe("owner");
   });
 
+  describe("a refused change", () => {
+    let person: TestPerson;
+
+    beforeEach(async () => {
+      person = await createSignedInPerson(admin, "role-refused");
+    });
+    afterEach(() => deleteTestColleagues(admin, [person.id]));
+
+    const refusals = async () => {
+      const { data } = await admin
+        .from("audit_logs")
+        .select("entity_id, after_data")
+        .eq("user_id", person.id)
+        .eq("action", "access.refused")
+        .order("created_at");
+      return data;
+    };
+    const makeAppAdmin = () => setProfile(admin, person.id, { app_role: "admin" });
+    const joinAsAdmin = () => setMembership(admin, orgId, person.id, "admin");
+
+    it.each([
+      {
+        who: "a standard user promotes themself",
+        prepare: async () => {},
+        change: () => changeAppRole(admin, person.client, person.id, "admin"),
+        about: () => person.id,
+        code: "42501",
+        recorded: { attempted_action: "admin-users.change-role", reason: "forbidden" },
+      },
+      {
+        who: "an App Admin changes their own role",
+        prepare: makeAppAdmin,
+        change: () => changeAppRole(admin, person.client, person.id, "standard"),
+        about: () => person.id,
+        code: "ACC03",
+        recorded: { attempted_action: "admin-users.change-role", reason: "cannot_modify_self" },
+      },
+      {
+        who: "an organization admin demotes an owner",
+        prepare: joinAsAdmin,
+        change: () =>
+          changeMemberRole(admin, person.client, {
+            organizationId: orgId,
+            userId: otherOwner.id,
+            newRole: "member",
+          }),
+        about: () => otherOwner.id,
+        code: "42501",
+        recorded: { attempted_action: "organization.change-role", reason: "forbidden" },
+      },
+      {
+        who: "a stranger changes a role in the organization",
+        prepare: async () => {},
+        change: () =>
+          changeMemberRole(admin, person.client, {
+            organizationId: orgId,
+            userId: member.id,
+            newRole: "admin",
+          }),
+        about: () => member.id,
+        code: "42501",
+        recorded: { attempted_action: "organization.change-role", reason: "forbidden" },
+      },
+    ])("leaves an audit row when $who", async ({ prepare, change, about, code, recorded }) => {
+      await prepare();
+      const { data, error, status } = await change();
+      expect({ data, code: error?.code, status }).toEqual({ data: null, code, status: 403 });
+      expect(await refusals()).toEqual([
+        { entity_id: await publicIdOf(admin, "profiles", about()), after_data: recorded },
+      ]);
+    });
+
+    it("stops recording a flood, and still refuses each try", async () => {
+      for (let attempt = 0; attempt < 13; attempt++) {
+        const { error } = await changeAppRole(admin, person.client, person.id, "admin");
+        expect(error?.code).toBe("42501");
+      }
+      const rows = await refusals();
+      expect(rows).toHaveLength(11);
+      expect(rows?.filter(({ after_data }) => after_data.further_refusals_suppressed)).toHaveLength(
+        1,
+      );
+      const { data } = await admin.from("profiles").select("app_role").eq("id", person.id).single();
+      expect(data).toEqual({ app_role: "standard" });
+    });
+  });
+
   it("lets an owner demote another owner while one remains", async () => {
     const { error } = await changeMemberRole(admin, owner.client, {
       organizationId: orgId,
