@@ -119,7 +119,16 @@ export async function readDocumentCookie(opts?: RunOptions): Promise<string> {
 
 export async function fill(selector: string, text: string, opts?: RunOptions): Promise<void> {
   await waitForHydration(selector, undefined, opts);
-  await run(["fill", selector, text], opts);
+  const isTyped = await evalJs(
+    `(() => {
+      const field = document.querySelector(${JSON.stringify(selector)});
+      field.focus();
+      field.select();
+      return document.execCommand("insertText", false, ${JSON.stringify(text)});
+    })()`,
+    opts,
+  );
+  if (isTyped !== "true") throw new Error(`The browser could not type in ${selector}`);
 }
 
 export async function click(selector: string, opts?: RunOptions): Promise<void> {

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspect } from "node:util";
@@ -8,7 +8,7 @@ import { fakeCommand } from "../../utils/script-sandbox";
 
 const SECRET = "sentinel-secret";
 const LINK = `http://localhost:3000/confirm?token_hash=${SECRET}`;
-const HAS_THE_FORM_READY = 'case "$*" in *"eval "*) echo __reactProps; exit 0;; esac; ';
+const HAS_THE_FORM_READY = 'case "$*" in *"Object.keys("*) echo __reactProps; exit 0;; esac; ';
 const ECHOES_EVERYTHING = 'echo "$*"; echo "$*" >&2; exit 3';
 
 let sandbox: string;
@@ -52,13 +52,21 @@ it.each([
   const failures = {
     open: failureOf(browser.open(withASecret.open, opts)),
     cookies: failureOf(browser.setCookie(withASecret.cookies, opts)),
-    fill: failureOf(browser.fill("#password", withASecret.fill, opts)),
+    eval: failureOf(browser.fill("#password", withASecret.fill, opts)),
   };
   for (const [operation, pending] of Object.entries(failures)) {
     const failure = await pending;
     expect(failure).toMatch(new RegExp(`agent-browser ${operation} ${says.source} .*\\d+ms`));
     expect(failure).not.toContain(SECRET);
   }
+});
+
+it("replaces a text in one command, because a render between two would bring the old text back", async () => {
+  const browser = await browserThat(
+    `${HAS_THE_FORM_READY}echo "$1" >> "${join(sandbox, "commands")}"; echo true`,
+  );
+  await browser.fill("#code", "123456");
+  expect(readFileSync(join(sandbox, "commands"), "utf8")).toBe("eval\n");
 });
 
 it("shows no argument when the browser is not installed", async () => {
