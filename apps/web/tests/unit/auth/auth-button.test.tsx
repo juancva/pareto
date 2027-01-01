@@ -117,8 +117,11 @@ it("alerts nobody of a person over the limit of calls", async () => {
   ]);
 });
 
-it("offers to log in when the session ended elsewhere, without an error report", async () => {
-  rpc.mockResolvedValue({ data: null, error: { message: "session ended", code: "28000" } });
+it.each([
+  ["session ended elsewhere", { data: null, error: { message: "ended", code: "28000" } }],
+  ["account is deactivated", { data: { ...PROFILE, is_active: false }, error: null }],
+])("offers to log in to a person whose %s, without an error report", async (_loss, reply) => {
+  rpc.mockResolvedValue(reply);
   await openPage();
   expect(screen.getByRole("link", { name: "Log in" })).toBeInTheDocument();
   expect(NavUserMenu).not.toHaveBeenCalled();

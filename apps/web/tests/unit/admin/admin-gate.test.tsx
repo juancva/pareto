@@ -5,6 +5,7 @@ import {
   HydrationBoundary,
   QueryClient,
   QueryClientProvider,
+  onlineManager,
   type DehydratedState,
 } from "@tanstack/react-query";
 
@@ -50,6 +51,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
 afterEach(() => {
+  onlineManager.setOnline(true);
   vi.useRealTimers();
 });
 
@@ -101,4 +103,16 @@ it("takes out an App Admin of a tab that read the role many times before", async
   await hearChange();
   await settle();
   expect(replace).toHaveBeenCalledExactlyOnceWith("/portal");
+});
+
+it("says that there is no connection when it cannot ask for the role, and asks once it is back", async () => {
+  earlierPageReadStandard();
+  serverSays("admin");
+  onlineManager.setOnline(false);
+  await openAdmin();
+  expect(people()).not.toBeInTheDocument();
+  expect(screen.getByText("Could not check your role")).toBeInTheDocument();
+  act(() => onlineManager.setOnline(true));
+  await settle();
+  expect(people()).toBeInTheDocument();
 });
