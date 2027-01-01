@@ -48,10 +48,9 @@ Deno.test("invites as the caller and sends the link only to the invited address"
   assertStringIncludes(emails[0].html, `https://app.example.com/invitation?token=${CODE}`);
   const link = `https://app.example.com/invitation?token=${CODE}`;
   assertEquals(emails[0].html.split(link).length - 1, 3, "the button, and the link below it");
-  assertStringIncludes(emails[0].text, link);
-  assertEquals(/\{\{|\}\}/.test(emails[0].text), false);
+  assertEquals(/\{\{|\}\}/.test(emails[0].html), false);
   assertStringIncludes(emails[0].html, withoutLinks(INVITER));
-  assertEquals((emails[0].html + emails[0].text).includes(INVITER), false);
+  assertEquals(emails[0].html.includes(INVITER), false);
   assertEquals(
     [text, logged].some((shown) => shown.includes(CODE)),
     false,
@@ -106,7 +105,6 @@ Deno.test("an edited invitation goes out filled, and was read before the invitat
   assertEquals(emails[0].subject, `Come to ${brand.appName}`);
   assertStringIncludes(emails[0].html, `${withoutLinks(INVITER)} asks you to join Acme`);
   assertStringIncludes(emails[0].html, ONLY_IN_THE_EDIT);
-  assertStringIncludes(emails[0].text, ONLY_IN_THE_EDIT);
   assertEquals(emails[0].html.includes("evil.example"), false);
   const paths = requests.map(({ path }) => path);
   assertEquals(paths.indexOf(VERSIONS) < paths.indexOf(INVITE), true);
@@ -125,7 +123,7 @@ Deno.test("a render that fails sends the original invitation, with its only link
   const stored = { [VERSIONS]: () => Response.json([editedInvitation]) };
   const sent = await whileTheFirstRenderFails(() => call(VALID, stored));
   assertOriginalInvitation(sent);
-  assertEquals((sent.emails[0].html + sent.emails[0].text).includes(ONLY_IN_THE_EDIT), false);
+  assertEquals(sent.emails[0].html.includes(ONLY_IN_THE_EDIT), false);
 });
 
 for (const [code, status, retryAfter] of [

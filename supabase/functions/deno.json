@@ -4,6 +4,9 @@
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
-    "lib": ["deno.window", "deno.ns", "deno.unstable", "dom", "dom.iterable"]
+    "lib": ["deno.window", "deno.ns", "deno.unstable", "dom", "dom.iterable"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "npm:react@19.3.1",
+    "jsxImportSourceTypes": "npm:@types/react@19.3.4"
   }
 }

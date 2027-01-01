@@ -15,7 +15,6 @@ const message = {
   to: "sarah@example.test",
   subject: "Reset your password",
   html: "<p>Hello</p>",
-  text: "Hello",
   template: "recovery",
 };
 
@@ -120,12 +119,20 @@ for (const ENV of ["", "staging"]) {
   });
 }
 
-Deno.test("the sender is the address of the project, with the name of the app", async () => {
-  setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
-  await captureConsole(() =>
-    withStubbedFetch({ "/emails": sent }, async (requests) => {
-      await sendViaTransport(message);
-      assertEquals(JSON.parse(requests[0]?.body ?? "{}").from, buildFrom());
-    }),
-  );
-});
+Deno.test(
+  "Resend gets the sender of the project and the HTML, and writes the text part itself",
+  async () => {
+    setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
+    await captureConsole(() =>
+      withStubbedFetch({ "/emails": sent }, async (requests) => {
+        await sendViaTransport(message);
+        assertEquals(JSON.parse(requests[0]?.body ?? "{}"), {
+          from: buildFrom(),
+          to: [message.to],
+          subject: message.subject,
+          html: message.html,
+        });
+      }),
+    );
+  },
+);

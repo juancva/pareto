@@ -25,6 +25,12 @@ export function valuesOfSubject(
 export const fillSubject = (subject: string, template: EmailTemplate, appUrl: string) =>
   fillVariables(subject, valuesOfSubject(template, appUrl)).replace(/\p{Cc}+/gu, " ");
 
+const LINE_BREAKS_AND_CONTROLS = /[\p{Cc}\p{Zl}\p{Zp}]+/gu;
+const DIRECTION_MARKS = /\p{Bidi_Control}/gu;
+
+const onOneLineInOrder = (value: string) =>
+  value.replace(LINE_BREAKS_AND_CONTROLS, " ").replace(DIRECTION_MARKS, "");
+
 export function valuesOfText(
   template: EmailTemplate,
   appUrl: string,
@@ -33,7 +39,7 @@ export function valuesOfText(
   const values = valuesOfSubject(template, appUrl);
   const writtenByPeople = Object.entries(filling)
     .filter(([name]) => isWrittenByPeople(name))
-    .map(([name, value]) => [name, withoutLinks(value)]);
+    .map(([name, value]) => [name, withoutLinks(onOneLineInOrder(value))]);
   return {
     ...values,
     app_name: withoutLinks(values.app_name),

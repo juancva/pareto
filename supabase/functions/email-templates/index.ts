@@ -6,8 +6,8 @@ import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
 const INVALID = "22023";
 
-async function preview({ body }: UserCall, key: EmailKey): Promise<Response> {
-  const check = await previewEmail(key, body.content);
+function preview({ body }: UserCall, key: EmailKey): Response {
+  const check = previewEmail(key, body.content);
   return envelopeOk(check.ok ? check.content : { problems: check.problems });
 }
 
