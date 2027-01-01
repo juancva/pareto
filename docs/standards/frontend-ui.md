@@ -27,7 +27,7 @@ A disabled control says why in a tooltip when the reason is not evident.
 
 ## Dialogs and sheets
 
-A form is a `FormDialog`, which fills a phone and cannot close while it saves. A yes or no is a small `ConfirmDialog`. A record to read is a `Sheet`.
+A form is a `FormDialog`, a yes or no a `ConfirmDialog`, a record to read a `Sheet`.
 
 - No dialog inside a dialog: show one step at a time.
 - A destructive action says who or what it affects and what happens, in an `AlertDialog`, never `window.confirm()`.
@@ -59,6 +59,7 @@ Tabs of settings are routes, with `route-tabs.tsx`; only tabs nested inside one 
 - Never redirect between areas with `permanent: true`: browsers keep it for good, and the route may need a page later.
 - A `TabsList` that can overflow is `justify-start`: centered, its first tab is out of reach.
 - URL state uses nuqs, with `shallow: false` when the server reads it. Never put a token, a session id or personal data there.
+- No test notices a state that is missing in `apps/web/lib/dev-toolbar/screens.ts`: add one that has an address.
 
 ## Accessibility
 

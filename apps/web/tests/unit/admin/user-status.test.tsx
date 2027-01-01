@@ -127,8 +127,7 @@ describe("deactivating a user from the table", () => {
 
     expect(await screen.findByRole("button", { name: "Processing..." })).toBeDisabled();
     await act(async () => answer({ data: { status: "ok", user_id: "u2" }, error: null }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("User deactivated"));
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 
   it("names the current email of the person when it changes meanwhile", async () => {
@@ -183,7 +182,7 @@ describe("deactivating a user from the table", () => {
     expect(toast.info).not.toHaveBeenCalled();
   });
 
-  it("still says it is done when the table hears of its own change first", async () => {
+  it("takes its own change for its own when the table hears of it first", async () => {
     let answer!: (value: Answer) => void;
     deactivate = () => new Promise((resolve) => (answer = resolve));
     openTableOf(user("u2", "maria@example.test"));
@@ -191,16 +190,16 @@ describe("deactivating a user from the table", () => {
     confirm();
     await anotherAdminChanges({ is_active: false });
     await act(async () => answer({ data: { status: "ok", user_id: "u2" }, error: null }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("User deactivated"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(toast.info).not.toHaveBeenCalled();
   });
 });
 
-it("reactivates the chosen person, and says so", async () => {
+it("reactivates the chosen person", async () => {
   reactivate.mockResolvedValue({ data: { status: "ok", user_id: "u2" }, error: null });
   openTableOf({ ...user("u2", "maria@example.test"), is_active: false });
   await askTo("Reactivate");
   fireEvent.click(screen.getByRole("button", { name: "Reactivate" }));
-  await waitFor(() => expect(toast.success).toHaveBeenCalledWith("User reactivated"));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(reactivate).toHaveBeenCalledExactlyOnceWith({ p_user_id: "u2" });
 });

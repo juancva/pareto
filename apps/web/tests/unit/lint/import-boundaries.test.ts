@@ -43,6 +43,9 @@ const allowed = {
   "apps/web/lib/logging/index.ts": 'import "../supabase/service";',
   "apps/web/components/rich-text-editor.tsx": 'import "./rich-text/editor";',
   "apps/web/components/rich-text/editor.tsx": "export const Editor = 1;",
+  "apps/web/components/dev-toolbar/dev-toolbar-slot.tsx": 'import "./dev-toolbar";',
+  "apps/web/components/dev-toolbar/dev-toolbar.tsx": "export const DevToolbar = 1;",
+  "apps/web/app/layout.tsx": 'import "@/components/dev-toolbar/dev-toolbar-slot";',
   "supabase/functions/_shared/brand.ts": "export const brand = 1;",
   "supabase/functions/one/index.ts": 'import "../_shared/brand.ts"; import "./part.ts";',
   "supabase/functions/one/part.ts": "export const part = 1;",
@@ -123,6 +126,12 @@ const forbidden: [rule: string, file: string, target: string, code: string][] = 
     'import "../components/rich-text/editor";',
   ],
   [
+    "dev-toolbar-by-its-entry",
+    "apps/web/lib/opens-toolbar.ts",
+    "apps/web/components/dev-toolbar/dev-toolbar.tsx",
+    'import "../components/dev-toolbar/dev-toolbar";',
+  ],
+  [
     "service-client-skips-row-security",
     "apps/web/lib/service-user.ts",
     "apps/web/lib/supabase/service.ts",
@@ -188,6 +197,9 @@ it("has a forbidden import for every rule", () => {
 it.each([
   "apps/web/components/rich-text",
   "apps/web/components/rich-text-editor.tsx",
+  "apps/web/components/dev-toolbar/dev-toolbar-slot.tsx",
+  "apps/web/lib/dev-toolbar/sign-in-as-test-user.ts",
+  "apps/web/app/api/test-user-sign-in/route.ts",
   "apps/web/lib/observability",
   "apps/web/lib/supabase/service.ts",
 ])("a rule still guards a path that exists: %s", (path) => {

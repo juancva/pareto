@@ -11,7 +11,7 @@ pnpm dev:start
 
 ## Test users
 
-The seed creates `admin@example.test`, `owner@example.test` and `member@example.test`, all with the password `Password123!`. Their roles are in `supabase/seed.sql`.
+The seed creates those of `apps/web/lib/dev-toolbar/test-users.ts`, all with the password `Password123!`. The Dev Toolbar works at the address that `dev:start` prints, not at `127.0.0.1`.
 
 A database keeps its old accounts after a change to the seed, until `pnpm supabase:reset`, which deletes all local data.
 

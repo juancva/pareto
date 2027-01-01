@@ -118,6 +118,7 @@ export async function readDocumentCookie(opts?: RunOptions): Promise<string> {
 }
 
 export async function fill(selector: string, text: string, opts?: RunOptions): Promise<void> {
+  await waitForHydration(selector, undefined, opts);
   await run(["fill", selector, text], opts);
 }
 
@@ -141,8 +142,9 @@ export async function clickButton(name: string, opts?: RunOptions): Promise<void
   await run(["find", "role", "button", "click", "--name", name, "--exact"], opts);
 }
 
-export async function clickOption(name: string, opts?: RunOptions): Promise<void> {
-  await run(["find", "role", "option", "click", "--name", name, "--exact"], opts);
+export async function clickOption(name: string): Promise<void> {
+  await waitUntilStill("[role=listbox]");
+  await run(["find", "role", "option", "click", "--name", name, "--exact"]);
 }
 
 export async function check(selector: string, opts?: RunOptions): Promise<void> {
@@ -173,25 +175,34 @@ async function waitUntilContains(
   expression: string,
   substring: string,
   timeoutMs: number,
+  opts?: RunOptions,
 ): Promise<string> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const value = await evalJs(expression);
+    const value = await evalJs(expression, opts);
     if (value.includes(substring)) return value;
     await new Promise((resolve) => setTimeout(resolve, 400));
   }
   throw new Error(
-    `The page never had "${substring}" in ${timeoutMs}ms. ${await whatThePageShows()}`,
+    `The page never had "${substring}" in ${timeoutMs}ms. ${await whatThePageShows(opts)}`,
   );
 }
 
 export const waitForUrlContains = (substring: string, timeoutMs = 15_000) =>
   waitUntilContains(LOCATION, substring, timeoutMs);
 
-export const waitForHydration = (selector: string, timeoutMs = 20_000) =>
+export const waitForHydration = (selector: string, timeoutMs = 20_000, opts?: RunOptions) =>
   waitUntilContains(
     `Object.keys(document.querySelector(${JSON.stringify(selector)}) ?? {}).join()`,
     "__reactProps",
+    timeoutMs,
+    opts,
+  );
+
+export const waitUntilStill = (selector: string, timeoutMs = 20_000) =>
+  waitUntilContains(
+    `document.querySelector(${JSON.stringify(selector)})?.getAnimations().length === 0`,
+    "true",
     timeoutMs,
   );
 

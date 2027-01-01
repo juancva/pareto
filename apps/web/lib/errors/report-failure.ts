@@ -8,6 +8,7 @@ const FIXED_BY_THE_PERSON: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "email_not_confirmed",
   "email_exists",
   "sign_up_closed",
+  "deactivated",
   "terms_changed",
   "wrong_code",
   "code_used_up",
@@ -39,6 +40,7 @@ const FIXED_BY_THE_PERSON: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "file_too_large",
   "image_invalid",
   "conflict",
+  "unsaved_changes",
 ]);
 
 function digestOfServer(error: unknown): string | undefined {

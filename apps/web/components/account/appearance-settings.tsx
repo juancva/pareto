@@ -44,9 +44,6 @@ function ThemeOptions() {
     if (!chosen) return;
     setTheme(chosen);
     updateTheme.mutate(chosen, {
-      onSuccess: () => {
-        toast.success("Theme updated");
-      },
       onError: (error) => {
         toast.error("Theme applied on this device only", { description: errorText(error) });
       },

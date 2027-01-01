@@ -292,7 +292,7 @@ describe("managing the people of an organization", () => {
     chooseInMenu("Change role");
     fireEvent.click(await screen.findByLabelText("Admin"));
     fireEvent.click(screen.getByRole("button", { name: "Save role" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Role changed"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls("update_member_role")).toEqual([
       [
         "update_member_role",
@@ -339,13 +339,13 @@ describe("managing the people of an organization", () => {
     expect(dialog).toHaveTextContent("Remove other-member@example.test from Acme?");
     expect(calls("remove_organization_member")).toEqual([]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Member removed"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(calls("remove_organization_member")).toEqual([
       ["remove_organization_member", { p_org_id: ACME, p_user_id: "other-member" }],
     ]);
   });
 
-  it("confirms a removal when the person leaves the list first, and asks nothing if they return", async () => {
+  it("closes the removal when the person leaves the list first, and asks nothing if they return", async () => {
     let finish = (_answer: unknown) => {};
     const answers: Answers = {
       remove_organization_member: new Promise((resolve) => (finish = resolve)),
@@ -359,8 +359,7 @@ describe("managing the people of an organization", () => {
     answers.get_organization_members = { data: page([person("viewer", "admin")]), error: null };
     await readAgain();
     await act(async () => finish({ data: null, error: null }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Member removed"));
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 
     answers.get_organization_members = { data: withThem, error: null };
     await readAgain();
@@ -738,6 +737,23 @@ describe("inviting to an organization", () => {
     });
   });
 
+  it("opens the page of the address, and writes there the page that it moves to", async () => {
+    const onUrlUpdate = vi.fn();
+    const many = Array.from({ length: 11 }, (_, index) =>
+      invitation(`guest-${index}@example.test`, "member"),
+    );
+    await openPageAs(
+      "admin",
+      { get_organization_invitations: { data: many, error: null } },
+      { searchParams: "?pending-page=2", onUrlUpdate },
+    );
+    openPendingInvitations();
+    expect(await screen.findByText("guest-10@example.test")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Go to previous page" }));
+    expect(await screen.findByText("guest-0@example.test")).toBeVisible();
+    expect(onUrlUpdate.mock.lastCall?.[0].queryString).not.toContain("pending-page=");
+  });
+
   it.each([
     ["the tab", () => fireEvent.mouseDown(screen.getByRole("tab", { name: "Members" }))],
     ["the page", () => fireEvent.click(screen.getByRole("button", { name: "Go to next page" }))],
@@ -776,7 +792,7 @@ describe("inviting to an organization", () => {
     fireEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Withdraw" }),
     );
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Invitation withdrawn"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(calls("revoke_organization_invitation")).toEqual([
       [
         "revoke_organization_invitation",

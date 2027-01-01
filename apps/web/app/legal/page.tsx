@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { legalPath } from "@/lib/legal/legal-pages";
+import { DEFAULT_LEGAL_SLUG, legalPath } from "@/lib/legal/legal-pages";
 
 export const metadata: Metadata = {
   title: "Legal",
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function LegalIndexPage() {
-  redirect(legalPath("terms"));
+  redirect(legalPath(DEFAULT_LEGAL_SLUG));
 }

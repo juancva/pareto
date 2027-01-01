@@ -1,5 +1,5 @@
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { render } from "npm:@react-email/components@1.0.10";
+import { render } from "npm:@react-email/components@1.0.12";
 import React from "npm:react@19.3.1";
 
 import { brand } from "./brand.ts";

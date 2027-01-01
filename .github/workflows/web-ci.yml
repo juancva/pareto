@@ -147,6 +147,9 @@ jobs:
       - name: JavaScript that each page loads
         run: node scripts/check-page-weight.mjs
 
+      - name: The build does not have the dev toolbar
+        run: node scripts/check-dev-toolbar.mjs
+
   unit:
     name: Unit tests (${{ matrix.shard }})
     needs: proof
@@ -220,7 +223,7 @@ jobs:
         name: Start Supabase in the background (migrations + seed)
         run: |
           (
-            npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
+            bash scripts/supabase.sh start -x studio,logflare,vector
             touch "$RUNNER_TEMP/supabase-is-up"
           ) > "$RUNNER_TEMP/supabase.log" 2>&1 &
           echo "SUPABASE_START=$!" >> "$GITHUB_ENV"

@@ -111,7 +111,7 @@ interface EnterCodeProps {
 }
 
 function EnterCode({ email, onEmailProved, onChangeEmail, savePassword }: EnterCodeProps) {
-  const { form, isSubmitting, submit } = useSubmitForm<SignUpCodeValues>({
+  const { form, isSubmitting, canSubmit, submit } = useSubmitForm<SignUpCodeValues>({
     source: "sign-up.code",
     schema: signUpCodeSchema,
     defaultValues: { code: "" },
@@ -138,7 +138,6 @@ function EnterCode({ email, onEmailProved, onChangeEmail, savePassword }: EnterC
       form.setFocus("code");
     },
   });
-  const isIncomplete = form.watch("code").length < CODE_LENGTH;
   const { errors } = form.formState;
   const isCodeUsedUp = errors.code?.type === "code_used_up";
 
@@ -166,7 +165,7 @@ function EnterCode({ email, onEmailProved, onChangeEmail, savePassword }: EnterC
         <Button
           type="submit"
           className="w-full"
-          disabled={isIncomplete || isSubmitting || newCode.isSending || isCodeUsedUp}
+          disabled={!canSubmit || newCode.isSending || isCodeUsedUp}
         >
           {isSubmitting ? "Confirming..." : "Confirm email"}
         </Button>

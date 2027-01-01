@@ -21,7 +21,10 @@ import { ResultsTable, type TableEmptyStates } from "@/components/data-table/res
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { ListSort } from "@/components/data-table/list-sort";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
+import { REPLACE_ENTRY, type UrlEntryOptions } from "@/lib/data-table/replace-entry";
 import { cellClassOf, TABLE_ONLY_HEADER } from "@/lib/data-table/list-or-table";
+
+type OnPaginationChange = (pagination: PaginationState, options?: UrlEntryOptions) => void;
 
 const NOT_SORTED: SortingState = [];
 const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
@@ -30,13 +33,14 @@ function useExistingPageIndex(
   { pageIndex, pageSize }: PaginationState,
   pageCount: number,
   isShowingPreviousRows: boolean,
-  onPaginationChange: (pagination: PaginationState) => void,
+  onPaginationChange: OnPaginationChange,
 ) {
   const isCountKnown = pageCount > 0 && !isShowingPreviousRows;
   const existing = isCountKnown ? Math.min(Math.max(0, pageIndex), pageCount - 1) : pageIndex;
 
   useEffect(() => {
-    if (existing !== pageIndex) onPaginationChange({ pageIndex: existing, pageSize });
+    if (existing !== pageIndex)
+      onPaginationChange({ pageIndex: existing, pageSize }, REPLACE_ENTRY);
   }, [existing, pageIndex, pageSize, onPaginationChange]);
 
   return existing;
@@ -54,7 +58,7 @@ interface DataTableProps<TData extends { id: string }, TValue> {
   totalCount: number | undefined;
   shownByCursor?: ShownByCursor;
   pagination: PaginationState;
-  onPaginationChange: (pagination: PaginationState) => void;
+  onPaginationChange: OnPaginationChange;
   sorting?: SortingState;
   onSortingChange?: (sorting: SortingState) => void;
 }

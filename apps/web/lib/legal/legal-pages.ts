@@ -2,6 +2,8 @@ export const LEGAL_SLUGS = ["terms", "privacy"] as const;
 
 export type LegalSlug = (typeof LEGAL_SLUGS)[number];
 
+export const DEFAULT_LEGAL_SLUG = "terms" satisfies LegalSlug;
+
 interface LegalPageInfo {
   title: string;
   publicDescription: string;

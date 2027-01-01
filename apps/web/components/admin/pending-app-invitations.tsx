@@ -18,6 +18,7 @@ import { LoadedContent } from "@/components/loaded-content";
 import { RowMenu } from "@/components/row-menu";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { WithdrawInvitationDialog } from "@/components/withdraw-invitation-dialog";
+import { REPLACE_ENTRY } from "@/lib/data-table/replace-entry";
 import { useWithdrawAppInvitation } from "@/lib/hooks/use-admin-users";
 import { useOpenRow } from "@/lib/hooks/use-open-row";
 import { useSearchText } from "@/lib/hooks/use-search-text";
@@ -30,7 +31,7 @@ interface PendingAppInvitationsProps {
 }
 
 export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvitationsProps) {
-  const [filters, setFilters] = useQueryStates(appInvitationsSearchParams, { history: "replace" });
+  const [filters, setFilters] = useQueryStates(appInvitationsSearchParams);
   const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
   const withdrawal = useWithdrawAppInvitation();
   const query = useAppInvitations(toAppInvitationsParams(filters, search));
@@ -51,7 +52,7 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
             key={searchBoxKey}
             onChange={(text) => {
               changeSearch(text);
-              void setFilters({ "pending-page": null });
+              void setFilters({ "pending-page": null }, REPLACE_ENTRY);
             }}
             placeholder="Name or email..."
             aria-label="Search invitations"
@@ -88,8 +89,11 @@ export function PendingAppInvitations({ onInvite, onSendAgain }: PendingAppInvit
               pageIndex: filters["pending-page"] - 1,
               pageSize: filters["pending-page-size"],
             }}
-            onPaginationChange={({ pageIndex, pageSize }) =>
-              void setFilters({ "pending-page": pageIndex + 1, "pending-page-size": pageSize })
+            onPaginationChange={({ pageIndex, pageSize }, options) =>
+              void setFilters(
+                { "pending-page": pageIndex + 1, "pending-page-size": pageSize },
+                options,
+              )
             }
           />
         </LoadedContent>
