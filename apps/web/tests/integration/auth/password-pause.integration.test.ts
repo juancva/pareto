@@ -4,7 +4,14 @@ import { subjectsSentTo } from "@/tests/e2e/auth/helpers/mailpit";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
+import {
+  commitOnceSomeoneWaits,
+  databaseTime,
+  holdInTransaction,
+  isHoldingItsLocks,
+  runSqlLocally,
+  warningsSince,
+} from "@/tests/utils/run-sql";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
 import { letTheDatabaseCallEdgeFunctions, whileTheVaultIsEmpty } from "@/tests/utils/vault";
@@ -21,6 +28,8 @@ const REFUSED = {
 };
 
 const NOTICE = EMAIL_CATALOG.password_paused.original.subject;
+const UNTOLD = "Nobody was told about a Password Pause";
+const EMPTY_VAULT = "the Vault secrets project_url and secret_key are missing";
 const PAUSED = {
   actor_id: null,
   entity_type: "user",
@@ -35,7 +44,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
   let owner: SupabaseClient;
   let restoreVault: () => void;
   let lastRequestBefore: number;
-  const loginsOfThisSuite: string[] = [];
+  let startOfTheTest: string;
 
   async function answerTo(password: string, address = email) {
     const { error } = await visitorClient().auth.signInWithPassword({ email: address, password });
@@ -110,52 +119,32 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
     return data;
   }
 
-  async function failuresInTheSystemLog() {
-    const { data, error } = await service
-      .from("system_logs")
-      .select("level, source, message, context")
-      .eq("context->>auth_user_id", userId)
-      .order("id");
-    if (error) throw new Error(`system_logs could not be read: ${error.message}`);
-    return data;
-  }
+  const expectFailures = (...failures: string[]) =>
+    expect
+      .poll(() => warningsSince(startOfTheTest).filter((text) => text.includes(userId)))
+      .toEqual(failures);
 
-  const failuresOfThePause = async () =>
-    (await failuresInTheSystemLog()).filter(({ source }) => source === "auth.password_pause");
+  const expectNobodyTold = (message: string, why: string) =>
+    expect(warningsSince(startOfTheTest)).toContain(
+      `Nobody was told of a failure (auth.password_pause: ${message}): P0001 ${why}`,
+    );
 
-  async function expectAlerts(times: number) {
-    const alert = {
-      level: "error",
-      source: "send-security-notice",
-      message: "a part of the password pause failed, and the System Log says which",
-      context: { auth_user_id: userId },
-    };
-    const alerts = async () =>
-      (await failuresInTheSystemLog()).filter(({ source }) => source === "send-security-notice");
-    await expect.poll(alerts, { timeout: 20_000 }).toEqual(Array(times).fill(alert));
-  }
+  const failure = (message: string, error = "forced failure") =>
+    `auth.password_pause: ${message} (P0001) {"error": "${error}", "auth_user_id": "${userId}"}`;
 
-  const failure = (message: string, details = {}) => ({
-    level: "error",
-    source: "auth.password_pause",
-    message,
-    context: { auth_user_id: userId, error: "P0001 forced failure", ...details },
-  });
+  const expectAlerts = (times: number) =>
+    expect
+      .poll(
+        () =>
+          runSqlLocally(`select count(*) from net._http_response
+            where id > ${lastRequestBefore} and status_code = 200 and content like '%"alerted":true%'`),
+        { timeout: 20_000, interval: 200 },
+      )
+      .toBe(String(times));
 
   const aMinutePassesSinceTheLastAlert = () =>
-    runSqlLocally(`
-      begin;
-      set local app.purge_context = 'true';
-      with recent as (
-        delete from public.system_logs
-        where source = 'auth.password_pause' and created_at > now() - interval '1 minute'
-          and context->>'auth_user_id' = any('{${loginsOfThisSuite.join()}}')
-        returning level, source, message, context, created_at
-      )
-      insert into public.system_logs (level, source, message, context, created_at)
-      select level, source, message, context, created_at - interval '1 minute' from recent;
-      commit;
-    `);
+    runSqlLocally(`update private.sent_alerts set sent_at = sent_at - interval '1 minute'
+      where key like 'auth.password_pause: %'`);
 
   const anyChangeOfTheCount = () =>
     `update or delete on private.password_tries
@@ -186,8 +175,8 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
   beforeEach(async () => {
     aMinutePassesSinceTheLastAlert();
     lastRequestBefore = lastRequest();
+    startOfTheTest = databaseTime();
     ({ id: userId, email, client: owner } = await createSignedInPerson(service, "password-pause"));
-    loginsOfThisSuite.push(userId);
   });
 
   afterEach(() => deleteTestUser(service, userId));
@@ -349,32 +338,28 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
         expect(await answerTo(RIGHT)).toEqual(REFUSED);
       });
       expect(await pausesInTheAuditLog()).toEqual([PAUSED]);
-      expect(await failuresInTheSystemLog()).toEqual([
-        failure("Nobody was told about a Password Pause", { alert_error: "P0001 forced failure" }),
-      ]);
+      await expectFailures(failure(UNTOLD));
+      expectNobodyTold(UNTOLD, "forced failure");
     });
 
     it("alerts when only the notice cannot be asked for", async () => {
       const theNotice = `insert on net.http_request_queue for each row
         when (convert_from(new.body, 'utf8')::jsonb ? 'notice')`;
       await whileItFails(theNotice, startPause);
-      expect(await failuresOfThePause()).toEqual([
-        failure("Nobody was told about a Password Pause", { alert_requested: true }),
-      ]);
+      await expectFailures(failure(UNTOLD));
       await expectAlerts(1);
       expect(await subjectsSentTo(email)).toEqual([]);
     });
 
-    it("leaves one System Log row and the pause when the Vault is empty", async () => {
+    it("leaves one warning and the pause when the Vault is empty", async () => {
       await whileTheVaultIsEmpty(async () => {
         await startPause();
         expect(await answerTo(RIGHT)).toEqual(REFUSED);
       });
       expect(lastRequest()).toBe(lastRequestBefore);
       expect(await pausesInTheAuditLog()).toEqual([PAUSED]);
-      expect(await failuresInTheSystemLog()).toMatchObject([
-        { context: { error: "P0001 the Vault secrets project_url and secret_key are missing" } },
-      ]);
+      await expectFailures(failure(UNTOLD, EMPTY_VAULT));
+      expectNobodyTold(UNTOLD, EMPTY_VAULT);
     });
   });
 
@@ -404,9 +389,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
       });
       expect(await pausesInTheAuditLog()).toEqual([]);
       expect(await noticesSent()).toEqual([NOTICE]);
-      expect(await failuresOfThePause()).toEqual([
-        failure("A Password Pause is not in the Audit Log", { alert_requested: true }),
-      ]);
+      await expectFailures(failure("A Password Pause is not in the Audit Log"));
       await expectAlerts(1);
     });
   });
@@ -453,9 +436,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
           expect((await setPassword()).error).toBeNull();
         });
         expect(countOf()).toBe("10 tries, 60 minutes");
-        expect(await failuresOfThePause()).toEqual([
-          failure("A new password did not end the pause", { alert_requested: true }),
-        ]);
+        await expectFailures(failure("A new password did not end the pause"));
         await expectAlerts(1);
         endThePause();
         expect(await answerTo(NEW)).toBeNull();
@@ -516,10 +497,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
         expect(await answerTo(RIGHT)).toBeNull();
       });
       expect(countOf()).toBe("1 tries, no pause");
-      expect(await failuresOfThePause()).toEqual([
-        failure(UNCOUNTED, { alert_requested: true }),
-        failure(UNCOUNTED),
-      ]);
+      await expectFailures(failure(UNCOUNTED), failure(UNCOUNTED));
     });
 
     it("alerts once a minute, without the address, when many logins fail at once", async () => {
@@ -535,34 +513,48 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
         expect(lastRequest()).toBe(lastRequestBefore + 2);
         await expectAlerts(2);
       });
-      expect(await failuresOfThePause()).toHaveLength(18);
+      await expectFailures(...Array(18).fill(failure(UNCOUNTED)));
     });
 
-    it("alerts when the System Log cannot be written", async () => {
+    it("lets passwords be checked when the alert cannot be remembered", async () => {
       await tryWrong(1);
-      const newFailure = `insert on public.system_logs for each row
-        when (new.source = 'auth.password_pause')`;
       await whileItFails(anyChangeOfTheCount(), async () => {
-        runSqlLocally(`create trigger force_a_second_failure before ${newFailure}
-          execute function private.force_a_failure()`);
+        runSqlLocally(`create trigger force_a_second_failure before insert on private.sent_alerts
+          for each row execute function private.force_a_failure()`);
         expect(await answerTo(RIGHT)).toBeNull();
       });
-      expect(await failuresOfThePause()).toEqual([]);
+      expect(lastRequest()).toBe(lastRequestBefore);
+      expectNobodyTold(UNCOUNTED, "forced failure");
+    });
+
+    it("alerts of the next failure when the Vault was empty for the last one", async () => {
+      await tryWrong(1);
+      await whileItFails(anyChangeOfTheCount(), async () => {
+        await whileTheVaultIsEmpty(async () => {
+          expect(await answerTo(RIGHT)).toBeNull();
+        });
+        expectNobodyTold(UNCOUNTED, EMPTY_VAULT);
+        await answerTo(WRONG);
+      });
       await expectAlerts(1);
     });
 
-    it("is in the System Log, with the reason why nobody was alerted, when the Vault is empty", async () => {
+    it("does not wait for an alert of the same failure that another session is sending", async () => {
       await tryWrong(1);
-      await whileTheVaultIsEmpty(() =>
-        whileItFails(anyChangeOfTheCount(), async () => {
-          expect(await answerTo(RIGHT)).toBeNull();
-        }),
+      const release = await holdInTransaction(
+        `select private.report_failure('auth.password_pause', '${UNCOUNTED}', 'P0001')`,
       );
-      expect(await failuresInTheSystemLog()).toEqual([
-        failure(UNCOUNTED, {
-          alert_error: "P0001 the Vault secrets project_url and secret_key are missing",
-        }),
-      ]);
+      try {
+        await whileItFails(anyChangeOfTheCount(), async () => {
+          expect(await answerTo(RIGHT)).toBeNull();
+        });
+        expect(lastRequest()).toBe(lastRequestBefore + 1);
+        expect(
+          runSqlLocally("select private.report_failure('another source', 'it broke', 'X')"),
+        ).toBe("t");
+      } finally {
+        await release();
+      }
     });
   });
 

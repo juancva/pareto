@@ -1,3 +1,5 @@
+import { captureConsole, errorsIn, type LoggedError } from "./capture-console.ts";
+
 export interface CapturedRequest {
   path: string;
   query: URLSearchParams;
@@ -53,23 +55,18 @@ export async function withStubbedFetch(
   }
 }
 
-export async function answerWithStubbedLogs(
+export async function answerWithLogs(
   handler: (req: Request) => Promise<Response>,
   req: Request,
   routes: FetchRoutes = {},
-): Promise<{ response: Response; logs: Array<Record<string, unknown>> }> {
+): Promise<{ response: Response; logs: LoggedError[] }> {
   let response = new Response();
-  let logs: Array<Record<string, unknown>> = [];
-  const logEvent = "/rest/v1/rpc/log_event";
-  await withStubbedFetch(
-    { [logEvent]: () => Response.json(null), ...routes },
-    async (requests, backgroundWork) => {
+  const logged = await captureConsole(() =>
+    withStubbedFetch(routes, async () => {
       response = await handler(req);
-      await backgroundWork();
-      logs = requests.filter(({ path }) => path === logEvent).map(({ body }) => JSON.parse(body));
-    },
+    }),
   );
-  return { response, logs };
+  return { response, logs: errorsIn(logged) };
 }
 
 export const refusedByTheCallLimit = (seconds: number) =>

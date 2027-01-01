@@ -62,7 +62,6 @@ async function call({
     "/rest/v1/rpc/get_notification_flag": () => Response.json(true),
     [VERSIONS]: () => Response.json([]),
     [MARK_SENT]: () => new Response(null, { status: 204 }),
-    "/rest/v1/rpc/log_event": () => new Response(null, { status: 204 }),
     "/emails": () => Response.json({ id: "email_1" }),
   };
   let response = new Response();

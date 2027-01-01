@@ -3,10 +3,9 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rpc, reportError } = vi.hoisted(() => ({ rpc: vi.fn(), reportError: vi.fn() }));
+const { reportError } = vi.hoisted(() => ({ reportError: vi.fn() }));
 
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
-vi.mock("@/lib/supabase/service", () => ({ createServiceClient: () => ({ rpc }) }));
 vi.mock("@/lib/observability", () => ({ reportError }));
 vi.mock("@/lib/logging/keep-server-alive", () => ({ keepServerAliveUntil: vi.fn() }));
 
@@ -22,10 +21,13 @@ function open(ip: string, method: keyof typeof decoy = "GET") {
   );
 }
 
+const logLine = vi.spyOn(console, "error");
+const logged = () => logLine.mock.calls.map(([line]) => JSON.parse(line));
+
 describe("the decoy path", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    rpc.mockResolvedValue({ error: null });
+    logLine.mockImplementation(() => undefined);
   });
 
   it.each(["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const)(
@@ -40,12 +42,11 @@ describe("the decoy path", () => {
 
   it("records who came and where, without the query", async () => {
     open("203.0.113.50");
-    await vi.waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
-    expect(rpc).toHaveBeenCalledWith("log_event", {
-      p_level: "error",
-      p_source: "security.decoy",
-      p_message: expect.stringContaining("probing"),
-      p_context: {
+    await vi.waitFor(() => expect(logged()).toHaveLength(1));
+    expect(logged()[0]).toMatchObject({
+      source: "security.decoy",
+      message: expect.stringContaining("probing"),
+      context: {
         method: "GET",
         path: "/api/internal/bypass-auth",
         ip: "203.0.113.50",
@@ -60,15 +61,15 @@ describe("the decoy path", () => {
         headers: { "x-forwarded-for": "203.0.113.51", "user-agent": "b".repeat(300) },
       }),
     );
-    await vi.waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
-    const { path, user_agent } = rpc.mock.calls[0]?.[1].p_context;
+    await vi.waitFor(() => expect(logged()).toHaveLength(1));
+    const { path, user_agent } = logged()[0].context;
     expect(path).toHaveLength(200);
     expect(user_agent).toHaveLength(200);
   });
 
   it("records at most 20 visits a minute from one address", async () => {
     for (let visit = 0; visit < 21; visit++) open("203.0.113.52");
-    await vi.waitFor(() => expect(rpc).toHaveBeenCalledTimes(20));
+    await vi.waitFor(() => expect(logged()).toHaveLength(20));
   });
 
   it("is not announced in robots.txt", () => {

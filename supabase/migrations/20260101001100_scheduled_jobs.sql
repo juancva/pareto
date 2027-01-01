@@ -15,6 +15,7 @@ BEGIN
   DELETE FROM cron.job_run_details
   WHERE status IN ('succeeded', 'failed')
     AND COALESCE(end_time, start_time, '-infinity') < now() - interval '90 days';
+  DELETE FROM private.sent_alerts WHERE sent_at < now() - interval '2 days';
 END;
 $$;
 

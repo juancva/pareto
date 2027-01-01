@@ -3,7 +3,7 @@ import type { Json } from "../_shared/database.types.ts";
 import { endpoint } from "../_shared/endpoint.ts";
 import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
 import { isRecord } from "../_shared/is-record.ts";
-import { trackUnverifiedWebhook } from "../_shared/track-error.ts";
+import { logUnverifiedWebhook, requireAlert } from "../_shared/log-error.ts";
 import { verifyWebhook } from "../_shared/verify-webhook.ts";
 
 const SOURCE = "resend-webhook";
@@ -17,7 +17,7 @@ const FAILURES = new Map<unknown, string>([
   ["email.suppressed", "an email was suppressed"],
 ]);
 
-export const handler = endpoint(SOURCE, async (req, { trackError, requireAlert }) => {
+export const handler = endpoint(SOURCE, async (req, { logError }) => {
   const cap = await readWithBodyCap(req, MAX_BODY_BYTES);
   if (!cap.ok) {
     return envelopeError("payload_too_large", "Payload too large", 413);
@@ -26,7 +26,7 @@ export const handler = endpoint(SOURCE, async (req, { trackError, requireAlert }
   const secret = Deno.env.get("RESEND_WEBHOOK_SECRET") ?? "";
   const verification = await verifyWebhook(req.headers, "svix", cap.raw, secret);
   if (!verification.valid) {
-    trackUnverifiedWebhook(SOURCE, trackError, verification.reason);
+    logUnverifiedWebhook(SOURCE, logError, verification.reason);
     return envelopeError("invalid_signature", "Invalid signature", 401);
   }
 
@@ -41,7 +41,7 @@ export const handler = endpoint(SOURCE, async (req, { trackError, requireAlert }
   const failure = FAILURES.get(type);
   if (!failure) return envelopeOk({ alerted: false });
 
-  await requireAlert(failure, {
+  await requireAlert(SOURCE, failure, {
     email_id: isRecord(data) ? data.email_id : undefined,
     svix_id: verification.id,
   });

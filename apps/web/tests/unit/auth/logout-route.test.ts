@@ -72,15 +72,21 @@ describe("POST /api/auth/logout — origin/referer CSRF gate", () => {
       "auth.logout",
       "origin_mismatch",
       expect.objectContaining({ origin: "https://evil.test" }),
+      { alert: false },
     );
   });
 
   it("logs the origins only, because a path or a query can carry private data", async () => {
     await POST(makeRequest({ origin: "null", referer: "https://evil.test/reset?token=secret" }));
-    expect(mockLogError).toHaveBeenCalledWith("auth.logout", "origin_mismatch", {
-      origin: "unreadable",
-      referer: "https://evil.test",
-    });
+    expect(mockLogError).toHaveBeenCalledWith(
+      "auth.logout",
+      "origin_mismatch",
+      {
+        origin: "unreadable",
+        referer: "https://evil.test",
+      },
+      { alert: false },
+    );
   });
 
   it("allows (fail-open) when neither origin nor referer is present", async () => {

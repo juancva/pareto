@@ -36,9 +36,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const thisSite = originOf(env.NEXT_PUBLIC_SITE_URL);
 
   if ((origin || referer) && origin !== thisSite && referer !== thisSite) {
-    void logVisitorError(request.headers, "auth.logout", "origin_mismatch", {
-      origin,
-      referer,
+    const context = { origin, referer };
+    void logVisitorError(request.headers, "auth.logout", "origin_mismatch", context, {
+      alert: false,
     });
     return NextResponse.json({ ok: false, error: "origin_mismatch" }, { status: 403 });
   }

@@ -126,6 +126,7 @@ it("reports a body that is not JSON, without what it says", async () => {
       "test-user-sign-in",
       "The body is not JSON",
       {},
+      { alert: false },
     ),
   );
 });

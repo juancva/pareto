@@ -73,18 +73,6 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.log_event(text, text, text, jsonb) TO service_role;
 
-CREATE FUNCTION private.log_failure(p_source text, p_message text, p_context jsonb)
-RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-BEGIN
-  INSERT INTO public.system_logs (level, source, message, context)
-  VALUES ('error', p_source, p_message, p_context);
-EXCEPTION WHEN OTHERS THEN
-  RAISE WARNING '% could not log a failure: %', p_source, SQLSTATE;
-END;
-$$;
-
 CREATE TABLE public.audit_logs (
   id                     uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   actor_id               uuid,
@@ -334,9 +322,9 @@ BEGIN
     ));
   RETURN NULL;
 EXCEPTION WHEN OTHERS THEN
-  PERFORM private.log_failure(
-    'trigger.record_auth_event', 'An event of an account is not in the Audit Log',
-    jsonb_build_object('action', v_action, 'auth_user_id', v_subject_id, 'error', SQLSTATE || ' ' || SQLERRM)
+  PERFORM private.report_failure(
+    'trigger.record_auth_event', 'An event of an account is not in the Audit Log', SQLSTATE,
+    jsonb_build_object('action', v_action, 'auth_user_id', v_subject_id, 'error', SQLERRM)
   );
   RETURN NULL;
 END;

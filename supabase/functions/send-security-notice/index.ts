@@ -1,22 +1,25 @@
 import { type DatabaseCall, databaseEndpoint } from "../_shared/database-endpoint.ts";
 import { composeEmail } from "../_shared/emails/compose.ts";
 import { envelopeError, envelopeOk, envelopeUnexpected } from "../_shared/envelope.ts";
+import { isRecord } from "../_shared/is-record.ts";
+import { requireAlert } from "../_shared/log-error.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
 
 const EMAIL_NOTICES = ["password_paused"] as const;
 
 type EmailNotice = (typeof EMAIL_NOTICES)[number];
 
-const ALERTS = new Map<unknown, string>([
-  ["password_pause_failed", "a part of the password pause failed, and the System Log says which"],
-  [
-    "background_work_failed",
-    "a scheduled job or a call to an Edge Function failed, and the System Log says which",
-  ],
-]);
+type Failure = Record<"source" | "message" | "cause", string>;
+
+function isFailure(value: unknown): value is Failure {
+  return (
+    isRecord(value) &&
+    [value.source, value.message, value.cause].every((text) => typeof text === "string")
+  );
+}
 
 async function sendNotice(
-  { admin, trackError, errorContext }: DatabaseCall,
+  { admin, logError, errorContext }: DatabaseCall,
   notice: EmailNotice,
   authUserId: string,
 ): Promise<Response> {
@@ -24,7 +27,7 @@ async function sendNotice(
     p_auth_user_id: authUserId,
   });
   if (error) {
-    trackError("could not read who receives a security notice", {
+    logError("could not read who receives a security notice", {
       ...errorContext,
       error: error.message,
     });
@@ -35,11 +38,11 @@ async function sendNotice(
 
   const sent = await sendViaTransport({
     to: recipient.email,
-    ...(await composeEmail(notice, {}, { admin, trackError })),
+    ...(await composeEmail(notice, {}, { admin, logError })),
     template: notice,
   });
   if (sent.error) {
-    trackError("a security notice was not sent", {
+    logError("a security notice was not sent", {
       notice,
       user_id: recipient.user_id,
       code: sent.error.code,
@@ -50,20 +53,24 @@ async function sendNotice(
 }
 
 async function answer(call: DatabaseCall): Promise<Response> {
-  const { body, trackError, errorContext } = call;
-  const { notice, alert, auth_user_id: authUserId } = body;
+  const { body, logError, errorContext } = call;
+  const { notice, failure, auth_user_id: authUserId } = body;
   errorContext.notice = String(notice);
   errorContext.auth_user_id = String(authUserId);
 
-  const failure = ALERTS.get(alert);
-  if (failure) {
-    trackError(failure, { auth_user_id: authUserId ? String(authUserId) : undefined });
+  if (isFailure(failure)) {
+    const { source, message, cause } = failure;
+    await requireAlert(source, message, { cause });
     return envelopeOk({ alerted: true });
   }
   const emailNotice = EMAIL_NOTICES.find((known) => known === notice);
   if (!emailNotice || typeof authUserId !== "string") {
-    trackError("a security notice was requested with a wrong body", { notice: String(notice) });
-    return envelopeError("invalid_body", "Unknown notice or missing Login.", 400);
+    logError("the database sent neither a known notice nor a failure", { notice: String(notice) });
+    return envelopeError(
+      "invalid_body",
+      "Unknown notice, missing Login or incomplete failure.",
+      400,
+    );
   }
   return await sendNotice(call, emailNotice, authUserId);
 }

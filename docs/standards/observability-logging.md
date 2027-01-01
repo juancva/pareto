@@ -16,7 +16,7 @@ Never send PostHog a name or a phone: the cleaning finds emails, not those. Name
 
 - The query of a URL is removed from a message, not from a string in the context: do not put a full URL there.
 - Session replay hides every text and input, but a photo still shows: put `ph-no-capture` on an image that must not.
-- In an Edge Function, `logger` and `trackError` hide emails, tokens and links, not a name or a 6-digit code: never pass them one.
+- In an Edge Function, `logger` and `logError` hide emails, tokens and links, not a name or a 6-digit code: never pass them one.
 
 ## Errors: one code, one text
 

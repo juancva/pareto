@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { updateMyProfile } from "@/tests/utils/versioned-edits";
-import { runSqlLocally } from "@/tests/utils/run-sql";
+import { databaseTime, runSqlLocally, warningsSince } from "@/tests/utils/run-sql";
 import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
 import { letTheDatabaseCallEdgeFunctions, whileTheVaultIsEmpty } from "@/tests/utils/vault";
 import { serviceClient } from "@/tests/utils/suite-clients";
@@ -242,24 +242,17 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     it("marks an abandoned upload as deleted when the Vault is empty, and records why its file stays", async () => {
       const { fileId, path } = await abandonAnUpload();
       makeADayOld(ownerId);
-      const since = runSqlLocally("select coalesce(max(id), 0) from public.system_logs");
+      const start = databaseTime();
       await whileTheVaultIsEmpty(async () => void runScheduledStep());
 
       const { data: file } = await service.from("user_files").select().eq("id", fileId).single();
       expect(file).toMatchObject({ deleted_at: expect.any(String) });
       expect(await isStored("files", path)).toBe(true);
-      const { data: failures } = await service
-        .from("system_logs")
-        .select("level, message, context")
-        .eq("source", "cleanup_orphan_user_files")
-        .gt("id", since);
-      expect(failures).toEqual([
-        {
-          level: "error",
-          message: "Leftover uploads stay in storage",
-          context: { error: "P0001 the Vault secrets project_url and secret_key are missing" },
-        },
-      ]);
+      await expect
+        .poll(() => warningsSince(start))
+        .toContain(
+          'cleanup_orphan_user_files: Leftover uploads stay in storage (P0001) {"error": "the Vault secrets project_url and secret_key are missing"}',
+        );
     });
   });
 

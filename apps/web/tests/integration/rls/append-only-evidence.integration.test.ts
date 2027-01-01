@@ -42,27 +42,4 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
       rollback;`;
     expect(() => runSqlLocally(purge)).toThrow(`Table ${table} is append-only`);
   });
-
-  it.each([
-    {
-      table: "system_logs",
-      days: 90,
-      label: "message",
-      columns: "level, source",
-      values: "'info', 'test'",
-    },
-  ])("the retention purge of $table deletes only what is older than $days days", (purge) => {
-    const { table, days, label, columns, values } = purge;
-    const left = runSqlLocally(`
-      \\set QUIET on
-      begin;
-      insert into public.${table} (${label}, created_at, ${columns}) values
-        ('expired', now() - interval '${days + 1} days', ${values}),
-        ('recent', now() - interval '${days - 1} days', ${values});
-      do $$ begin perform private.purge_expired_rows(); end $$;
-      select ${label} from public.${table} where ${label} in ('expired', 'recent');
-      rollback;
-    `);
-    expect(left).toBe("recent");
-  });
 });

@@ -5,7 +5,7 @@ Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 
 import { assertEquals } from "jsr:@std/assert@1";
 
-import { answerWithStubbedLogs, withStubbedFetch } from "../_shared/tests/stub-fetch.ts";
+import { answerWithLogs, withStubbedFetch } from "../_shared/tests/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
 
@@ -70,7 +70,7 @@ Deno.test({
   sanitizeResources: false,
   async fn() {
     const failOnce = () =>
-      answerWithStubbedLogs(handler, post(JSON.stringify(ATTEMPT)), {
+      answerWithLogs(handler, post(JSON.stringify(ATTEMPT)), {
         [REDEEM]: () => Response.json({ message: "down", code: "XX000" }, { status: 500 }),
       });
     const { response, logs } = await failOnce();

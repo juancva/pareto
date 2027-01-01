@@ -19,12 +19,12 @@ import {
 import { FakeTime } from "jsr:@std/testing@1/time";
 
 import { brand } from "../_shared/brand.ts";
-import { captureConsole } from "../_shared/tests/capture-console.ts";
+import { captureConsole, errorsIn } from "../_shared/tests/capture-console.ts";
 import { EMAIL_CATALOG, type EmailKey, EXAMPLE_LINK } from "../_shared/emails/catalog.ts";
 import { previewEmail } from "../_shared/emails/compose.ts";
 import { nowTs, signWebhook } from "../_shared/tests/sign-webhook.ts";
 import {
-  answerWithStubbedLogs,
+  answerWithLogs,
   type CapturedRequest,
   type FetchRoutes,
   withStubbedFetch,
@@ -38,7 +38,7 @@ import { withAppName } from "../_shared/tests/with-app-name.ts";
 import { withoutLinks } from "../_shared/without-links.ts";
 
 const { handler } = await import("./index.ts");
-const answerTo = async (req: Request) => (await answerWithStubbedLogs(handler, req)).response;
+const answerTo = async (req: Request) => (await answerWithLogs(handler, req)).response;
 
 const sign = (id: string, ts: string, body: string) => signWebhook(SECRET, id, ts, body);
 
@@ -155,20 +155,21 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) 
   let retryAfter: string | null = null;
   let requests: CapturedRequest[] = [];
   const healthyRoutes: FetchRoutes = {
-    "/rest/v1/rpc/log_event": () => Response.json(null),
     "/rest/v1/rpc/create_sign_up_code": () => Response.json("384206"),
     "/rest/v1/rpc/is_awaiting_first_password": () => Response.json(false),
     "/rest/v1/email_template_versions": () => Response.json([]),
     "/emails": () => Response.json({ id: "email_1" }),
   };
   let answer: unknown;
-  await withStubbedFetch({ ...healthyRoutes, ...routes }, async (captured) => {
-    const response = await handler(await signedRequest(JSON.stringify(payload), id));
-    status = response.status;
-    retryAfter = response.headers.get("retry-after");
-    answer = await response.json();
-    requests = captured;
-  });
+  const logged = await captureConsole(() =>
+    withStubbedFetch({ ...healthyRoutes, ...routes }, async (captured) => {
+      const response = await handler(await signedRequest(JSON.stringify(payload), id));
+      status = response.status;
+      retryAfter = response.headers.get("retry-after");
+      answer = await response.json();
+      requests = captured;
+    }),
+  );
   const bodiesOf = (target: string) =>
     requests.filter(({ path }) => path === target).map(({ body }) => JSON.parse(body));
   return {
@@ -183,7 +184,7 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) 
     sendKeys: requests
       .filter(({ path }) => path === "/emails")
       .map(({ headers }) => headers.get("idempotency-key")),
-    errors: bodiesOf("/rest/v1/rpc/log_event"),
+    errors: errorsIn(logged),
     subjectsAsked: bodiesOf("/rest/v1/rpc/is_awaiting_first_password"),
   };
 }
@@ -308,10 +309,13 @@ Deno.test(
     const first = await deliver(payload, { "/emails": secondFails });
     assertEquals(first.status, 502);
     assertEquals(
-      first.errors.map(({ p_source, p_message }) => [p_source, p_message]),
-      [["send-email-hook", "transport reported failure"]],
+      first.errors.map(({ source, message }) => [source, message]),
+      [
+        ["integration:resend", "outbound email failed"],
+        ["send-email-hook", "transport reported failure"],
+      ],
     );
-    assertEquals(first.errors[0].p_context, {
+    assertEquals(first.errors[1]!.context, {
       action: "email_change",
       code: "EMAIL_001",
       provider_error: "application_error",
@@ -662,7 +666,7 @@ Deno.test("a text with a variable that no longer exists sends the original once"
   assertEquals(subject, "Reset your password");
   assertStringIncludes(html, "We received a request");
   assertEquals(
-    errors.map(({ p_context }) => p_context),
+    errors.map(({ context }) => context),
     [{ template_key: "reset_password", reason: "it has an error in: body" }],
   );
 });
@@ -764,16 +768,12 @@ Deno.test("a password change is told when the check of the login never answers",
 
 for (const action of ["phone_changed_notification", "mfa_factor_enrolled_notification"]) {
   Deno.test(`${action} has no template: it says so and sends nothing`, async () => {
-    let answer: Awaited<ReturnType<typeof deliver>> | undefined;
-    const logged = await captureConsole(async () => {
-      answer = await deliver({
-        user: { email: "sarah@example.test" },
-        email_data: { email_action_type: action, token_hash: "" },
-      });
+    const { status, emails, errors } = await deliver({
+      user: { email: "sarah@example.test" },
+      email_data: { email_action_type: action, token_hash: "" },
     });
-    assertEquals(answer?.status, 422);
-    assertEquals(answer?.emails, []);
-    assertStringIncludes(logged, action);
+    assertEquals([status, emails], [422, []]);
+    assertStringIncludes(JSON.stringify(errors), action);
   });
 }
 
@@ -791,7 +791,7 @@ Deno.test("a missing site address is recorded, without the address of the person
     assertEquals(status, 500);
     assertEquals(emails, []);
     assertEquals(errors.length, 1);
-    assertEquals(errors[0].p_context.action, "recovery");
+    assertEquals(errors[0]!.context.action, "recovery");
     assertEquals(JSON.stringify(errors).includes("example.test"), false);
   } finally {
     Deno.env.set("NEXT_PUBLIC_SITE_URL", "http://x");
@@ -808,7 +808,7 @@ for (const siteUrl of [undefined, "app.example.com"]) {
       assertEquals(emails[0].subject, "Your password was changed");
       assertStringIncludes(emails[0].html, "Reset your password now and contact us");
       assertEquals(/email-button"|forgot-password/.test(emails[0].html), false);
-      assertEquals(errors[0].p_context.template_key, "password_changed");
+      assertEquals(errors[0]!.context.template_key, "password_changed");
     } finally {
       Deno.env.set("NEXT_PUBLIC_SITE_URL", "http://x");
     }
@@ -821,7 +821,7 @@ const refusedPayloads = {
 };
 for (const [what, body] of Object.entries(refusedPayloads)) {
   Deno.test(`a signed payload that ${what} is recorded`, async () => {
-    const { logs } = await answerWithStubbedLogs(handler, await signedRequest(body));
+    const { logs } = await answerWithLogs(handler, await signedRequest(body));
     assertEquals(logs.length, 1);
   });
 }
@@ -831,7 +831,7 @@ Deno.test("a hook that never verifies is recorded once a minute, not once a requ
   const unsigned = () =>
     new Request("http://localhost/send-email-hook", { method: "POST", body: "{}" });
   const recordedFor = async (req = unsigned()) =>
-    (await answerWithStubbedLogs(handler, req)).logs.map(({ p_context }) => p_context);
+    (await answerWithLogs(handler, req)).logs.map(({ context }) => context);
   assertEquals(await recordedFor(), [{ reason: "missing_headers" }]);
   assertEquals(await recordedFor(), []);
   const signed = await signedRequest("{}");

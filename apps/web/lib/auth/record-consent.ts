@@ -30,9 +30,7 @@ export function reportLostConsent(
   source: ConsentSource,
   context: Record<string, unknown>,
 ): void {
-  void logVisitorError(requestHeaders, source, "The consent was not recorded", context, {
-    alert: true,
-  });
+  void logVisitorError(requestHeaders, source, "The consent was not recorded", context);
 }
 
 async function writeConsent(

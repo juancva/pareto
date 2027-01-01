@@ -9,10 +9,10 @@ import { FakeTime } from "jsr:@std/testing@1/time";
 
 import { captureConsole } from "../_shared/tests/capture-console.ts";
 import { nowTs, signWebhook } from "../_shared/tests/sign-webhook.ts";
-import { answerWithStubbedLogs, withStubbedFetch } from "../_shared/tests/stub-fetch.ts";
+import { answerWithLogs, withStubbedFetch } from "../_shared/tests/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
-const answerTo = async (req: Request) => (await answerWithStubbedLogs(handler, req)).response;
+const answerTo = async (req: Request) => (await answerWithLogs(handler, req)).response;
 
 const SECRET = "whsec_" + btoa("test-signing-key-32-bytes-padding!");
 
@@ -154,7 +154,7 @@ Deno.test("a signed body that is not JSON answers 400", async () => {
 async function refusal(secret: string, overrides: ReqOpts = {}) {
   Deno.env.set("RESEND_WEBHOOK_SECRET", secret);
   const ts = overrides.svixTimestamp ?? nowTs();
-  const { response, logs } = await answerWithStubbedLogs(
+  const { response, logs } = await answerWithLogs(
     handler,
     makeRequest({
       svixId: "msg_refused",
@@ -167,7 +167,7 @@ async function refusal(secret: string, overrides: ReqOpts = {}) {
   return [response.status, (await response.json()).error?.message, JSON.stringify(logs)];
 }
 
-Deno.test("every refusal answers the same, and only the System Log says why", async () => {
+Deno.test("every refusal answers the same, and only the log says why", async () => {
   const stale = String(Number(nowTs()) - 301);
   const refusals: Array<[string, ReqOpts, string]> = [
     ["", {}, "missing_secret"],
@@ -197,7 +197,7 @@ Deno.test(
     using time = new FakeTime(Date.now() + 120_000);
     Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
     const recordedFor = async () =>
-      (await answerWithStubbedLogs(handler, makeRequest({ body: "{}" }))).logs.length;
+      (await answerWithLogs(handler, makeRequest({ body: "{}" }))).logs.length;
     assertEquals([await recordedFor(), await recordedFor()], [1, 0]);
     time.tick(61_000);
     assertEquals(await recordedFor(), 1);

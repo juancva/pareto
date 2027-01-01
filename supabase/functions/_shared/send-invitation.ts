@@ -27,7 +27,7 @@ export async function prepareInvitationSender<K extends InvitationKey>(
       template,
     });
     if (!error) return null;
-    call.trackError("the invitation email was not sent", {
+    call.logError("the invitation email was not sent", {
       user_id: call.userId,
       code: error.code,
     });
