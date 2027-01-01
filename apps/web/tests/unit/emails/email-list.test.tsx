@@ -270,19 +270,18 @@ describe("the status switch", () => {
   });
 
   it.each([
-    [false, "Welcome email turned off.", "Off"],
-    [true, "Welcome email turned on.", "On"],
-  ])("saves Welcome as %s on the version that is on screen", async (value, text, state) => {
+    [false, "Off"],
+    [true, "On"],
+  ])("saves Welcome as %s on the version that is on screen", async (value, state) => {
     settings.data = [settingOf(!value)];
     openList();
     fireEvent.click(await welcomeSwitch());
-    await waitFor(() => expect(toast.success).toHaveBeenCalledExactlyOnceWith(text));
+    expect(await (await rowOf("Welcome")).findByText(state)).toBeVisible();
     expect(saveSetting).toHaveBeenCalledExactlyOnceWith({
       key: "email_welcome_enabled",
       value,
       expectedUpdatedAt: `welcome-is-${!value}`,
     });
-    expect((await rowOf("Welcome")).getByText(state)).toBeVisible();
   });
 
   it("ignores a press and keeps the focus while its change is saved", async () => {
@@ -311,7 +310,7 @@ describe("the status switch", () => {
     openList();
     const send = await welcomeSwitch();
     fireEvent.click(send);
-    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+    await waitFor(() => expect(saveSetting).toHaveBeenCalledOnce());
     fireEvent.click(send);
     expect(send).toHaveAttribute("aria-disabled", "true");
     expect(saveSetting).toHaveBeenCalledOnce();

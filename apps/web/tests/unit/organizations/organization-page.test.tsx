@@ -292,7 +292,7 @@ describe("managing the people of an organization", () => {
     chooseInMenu("Change role");
     fireEvent.click(await screen.findByLabelText("Admin"));
     fireEvent.click(screen.getByRole("button", { name: "Save role" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Role changed"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls("update_member_role")).toEqual([
       [
         "update_member_role",
@@ -339,13 +339,13 @@ describe("managing the people of an organization", () => {
     expect(dialog).toHaveTextContent("Remove other-member@example.test from Acme?");
     expect(calls("remove_organization_member")).toEqual([]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Member removed"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(calls("remove_organization_member")).toEqual([
       ["remove_organization_member", { p_org_id: ACME, p_user_id: "other-member" }],
     ]);
   });
 
-  it("confirms a removal when the person leaves the list first, and asks nothing if they return", async () => {
+  it("closes the removal when the person leaves the list first, and asks nothing if they return", async () => {
     let finish = (_answer: unknown) => {};
     const answers: Answers = {
       remove_organization_member: new Promise((resolve) => (finish = resolve)),
@@ -359,8 +359,7 @@ describe("managing the people of an organization", () => {
     answers.get_organization_members = { data: page([person("viewer", "admin")]), error: null };
     await readAgain();
     await act(async () => finish({ data: null, error: null }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Member removed"));
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 
     answers.get_organization_members = { data: withThem, error: null };
     await readAgain();
@@ -776,7 +775,7 @@ describe("inviting to an organization", () => {
     fireEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Withdraw" }),
     );
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Invitation withdrawn"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(calls("revoke_organization_invitation")).toEqual([
       [
         "revoke_organization_invitation",

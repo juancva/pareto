@@ -3,7 +3,6 @@
 import type { MyOrganization, OrganizationMember } from "@repo/hooks";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { toast } from "@/components/ui/sonner";
 import { useRemoveMember } from "@/lib/hooks/use-manage-organization";
 
 interface RemoveMemberDialogProps {
@@ -13,10 +12,7 @@ interface RemoveMemberDialogProps {
 }
 
 export function RemoveMemberDialog({ organization, member, onClose }: RemoveMemberDialogProps) {
-  const removal = useRemoveMember(organization.id, () => {
-    toast.success("Member removed");
-    onClose();
-  });
+  const removal = useRemoveMember(organization.id, onClose);
 
   return (
     <ConfirmDialog
