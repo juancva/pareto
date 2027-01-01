@@ -25,7 +25,7 @@ const FEATURES: Feature[] = [
   {
     id: "admin-audit",
     title: "Admin & audit",
-    description: "User management, audit logs, and role-based access for admin surfaces.",
+    description: "User management, audit log, and role-based access for admin surfaces.",
     icon: UserCog,
   },
   {

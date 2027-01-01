@@ -141,7 +141,7 @@ BEGIN
   ], NULL);
   IF cardinality(v_changed_fields) > 0 THEN
     INSERT INTO public.audit_logs (
-      user_id, action, entity_type, entity_id, after_data
+      actor_id, action, entity_type, entity_id, after_data
     ) VALUES (
       v_actor_id,
       'user.profile_updated',
@@ -307,7 +307,7 @@ BEGIN
   DELETE FROM auth.sessions WHERE user_id = v_subject;
 
   INSERT INTO public.audit_logs (
-    user_id, action, entity_type, entity_id, before_data, after_data
+    actor_id, action, entity_type, entity_id, before_data, after_data
   ) VALUES (
     (SELECT public.get_my_actor_id()),
     'user.deactivated',
@@ -363,7 +363,7 @@ BEGIN
   PERFORM set_config('app.bypass_columns', '', true);
 
   INSERT INTO public.audit_logs (
-    user_id, action, entity_type, entity_id, before_data, after_data
+    actor_id, action, entity_type, entity_id, before_data, after_data
   ) VALUES (
     (SELECT public.get_my_actor_id()),
     'user.reactivated',
@@ -477,7 +477,7 @@ BEGIN
     RAISE EXCEPTION 'The matching users take more than % bytes', c_max_bytes USING ERRCODE = 'EXP01';
   END IF;
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, after_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, after_data)
   VALUES (v_actor_id, 'user.list_exported', 'user', jsonb_build_object(
     'app_role',  p_role,
     'status',    p_status,
@@ -509,8 +509,8 @@ BEGIN
     RETURN v_updated_at;
   END IF;
 
-  PERFORM set_config('app.bypass_columns', 'app_role', true);
-  UPDATE public.profiles SET app_role = p_new_role WHERE id = p_user_id
+  PERFORM set_config('app.bypass_columns', 'app_role,app_role_changed_at', true);
+  UPDATE public.profiles SET app_role = p_new_role, app_role_changed_at = clock_timestamp() WHERE id = p_user_id
   RETURNING updated_at INTO v_updated_at;
   PERFORM set_config('app.bypass_columns', '', true);
 
@@ -518,15 +518,14 @@ BEGIN
     PERFORM private.clear_login_tokens(private.supabase_subject(p_user_id));
   END IF;
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data, created_at)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, before_data, after_data)
   VALUES (
     p_actor_id,
     'user.role_changed',
     'user',
     p_user_id::text,
     jsonb_build_object('app_role', v_old_role),
-    jsonb_strip_nulls(jsonb_build_object('app_role', p_new_role, 'invitation_id', p_invitation_id)),
-    clock_timestamp()
+    jsonb_strip_nulls(jsonb_build_object('app_role', p_new_role, 'invitation_id', p_invitation_id))
   );
 
   WITH withdrawn AS (
@@ -538,7 +537,7 @@ BEGIN
     )
     RETURNING id, app_role
   )
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, before_data)
   SELECT p_actor_id, 'app_invitation.withdrawn', 'app_invitation', id::text, jsonb_build_object('app_role', app_role)
   FROM withdrawn;
 

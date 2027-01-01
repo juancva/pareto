@@ -3,12 +3,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { type NextRequest } from "next/server";
 
-const { mockActor, mockSignOut, mockLogAudit, mockLogError, mockGetClientIp } = vi.hoisted(() => ({
+const { mockActor, mockSignOut, mockLogAudit, mockLogError } = vi.hoisted(() => ({
   mockActor: vi.fn(),
   mockSignOut: vi.fn(),
   mockLogAudit: vi.fn(),
   mockLogError: vi.fn(),
-  mockGetClientIp: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/load-my-profile", () => ({ loadMyProfile: mockActor }));
@@ -28,10 +27,6 @@ vi.mock("@/lib/env", () => ({
   env: { NEXT_PUBLIC_SITE_URL: "https://example.test" },
 }));
 
-vi.mock("@/lib/security/client-ip", () => ({
-  getClientIp: mockGetClientIp,
-}));
-
 import { POST } from "@/app/api/auth/logout/route";
 
 function makeRequest(headers: Record<string, string | null>): NextRequest {
@@ -46,7 +41,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockActor.mockResolvedValue({ ok: true, profile: { id: "user-123", is_active: false } });
   mockSignOut.mockResolvedValue({ error: null });
-  mockGetClientIp.mockReturnValue("1.2.3.4");
 });
 
 describe("POST /api/auth/logout — origin/referer CSRF gate", () => {
@@ -56,10 +50,10 @@ describe("POST /api/auth/logout — origin/referer CSRF gate", () => {
     expect(await res.json()).toEqual({ ok: true });
     expect(mockSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
     expect(mockLogAudit).toHaveBeenCalledWith({
-      userId: "user-123",
-      action: "logout",
-      entityType: "auth",
-      ipAddress: "1.2.3.4",
+      actorId: "user-123",
+      action: "user.logged_out",
+      entityType: "user",
+      entityId: "user-123",
     });
   });
 

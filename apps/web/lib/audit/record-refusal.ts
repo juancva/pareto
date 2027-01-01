@@ -25,7 +25,7 @@ export async function recordRefusal({
   if (!recorded && !checkRateLimit(`${key}:suppressed`, SUPPRESSION_NOTICE_LIMIT).allowed) return;
 
   await logAudit({
-    userId: actorId,
+    actorId,
     action: "access.refused",
     entityType: "user",
     entityId: targetUserId,

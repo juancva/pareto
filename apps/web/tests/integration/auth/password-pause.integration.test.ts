@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { subjectsSentTo } from "@/tests/e2e/auth/helpers/mailpit";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
@@ -21,11 +22,10 @@ const REFUSED = {
 
 const NOTICE = EMAIL_CATALOG.password_paused.original.subject;
 const PAUSED = {
-  entity_type: "auth",
-  entity_id: null,
+  actor_id: null,
+  entity_type: "user",
   before_data: null,
   after_data: { minutes: 60 },
-  ip_address: null,
 };
 
 describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
@@ -102,9 +102,9 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
   async function pausesInTheAuditLog() {
     const { data, error } = await service
       .from("audit_logs")
-      .select("entity_type, entity_id, before_data, after_data, ip_address")
-      .eq("user_id", userId)
-      .eq("action", "password_paused")
+      .select("actor_id, entity_type, before_data, after_data")
+      .eq("entity_id", await publicIdOf(service, "profiles", userId))
+      .eq("action", "user.password_paused")
       .order("created_at");
     expect(error).toBeNull();
     return data;
@@ -386,10 +386,10 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
         await setProfile(service, admin.id, { app_role: "admin" });
         const { data, error } = await admin.client.rpc("get_admin_audit_logs", {
           p_search: email,
-          p_action: "password_paused",
+          p_action: "user.password_paused",
         });
         expect(error).toBeNull();
-        expect(data.data).toMatchObject([{ user_id: userId, after_data: { minutes: 60 } }]);
+        expect(data.data).toMatchObject([{ actor_public_id: null, after_data: { minutes: 60 } }]);
       } finally {
         await deleteTestUser(service, admin.id);
       }
@@ -397,7 +397,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
 
     it("leaves the pause and the notice in place when it cannot be written, and that is recorded", async () => {
       const newPause =
-        "insert on public.audit_logs for each row when (new.action = 'password_paused')";
+        "insert on public.audit_logs for each row when (new.action = 'user.password_paused')";
       await whileItFails(newPause, async () => {
         await startPause();
         expect(await answerTo(RIGHT)).toEqual(REFUSED);

@@ -39,7 +39,7 @@ import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
 
 const adminItems: NavLink[] = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
-  { title: "Audit logs", url: ADMIN_ROUTES.auditLogs, icon: ScrollTextIcon },
+  { title: "Audit log", url: ADMIN_ROUTES.auditLog, icon: ScrollTextIcon },
   { title: "Emails", url: ADMIN_ROUTES.emails, icon: MailIcon },
   { title: "App settings", url: ADMIN_ROUTES.settings, icon: SettingsIcon },
 ];

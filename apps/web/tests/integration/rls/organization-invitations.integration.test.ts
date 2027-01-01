@@ -143,7 +143,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
   async function auditActions() {
     const { data } = await service
       .from("audit_logs")
-      .select("user_id, action")
+      .select("actor_id, action")
       .match({
         entity_type: "organization",
         entity_id: await publicIdOf(service, "organizations", organizationId),
@@ -166,8 +166,8 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     expect(await roleOf(guest)).toBe("admin");
     expect((await pending(owner)).data).toEqual([]);
     expect(await auditActions()).toEqual([
-      { user_id: owner.id, action: "organization.invitation_created" },
-      { user_id: guest.id, action: "organization.member_joined" },
+      { actor_id: owner.id, action: "organization.invitation_created" },
+      { actor_id: guest.id, action: "organization.member_joined" },
     ]);
   });
 
@@ -177,7 +177,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     expect(await roleOf(guest)).toBeNull();
     expect((await answer(guest, code)).error?.code).toBe(CLOSED);
     expect((await auditActions())?.at(-1)).toEqual({
-      user_id: guest.id,
+      actor_id: guest.id,
       action: "organization.invitation_declined",
     });
     const own = await guest.client.rpc("open_my_organization");

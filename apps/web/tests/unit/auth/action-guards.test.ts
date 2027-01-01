@@ -95,7 +95,7 @@ describe("requireActiveUserAction", () => {
 
 describe("requireAdminAction", () => {
   const refusal = (reason: string) => ({
-    userId: APP_ACTOR,
+    actorId: APP_ACTOR,
     action: "access.refused",
     afterData: { attempted_action: "legal-pages.upsert", reason },
   });

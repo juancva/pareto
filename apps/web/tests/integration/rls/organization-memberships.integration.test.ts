@@ -156,18 +156,18 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
 
     const { data } = await service
       .from("audit_logs")
-      .select("user_id, action, before_data")
+      .select("actor_id, action, organization_public_id, before_data")
       .eq("entity_id", await publicIdOf(service, "profiles", ana.id))
       .in("action", ["organization.member_removed", "organization.member_left"])
       .order("created_at", { ascending: false })
       .limit(2);
-    const before_data = {
-      org_role: "member",
-      org_id: await publicIdOf(service, "organizations", benOrg),
+    const membership = {
+      organization_public_id: await publicIdOf(service, "organizations", benOrg),
+      before_data: { org_role: "member" },
     };
     expect(data).toEqual([
-      { user_id: ana.id, action: "organization.member_left", before_data },
-      { user_id: ben.id, action: "organization.member_removed", before_data },
+      { actor_id: ana.id, action: "organization.member_left", ...membership },
+      { actor_id: ben.id, action: "organization.member_removed", ...membership },
     ]);
   });
 

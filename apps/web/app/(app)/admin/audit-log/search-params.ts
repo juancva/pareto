@@ -3,7 +3,7 @@ import type { AuditLogParams } from "@repo/hooks";
 import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
 import { parseAsPage, parseAsPageSize } from "@/lib/data-table/page-size";
 
-export const adminAuditLogsSearchParams = {
+export const adminAuditLogSearchParams = {
   action: parseAsStringLiteral(AUDIT_ACTION_OPTIONS.map(({ value }) => value)),
   "entity-type": parseAsStringLiteral(ENTITY_TYPE_OPTIONS.map(({ value }) => value)),
   "date-from": parseAsIsoDateTime,
@@ -12,10 +12,10 @@ export const adminAuditLogsSearchParams = {
   "page-size": parseAsPageSize,
 };
 
-type AdminAuditLogsUrlState = inferParserType<typeof adminAuditLogsSearchParams>;
+type AdminAuditLogUrlState = inferParserType<typeof adminAuditLogSearchParams>;
 
-export function toAdminAuditLogsParams(
-  state: AdminAuditLogsUrlState,
+export function toAdminAuditLogParams(
+  state: AdminAuditLogUrlState,
   search: string | null,
 ): AuditLogParams {
   return {

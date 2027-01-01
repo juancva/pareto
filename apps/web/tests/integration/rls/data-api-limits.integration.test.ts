@@ -85,7 +85,7 @@ describe.skipIf(!RUN)("the limits of each person on the Data API (integration)",
         const { count, error } = await service
           .from("audit_logs")
           .select("*", { count: "exact", head: true })
-          .match({ action: "organization.renamed", user_id: person.id });
+          .match({ action: "organization.renamed", actor_id: person.id });
         if (error) throw error;
         return count;
       },

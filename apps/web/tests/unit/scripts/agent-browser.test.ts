@@ -70,7 +70,9 @@ it("shows no argument when the browser is not installed", async () => {
 });
 
 it("shows what the browser says about a click, without the query of an address", async () => {
-  const browser = await browserThat(`echo "Element is covered at ${LINK}" >&2; exit 1`);
+  const browser = await browserThat(
+    `${HAS_THE_FORM_READY}echo "Element is covered at ${LINK}" >&2; exit 1`,
+  );
   const failure = await failureOf(browser.click("#save"));
   expect(failure).toContain("Element is covered at http://localhost:3000/confirm");
   expect(failure).not.toContain(SECRET);

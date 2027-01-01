@@ -133,10 +133,10 @@ const SCREENS: readonly ScreenRow[] = [
     ],
   },
   {
-    route: "/admin/audit-logs",
+    route: "/admin/audit-log",
     area: "Admin",
-    label: "Audit logs",
-    pathFor: forAppAdmin(ADMIN_ROUTES.auditLogs),
+    label: "Audit log",
+    pathFor: forAppAdmin(ADMIN_ROUTES.auditLog),
   },
   {
     route: "/admin/emails",

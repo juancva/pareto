@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DbClient } from "@repo/db/types";
 
 import {
-  adminAuditLogsQueryOptions,
+  adminAuditLogQueryOptions,
   adminUsersQueryOptions,
   appSettingsQueryOptions,
   emailHistoryQueryOptions,
@@ -40,18 +40,16 @@ const RAW_USERS = { data: [RAW_USER], total: 42, page: 2, page_size: 10, total_p
 
 const RAW_LOG = {
   id: "log-001",
-  user_id: "user-abc",
-  user_public_id: "user_7YWHMfk9JZe1LMQ5",
-  user_first_name: "Carlos",
-  user_last_name: "Mendez",
-  user_email: "carlos.mendez@example.test",
-  user_avatar_url: null,
+  actor_public_id: "user_7YWHMfk9JZe1LMQ5",
+  actor_first_name: "Carlos",
+  actor_last_name: "Mendez",
+  actor_email: "carlos.mendez@example.test",
   action: "user.role_changed",
   entity_type: "user",
   entity_id: "user-def",
   before_data: { app_role: "standard" },
   after_data: { app_role: "admin" },
-  ip_address: "192.168.1.1",
+  organization_public_id: "org_7YWHMfk9JZe1LMQ5",
   created_at: "2025-03-15T10:00:00Z",
 };
 const RAW_LOGS = { data: [RAW_LOG], has_more: true, next_cursor: "cursor-2", total_count: null };
@@ -110,7 +108,7 @@ const usersFrom = (reply: unknown) => {
 };
 const logsFrom = (reply: unknown) => {
   rpc.mockResolvedValue({ data: reply, error: null });
-  return queries.fetchQuery(adminAuditLogsQueryOptions(client, LOGS_PARAMS));
+  return queries.fetchQuery(adminAuditLogQueryOptions(client, LOGS_PARAMS));
 };
 const settingsFrom = (reply: unknown) => {
   rpc.mockResolvedValue({ data: reply, error: null });
@@ -165,18 +163,16 @@ describe("what a screen gets from a reply of the database", () => {
       data: [
         {
           id: "log-001",
-          userId: "user-abc",
-          userPublicId: "user_7YWHMfk9JZe1LMQ5",
-          userFirstName: "Carlos",
-          userLastName: "Mendez",
-          userEmail: "carlos.mendez@example.test",
-          userAvatarUrl: null,
+          actorPublicId: "user_7YWHMfk9JZe1LMQ5",
+          actorFirstName: "Carlos",
+          actorLastName: "Mendez",
+          actorEmail: "carlos.mendez@example.test",
           action: "user.role_changed",
           entityType: "user",
           entityId: "user-def",
           beforeData: { app_role: "standard" },
           afterData: { app_role: "admin" },
-          ipAddress: "192.168.1.1",
+          organizationPublicId: "org_7YWHMfk9JZe1LMQ5",
           createdAt: "2025-03-15T10:00:00Z",
         },
       ],

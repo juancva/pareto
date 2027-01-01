@@ -8,6 +8,8 @@ A write about an organization starts with `lock_organization_as_member()` or `lo
 
 An audit row names the changed fields, not their values, when the values are personal data: audit rows are never deleted. It keeps a role or a status.
 
+A permission never reads `audit_logs`: it keeps its own column.
+
 Never grant a function that counts tries to `anon` or `authenticated`: the caller can make the request fail afterwards and undo the count. For the same reason it answers with a status, never an error. `api_gate.limit_calls()` is the exception: it limits saved rows, and a call that fails saves none.
 
 **A bulk action is a single call with a cap of rows**, such as an import or an edit of many records. One call for each row reaches the limit, and stops halfway.

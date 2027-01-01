@@ -7,7 +7,7 @@ export * from "./lib/queries/profile";
 export * from "./lib/queries/app-settings";
 export * from "./lib/queries/email-templates";
 export * from "./lib/queries/admin-users";
-export * from "./lib/queries/admin-audit-logs";
+export * from "./lib/queries/admin-audit-log";
 export * from "./lib/queries/app-invitations";
 
 export * from "./lib/live-reads";

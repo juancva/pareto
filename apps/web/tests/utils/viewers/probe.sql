@@ -71,7 +71,7 @@ SELECT probe.id('invitation of ' || person.name), probe.id('south'), person.emai
 FROM (VALUES ('invited', 'orgAdmin'), ('otherInvited', 'southOwner')) invitation (name, inviter)
 JOIN probe.person USING (name);
 
-INSERT INTO public.audit_logs (user_id, action)
+INSERT INTO public.audit_logs (actor_id, action)
 VALUES (probe.id('member'), 'viewer.test'), (probe.id('outsider'), 'viewer.test');
 DELETE FROM public.legal_pages;
 INSERT INTO public.legal_pages (slug, title, content_html, is_published, updated_by)
