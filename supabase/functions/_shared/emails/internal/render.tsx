@@ -57,7 +57,11 @@ function renderInlines(inlines: EmailInline[] | undefined, filling: Filling) {
   ));
 }
 
-function renderBlock(block: EmailBlock, filling: Filling, isAfterAction = false) {
+function renderBlock(
+  block: EmailBlock,
+  filling: Filling,
+  isAfterAction: boolean,
+): React.ReactElement {
   switch (block.type) {
     case "paragraph":
       return (

@@ -3,7 +3,7 @@ Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
 Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://app.example.com");
 
-import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { withStubbedFetch } from "../tests/stub-fetch.ts";
 import { composeEmail } from "./compose.ts";
@@ -56,28 +56,40 @@ Deno.test("what a person wrote stays on its line and in its order", async () => 
   assertStringIncludes(html, "Acme Your account is locked");
 });
 
-Deno.test("a saved text keeps its lists, its quotes, its line breaks and its marks", async () => {
-  const paragraph = (...content: unknown[]) => block("paragraph", ...content);
-  const item = (...content: unknown[]) => block("listItem", ...content);
-  const { html } = await resetEmail(
-    saved(
-      paragraph(text("first "), { type: "hardBreak" }, text("second", { type: "bold" })),
-      block(
-        "bulletList",
-        item(paragraph(text("one"))),
-        item(paragraph(text("two")), block("orderedList", item(paragraph(text("inside"))))),
+Deno.test(
+  "a saved text keeps its headings, its lists, its quotes, its line breaks and its marks",
+  async () => {
+    const paragraph = (...content: unknown[]) => block("paragraph", ...content);
+    const item = (...content: unknown[]) => block("listItem", ...content);
+    const heading = (level: number, title: string) => ({
+      ...block("heading", text(title)),
+      attrs: { level },
+    });
+    const { html } = await resetEmail(
+      saved(
+        heading(2, "large"),
+        heading(3, "small"),
+        paragraph(text("first "), { type: "hardBreak" }, text("second", { type: "bold" })),
+        paragraph(text("third", { type: "italic" }), text("fourth", { type: "underline" })),
+        block(
+          "bulletList",
+          item(paragraph(text("one"))),
+          item(paragraph(text("two")), block("orderedList", item(paragraph(text("inside"))))),
+        ),
+        block("blockquote", paragraph(text("quoted"))),
+        BUTTON,
       ),
-      block("blockquote", paragraph(text("quoted"))),
-      BUTTON,
-    ),
-  );
-  assertStringIncludes(
-    html.replace(/<(\w+) [^>]*>/g, "<$1>"),
-    "<p>first <br/><strong>second</strong></p>" +
-      "<ul><li><p>one</p></li><li><p>two</p><ol><li><p>inside</p></li></ol></li></ul>" +
-      "<blockquote><p>quoted</p></blockquote>",
-  );
-});
+    );
+    assertStringIncludes(
+      html.replace(/<(\w+) [^>]*>/g, "<$1>"),
+      "<h2>large</h2><h3>small</h3>" +
+        "<p>first <br/><strong>second</strong></p>" +
+        "<p><em>third</em><u>fourth</u></p>" +
+        "<ul><li><p>one</p></li><li><p>two</p><ol><li><p>inside</p></li></ol></li></ul>" +
+        "<blockquote><p>quoted</p></blockquote>",
+    );
+  },
+);
 
 Deno.test("the text that Resend writes skips the hidden preview", async () => {
   const { html } = await resetEmail(saved(BUTTON));
@@ -100,6 +112,7 @@ Deno.test(
     const { html } = await resetEmail(saved(BUTTON));
     const [button = ""] = html.match(/<a [^>]*email-button.*?<\/a>/s) ?? [];
     const [, vertical, horizontal] = button.match(/padding:(\d+)px (\d+)px/) ?? [];
+    assert(vertical && horizontal, "the email has no button with its own padding");
     const [before = "", after = ""] = button
       .split("Choose\nit")
       .map((side) => side.match(/<!--\[if mso\]>.*?<!\[endif\]-->/s)?.[0] ?? "");

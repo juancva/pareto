@@ -44,6 +44,12 @@ Deno.test("an environment without a site URL shows the name in place of the logo
   }
 });
 
+Deno.test("an email carries its font and its dark colors", () => {
+  const html = emailWith("");
+  assertStringIncludes(html, "@font-face");
+  assertStringIncludes(html, "prefers-color-scheme: dark");
+});
+
 Deno.test("the footer leaves an empty postal address out", () => {
   assertStringIncludes(emailWith(""), `${withoutLinks(brand.appName)} · Need help?`);
 });

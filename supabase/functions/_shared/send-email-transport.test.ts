@@ -221,12 +221,20 @@ Deno.test(
   },
 );
 
-Deno.test("the sender is the address of the project, with the name of the app", async () => {
-  setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
-  await captureConsole(() =>
-    withStubbedFetch({ "/emails": sent, [LOG_EMAIL_PATH]: recorded }, async (requests) => {
-      await sendViaTransport(message);
-      assertEquals(JSON.parse(requests[0]?.body ?? "{}").from, buildFrom());
-    }),
-  );
-});
+Deno.test(
+  "Resend gets the sender of the project and the HTML, and writes the text part itself",
+  async () => {
+    setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
+    await captureConsole(() =>
+      withStubbedFetch({ "/emails": sent, [LOG_EMAIL_PATH]: recorded }, async (requests) => {
+        await sendViaTransport(message);
+        assertEquals(JSON.parse(requests[0]?.body ?? "{}"), {
+          from: buildFrom(),
+          to: [message.to],
+          subject: message.subject,
+          html: message.html,
+        });
+      }),
+    );
+  },
+);
