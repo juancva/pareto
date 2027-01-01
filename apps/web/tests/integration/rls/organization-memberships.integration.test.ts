@@ -128,10 +128,21 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     expect(renamed.error?.code).toBe(DENIED);
   });
 
-  it("keeps the closed membership as history when a person comes back", async () => {
-    await setMembership(service, benOrg, ana.id, "admin");
-    expect((await remove(ben, benOrg, ana)).error).toBeNull();
+  it("never reads or changes the closed membership of a person who comes back", async () => {
+    const admin = await createUser("admin");
+    await setMembership(service, benOrg, admin.id, "admin");
     await setMembership(service, benOrg, ana.id, "member");
+    expect((await remove(ben, benOrg, ana)).error).toBeNull();
+    expect(await visibleMembers(ben, benOrg)).toEqual([admin.id, ben.id].sort());
+
+    await setMembership(service, benOrg, ana.id, "owner");
+    const twice = await service
+      .from("organization_members")
+      .insert({ organization_id: benOrg, user_id: ana.id, org_role: "owner" });
+    expect(twice.error?.code).toBe("23505");
+    expect((await changeRole(admin, benOrg, ana, "member")).error?.code).toBe(DENIED);
+    expect((await changeRole(ben, benOrg, ana, "admin")).error).toBeNull();
+    expect((await remove(ana, benOrg, ana)).error).toBeNull();
 
     const { data } = await service
       .from("organization_members")
@@ -139,13 +150,9 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
       .match({ organization_id: benOrg, user_id: ana.id })
       .order("created_at");
     expect(data).toEqual([
-      { org_role: "admin", deleted_by: ben.id },
-      { org_role: "member", deleted_by: null },
+      { org_role: "member", deleted_by: ben.id },
+      { org_role: "admin", deleted_by: ana.id },
     ]);
-    const twice = await service
-      .from("organization_members")
-      .insert({ organization_id: benOrg, user_id: ana.id, org_role: "owner" });
-    expect(twice.error?.code).toBe("23505");
   });
 
   it("records who removed a person, and who left", async () => {
