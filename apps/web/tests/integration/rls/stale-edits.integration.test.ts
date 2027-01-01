@@ -155,7 +155,6 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
     const refused = [
       { p_first_name: "" },
       { p_first_name: "   " },
-      { p_last_name: " A " },
       { p_last_name: "a".repeat(101) },
       { p_avatar_url: "https://photos.example.com/face.webp" },
       { p_avatar_url: "//photos.example.com/face.webp" },

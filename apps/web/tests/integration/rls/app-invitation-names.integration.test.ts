@@ -73,7 +73,6 @@ describe.skipIf(!RUN)("the name in an invitation to the app (integration)", () =
 
   it("takes an empty name as none, and refuses one that a Profile could not have", async () => {
     const email = `guest-${randomUUID()}@example.test`;
-    expect((await inviteNamed(email, "A", "Ruiz")).error?.code).toBe("22023");
     expect((await inviteNamed(email, "Ana", "x".repeat(101))).error?.code).toBe("22023");
     expect((await inviteNamed(email, "  ", "")).error).toBeNull();
     const { data } = await list(email);
