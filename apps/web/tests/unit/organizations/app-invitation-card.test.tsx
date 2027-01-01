@@ -21,7 +21,14 @@ async function openInvitation(offered: AppRole, current: AppRole = "standard") {
       case "get_my_profile":
         return { data: { ...RAW_PROFILE, app_role: current }, error: null };
       case "get_my_invitation":
-        return { data: { app_role: offered, invited_by: "ada@example.test" }, error: null };
+        return {
+          data: {
+            app_role: offered,
+            invited_by: "ada@example.test",
+            expires_at: "2099-01-01T12:00:00+00:00",
+          },
+          error: null,
+        };
       default:
         return { data: null, error: null };
     }

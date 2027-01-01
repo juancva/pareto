@@ -31,6 +31,10 @@ Optimistic updates are only for what can be undone at once, such as a switch. Ne
 
 ## Exceptions
 
-Lint does not see a live value copied into local state, nor the result of a write shown as live data: review checks those.
+Lint does not see these, so review checks them:
+
+- A live value copied into local state, or the result of a write shown as live data.
+- A value that stops being true with no write, such as an expiry. No notice comes: read the clock with `useHasPassed()`.
+- A screen that needs a role, a membership or a session. The server checks only on entry: copy `AdminGate`.
 
 Never read `cookies()`, `headers()` or the client bound to cookies inside `serverCache()` or `"use cache"`: Next.js throws only when the page runs.

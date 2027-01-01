@@ -7,7 +7,12 @@ export interface ExpiringInvitation {
   expiresAt: string;
 }
 
-export function useIsUsable({ isUsable, expiresAt }: ExpiringInvitation): boolean {
+export function useHasPassed(moment: string | undefined): boolean {
   const now = useMinuteClock();
-  return isUsable && (now === null || now < Date.parse(expiresAt));
+  return now !== null && moment !== undefined && now >= Date.parse(moment);
+}
+
+export function useIsUsable({ isUsable, expiresAt }: ExpiringInvitation): boolean {
+  const hasExpired = useHasPassed(expiresAt);
+  return isUsable && !hasExpired;
 }

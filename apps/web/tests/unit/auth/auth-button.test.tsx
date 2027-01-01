@@ -83,6 +83,18 @@ it("shows a new name and email without a reload", async () => {
   );
 });
 
+it.each([
+  ["is deactivated", { data: { ...PROFILE, is_active: false }, error: null }],
+  ["ends their session elsewhere", { data: null, error: { code: "28000", message: "ended" } }],
+])("offers to log in when a person with the page open %s", async (_change, reply) => {
+  rpc.mockResolvedValue({ data: PROFILE, error: null });
+  const client = await openPage();
+  expect(screen.queryByRole("link", { name: "Log in" })).not.toBeInTheDocument();
+  browserRpc.mockResolvedValue(reply);
+  await act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
+  expect(await screen.findByRole("link", { name: "Log in" })).toBeInTheDocument();
+});
+
 it("falls back to the email and the standard role when the profile does not load", async () => {
   rpc.mockResolvedValue({ data: null, error: { message: "down", code: "XX000" } });
   await openPage();

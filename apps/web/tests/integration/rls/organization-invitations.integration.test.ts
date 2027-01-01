@@ -158,6 +158,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
       organization_name: "Acme",
       org_role: "admin",
       invited_by: owner.email,
+      expires_at: expect.any(String),
     });
     expect((await answer(guest, code)).data).toBe(
       await publicIdOf(service, "organizations", organizationId),
