@@ -24,6 +24,8 @@ import { SubmitForm } from "@/components/submit-form";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { BLOCKING_REASONS, REASON_MESSAGES } from "@/lib/auth/login-reasons";
 
+const SHOWN_AS_A_WRONG_PASSWORD = new Set(["invalid_credentials", "user_banned"]);
+
 function reportIfBanned(error: AuthError): AuthError {
   if (error.code === "user_banned") reportHiddenFailure("login", error);
   return error;
@@ -42,8 +44,10 @@ function useLogin(initialEmail: string, returnUrl: string | null) {
         supabase.auth.signInWithPassword({ email, password, options: { captchaToken } }),
       );
       if (error) {
-        authForm.form.resetField("password");
-        authForm.form.setFocus("password");
+        if (error.code && SHOWN_AS_A_WRONG_PASSWORD.has(error.code)) {
+          authForm.form.resetField("password");
+          authForm.form.setFocus("password");
+        }
         throw reportIfBanned(error);
       }
       const destination = await resolveDestination(supabase, returnUrl, (unread) =>

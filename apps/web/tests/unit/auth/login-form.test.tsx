@@ -124,12 +124,19 @@ describe("a refused login", () => {
     expect(screen.getByRole("button", { name: "Login" })).toBeDisabled();
   });
 
+  it("keeps the password when it was not the problem", async () => {
+    await logInRefusedWith(new AuthApiError("Too many requests", 429, "over_request_rate_limit"));
+    expect(screen.getByLabelText("Password")).toHaveValue("Str0ngPass!");
+    expect(screen.getByRole("button", { name: "Login" })).toBeEnabled();
+  });
+
   it("reports a banned account and still answers like a wrong password", async () => {
     const wrong = new AuthApiError("Invalid login credentials", 400, "invalid_credentials");
     const answerToWrongPassword = (await logInRefusedWith(wrong)).textContent;
     cleanup();
     const banned = new AuthApiError("User is banned", 400, "user_banned");
     expect((await logInRefusedWith(banned)).textContent).toBe(answerToWrongPassword);
+    expect(screen.getByLabelText("Password")).toHaveValue("");
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       banned,
       expect.objectContaining({ source: "login", providerCode: "user_banned" }),

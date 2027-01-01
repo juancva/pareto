@@ -311,6 +311,7 @@ describe("the status switch", () => {
     const send = await welcomeSwitch();
     fireEvent.click(send);
     await waitFor(() => expect(saveSetting).toHaveBeenCalledOnce());
+    await act(async () => void (await saveSetting.mock.results[0]!.value));
     fireEvent.click(send);
     expect(send).toHaveAttribute("aria-disabled", "true");
     expect(saveSetting).toHaveBeenCalledOnce();

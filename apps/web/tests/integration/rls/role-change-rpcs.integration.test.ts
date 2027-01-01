@@ -334,18 +334,69 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       ]);
     });
 
+    it.each([
+      {
+        where: "the app",
+        prepare: makeAppAdmin,
+        change: (userId: string) =>
+          person.client.rpc("update_user_app_role", {
+            p_user_id: userId,
+            p_new_role: "admin",
+            p_expected_updated_at: new Date().toISOString(),
+          }),
+        attempted_action: "admin-users.change-role",
+      },
+      {
+        where: "the organization",
+        prepare: joinAsAdmin,
+        change: (userId: string) =>
+          changeMemberRole(admin, person.client, {
+            organizationId: orgId,
+            userId,
+            newRole: "member",
+          }),
+        attempted_action: "organization.change-role",
+      },
+    ])(
+      "leaves an audit row for a person who is not in $where",
+      async ({ prepare, change, attempted_action }) => {
+        await prepare();
+        const nobody = randomUUID();
+        const { error, status } = await change(nobody);
+        expect({ code: error?.code, status }).toEqual({ code: "P0002", status: 403 });
+        expect(await refusals()).toEqual([
+          { entity_id: nobody, after_data: { attempted_action, reason: "target_not_found" } },
+        ]);
+      },
+    );
+
+    it("counts each kind of refusal apart", async () => {
+      const others = Array.from({ length: 11 }, () => ({
+        user_id: person.id,
+        action: "access.refused",
+        entity_type: "user",
+        after_data: { attempted_action: "admin-users.reset-password" },
+      }));
+      expect((await admin.from("audit_logs").insert(others)).error).toBeNull();
+      await changeAppRole(admin, person.client, person.id, "admin");
+      expect(await refusals()).toHaveLength(12);
+    });
+
     it("stops recording a flood, and still refuses each try", async () => {
-      for (let attempt = 0; attempt < 13; attempt++) {
-        const { error } = await changeAppRole(admin, person.client, person.id, "admin");
-        expect(error?.code).toBe("42501");
-      }
+      await makeAppAdmin();
+      const refuse = async () => {
+        const { error, status } = await changeAppRole(admin, person.client, person.id, "standard");
+        expect({ code: error?.code, status }).toEqual({ code: "ACC03", status: 403 });
+      };
+      await Promise.all(Array.from({ length: 7 }, refuse));
+      await Promise.all(Array.from({ length: 7 }, refuse));
       const rows = await refusals();
       expect(rows).toHaveLength(11);
       expect(rows?.filter(({ after_data }) => after_data.further_refusals_suppressed)).toHaveLength(
         1,
       );
       const { data } = await admin.from("profiles").select("app_role").eq("id", person.id).single();
-      expect(data).toEqual({ app_role: "standard" });
+      expect(data).toEqual({ app_role: "admin" });
     });
   });
 

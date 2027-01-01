@@ -11,8 +11,12 @@ import { LoadedContent } from "@/components/loaded-content";
 import { useCursorPages } from "@/lib/data-table/use-cursor-pages";
 
 export function AuditLogPagedRows({ filterState }: { filterState: AuditLogFilterState }) {
-  const { params, filters, hasActiveFilters, clearFilters, changePageSize } = filterState;
-  const { cursor, pageIndex, goToPage } = useCursorPages(JSON.stringify(params));
+  const { params, filters, page, changePage, hasActiveFilters, clearFilters, changePageSize } =
+    filterState;
+  const { cursor, pageIndex, goToPage } = useCursorPages(JSON.stringify(params), {
+    page,
+    onPageChange: changePage,
+  });
   const pageSize = filters["page-size"];
   const query = useAdminAuditLogs({ ...params, cursor });
   const { data, isPlaceholderData } = query;

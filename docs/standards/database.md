@@ -55,8 +55,8 @@ A search across joined tables reads the matching ids into an array first, as `ge
 
 ## Search
 
-A search over text that people write uses `immutable_unaccent()` and `search_pattern()`. Copy the search of `get_admin_users`. Only `SearchInput` asks for 3 letters: the table is bounded.
+A search over text that people write uses `immutable_unaccent()` and `search_pattern()`. Copy the search of `get_admin_users`. Only the browser asks for 3 letters (`SearchInput`); the RPC accepts fewer.
 
 ## Pages and counts
 
-Offset pages only for bounded tables: `private.offset_page` stops at the last page, with no fixed limit before it. A feed that grows uses a cursor. Copy `get_admin_audit_logs`.
+Offset pages only for bounded tables: `private.offset_page` stops at the last page, and a page has at most 100 rows. A feed that grows uses a cursor. Copy `get_admin_audit_logs`.

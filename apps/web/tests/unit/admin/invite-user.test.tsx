@@ -164,6 +164,10 @@ describe("Invite a user", () => {
     expect(callFunction).not.toHaveBeenCalled();
 
     write("Repeat the email", GUEST.toUpperCase());
+    write("Email", "gest@example.test");
+    expect(await screen.findByText("Repeat the same address to invite an Admin")).toBeVisible();
+    write("Email", GUEST);
+    await waitFor(() => expect(sendButton()).toBeEnabled());
     send();
     await waitFor(() =>
       expect(callFunction).toHaveBeenCalledExactlyOnceWith("send-app-invitation", {

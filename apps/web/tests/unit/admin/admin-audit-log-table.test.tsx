@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useQueryState } from "nuqs";
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
 
 const { mockRpc } = vi.hoisted(() => ({ mockRpc: vi.fn() }));
@@ -71,11 +72,28 @@ async function answerAll() {
 
 const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
 
+function AddressBar() {
+  const [page, setPage] = useQueryState("page");
+  return (
+    <input
+      aria-label="Page in the address"
+      value={page ?? ""}
+      onChange={({ target }) => void setPage(target.value)}
+    />
+  );
+}
+
 function renderTable(searchParams: string) {
   render(
-    <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate} hasMemory>
+    <NuqsTestingAdapter
+      searchParams={searchParams}
+      onUrlUpdate={onUrlUpdate}
+      hasMemory
+      defaultOptions={{ history: "push" }}
+    >
       <QueryClientProvider client={queryClient}>
         <AdminAuditLogTable />
+        <AddressBar />
       </QueryClientProvider>
     </NuqsTestingAdapter>,
   );
@@ -224,6 +242,32 @@ describe("AdminAuditLogTable paging", () => {
     expect(previous()).toBeDisabled();
   });
 
+  it("follows the page of the address back and forward, as far as it was reached", async () => {
+    await renderFirstPage();
+    for (const row of ["page.two", "page.three"]) {
+      fireEvent.click(next());
+      await answerAll();
+      await screen.findByRole("row", { name: new RegExp(row) });
+    }
+    for (const [address, row] of [
+      ["2", "page.two"],
+      ["3", "page.three"],
+      ["1", "page.one"],
+      ["9", "page.three"],
+    ] as const) {
+      fireEvent.change(screen.getByLabelText("Page in the address"), {
+        target: { value: address },
+      });
+      await answerAll();
+      expect(await screen.findByRole("row", { name: new RegExp(row) })).toBeVisible();
+    }
+  });
+
+  it("starts at the first page when the address names one that this visit did not reach", async () => {
+    await renderFirstPage("?page=3");
+    expect(previous()).toBeDisabled();
+  });
+
   it("claims a total only on the page that was counted", async () => {
     await renderFirstPage("?action=user.role_changed");
     expect(screen.getByText("Showing 1 to 1 of 30 results")).toBeInTheDocument();
@@ -285,7 +329,12 @@ describe("AdminAuditLogTable search", () => {
       p_search: "maria@example.test",
       p_cursor: undefined,
     });
-    expect(onUrlUpdate).not.toHaveBeenCalled();
+    expect(
+      onUrlUpdate.mock.calls.map(([{ queryString, options }]) => [queryString, options.history]),
+    ).toEqual([
+      ["?page=2", "push"],
+      ["", "replace"],
+    ]);
 
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(searchBox()).toHaveValue("");

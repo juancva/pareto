@@ -165,23 +165,27 @@ DECLARE
   v_is_answered_by_http  boolean := current_setting('request.method', true) = 'POST';
   v_recorded_last_minute integer;
 BEGIN
-  SELECT count(*) INTO v_recorded_last_minute
-  FROM public.audit_logs
-  WHERE user_id = v_actor_id AND action = 'access.refused' AND created_at > now() - interval '1 minute';
-
-  IF v_actor_id IS NULL OR v_is_answered_by_http IS NOT TRUE OR v_recorded_last_minute > c_recorded_per_minute THEN
+  IF v_actor_id IS NULL OR v_is_answered_by_http IS NOT TRUE THEN
     RAISE EXCEPTION USING ERRCODE = p_code, MESSAGE = p_message;
   END IF;
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
-  VALUES (
-    v_actor_id,
-    'access.refused',
-    'user',
-    p_user_id::text,
-    jsonb_build_object('attempted_action', p_attempted_action, 'reason', c_reasons ->> p_code)
-      || CASE WHEN v_recorded_last_minute = c_recorded_per_minute THEN '{"further_refusals_suppressed": true}' ELSE '{}' END::jsonb
-  );
+  SELECT count(*) INTO v_recorded_last_minute
+  FROM public.audit_logs
+  WHERE user_id = v_actor_id AND action = 'access.refused' AND created_at > now() - interval '1 minute'
+    AND after_data ->> 'attempted_action' = p_attempted_action;
+
+  IF v_recorded_last_minute <= c_recorded_per_minute THEN
+    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+    VALUES (
+      v_actor_id,
+      'access.refused',
+      'user',
+      p_user_id::text,
+      jsonb_build_object('attempted_action', p_attempted_action, 'reason', c_reasons ->> p_code)
+        || CASE WHEN v_recorded_last_minute = c_recorded_per_minute THEN '{"further_refusals_suppressed": true}' ELSE '{}' END::jsonb
+    );
+  END IF;
+
   PERFORM set_config('response.status', '403', true);
   RETURN json_build_object('code', p_code, 'message', p_message, 'details', NULL, 'hint', NULL);
 END;

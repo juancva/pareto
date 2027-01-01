@@ -1,27 +1,24 @@
 import { useState } from "react";
 
-interface CursorPages {
-  resetKey: string;
-  cursors: string[];
+interface UrlPage {
+  page: number;
+  onPageChange: (page: number) => void;
 }
 
-export function useCursorPages(resetKey: string) {
-  const firstPage: CursorPages = { resetKey, cursors: [] };
-  const [stored, setStored] = useState(firstPage);
-  const pages = stored.resetKey === resetKey ? stored : firstPage;
-  if (pages !== stored) setStored(pages);
-
-  const { cursors } = pages;
+export function useCursorPages(listKey: string, { page, onPageChange }: UrlPage) {
+  const [cursorsOf, setCursorsOf] = useState<Record<string, string[]>>({});
+  const cursors = cursorsOf[listKey] ?? [];
+  const pageIndex = Math.min(page - 1, cursors.length);
 
   return {
-    cursor: cursors.at(-1) ?? null,
-    pageIndex: cursors.length,
-    goToPage: (pageIndex: number, nextCursor: string | null = null) => {
-      if (pageIndex < cursors.length) {
-        setStored({ resetKey, cursors: cursors.slice(0, pageIndex) });
-      } else if (nextCursor) {
-        setStored({ resetKey, cursors: [...cursors, nextCursor] });
+    cursor: cursors[pageIndex - 1] ?? null,
+    pageIndex,
+    goToPage: (wanted: number, nextCursor: string | null = null) => {
+      if (wanted > pageIndex) {
+        if (!nextCursor) return;
+        setCursorsOf({ ...cursorsOf, [listKey]: [...cursors.slice(0, pageIndex), nextCursor] });
       }
+      onPageChange(wanted + 1);
     },
   };
 }

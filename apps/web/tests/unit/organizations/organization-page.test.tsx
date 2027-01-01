@@ -737,6 +737,23 @@ describe("inviting to an organization", () => {
     });
   });
 
+  it("opens the page of the address, and writes there the page that it moves to", async () => {
+    const onUrlUpdate = vi.fn();
+    const many = Array.from({ length: 11 }, (_, index) =>
+      invitation(`guest-${index}@example.test`, "member"),
+    );
+    await openPageAs(
+      "admin",
+      { get_organization_invitations: { data: many, error: null } },
+      { searchParams: "?pending-page=2", onUrlUpdate },
+    );
+    openPendingInvitations();
+    expect(await screen.findByText("guest-10@example.test")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Go to previous page" }));
+    expect(await screen.findByText("guest-0@example.test")).toBeVisible();
+    expect(onUrlUpdate.mock.lastCall?.[0].queryString).not.toContain("pending-page=");
+  });
+
   it.each([
     ["the tab", () => fireEvent.mouseDown(screen.getByRole("tab", { name: "Members" }))],
     ["the page", () => fireEvent.click(screen.getByRole("button", { name: "Go to next page" }))],

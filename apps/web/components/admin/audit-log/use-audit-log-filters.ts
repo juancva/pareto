@@ -9,6 +9,7 @@ import { REPLACE_ENTRY } from "@/lib/data-table/replace-entry";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 
 const NO_FILTERS = {
+  page: null,
   action: null,
   "entity-type": null,
   "date-from": null,
@@ -30,26 +31,32 @@ function toDateRange(from: Date | null, endsBefore: Date | null): DateRange | un
 export function useAuditLogFilters() {
   const [filters, setFilters] = useQueryStates(adminAuditLogsSearchParams);
   const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
-  const { "page-size": _pageSize, ...narrowingFilters } = filters;
+  const { page, "page-size": _pageSize, ...narrowingFilters } = filters;
 
   const hasChoices = Object.values(narrowingFilters).some(Boolean);
 
   return {
     filters,
+    page,
+    changePage: (wanted: number) => void setFilters({ page: wanted }),
     params: toAdminAuditLogsParams(filters, search || null),
     searchBoxKey,
     dateRange: toDateRange(filters["date-from"], filters["date-to"]),
     hasActiveFilters: search !== "" || hasChoices,
-    changeSearch,
-    changeAction: (action: typeof filters.action) => void setFilters({ action }),
+    changeSearch: (text: string) => {
+      changeSearch(text);
+      void setFilters({ page: null }, REPLACE_ENTRY);
+    },
+    changeAction: (action: typeof filters.action) => void setFilters({ action, page: null }),
     changeEntityType: (entityType: (typeof filters)["entity-type"]) =>
-      void setFilters({ "entity-type": entityType }),
+      void setFilters({ "entity-type": entityType, page: null }),
     changeDateRange: (range: DateRange | undefined) =>
       void setFilters({
+        page: null,
         "date-from": range?.from ?? null,
         "date-to": range?.to ? midnightAfter(range.to) : null,
       }),
-    changePageSize: (pageSize: number) => void setFilters({ "page-size": pageSize }),
+    changePageSize: (pageSize: number) => void setFilters({ "page-size": pageSize, page: null }),
     clearFilters: () => {
       clearSearch();
       void setFilters(NO_FILTERS, hasChoices ? undefined : REPLACE_ENTRY);
