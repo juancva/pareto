@@ -46,6 +46,7 @@ export interface Place {
 export interface Screen extends Place {
   route: string;
   area: "Admin" | "Portal" | "Public";
+  organization?: string;
   inside: (Place & Pick<ScreenInside, "kind">)[];
 }
 
@@ -60,6 +61,11 @@ const hasSession = (choice: TestUserChoice): choice is TestUser =>
 
 const firstMembership = (choice: TestUserChoice) =>
   hasSession(choice) ? choice.memberships[0] : undefined;
+
+const organizationAt = (pathname: string) => {
+  const publicId = openOrganization(pathname)?.publicId;
+  return Object.values(TEST_ORGANIZATIONS).find((known) => known.publicId === publicId)?.name;
+};
 
 function membershipAt(choice: TestUserChoice, pathname: string) {
   if (!hasSession(choice)) return undefined;
@@ -342,7 +348,8 @@ export function screensFor(
         kind: item.kind,
       }));
       const page = placeOf(label, root, isInRow && !here.item);
-      return onlyWhatMatches({ ...page, route, area, inside }, root, search);
+      const organization = organizationAt(root);
+      return onlyWhatMatches({ ...page, route, area, organization, inside }, root, search);
     }),
   );
 }

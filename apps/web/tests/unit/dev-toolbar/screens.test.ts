@@ -241,8 +241,8 @@ describe("the page where the person is", () => {
       ({ area, label }) => area === "Portal" && label === "Dashboard",
     );
     expect(dashboards).toMatchObject([
-      { path: NORTHWIND, isHere: true, isLocked: true },
-      { path: ACME, isHere: false, isLocked: false },
+      { path: NORTHWIND, organization: "Northwind", isHere: true, isLocked: true },
+      { path: ACME, organization: "Acme", isHere: false, isLocked: false },
     ]);
   });
 });

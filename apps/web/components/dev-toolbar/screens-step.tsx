@@ -40,11 +40,11 @@ function changeInView({ currentTarget }: MouseEvent, change: () => void) {
 
 type Open = (choice: TestUserChoice, address: string) => void;
 
-function YouAreHere() {
+function YouAreHere({ textClassName }: { textClassName?: string }) {
   return (
     <Badge variant="secondary">
       <MapPinIcon />
-      You are here
+      <span className={textClassName}>You are here</span>
     </Badge>
   );
 }
@@ -78,14 +78,14 @@ function Refusal({ choice, path, onOpen }: RefusalProps) {
 
 interface PlaceRowProps {
   place: Place;
-  kind?: string;
+  detail?: string;
   choice: TestUserChoice;
   isExplained: boolean;
   onExplain: () => void;
   onOpen: Open;
 }
 
-function PlaceRow({ place, kind, choice, isExplained, onExplain, onOpen }: PlaceRowProps) {
+function PlaceRow({ place, detail, choice, isExplained, onExplain, onOpen }: PlaceRowProps) {
   const { label, path, isHere, isLocked } = place;
   return (
     <div className={cn("min-w-0 flex-1 rounded-lg", isExplained && WARNING)}>
@@ -104,9 +104,9 @@ function PlaceRow({ place, kind, choice, isExplained, onExplain, onOpen }: Place
         <span className="flex min-w-0 flex-1 items-center gap-2">
           {isExplained && <LockIcon />}
           <span className="truncate">{label}</span>
-          {isHere && <YouAreHere />}
+          {isHere && <YouAreHere textClassName={cn(detail && "max-sm:sr-only")} />}
         </span>
-        {kind && <span className="text-muted-foreground text-xs">{kind}</span>}
+        {detail && <span className="text-muted-foreground text-xs">{detail}</span>}
         {isLocked && !isExplained && (
           <LockIcon aria-label="No access" className="text-muted-foreground" />
         )}
@@ -124,7 +124,7 @@ interface PageProps {
   screen: Screen;
   isExpanded: boolean;
   onToggle: () => void;
-  rowOf: (page: Screen, place: Place, kind?: string) => ReactNode;
+  rowOf: (page: Screen, place: Place, detail?: string) => ReactNode;
 }
 
 function Page({ screen, isExpanded, onToggle, rowOf }: PageProps) {
@@ -133,7 +133,7 @@ function Page({ screen, isExpanded, onToggle, rowOf }: PageProps) {
   return (
     <li className="flex shrink-0 flex-col gap-1">
       <div className="flex items-start">
-        {rowOf(screen, screen)}
+        {rowOf(screen, screen, screen.organization)}
         {inside.length > 0 ? (
           <Button
             size="icon"
@@ -294,10 +294,10 @@ export function ScreensStep({ choice, address, onBack, onOpen }: ScreensStepProp
   );
   const areas = [...new Set(screens.map((screen) => screen.area))];
 
-  const rowOf: PageProps["rowOf"] = (page, place, kind) => (
+  const rowOf: PageProps["rowOf"] = (page, place, detail) => (
     <PlaceRow
       place={place}
-      kind={kind}
+      detail={detail}
       choice={choice}
       isExplained={place.isLocked && place.path === folding.explained}
       onExplain={() => folding.explain(place, page, screens)}
