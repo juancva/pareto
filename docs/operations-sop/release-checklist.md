@@ -25,10 +25,10 @@ In a private window, with a test account:
 3. Reset the password from `/forgot-password`.
 4. Complete the main journey of the product.
 5. Prove again that the captcha is on, with step 4 of [Turnstile](first-deploy-checklist.md#turnstile): a change in the dashboard can turn it off, and rolling back the web app does not fix it.
-6. Look at `system_logs` for new errors.
+6. Look at PostHog for new errors.
 
 Delete the test account when you finish, as [Erasing the account](portable-identity.md#what-happens-to-an-account) says. If a step fails, roll back the web app in Vercel; the migrations stay applied, so fix the database with a new one.
 
 ## First day
 
-Watch `system_logs`, failed deliveries in Resend and 429 responses. There is no health endpoint or uptime check: add the ones your product needs.
+Watch PostHog, failed deliveries in Resend and 429 responses. Resolve an issue once it is fixed, or nobody hears when it returns. There is no health endpoint or uptime check: add the ones your product needs.

@@ -154,6 +154,6 @@ Once you are the [first admin](operations-sop/first-deploy-checklist.md#first-ad
 
 ### Open it to people
 
-1. Go through [first-deploy-checklist.md](operations-sop/first-deploy-checklist.md), all but the alerts.
+1. Go through [first-deploy-checklist.md](operations-sop/first-deploy-checklist.md), all but the tests of the alerts.
 2. In Vercel set Deployment Protection back to Standard Protection. From here anyone can open the production address.
 3. Test the [alerts](operations-sop/first-deploy-checklist.md#alerts), which need the open address, and run the [smoke test](operations-sop/release-checklist.md#smoke-test).

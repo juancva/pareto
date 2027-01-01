@@ -88,7 +88,7 @@ BEGIN
     p_actor_id
   );
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, after_data)
   VALUES (
     p_actor_id, 'email_template.saved', 'email_template', p_template_key,
     jsonb_build_object('version', v_current + 1)

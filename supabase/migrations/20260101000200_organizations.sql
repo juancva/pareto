@@ -245,7 +245,7 @@ BEGIN
       INSERT INTO public.organization_members (organization_id, user_id, org_role)
       VALUES (v_org_id, v_uid, 'owner');
 
-      INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+      INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, after_data)
       VALUES (v_uid, 'organization.created', 'organization', v_org_id::text, jsonb_build_object('org_role', 'owner'));
     END IF;
   END IF;
@@ -316,7 +316,7 @@ BEGIN
     WHERE id = p_org_id
     RETURNING updated_at INTO v_updated_at;
 
-    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+    INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, after_data)
     VALUES (
       v_caller_id,
       'organization.renamed',
@@ -450,20 +450,21 @@ BEGIN
       AND user_id = p_user_id
       AND deleted_at IS NULL;
 
-    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+    INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, organization_public_id, before_data, after_data)
     VALUES (
       v_caller_id,
       'organization.member_role_changed',
       'user',
       p_user_id::text,
-      jsonb_build_object('org_role', v_target_role, 'org_id', (SELECT public_id FROM public.organizations WHERE id = p_org_id)),
-      jsonb_build_object('org_role', p_new_role, 'org_id', (SELECT public_id FROM public.organizations WHERE id = p_org_id))
+      (SELECT public_id FROM public.organizations WHERE id = p_org_id),
+      jsonb_build_object('org_role', v_target_role),
+      jsonb_build_object('org_role', p_new_role)
     );
   END IF;
 
   RETURN json_build_object('id', p_user_id, 'org_role', p_new_role, 'organization_id', p_org_id);
 EXCEPTION WHEN insufficient_privilege OR no_data_found THEN
-  RETURN private.answer_recorded_refusal(SQLSTATE, SQLERRM, 'organization.change-role', p_user_id);
+  RETURN private.answer_recorded_refusal(SQLSTATE, SQLERRM, 'organization.change-role', p_user_id, p_org_id);
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.update_member_role(uuid, text, uuid, text) TO authenticated;
@@ -508,14 +509,14 @@ BEGIN
     AND user_id = p_user_id
     AND deleted_at IS NULL;
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, organization_public_id, before_data)
   VALUES (
     v_caller_id,
     CASE WHEN v_leaves THEN 'organization.member_left' ELSE 'organization.member_removed' END,
     'user',
     p_user_id::text,
-    jsonb_build_object('org_role', v_target_role, 'org_id', (SELECT public_id FROM public.organizations WHERE id = p_org_id)),
-    NULL
+    (SELECT public_id FROM public.organizations WHERE id = p_org_id),
+    jsonb_build_object('org_role', v_target_role)
   );
 
   RETURN json_build_object('id', p_user_id, 'organization_id', p_org_id);

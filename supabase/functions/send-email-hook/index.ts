@@ -9,7 +9,7 @@ import { readWithBodyCap } from "../_shared/body-cap.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
 import { createServiceClient } from "../_shared/supabase-client.ts";
-import { makeTrackError, trackUnverifiedWebhook } from "../_shared/track-error.ts";
+import { makeLogError, logUnverifiedWebhook } from "../_shared/log-error.ts";
 
 import { verifyWebhook } from "../_shared/verify-webhook.ts";
 import {
@@ -21,8 +21,8 @@ import { createSignUpCode, TooManyCodesError } from "./create-sign-up-code.ts";
 
 const SOURCE = "send-email-hook";
 const admin = createServiceClient();
-const trackError = makeTrackError(SOURCE, admin);
-const service = { admin, trackError };
+const logError = makeLogError(SOURCE);
+const service = { admin, logError };
 
 const MAX_BODY_BYTES = 32_768;
 
@@ -149,7 +149,7 @@ async function isFirstPassword({ user, email_data }: SendEmailHookPayload): Prom
   const { data: isFirst, error } = await admin
     .rpc("is_awaiting_first_password", { p_subject: user.id ?? "" })
     .abortSignal(AbortSignal.timeout(MAX_FIRST_PASSWORD_CHECK_MS));
-  if (error) trackError("could not tell a first password from a change", { error: error.message });
+  if (error) logError("could not tell a first password from a change", { error: error.message });
   return isFirst === true;
 }
 
@@ -259,7 +259,7 @@ async function sendPlanned(plan: EmailPlan, action: string): Promise<Outcome> {
     idempotencyKey: await idempotencyKeyOf(plan),
   });
   if (error) {
-    trackError("transport reported failure", {
+    logError("transport reported failure", {
       action,
       code: error.code,
       provider_error: error.providerError,
@@ -290,7 +290,7 @@ export async function handler(req: Request): Promise<Response> {
   const secret = versionedSecret.replace(/^v1,(?=whsec_)/, "");
   const verification = await verifyWebhook(req.headers, "webhook", rawBody, secret);
   if (!verification.valid) {
-    trackUnverifiedWebhook(SOURCE, trackError, verification.reason);
+    logUnverifiedWebhook(SOURCE, logError, verification.reason);
     return jsonResponse(401, { error: "Invalid signature" });
   }
 
@@ -298,13 +298,13 @@ export async function handler(req: Request): Promise<Response> {
   try {
     parsed = JSON.parse(rawBody);
   } catch {
-    trackError("payload is not valid JSON", {});
+    logError("payload is not valid JSON", {});
     return jsonResponse(400, { error: "Invalid JSON" });
   }
   const validated = validatePayload(parsed);
   if (!validated.ok) {
     const { status, reason, action } = validated;
-    trackError("payload refused", { reason, action });
+    logError("payload refused", { reason, action });
     return jsonResponse(status, { error: reason });
   }
   const action = validated.payload.email_data.email_action_type;
@@ -326,7 +326,7 @@ export async function handler(req: Request): Promise<Response> {
       return refuseThroughAuth(429, "too_many_codes");
     }
     const message = err instanceof Error ? err.message : String(err);
-    trackError("unhandled failure while sending", {
+    logError("unhandled failure while sending", {
       action,
       error: message,
     });

@@ -6,7 +6,7 @@
 
 Check the plan of Resend before you invite many people: every email shares its daily limit, so a hundred invitations on the free plan leave none for a sign-up code or a password reset.
 
-In a hosted project set the auth emails per hour in the dashboard, Authentication, Rate Limits, and raise them with your traffic: it does not read `email_sent` from the file.
+In a hosted project set the auth emails per hour in the dashboard, Authentication, Rate Limits: it does not read `email_sent` from the file.
 
 ## Set it up
 
@@ -25,7 +25,7 @@ In a hosted project set the auth emails per hour in the dashboard, Authenticatio
    "${EDITOR:-vi}" "$SECRETS"
    ```
 
-   Fill the file in the editor. `NEXT_PUBLIC_SITE_URL` is the address of the app. Keep it and `supportEmail` of `supabase/functions/_shared/brand.ts` on the domain that sends: with another domain in the button, Gmail marked an email as suspicious. `ALLOWED_ORIGINS` lists the origins of the app, separated by commas, with no path and never `*`.
+   Fill the file in the editor. `NEXT_PUBLIC_SITE_URL` is the address of the app. Keep it and `supportEmail` of `supabase/functions/_shared/brand.ts` on the domain that sends: with another domain in the button, Gmail marked an email as suspicious. `ALLOWED_ORIGINS` lists the origins of the app, separated by commas, with no path and never `*`. A protected Preview needs `EMAIL_ASSETS_URL` (`.env.example`).
 
    Nothing is sent until you add a line that says who receives it. In Dev and Staging, `EMAIL_REDIRECT_TO=<your inbox>` sends every email there. In Production only, `ENV=production` sends each one to its real recipient. Without one of the two the log says `Nothing was sent`. Then, in the same terminal:
 
@@ -34,9 +34,9 @@ In a hosted project set the auth emails per hour in the dashboard, Authenticatio
    pnpm -w run supabase secrets set --env-file "$SECRETS" --remote=<ref>
    ```
 
-4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the `SEND_EMAIL_HOOK_SECRET` of the file. Then delete the file: `rm "$SECRETS"`. Turn on the "Email address changed" and "Password changed" security notifications too, or nobody is told when an account changes email or password: `config.toml` turns them on only for local.
+4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the `SEND_EMAIL_HOOK_SECRET` of the file. Then delete the file: `rm "$SECRETS"`. Turn on the "Email address changed" and "Password changed" security notifications too: `config.toml` does it only for local.
 
-**Delivery events (optional).** In Resend create a webhook that points to `resend-webhook`, and save its signing secret as `RESEND_WEBHOOK_SECRET`.
+**Alerts of lost emails (optional).** Create a Resend webhook for bounced, complained, failed and suppressed to `resend-webhook`, with its signing secret as `RESEND_WEBHOOK_SECRET`.
 
 ## Local
 

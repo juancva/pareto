@@ -189,7 +189,7 @@ BEGIN
   VALUES (v_email, v_first_name, v_last_name, p_app_role, v_caller_id, sha256(convert_to(v_code, 'UTF8')), now() + interval '7 days', clock_timestamp())
   RETURNING * INTO v_invitation;
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, after_data)
   VALUES (v_caller_id, 'app_invitation.created', 'app_invitation', v_invitation.id::text, jsonb_build_object('app_role', p_app_role));
 
   RETURN json_build_object(
@@ -209,20 +209,17 @@ RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_uid        uuid := private.require_active_user();
-  v_invitation public.app_invitations := private.my_open_app_invitation(p_code);
-  v_app_role   text;
+  v_uid             uuid := private.require_active_user();
+  v_invitation      public.app_invitations := private.my_open_app_invitation(p_code);
+  v_app_role        text;
+  v_role_changed_at timestamptz;
 BEGIN
-  SELECT app_role INTO v_app_role FROM public.profiles WHERE id = v_uid FOR NO KEY UPDATE;
+  SELECT app_role, app_role_changed_at INTO v_app_role, v_role_changed_at
+  FROM public.profiles WHERE id = v_uid FOR NO KEY UPDATE;
   PERFORM 1 FROM public.app_invitations WHERE id = v_invitation.id FOR UPDATE;
   v_invitation := private.my_open_app_invitation(p_code);
 
-  IF EXISTS (
-    SELECT 1
-    FROM public.audit_logs l
-    JOIN public.profiles p ON p.id = v_uid AND l.entity_id = p.public_id
-    WHERE l.entity_type = 'user' AND l.action = 'user.role_changed' AND l.created_at > v_invitation.created_at
-  ) THEN
+  IF v_role_changed_at > v_invitation.created_at THEN
     RAISE EXCEPTION 'This invitation no longer works' USING ERRCODE = 'INV01';
   END IF;
 
@@ -231,7 +228,7 @@ BEGIN
       revoked_at  = CASE WHEN p_accept THEN NULL ELSE now() END
   WHERE id = v_invitation.id;
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, after_data)
   VALUES (
     v_uid,
     CASE WHEN p_accept THEN 'app_invitation.accepted' ELSE 'app_invitation.declined' END,
@@ -315,7 +312,7 @@ BEGIN
 
   v_caller_id := private.require_admin();
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, before_data)
   VALUES (v_caller_id, 'app_invitation.withdrawn', 'app_invitation', p_invitation_id::text, jsonb_build_object('app_role', v_app_role));
 END;
 $$;
@@ -385,7 +382,7 @@ BEGIN
   END IF;
 
   IF v_joined OR NOT p_accept THEN
-    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+    INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, before_data, after_data)
     VALUES (
       v_uid,
       CASE WHEN p_accept THEN 'organization.member_joined' ELSE 'organization.invitation_declined' END,

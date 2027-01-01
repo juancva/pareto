@@ -94,7 +94,7 @@ const securityHeaders = [
         "style-src 'self' 'unsafe-inline'",
         `connect-src ${connectSrc.join(" ")}`,
         `img-src ${imgSrc.join(" ")}`,
-        "font-src 'self'",
+        `font-src 'self' ${supabaseUrl}`,
         "worker-src 'self' blob:",
         "object-src 'none'",
         `frame-ancestors ${appMayFrameItself ? "'self'" : "'none'"}`,

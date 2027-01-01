@@ -252,9 +252,9 @@ BEGIN
     BEGIN
       PERFORM private.call_edge_function('storage-remove-leftovers');
     EXCEPTION WHEN OTHERS THEN
-      PERFORM private.log_failure(
-        'cleanup_orphan_user_files', 'Leftover uploads stay in storage',
-        jsonb_build_object('error', SQLSTATE || ' ' || SQLERRM)
+      PERFORM private.report_failure(
+        'cleanup_orphan_user_files', 'Leftover uploads stay in storage', SQLSTATE,
+        jsonb_build_object('error', SQLERRM)
       );
     END;
   END IF;

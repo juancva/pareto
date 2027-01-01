@@ -18,6 +18,7 @@ const PENDING = "INV07";
 const APP_LIMIT = "INV08";
 const ADDRESS_LIMIT = "INV09";
 const NOT_PENDING = "INV10";
+const AS_ADMIN = { app_role: "admin" };
 const RUN_ID = randomUUID().slice(0, 8);
 const THIS_RUN = `email like '%-${RUN_ID}@example.test'`;
 type Sent = { id: string; email: string };
@@ -110,7 +111,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
   async function auditOf(invitationId: string) {
     const { data, error } = await service
       .from("audit_logs")
-      .select("user_id, action, after_data")
+      .select("actor_id, action, after_data")
       .or(`entity_id.eq.${invitationId},after_data->>invitation_id.eq.${invitationId}`)
       .order("created_at")
       .order("action");
@@ -166,7 +167,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       const lasts = Date.parse(rows![0].expires_at) - Date.parse(rows![0].created_at);
       expect(Math.round(lasts / 60_000)).toBe(7 * 24 * 60);
       expect(await auditOf(data.id)).toEqual([
-        { user_id: admin.id, action: "app_invitation.created", after_data: { app_role: "admin" } },
+        { actor_id: admin.id, action: "app_invitation.created", after_data: AS_ADMIN },
       ]);
     });
 
@@ -371,10 +372,10 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       expect([data, error]).toEqual([null, null]);
       expect(await roleOf(guest)).toBe("admin");
       expect(await auditOf(id)).toEqual([
-        { user_id: admin.id, action: "app_invitation.created", after_data: { app_role: "admin" } },
-        { user_id: guest.id, action: "app_invitation.accepted", after_data: { app_role: "admin" } },
+        { actor_id: admin.id, action: "app_invitation.created", after_data: AS_ADMIN },
+        { actor_id: guest.id, action: "app_invitation.accepted", after_data: AS_ADMIN },
         {
-          user_id: guest.id,
+          actor_id: guest.id,
           action: "user.role_changed",
           after_data: { app_role: "admin", invitation_id: id },
         },
@@ -417,9 +418,9 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       expect((await answer(guest, code, false)).error).toBeNull();
       expect(await roleOf(guest)).toBe("standard");
       expect((await auditOf(id)).at(-1)).toEqual({
-        user_id: guest.id,
+        actor_id: guest.id,
         action: "app_invitation.declined",
-        after_data: { app_role: "admin" },
+        after_data: AS_ADMIN,
       });
       expect((await answer(guest, code)).error?.code).toBe(CLOSED);
     });
@@ -613,11 +614,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       expect(error).toBeNull();
       expect(await pendingOf(email)).toMatchObject([{ id: second.id, app_role: "admin" }]);
       expect(await auditOf(second.id)).toEqual([
-        {
-          user_id: otherAdmin.id,
-          action: "app_invitation.created",
-          after_data: { app_role: "admin" },
-        },
+        { actor_id: otherAdmin.id, action: "app_invitation.created", after_data: AS_ADMIN },
       ]);
 
       const guest = await createPerson("guest", email);
@@ -700,7 +697,7 @@ describe.skipIf(!RUN)("invitations to the app (integration)", () => {
       const { data: rows } = await service.from("audit_logs").select("*").eq("entity_id", id);
       const withdrawals = rows!.filter(({ action }) => action === "app_invitation.withdrawn");
       expect(withdrawals).toMatchObject([
-        { user_id: otherAdmin.id, before_data: { app_role: "admin" }, after_data: null },
+        { actor_id: otherAdmin.id, before_data: { app_role: "admin" }, after_data: null },
       ]);
       expect(JSON.stringify(rows)).not.toContain(email);
     });

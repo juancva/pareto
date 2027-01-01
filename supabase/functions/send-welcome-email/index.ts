@@ -6,19 +6,19 @@ import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
 const SOURCE = "send-welcome-email";
 
-async function isUnwanted({ userId, admin, trackError }: UserCall): Promise<boolean> {
+async function isUnwanted({ userId, admin, logError }: UserCall): Promise<boolean> {
   const [alreadySent, enabled] = await Promise.all([
     admin.rpc("has_welcome_email", { p_user_id: userId }),
     admin.rpc("get_notification_flag", { p_key: EMAIL_CATALOG.welcome.send_setting }),
   ]);
   if (alreadySent.error) {
-    trackError("could not check whether Welcome was sent, sending it anyway", {
+    logError("could not check whether Welcome was sent, sending it anyway", {
       user_id: userId,
       error: alreadySent.error.message,
     });
   }
   if (enabled.error) {
-    trackError("could not read the switch of Welcome, not sending it", {
+    logError("could not read the switch of Welcome, not sending it", {
       user_id: userId,
       error: enabled.error.message,
     });
@@ -26,18 +26,27 @@ async function isUnwanted({ userId, admin, trackError }: UserCall): Promise<bool
   return alreadySent.data === true || enabled.data !== true;
 }
 
-async function sendWelcome({ userId, admin, trackError }: UserCall, to: string) {
+async function sendWelcome({ userId, admin, logError }: UserCall, to: string) {
   return await sendViaTransport({
     to,
-    ...(await composeEmail("welcome", {}, { admin, trackError })),
+    ...(await composeEmail("welcome", {}, { admin, logError })),
     template: "welcome",
-    userId,
     idempotencyKey: `welcome-email/${userId}`,
   });
 }
 
+async function rememberWelcome({ userId, admin, logError }: UserCall) {
+  const { error } = await admin.rpc("mark_welcome_sent", { p_user_id: userId });
+  if (error) {
+    logError("nobody will know that Welcome was sent, so it can go out again", {
+      user_id: userId,
+      error: error.message,
+    });
+  }
+}
+
 async function welcome(call: UserCall): Promise<Response> {
-  const { userId, confirmedEmail, trackError } = call;
+  const { userId, confirmedEmail, logError } = call;
   if (!confirmedEmail) {
     return envelopeError("no_confirmed_email", "The user has no confirmed email address.", 400);
   }
@@ -45,9 +54,10 @@ async function welcome(call: UserCall): Promise<Response> {
 
   const { data, error } = await sendWelcome(call, confirmedEmail);
   if (error) {
-    trackError("the welcome email was not sent", { user_id: userId, code: error.code });
+    logError("the welcome email was not sent", { user_id: userId, code: error.code });
     return envelopeError("send_failed", error.message, 502);
   }
+  if (data) await rememberWelcome(call);
   return envelopeOk({ sent: data !== null });
 }
 

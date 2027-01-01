@@ -49,7 +49,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     expect(consentError).toBeNull();
     const audit = await service
       .from("audit_logs")
-      .insert({ user_id: leaving.id, action: "lifecycle.test", entity_type: "user" })
+      .insert({ actor_id: leaving.id, action: "lifecycle.test", entity_type: "user" })
       .select()
       .single();
     expect(audit.error).toBeNull();
@@ -57,7 +57,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
 
     const whileUserExists = await service
       .from("audit_logs")
-      .update({ user_id: null })
+      .update({ actor_id: null })
       .eq("id", audit.data.id);
     expect(whileUserExists.error?.code).toBe(DENIED);
 
@@ -73,31 +73,10 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       .single();
     expect(consentAfter.data).toEqual({ ...consent.data, user_id: null });
 
-    for (const change of [{ action: "tampered" }, { user_id: null }]) {
+    for (const change of [{ action: "tampered" }, { actor_id: null }]) {
       const editAfter = await service.from("audit_logs").update(change).eq("id", audit.data.id);
       expect(editAfter.error?.code).toBe(DENIED);
     }
-  });
-
-  it("deleting a user keeps their email log without their id", async () => {
-    const leaving = await createUser("with-email-logs");
-    const row = await service
-      .from("email_logs")
-      .insert({
-        user_id: leaving.id,
-        to_email: "leaving@example.test",
-        subject: "Hi",
-        template: "lifecycle",
-      })
-      .select()
-      .single();
-    expect(row.error).toBeNull();
-
-    await deleteTestUser(service, leaving.id);
-    users.splice(users.indexOf(leaving), 1);
-
-    const after = await service.from("email_logs").select().eq("id", row.data.id).single();
-    expect(after.data).toEqual({ ...row.data, user_id: null });
   });
 
   it("refuses storage writes and activity from a deactivated user", async () => {

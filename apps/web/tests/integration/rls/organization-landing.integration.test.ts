@@ -70,7 +70,7 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
     const { data: audited } = await service
       .from("audit_logs")
       .select("action, entity_id")
-      .eq("user_id", userId)
+      .eq("actor_id", userId)
       .eq("entity_type", "organization");
     expect(audited).toEqual([{ action: "organization.created", entity_id: await publicId(own) }]);
   });

@@ -48,11 +48,11 @@ describe.skipIf(!RUN)("search in the Audit Log (integration)", () => {
     await setProfile(service, admin.id, { app_role: "admin" });
     await setProfile(service, author.id, { first_name: `Zoé${TAG}` });
     const rows = [
-      { user_id: author.id, action: `${TAG}.opened`, entity_type: "door" },
-      { user_id: other.id, action: `${TAG}.opened`, entity_type: `window${TAG}` },
-      { user_id: author.id, action: `${TAG}.closed`, entity_type: "door" },
-      { user_id: null, action: `${TAG}.closed`, entity_type: null },
-      { user_id: other.id, action: `${TAG}_50%`, entity_type: "door" },
+      { actor_id: author.id, action: `${TAG}.opened`, entity_type: "door" },
+      { actor_id: other.id, action: `${TAG}.opened`, entity_type: `window${TAG}` },
+      { actor_id: author.id, action: `${TAG}.closed`, entity_type: "door" },
+      { actor_id: null, action: `${TAG}.closed`, entity_type: null },
+      { actor_id: other.id, action: `${TAG}_50%`, entity_type: "door" },
     ];
     const { error } = await service.from("audit_logs").insert(
       rows.map((row, index) => ({
@@ -74,6 +74,10 @@ describe.skipIf(!RUN)("search in the Audit Log (integration)", () => {
     expect(await found({ p_search: `${TAG}-3` })).toEqual(["3"]);
     expect(await found({ p_search: `zoe${TAG}`, p_entity_type: "door" })).toEqual(["0", "2"]);
     expect(await found({ p_search: other.email, p_entity_type: "door" })).toEqual(["4"]);
+  });
+
+  it("finds an action by the words that the screen shows for it", async () => {
+    expect(await found({ p_search: `${TAG} 50%` })).toEqual(["4"]);
   });
 
   it("reads the wildcards of a search as text", async () => {

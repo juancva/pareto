@@ -27,36 +27,6 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.get_security_notice_recipient(uuid) TO service_role;
 
-CREATE FUNCTION private.report_password_pause_failure(p_message text, p_auth_user_id uuid, p_error text)
-RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-DECLARE
-  v_context jsonb := jsonb_build_object('auth_user_id', p_auth_user_id, 'error', p_error);
-BEGIN
-  BEGIN
-    IF pg_try_advisory_xact_lock(hashtextextended('password_pause_alert', 0)) THEN
-      IF NOT EXISTS (
-        SELECT 1 FROM public.system_logs
-        WHERE created_at > now() - interval '1 minute'
-          AND source = 'auth.password_pause'
-          AND context ? 'alert_requested'
-      ) THEN
-        PERFORM private.call_edge_function(
-          'send-security-notice',
-          jsonb_build_object('alert', 'password_pause_failed', 'auth_user_id', p_auth_user_id)
-        );
-        v_context := v_context || '{"alert_requested": true}';
-      END IF;
-    END IF;
-  EXCEPTION WHEN OTHERS THEN
-    v_context := v_context || jsonb_build_object('alert_error', SQLSTATE || ' ' || SQLERRM);
-  END;
-
-  PERFORM private.log_failure('auth.password_pause', p_message, v_context);
-END;
-$$;
-
 CREATE FUNCTION public.password_verification_attempt_hook(event jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
@@ -88,14 +58,15 @@ BEGIN
     END IF;
 
     BEGIN
-      INSERT INTO public.audit_logs (user_id, action, entity_type, after_data)
-      SELECT account.user_id, 'password_paused', 'auth',
+      INSERT INTO public.audit_logs (action, entity_type, entity_id, after_data)
+      SELECT 'user.password_paused', 'user', account.user_id::text,
              jsonb_build_object('minutes', (extract(epoch FROM v_pause_ends_at - now()) / 60)::integer)
       FROM private.user_for_supabase_subject(v_auth_user_id) AS account(user_id)
       WHERE account.user_id IS NOT NULL;
     EXCEPTION WHEN OTHERS THEN
-      PERFORM private.report_password_pause_failure(
-        'A Password Pause is not in the Audit Log', v_auth_user_id, SQLSTATE || ' ' || SQLERRM
+      PERFORM private.report_failure(
+        'auth.password_pause', 'A Password Pause is not in the Audit Log', SQLSTATE,
+        jsonb_build_object('auth_user_id', v_auth_user_id, 'error', SQLERRM)
       );
     END;
 
@@ -106,8 +77,9 @@ BEGIN
           jsonb_build_object('notice', 'password_paused', 'auth_user_id', v_auth_user_id)
         );
       EXCEPTION WHEN OTHERS THEN
-        PERFORM private.report_password_pause_failure(
-          'Nobody was told about a Password Pause', v_auth_user_id, SQLSTATE || ' ' || SQLERRM
+        PERFORM private.report_failure(
+          'auth.password_pause', 'Nobody was told about a Password Pause', SQLSTATE,
+          jsonb_build_object('auth_user_id', v_auth_user_id, 'error', SQLERRM)
         );
       END;
     END IF;
@@ -130,8 +102,9 @@ BEGIN
   DELETE FROM private.password_tries WHERE auth_user_id = v_auth_user_id;
   RETURN c_go_on;
 EXCEPTION WHEN OTHERS THEN
-  PERFORM private.report_password_pause_failure(
-    'A password was checked without the pause', v_auth_user_id, SQLSTATE || ' ' || SQLERRM
+  PERFORM private.report_failure(
+    'auth.password_pause', 'A password was checked without the pause', SQLSTATE,
+    jsonb_build_object('auth_user_id', v_auth_user_id, 'error', SQLERRM)
   );
   RETURN c_go_on;
 END;
@@ -147,8 +120,9 @@ BEGIN
   DELETE FROM private.password_tries WHERE auth_user_id = NEW.id;
   RETURN NEW;
 EXCEPTION WHEN OTHERS THEN
-  PERFORM private.report_password_pause_failure(
-    'A new password did not end the pause', NEW.id, SQLSTATE || ' ' || SQLERRM
+  PERFORM private.report_failure(
+    'auth.password_pause', 'A new password did not end the pause', SQLSTATE,
+    jsonb_build_object('auth_user_id', NEW.id, 'error', SQLERRM)
   );
   RETURN NEW;
 END;

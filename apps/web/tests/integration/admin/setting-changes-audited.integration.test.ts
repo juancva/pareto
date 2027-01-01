@@ -27,7 +27,7 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
   async function auditRows(entityId: string) {
     const { data, error } = await service
       .from("audit_logs")
-      .select("id, user_id, action, entity_type, entity_id, before_data, after_data")
+      .select("id, actor_id, action, entity_type, entity_id, before_data, after_data")
       .eq("entity_type", "setting")
       .eq("entity_id", entityId);
     if (error) throw new Error(`audit lookup failed: ${error.message}`);
@@ -83,7 +83,7 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
     expect(added).toEqual([
       {
         id: expect.any(String),
-        user_id: adminId,
+        actor_id: adminId,
         action: "setting.updated",
         entity_type: "setting",
         entity_id: SETTING_KEY,

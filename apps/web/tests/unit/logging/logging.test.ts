@@ -20,162 +20,95 @@ vi.mock("@/lib/observability", () => ({
   reportError: mockReportError,
 }));
 
-import { logError, logAudit } from "@/lib/logging/index";
+import { logError, logAudit, requireAudit } from "@/lib/logging/index";
+
+const logLine = vi.spyOn(console, "error");
+const logged = () => logLine.mock.calls.map(([line]) => JSON.parse(line));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  logLine.mockImplementation(() => undefined);
+});
 
 describe("logError", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
+  const PRIVATE = { documentType: "terms_of_service", password: "leak" };
+  const CLEAN = { documentType: "terms_of_service", password: "[REDACTED]" };
 
-  it("defaults p_context to empty object when context is omitted", async () => {
-    await logError("api/checkout", "Payment failed");
+  it("writes one clean line and alerts a person with the same content", async () => {
+    await logError("auth/callback", "Consent write failed for user@example.test", PRIVATE);
 
-    expect(mockRpc).toHaveBeenCalledWith(
-      "log_event",
-      expect.objectContaining({
-        p_context: {},
-      }),
-    );
-  });
-
-  it("reports a RESOLVED { error } through the same fallback as a thrown one", async () => {
-    mockRpc.mockResolvedValueOnce({
-      data: null,
-      error: { message: "permission denied for function log_event", code: "42501" },
-    });
-
-    await expect(logError("system", "Crash")).resolves.toBeUndefined();
-
-    expect(mockRpc).toHaveBeenCalledOnce();
-    expect(mockReportError).toHaveBeenCalledOnce();
-    const [err, context] = mockReportError.mock.calls[0] ?? [];
-    expect((err as Error).message).toBe("RPC log_event failed");
-    expect((err as Error).cause).toMatchObject({ code: "42501" });
-    expect(context).toEqual({ fnName: "log_event" });
-  });
-});
-
-it("prints what production could not store, without personal data", async () => {
-  vi.stubEnv("NODE_ENV", "production");
-  const print = vi.spyOn(console, "error").mockImplementation(() => undefined);
-  mockRpc.mockResolvedValueOnce({
-    data: null,
-    error: { message: "no route for ana@example.test", code: "57P03" },
-  });
-
-  await logError("orders.create", "Charge failed for ana@example.test", { note: "private" });
-
-  const printed = JSON.stringify(print.mock.calls);
-  for (const detail of ["log_event", "57P03", "orders.create", "Charge failed for"]) {
-    expect(printed).toContain(detail);
-  }
-  expect(printed).not.toContain("ana@example.test");
-  vi.unstubAllEnvs();
-  print.mockRestore();
-});
-
-describe("logError — alertable escalation ({ alert: true })", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("pages PostHog with the SAME sanitized payload that goes to system_logs", async () => {
-    await logError(
-      "auth/callback",
-      "Consent write failed for user@example.test",
-      { documentType: "terms_of_service", password: "leak" },
-      { alert: true },
-    );
-
-    expect(mockRpc).toHaveBeenCalledWith("log_event", {
-      p_level: "error",
-      p_source: "auth/callback",
-      p_message: "Consent write failed for [REDACTED]",
-      p_context: { documentType: "terms_of_service", password: "[REDACTED]" },
-    });
-    expect(mockReportError).toHaveBeenCalledOnce();
-    const [err, context] = mockReportError.mock.calls[0] ?? [];
-    expect((err as Error).message).toBe("Consent write failed for [REDACTED]");
-    expect(context).toEqual({
+    const message = "Consent write failed for [REDACTED]";
+    expect(logged()).toEqual([
+      {
+        level: "error",
+        source: "auth/callback",
+        message,
+        timestamp: expect.any(String),
+        context: CLEAN,
+      },
+    ]);
+    expect(mockReportError).toHaveBeenCalledExactlyOnceWith(new Error(message), {
+      ...CLEAN,
       source: "auth/callback",
-      documentType: "terms_of_service",
-      password: "[REDACTED]",
-      $exception_fingerprint: "auth/callback: Consent write failed for [REDACTED]",
+      $exception_fingerprint: `auth/callback: ${message}`,
     });
   });
 
-  it("groups the alerts by the fingerprint of the caller, and caps them, but stores every error", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: { message: "database is down" } });
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    for (let sent = 0; sent < 15; sent++) {
-      await logError("next/action", `junk ${sent}`, {}, { alert: true, fingerprint: "one-issue" });
-    }
-    mockRpc.mockResolvedValue({ data: null, error: null });
-    vi.mocked(console.error).mockRestore();
+  it("only writes the line of a failure that is expected", async () => {
+    await logError("auth/callback", "Missing OAuth code", {}, { alert: false });
+    expect(logged()).toMatchObject([{ message: "Missing OAuth code" }]);
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
 
-    expect(mockRpc).toHaveBeenCalledTimes(15);
+  it("groups the alerts by the fingerprint of the caller, and caps them, but writes every line", async () => {
+    for (let sent = 0; sent < 15; sent++) {
+      await logError("next/action", `junk ${sent}`, {}, { fingerprint: "one-issue" });
+    }
+    expect(logged()).toHaveLength(15);
     expect(mockReportError.mock.calls.map(([, context]) => context.$exception_fingerprint)).toEqual(
       Array(10).fill("one-issue"),
     );
   });
 
-  it("does NOT page PostHog when alert is omitted and the RPC succeeds", async () => {
-    await logError("auth/callback", "Routine error", {});
-    expect(mockReportError).not.toHaveBeenCalled();
-  });
-
-  it("pages exactly ONCE when alert: true AND the logging RPC fails (no double page)", async () => {
-    mockRpc.mockRejectedValueOnce(new Error("DB connection lost"));
-
-    await expect(logError("system", "Crash", {}, { alert: true })).resolves.toBeUndefined();
-    expect(mockReportError).toHaveBeenCalledOnce();
-  });
-
-  it("still pages once via fallback when the sanitizer throws before the alert page", async () => {
-    const badContext: Record<string, unknown> = {};
-    Object.defineProperty(badContext, "bad", {
-      get() {
-        throw new Error("getter boom");
-      },
-      enumerable: true,
-    });
-
-    await expect(
-      logError("test/alert", "message", badContext, { alert: true }),
-    ).resolves.toBeUndefined();
+  it("still tells a person when its context cannot be read", async () => {
+    await logError("test/alert", "unreadable context", unreadable());
+    expect(logged()).toMatchObject([{ message: "unreadable context" }]);
     expect(mockReportError).toHaveBeenCalledOnce();
   });
 });
 
-describe("logAudit", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+function unreadable(): Record<string, unknown> {
+  return Object.defineProperty({}, "bad", {
+    get() {
+      throw new Error("getter boom");
+    },
+    enumerable: true,
   });
+}
 
+describe("logAudit", () => {
   it("calls log_audit_event RPC with correct mapped params", async () => {
     await logAudit({
-      userId: "user-789",
+      actorId: "user-789",
       action: "user.profile_updated",
       entityType: "user",
       entityId: "user-789",
       beforeData: { first_name: "Old" },
       afterData: { first_name: "New" },
-      ipAddress: "192.168.1.1",
     });
 
     expect(mockRpc).toHaveBeenCalledWith("log_audit_event", {
-      p_user_id: "user-789",
+      p_actor_id: "user-789",
       p_action: "user.profile_updated",
       p_entity_type: "user",
       p_entity_id: "user-789",
       p_before_data: { first_name: "Old" },
       p_after_data: { first_name: "New" },
-      p_ip_address: "192.168.1.1",
     });
   });
 
   it("maps optional fields to null when omitted", async () => {
-    await logAudit({ userId: "user-789", action: "login" });
+    await logAudit({ actorId: "user-789", action: "user.logged_in" });
 
     expect(mockRpc).toHaveBeenCalledWith(
       "log_audit_event",
@@ -184,21 +117,37 @@ describe("logAudit", () => {
         p_entity_id: null,
         p_before_data: null,
         p_after_data: null,
-        p_ip_address: null,
       }),
     );
   });
 });
 
-describe("logAudit — email fidelity (S4)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+describe("requireAudit", () => {
+  const row = {
+    actorId: "admin-1",
+    action: "user.email_changed_by_admin",
+    afterData: { changed_fields: ["email"], old_access_removed: false },
+  } as const;
+
+  it("writes the same row as logAudit", async () => {
+    await requireAudit(row);
+    await logAudit(row);
+    const [strict, usual] = mockRpc.mock.calls;
+    expect(strict).toEqual(usual);
+    expect(strict?.[1].p_after_data).toEqual(row.afterData);
   });
 
+  it("throws when the database refuses the row", async () => {
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "down", code: "42501" } });
+    await expect(requireAudit(row)).rejects.toThrow("The audit row was not written: down");
+  });
+});
+
+describe("logAudit — email fidelity (S4)", () => {
   it("removes the email by default", async () => {
     await logAudit({
-      userId: "admin-1",
-      action: "email_changed",
+      actorId: "admin-1",
+      action: "user.email_changed",
       beforeData: { email: "juancamilo@example.test" },
       afterData: { email: "new@example.test" },
     });
@@ -209,86 +158,49 @@ describe("logAudit — email fidelity (S4)", () => {
   });
 });
 
-describe("swallow boundary — throwing-getter payload (C2 regression guard)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("does NOT reject when logAudit beforeData has a throwing getter", async () => {
-    const badData: Record<string, unknown> = {};
-    Object.defineProperty(badData, "bad", {
-      get() {
-        throw new Error("getter boom");
-      },
-      enumerable: true,
-    });
-
-    await expect(
-      logAudit({ userId: "user-1", action: "logout", beforeData: badData }),
-    ).resolves.toBeUndefined();
+describe("an action that the Audit Log does not take", () => {
+  it.each([
+    ["the database refuses it", {}, { data: null, error: { message: "no route to db" } }],
+    ["it cannot be read", unreadable(), { data: null, error: null }],
+  ])("is reported without failing the work, when %s", async (_why, beforeData, answer) => {
+    mockRpc.mockResolvedValueOnce(answer);
+    await logAudit({ actorId: "user-1", action: "user.logged_out", beforeData });
+    mockRpc.mockReset().mockResolvedValue({ data: null, error: null });
+    expect(logged()).toMatchObject([{ source: "audit", context: { action: "user.logged_out" } }]);
     expect(mockReportError).toHaveBeenCalledOnce();
   });
 });
 
-describe("a write that nobody waits for", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it.each([
-    ["logError", () => logError("source", "message")],
-    ["logError with alert", () => logError("source", "message", {}, { alert: true })],
-    ["logAudit", () => logAudit({ userId: "u1", action: "logout" })],
-  ])("%s keeps the server alive until its row is written", async (_name, write) => {
-    let finishWrite!: (result: { error: null }) => void;
-    mockRpc.mockReturnValueOnce(new Promise((resolve) => (finishWrite = resolve)));
-
-    void write();
-
-    expect(mockAfter).toHaveBeenCalledOnce();
-    const onWritten = vi.fn();
-    const keptAlive = (mockAfter.mock.calls[0]![0] as Promise<void>).then(onWritten);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(onWritten).not.toHaveBeenCalled();
-
-    finishWrite({ error: null });
-    await keptAlive;
-    expect(onWritten).toHaveBeenCalledOnce();
-  });
-
-  it.each([
-    ["the alert of a logged error", { alert: true }, { error: null }],
-    ["the report of a write that failed", {}, { error: { message: "down" } }],
-  ])("keeps the server alive until %s is delivered", async (_case, opts, rpcResult) => {
-    let finishDelivery!: () => void;
-    mockRpc.mockResolvedValueOnce(rpcResult);
-    mockReportError.mockReturnValueOnce(
-      new Promise<void>((resolve) => {
-        finishDelivery = resolve;
-      }),
-    );
-
-    void logError("stripe-webhook", "failed", {}, opts);
-
+describe("work that nobody waits for", () => {
+  async function expectKeptAliveUntil(finish: () => void) {
     const onDone = vi.fn();
-    const keptAlive = (mockAfter.mock.calls[0]![0] as Promise<void>).then(onDone);
-    await vi.waitFor(() => expect(mockReportError).toHaveBeenCalledOnce());
+    const keptAlive = Promise.all(mockAfter.mock.calls.map(([work]) => work)).then(onDone);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(onDone).not.toHaveBeenCalled();
-
-    finishDelivery();
+    finish();
     await keptAlive;
     expect(onDone).toHaveBeenCalledOnce();
+  }
+
+  it("keeps the server alive until the audit row is written", async () => {
+    const row = Promise.withResolvers<{ error: null }>();
+    mockRpc.mockReturnValueOnce(row.promise);
+    void logAudit({ actorId: "u1", action: "user.logged_out" });
+    await expectKeptAliveUntil(() => row.resolve({ error: null }));
   });
 
-  it("still writes outside a request, where after() throws", async () => {
+  it("keeps the server alive until the alert is delivered", async () => {
+    const delivery = Promise.withResolvers<void>();
+    mockReportError.mockReturnValueOnce(delivery.promise);
+    void logError("stripe-webhook", "failed");
+    await expectKeptAliveUntil(delivery.resolve);
+  });
+
+  it("still alerts outside a request, where after() throws", async () => {
     mockAfter.mockImplementationOnce(() => {
       throw new Error("`after` was called outside a request scope");
     });
-
     await logError("script", "message");
-
-    expect(mockRpc).toHaveBeenCalledOnce();
-    expect(mockReportError).not.toHaveBeenCalled();
+    expect(mockReportError).toHaveBeenCalledOnce();
   });
 });

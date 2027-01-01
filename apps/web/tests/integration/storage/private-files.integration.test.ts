@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { updateMyProfile } from "@/tests/utils/versioned-edits";
-import { runSqlLocally } from "@/tests/utils/run-sql";
+import { databaseTime, runSqlLocally, warningsSince } from "@/tests/utils/run-sql";
 import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
 import { letTheDatabaseCallEdgeFunctions, whileTheVaultIsEmpty } from "@/tests/utils/vault";
 import { serviceClient } from "@/tests/utils/suite-clients";
@@ -242,24 +242,17 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     it("marks an abandoned upload as deleted when the Vault is empty, and records why its file stays", async () => {
       const { fileId, path } = await abandonAnUpload();
       makeADayOld(ownerId);
-      const since = runSqlLocally("select coalesce(max(id), 0) from public.system_logs");
+      const start = databaseTime();
       await whileTheVaultIsEmpty(async () => void runScheduledStep());
 
       const { data: file } = await service.from("user_files").select().eq("id", fileId).single();
       expect(file).toMatchObject({ deleted_at: expect.any(String) });
       expect(await isStored("files", path)).toBe(true);
-      const { data: failures } = await service
-        .from("system_logs")
-        .select("level, message, context")
-        .eq("source", "cleanup_orphan_user_files")
-        .gt("id", since);
-      expect(failures).toEqual([
-        {
-          level: "error",
-          message: "Leftover uploads stay in storage",
-          context: { error: "P0001 the Vault secrets project_url and secret_key are missing" },
-        },
-      ]);
+      await expect
+        .poll(() => warningsSince(start))
+        .toContain(
+          'cleanup_orphan_user_files: Leftover uploads stay in storage (P0001) {"error": "the Vault secrets project_url and secret_key are missing"}',
+        );
     });
   });
 
@@ -301,6 +294,23 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     }
   });
 
+  it("lets no person delete a file past its function, and no App Admin read it", async () => {
+    const { id: adminId, client: appAdmin } = await signIn();
+    await setProfile(service, adminId, { app_role: "admin" });
+    const created = await call("storage-create-upload-url", UPLOAD);
+    const { fileId, path } = created.data;
+    pathsToRemove.push(path);
+    await putObject(created.data, CONTENT);
+    expect(await confirm(fileId)).toBe("confirmed");
+
+    for (const person of [owner, appAdmin]) {
+      expect((await person.storage.from("files").remove([path])).data).toEqual([]);
+    }
+    expect((await service.storage.from("files").exists(path)).data).toBe(true);
+    expect((await appAdmin.storage.from("files").download(path)).data).toBeNull();
+    expect((await appAdmin.from("user_files").select("id").eq("id", fileId)).data).toEqual([]);
+  });
+
   it("refuses a deleted file to its owner before the cleanup removes it", async () => {
     const created = await call("storage-create-upload-url", UPLOAD);
     const { fileId, path } = created.data;
@@ -308,7 +318,9 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     await putObject(created.data, CONTENT);
     expect(await confirm(fileId)).toBe("confirmed");
     const download = () => owner.storage.from("files").download(path);
+    const row = () => owner.from("user_files").select("id").eq("id", fileId);
     expect((await download()).error).toBeNull();
+    expect((await row()).data).toHaveLength(1);
 
     const { error } = await service
       .from("user_files")
@@ -317,6 +329,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     expect(error).toBeNull();
 
     expect((await download()).data).toBeNull();
+    expect(await row()).toMatchObject({ data: [], error: null });
   });
 
   it("refuses every storage function and every private file to a deactivated user", async () => {
