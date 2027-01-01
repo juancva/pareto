@@ -233,7 +233,7 @@ describe.skipIf(!onDevServer)("devices of the dev toolbar on a local copy", () =
 
       await press("Escape");
       await expect.poll(() => evalJs(`document.querySelectorAll('${FRAME}').length`)).toBe("0");
-      expect(await evalJs(`document.activeElement.matches('${DEVICES}')`)).toBe("true");
+      await expect.poll(() => evalJs(`document.activeElement.matches('${DEVICES}')`)).toBe("true");
       expect(await evalJs("location.pathname")).toBe(PAGE);
     },
     TEST_TIMEOUT_MS,
