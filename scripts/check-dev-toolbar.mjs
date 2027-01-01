@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const WEB_DIR = fileURLToPath(new URL("../apps/web", import.meta.url));
 const BUILD_FOLDERS = [".next/static", ".next/server"];
 const TEXT_OF_EACH_PART = {
-  "components/dev-toolbar/dev-toolbar.tsx": "Dev toolbar",
+  "components/dev-toolbar/users-step.tsx": "Choose a user",
   "components/dev-toolbar/device-frame.tsx": "Device view",
 };
 

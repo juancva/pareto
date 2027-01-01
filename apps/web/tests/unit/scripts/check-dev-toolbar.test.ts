@@ -9,7 +9,7 @@ import { REPO_ROOT } from "../../utils/checkout-addresses";
 import { writeFile } from "../../utils/script-sandbox";
 
 const SCRIPT = "scripts/check-dev-toolbar.mjs";
-const PANEL = "apps/web/components/dev-toolbar/dev-toolbar.tsx";
+const PANEL = "apps/web/components/dev-toolbar/users-step.tsx";
 const DEVICE_FRAME = "apps/web/components/dev-toolbar/device-frame.tsx";
 const BROWSER_FILE = "apps/web/.next/static/chunks/app.js";
 const SERVER_FILE = "apps/web/.next/server/app/page.js";
@@ -42,8 +42,8 @@ it("accepts a build without the toolbar", () => {
 });
 
 it.each([
-  ["the panel", BROWSER_FILE, 'jsx("div",{"aria-label":"Dev toolbar"})'],
-  ["the panel", SERVER_FILE, 'jsx("div",{"aria-label":"Dev toolbar"})'],
+  ["the panel", BROWSER_FILE, 'jsx(Step,{title:"Choose a user"})'],
+  ["the panel", SERVER_FILE, 'jsx(Step,{title:"Choose a user"})'],
   ["the device frame", BROWSER_FILE, 'jsx(Dialog,{"aria-label":"Device view"})'],
 ])("rejects a build with %s in %s", (_part, file, text) => {
   write(file, text);
