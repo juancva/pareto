@@ -8,7 +8,7 @@ import { inviteToAppSchema, isSameEmail, type InviteToAppValues } from "@repo/va
 
 import { AccountWarning } from "@/components/admin/account-warning";
 import { AppRoleField } from "@/components/admin/app-role-field";
-import { NameFields } from "@/components/admin/name-fields";
+import { NameFields } from "@/components/name-fields";
 import { PendingInvitationWarning } from "@/components/admin/pending-invitation-warning";
 import { WarningAlert } from "@/components/admin/warning-alert";
 import { EMAIL_ERRORS, EmailField } from "@/components/auth/email-field";

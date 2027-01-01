@@ -18,6 +18,7 @@ import { brand } from "@/lib/brand";
 import { extractLink, waitForEmailTo } from "./auth/helpers/mailpit";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { giveName } from "@/tests/utils/test-person";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../utils/suite-address";
 import { serviceClient } from "@/tests/utils/suite-clients";
@@ -157,6 +158,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
           email_confirm: true,
         });
         if (error) throw new Error(`createUser failed: ${error.message}`);
+        await giveName(service, data.user.id);
         onTestFinished(() => deleteTestUser(service, data.user.id));
         await openTheResetEmail();
         await writeSubject(NEW_SUBJECT);

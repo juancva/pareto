@@ -55,7 +55,7 @@ _Avoid_: Debug bar, admin toolbar
 
 **Workspace**:
 A group of Profiles that share a space.
-_Avoid_: Tenant, workspace, team
+_Avoid_: Organization, account, tenant, team
 
 **Membership**:
 The link between one Profile and one Workspace, with one Workspace Role. Closing it removes access and keeps the record; coming back creates another.

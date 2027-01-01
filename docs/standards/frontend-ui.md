@@ -10,7 +10,6 @@ Do not install the auth components of Supabase UI: they bring their own browser 
 
 - In the app only `#main-content` scrolls: scroll it, not the window.
 - A toolbar wraps with container queries (`@container`), not viewport breakpoints: the sidebar changes its width. Copy `apps/web/components/admin/users-toolbar.tsx`.
-- `PageShell` centers every page beside the sidebar at the same 1280px. Tables fill it; forms stop at `max-w-2xl`.
 
 ## Tables
 

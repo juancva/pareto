@@ -67,12 +67,12 @@ describe.skipIf(!RUN)("who can use the public ID of a workspace (integration)", 
     expect(otherCase).not.toBe(publicId);
     const wrong = [
       otherCase,
-      publicId.replace("workspace_", "user_"),
+      publicId.replace("ws_", "user_"),
       `${publicId} `,
       "%",
       "",
       workspaceId,
-      `workspace_${workspaceId}`,
+      `ws_${workspaceId}`,
     ];
     for (const id of wrong) expect(await find(people.member.client, id)).toBeNull();
   });

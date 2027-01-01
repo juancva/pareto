@@ -9,6 +9,9 @@
 
 - Deactivating an account keeps its personal data, so it does not answer a legal request to be forgotten: [what erasing one leaves](operations-sop/portable-identity.md#what-happens-to-an-account).
 
+- **The word.** If every customer is a company, change Workspace to Organization only in the texts that people read, never in the code.
+- **Billing.** When you charge, add `billing_accounts` with the Stripe customer, and point each workspace to the one that pays. The payer may not be a member, so avoid the profile.
+
 If your customers must not create workspaces, restrict `open_my_workspace` in the database, not only in the navigation.
 
 ## Make it yours

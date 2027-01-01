@@ -384,173 +384,6 @@ export type Database = {
           },
         ];
       };
-      workspace_invitations: {
-        Row: {
-          accepted_at: string | null;
-          code_hash: string;
-          created_at: string;
-          email: string;
-          expires_at: string;
-          id: string;
-          invited_by: string | null;
-          workspace_role: string;
-          workspace_id: string;
-          revoked_at: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          accepted_at?: string | null;
-          code_hash: string;
-          created_at?: string;
-          email: string;
-          expires_at: string;
-          id?: string;
-          invited_by?: string | null;
-          workspace_role: string;
-          workspace_id: string;
-          revoked_at?: string | null;
-        };
-        Update: {
-          accepted_at?: string | null;
-          code_hash?: string;
-          created_at?: string;
-          email?: string;
-          expires_at?: string;
-          id?: string;
-          invited_by?: string | null;
-          workspace_role?: string;
-          workspace_id?: string;
-          revoked_at?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "workspace_invitations_invited_by_fkey";
-            columns: ["invited_by"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "workspace_invitations_workspace_id_fkey";
-            columns: ["workspace_id"];
-            isOneToOne: false;
-            referencedRelation: "workspaces";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      workspace_members: {
-        Row: {
-          created_at: string;
-          deleted_at: string | null;
-          deleted_by: string | null;
-          id: string;
-          workspace_role: string;
-          workspace_id: string;
-          user_id: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          created_at?: string;
-          deleted_at?: string | null;
-          deleted_by?: string | null;
-          id?: string;
-          workspace_role: string;
-          workspace_id: string;
-          user_id: string;
-        };
-        Update: {
-          created_at?: string;
-          deleted_at?: string | null;
-          deleted_by?: string | null;
-          id?: string;
-          workspace_role?: string;
-          workspace_id?: string;
-          user_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "workspace_members_deleted_by_fkey";
-            columns: ["deleted_by"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "workspace_members_workspace_id_fkey";
-            columns: ["workspace_id"];
-            isOneToOne: false;
-            referencedRelation: "workspaces";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "workspace_members_user_id_fkey";
-            columns: ["user_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      workspaces: {
-        Row: {
-          created_at: string;
-          created_by: string | null;
-          deleted_at: string | null;
-          deleted_by: string | null;
-          id: string;
-          name: string;
-          public_id: string;
-          updated_at: string;
-          updated_by: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          created_at?: string;
-          created_by?: string | null;
-          deleted_at?: string | null;
-          deleted_by?: string | null;
-          id?: string;
-          name: string;
-          public_id?: string;
-          updated_at?: string;
-          updated_by?: string | null;
-        };
-        Update: {
-          created_at?: string;
-          created_by?: string | null;
-          deleted_at?: string | null;
-          deleted_by?: string | null;
-          id?: string;
-          name?: string;
-          public_id?: string;
-          updated_at?: string;
-          updated_by?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "workspaces_created_by_fkey";
-            columns: ["created_by"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "workspaces_deleted_by_fkey";
-            columns: ["deleted_by"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "workspaces_updated_by_fkey";
-            columns: ["updated_by"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       profiles: {
         Row: {
           app_role: string;
@@ -848,6 +681,173 @@ export type Database = {
           },
         ];
       };
+      workspace_invitations: {
+        Row: {
+          accepted_at: string | null;
+          code_hash: string;
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+          invited_by: string | null;
+          revoked_at: string | null;
+          workspace_id: string;
+          workspace_role: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at?: string | null;
+          code_hash: string;
+          created_at?: string;
+          email: string;
+          expires_at: string;
+          id?: string;
+          invited_by?: string | null;
+          revoked_at?: string | null;
+          workspace_id: string;
+          workspace_role: string;
+        };
+        Update: {
+          accepted_at?: string | null;
+          code_hash?: string;
+          created_at?: string;
+          email?: string;
+          expires_at?: string;
+          id?: string;
+          invited_by?: string | null;
+          revoked_at?: string | null;
+          workspace_id?: string;
+          workspace_role?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workspace_invitations_invited_by_fkey";
+            columns: ["invited_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workspace_invitations_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workspace_members: {
+        Row: {
+          created_at: string;
+          deleted_at: string | null;
+          deleted_by: string | null;
+          id: string;
+          user_id: string;
+          workspace_id: string;
+          workspace_role: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          id?: string;
+          user_id: string;
+          workspace_id: string;
+          workspace_role: string;
+        };
+        Update: {
+          created_at?: string;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          id?: string;
+          user_id?: string;
+          workspace_id?: string;
+          workspace_role?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workspace_members_deleted_by_fkey";
+            columns: ["deleted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workspace_members_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workspace_members_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workspaces: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          deleted_by: string | null;
+          id: string;
+          name: string;
+          public_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          id?: string;
+          name: string;
+          public_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          id?: string;
+          name?: string;
+          public_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workspaces_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workspaces_deleted_by_fkey";
+            columns: ["deleted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workspaces_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -946,14 +946,9 @@ export type Database = {
       get_legal_page: { Args: { p_slug: string }; Returns: Json };
       get_my_actor_id: { Args: Record<PropertyKey, never>; Returns: string };
       get_my_invitation: { Args: { p_code: string }; Returns: Json };
-      get_my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_profile: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
       get_notification_flag: { Args: { p_key: string }; Returns: boolean };
-      get_workspace_invitations: { Args: { p_workspace_id: string }; Returns: Json };
-      get_workspace_members: {
-        Args: { p_workspace_id: string; p_page?: number; p_page_size?: number; p_search?: string };
-        Returns: Json;
-      };
       get_public_app_settings: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -974,6 +969,11 @@ export type Database = {
           email: string;
           subject: string;
         }[];
+      };
+      get_workspace_invitations: { Args: { p_workspace_id: string }; Returns: Json };
+      get_workspace_members: {
+        Args: { p_page?: number; p_page_size?: number; p_search?: string; p_workspace_id: string };
+        Returns: Json;
       };
       has_welcome_email: { Args: { p_user_id: string }; Returns: boolean };
       invite_to_app: {
@@ -1021,8 +1021,8 @@ export type Database = {
       my_memberships: {
         Args: Record<PropertyKey, never>;
         Returns: {
-          workspace_role: string;
           workspace_id: string;
+          workspace_role: string;
         }[];
       };
       open_my_workspace: { Args: { p_last_visited?: string }; Returns: string };
@@ -1055,7 +1055,7 @@ export type Database = {
         }[];
       };
       remove_workspace_member: {
-        Args: { p_workspace_id: string; p_user_id: string };
+        Args: { p_user_id: string; p_workspace_id: string };
         Returns: Json;
       };
       revoke_workspace_invitation: {
@@ -1087,8 +1087,8 @@ export type Database = {
         Args: {
           p_expected_role: string;
           p_new_role: string;
-          p_workspace_id: string;
           p_user_id: string;
+          p_workspace_id: string;
         };
         Returns: Json;
       };
@@ -1103,12 +1103,12 @@ export type Database = {
         };
         Returns: Json;
       };
-      update_workspace_name: {
-        Args: { p_expected_updated_at: string; p_name: string; p_workspace_id: string };
-        Returns: Json;
-      };
       update_user_app_role: {
         Args: { p_expected_updated_at: string; p_new_role: string; p_user_id: string };
+        Returns: Json;
+      };
+      update_workspace_name: {
+        Args: { p_expected_updated_at: string; p_name: string; p_workspace_id: string };
         Returns: Json;
       };
       upsert_legal_page: {

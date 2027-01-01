@@ -13,7 +13,7 @@ import {
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const run = randomUUID();
-const newPublicId = () => `workspace_${randomUUID().replace(/[-0]/g, "a").slice(0, 16)}`;
+const newPublicId = () => `ws_${randomUUID().replace(/[-0]/g, "a").slice(0, 16)}`;
 const addressOf = (email: string) => `${run}-${email}`;
 
 const THE_INVITED_BEFORE_WHO_INVITES = TEST_USERS.toReversed();
@@ -41,7 +41,7 @@ const everyRow = () =>
     select to_jsonb(u) from auth.users u where email like '${run}%' order by email;
     select to_jsonb(p) from profiles p where email like '${run}%' order by email;
     select to_jsonb(i) from workspace_invitations i where email like '${run}%' order by id;
-    select to_jsonb(o) from workspaces w where public_id in (${workspaceIds}) order by id;
+    select to_jsonb(w) from workspaces w where public_id in (${workspaceIds}) order by id;
     select to_jsonb(m) from workspace_members m
       join workspaces w on w.id = m.workspace_id
       where w.public_id in (${workspaceIds}) order by m.id`);

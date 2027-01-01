@@ -13,8 +13,10 @@ import {
   waitForUrlContains,
 } from "./auth/helpers/agent-browser";
 import { getEmailCode, getEmailLink } from "./auth/helpers/mailpit";
+import { sayWhoYouAre } from "./auth/helpers/welcome";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { publicIdOf, setMembership } from "@/tests/utils/memberships";
+import { giveName } from "@/tests/utils/test-person";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
@@ -38,6 +40,7 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
       email_confirm: true,
     });
     if (error) throw new Error(`person fixture failed: ${error.message}`);
+    await giveName(admin, data.user.id);
     return data.user.id;
   }
 
@@ -130,6 +133,7 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
       await waitForUrlContains("/invitation?token=", 20_000);
       await seesInvitation();
       await clickButton("Accept invitation");
+      await sayWhoYouAre();
       expect(await waitForUrlContains("/portal/w/", 20_000)).toBe(`/portal/w/${publicId}`);
       expect(await guestMemberships()).toEqual([[workspaceId, "admin"]]);
     },

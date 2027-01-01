@@ -10,6 +10,7 @@ import { offsetPageOf } from "./page-schemas";
 import { personSchema, toPerson } from "./person";
 
 const memberSchema = personSchema.extend({
+  email: z.string().nullable(),
   workspace_role: z.enum(WORKSPACE_ROLES),
 });
 

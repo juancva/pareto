@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const { rpc, signOut, getClaims, logError, requireActiveUser } = vi.hoisted(() => ({
+const { rpc, signOut, getClaims, logError, requireActiveUserEvenUnnamed } = vi.hoisted(() => ({
   rpc: vi.fn(),
   signOut: vi.fn(async () => ({ error: null })),
   getClaims: vi.fn(),
   logError: vi.fn(),
-  requireActiveUser: vi.fn(),
+  requireActiveUserEvenUnnamed: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
@@ -20,7 +20,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/logging", () => ({ logError }));
 vi.mock("@/lib/auth/logout", () => ({ performLogout: vi.fn() }));
-vi.mock("@/lib/auth/guards", () => ({ requireActiveUser }));
+vi.mock("@/lib/auth/guards", () => ({ requireActiveUserEvenUnnamed }));
 
 import { AuthRetryableFetchError } from "@supabase/supabase-js";
 import { profileKeys } from "@repo/hooks";
@@ -37,7 +37,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   browserCache = new QueryClient();
   getClaims.mockResolvedValue({ data: { claims: { sub: "guest" } }, error: null });
-  requireActiveUser.mockResolvedValue({ profile: { ...RAW_PROFILE, email: "guest@example.test" } });
+  requireActiveUserEvenUnnamed.mockResolvedValue({
+    profile: { ...RAW_PROFILE, email: "guest@example.test" },
+  });
 });
 
 it("shows the invitation before the browser has read anything", async () => {
@@ -73,7 +75,7 @@ it("hides the invitation and ends the session of a person who is deactivated mea
 
 it("reads no invitation for a session that the app refuses", async () => {
   const refused = new Error("refused");
-  requireActiveUser.mockRejectedValue(refused);
+  requireActiveUserEvenUnnamed.mockRejectedValue(refused);
   await expect(open()).rejects.toBe(refused);
   expect(rpc).not.toHaveBeenCalled();
 });
@@ -101,7 +103,7 @@ describe("without a session", () => {
     await open();
     expect(screen.getByRole("heading", { name: "You were invited" })).toBeInTheDocument();
     expect(rpc).not.toHaveBeenCalled();
-    expect(requireActiveUser).not.toHaveBeenCalled();
+    expect(requireActiveUserEvenUnnamed).not.toHaveBeenCalled();
   });
 
   it.each([

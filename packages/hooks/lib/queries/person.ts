@@ -15,7 +15,9 @@ export function avatarUrlOf(path: string | null, client: DbClient): string | nul
   return path ? getAvatarUrl(client, path) : null;
 }
 
-export function toPerson(raw: z.infer<typeof personSchema>, client: DbClient) {
+type RawPerson<Email> = Omit<z.infer<typeof personSchema>, "email"> & { email: Email };
+
+export function toPerson<Email extends string | null>(raw: RawPerson<Email>, client: DbClient) {
   return {
     id: raw.id,
     email: raw.email,

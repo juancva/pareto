@@ -12,6 +12,9 @@ const NAME_RULES = {
   lastName: personName("Last name"),
 };
 
+export const fullNameSchema = z.object(NAME_RULES);
+export type FullName = z.infer<typeof fullNameSchema>;
+
 type NameField = keyof typeof NAME_RULES;
 export type SavedNames = Record<NameField, string | null>;
 

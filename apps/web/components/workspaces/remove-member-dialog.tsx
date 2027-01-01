@@ -1,6 +1,7 @@
 "use client";
 
 import type { MyWorkspace, WorkspaceMember } from "@repo/hooks";
+import { personName } from "@repo/utils";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRemoveMember } from "@/lib/hooks/use-manage-workspace";
@@ -22,7 +23,7 @@ export function RemoveMemberDialog({ workspace, member, onClose }: RemoveMemberD
       onConfirm={() => removal.mutate(member.id)}
       onClose={onClose}
     >
-      Remove <span className="text-foreground font-medium">{member.email}</span> from{" "}
+      Remove <span className="text-foreground font-medium">{personName(member)}</span> from{" "}
       {workspace.name}? They lose access immediately.
     </ConfirmDialog>
   );

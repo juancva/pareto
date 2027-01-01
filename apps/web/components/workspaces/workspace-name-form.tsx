@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type SyntheticEvent } from "react";
-import { useEditVersion, useServerSyncedField, type MyWorkspace } from "@repo/hooks";
+import { useEditVersion, useProfile, useServerSyncedField, type MyWorkspace } from "@repo/hooks";
 import { workspaceNameSchema } from "@repo/validators";
 
 import { ConflictDialog } from "@/components/conflict-dialog";
@@ -18,6 +18,8 @@ export function WorkspaceNameForm({ workspace }: { workspace: MyWorkspace }) {
   const { mutate, isPending, error } = useRenameWorkspace(workspace.id);
   const name = useServerSyncedField(workspace.name);
   const { version } = useEditVersion(workspace.updatedAt, name.isDirty);
+  const { data: viewer } = useProfile();
+  const suggestsOwnName = workspace.workspaceRole === "owner" && viewer?.firstName;
   const [refusal, setRefusal] = useState<string>();
   const { message, conflict } = useSaveFailure(error);
 
@@ -50,6 +52,7 @@ export function WorkspaceNameForm({ workspace }: { workspace: MyWorkspace }) {
       <TextField
         id={FIELD_ID}
         label="Name"
+        placeholder={suggestsOwnName ? `${viewer.firstName}'s workspace` : undefined}
         value={name.value}
         onChange={(event) => {
           setRefusal(undefined);

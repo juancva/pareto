@@ -107,7 +107,7 @@ describe.skipIf(!RUN)("an invitation that names its workspace by ID (integration
 
   it("gives an owner the same answer for the UUID, another kind of ID or a damaged one", async () => {
     const email = `nobody-${randomUUID()}@example.test`;
-    const wrong = [acme, publicId.replace("workspace_", "user_"), publicId.slice(0, -1), "Acme"];
+    const wrong = [acme, publicId.replace("ws_", "user_"), publicId.slice(0, -1), "Acme"];
     for (const workspaceId of wrong) {
       expect(await invite(people.owner.client, workspaceId, email)).toEqual({
         status: 403,

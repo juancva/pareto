@@ -22,6 +22,7 @@ export async function createSignedInPerson(
     email_confirm: true,
   });
   if (created.error) throw new Error(`createUser failed: ${created.error.message}`);
+  await giveName(service, created.data.user.id);
   const client = visitorClient();
   const signedIn = await client.auth.signInWithPassword({ email, password: PASSWORD });
   if (signedIn.error) throw new Error(`sign-in failed: ${signedIn.error.message}`);
@@ -36,3 +37,6 @@ export async function setProfile(
   const { error } = await service.from("profiles").update(values).eq("id", id);
   if (error) throw new Error(`profile fixture failed: ${error.message}`);
 }
+
+export const giveName = (service: SupabaseClient, id: string) =>
+  setProfile(service, id, { first_name: "Test", last_name: "Person" });

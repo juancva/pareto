@@ -12,6 +12,7 @@ import {
 import { waitForEmailTo } from "./helpers/mailpit";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
 import { countRecordedSignups } from "./helpers/recorded-signups";
+import { sayWhoYouAre } from "./helpers/welcome";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
@@ -54,6 +55,7 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
       await check("#terms");
 
       await click("button[type=submit]");
+      await sayWhoYouAre();
       const location = await waitForUrlContains("/portal/w/");
       expect(location.startsWith("/portal/w/")).toBe(true);
 

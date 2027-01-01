@@ -35,15 +35,9 @@ export function ManagedPeople({ workspace, viewerId, onInvite }: ManagedPeoplePr
       onValueChange={(value) => void setTab(PEOPLE_TABS.find((name) => name === value) ?? null)}
       className="min-w-0 gap-4"
     >
-      <TabsList
-        variant="line"
-        aria-label="People"
-        className="border-border-divider w-full justify-start border-b"
-      >
-        <TabsTrigger value="members" className="flex-none">
-          {WORKSPACE_PEOPLE_TAB_LABELS.members}
-        </TabsTrigger>
-        <TabsTrigger value="pending" className="flex-none">
+      <TabsList aria-label="People">
+        <TabsTrigger value="members">{WORKSPACE_PEOPLE_TAB_LABELS.members}</TabsTrigger>
+        <TabsTrigger value="pending">
           {WORKSPACE_PEOPLE_TAB_LABELS.pending}{" "}
           {invitations && invitations.length > 0 && (
             <Badge variant="secondary">{invitations.length}</Badge>

@@ -28,7 +28,6 @@ Merge `main` into `dev`, wait for green there, and then open the PR to `main`, w
 - Runners of your own must be new for each job, with no access to a private network, because a pull request runs its code there.
 - Dependabot does not see the Edge Functions: once a month run `deno audit` in `supabase/functions`, raise the `npm:` versions by hand with `deno.lock`, and run `pnpm test:functions`.
 - A test that passes only on retry is a failure. Find the cause: do not add `retry`.
-- A gated suite uses `requireSuiteEnv()` with `describe.skipIf`.
 
 ## Speed
 
@@ -48,7 +47,6 @@ Assert through a signed-in user. `service_role` is only for setup and cleanup.
 
 ## Test data
 
-- Create new users in each test and delete them after it.
 - Test addresses end in `@example.test`, never `@test.com`, which is a real domain. An address that receives real mail never goes in committed code.
 - For a signed-in person use `createSignedInPerson`; use `auth.signUp` only when the sign-up is what you test.
 

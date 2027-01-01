@@ -29,7 +29,9 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
 
   beforeAll(async () => {
     for (const letter of ["a", "b", "c"]) {
-      people.push(await createSignedInPerson(service, `${letter}-past-end-${RUN_ID}`));
+      const person = await createSignedInPerson(service, `${letter}-past-end-${RUN_ID}`);
+      await setProfile(service, person.id, { first_name: letter });
+      people.push(person);
     }
     emails = people.map(({ email }) => email);
     const admin = people[0]!;

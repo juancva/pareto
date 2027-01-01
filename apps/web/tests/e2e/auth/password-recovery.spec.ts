@@ -11,6 +11,7 @@ import {
 } from "./helpers/agent-browser";
 import { extractLink, getEmailLink, waitForEmailTo } from "./helpers/mailpit";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { giveName } from "@/tests/utils/test-person";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
@@ -50,6 +51,7 @@ describe.skipIf(!RUN)("Password recovery E2E", () => {
     });
     if (error) throw new Error(`admin.createUser failed for ${email}: ${error.message}`);
     createdUserId = data.user.id;
+    await giveName(adminClient, createdUserId);
   }
 
   async function resetFromTheEmail(email: string, since: Date) {

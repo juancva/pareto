@@ -23,7 +23,7 @@ vi.mock("@/lib/logging", () => ({
 }));
 
 import { logError } from "@/lib/logging";
-import { requireActiveUser, requireRole } from "@/lib/auth/guards";
+import { requireActiveUser, requireActiveUserEvenUnnamed, requireRole } from "@/lib/auth/guards";
 import AdminLayout from "@/app/(app)/admin/layout";
 import { RAW_PROFILE } from "../../utils/raw-profile";
 
@@ -60,6 +60,23 @@ describe("requireActiveUser", () => {
     expect(result.profile).toMatchObject({ id: "user-123", is_active: true });
     expect(mockRedirect).not.toHaveBeenCalled();
   });
+
+  it.each(["first_name", "last_name"])(
+    "asks who the person is when the profile has no %s, and remembers the page",
+    async (missing) => {
+      request.page = "/portal/account/profile";
+      makeRedirectThrow();
+      const profile = { ...RAW_PROFILE, [missing]: null };
+      mockRpc.mockResolvedValue({ data: profile, error: null });
+
+      await expect(requireActiveUser()).rejects.toThrow(
+        "/welcome?return-url=%2Fportal%2Faccount%2Fprofile",
+      );
+      await expect(requireRole("admin")).rejects.toThrow("/welcome?");
+      await expect(requireActiveUserEvenUnnamed()).resolves.toMatchObject({ profile });
+      mockRpc.mockReset();
+    },
+  );
 
   it("calls redirect('/login?reason=deactivated') when is_active is false", async () => {
     makeRedirectThrow();

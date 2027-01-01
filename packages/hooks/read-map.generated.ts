@@ -1,8 +1,5 @@
 export const READS = {
-  find_my_workspace: {
-    tables: ["workspace_members", "workspaces", "profiles"],
-    refetchMs: 300000,
-  },
+  find_my_workspace: { tables: ["profiles", "workspace_members", "workspaces"], refetchMs: 300000 },
   get_admin_audit_logs: { tables: ["audit_logs", "profiles"], refetchMs: 300000 },
   get_admin_users: { tables: ["profiles"], refetchMs: 60000 },
   get_all_legal_pages: { tables: ["legal_pages", "profiles"], refetchMs: 300000 },
@@ -21,27 +18,24 @@ export const READS = {
   get_my_invitation: {
     tables: [
       "app_invitations",
+      "profiles",
       "workspace_invitations",
       "workspace_members",
       "workspaces",
-      "profiles",
     ],
     refetchMs: 300000,
   },
-  get_my_workspaces: {
-    tables: ["workspace_members", "workspaces", "profiles"],
-    refetchMs: 300000,
-  },
   get_my_profile: { tables: ["profiles"], refetchMs: 300000 },
+  get_my_workspaces: { tables: ["profiles", "workspace_members", "workspaces"], refetchMs: 300000 },
+  get_public_app_settings: { tables: ["app_settings"], refetchMs: 300000 },
   get_workspace_invitations: {
-    tables: ["workspace_invitations", "workspace_members", "workspaces", "profiles"],
+    tables: ["profiles", "workspace_invitations", "workspace_members", "workspaces"],
     refetchMs: 300000,
   },
   get_workspace_members: {
-    tables: ["workspace_members", "workspaces", "profiles"],
+    tables: ["profiles", "workspace_members", "workspaces"],
     refetchMs: 300000,
   },
-  get_public_app_settings: { tables: ["app_settings"], refetchMs: 300000 },
 } as const;
 export type ReadName = keyof typeof READS;
 export const GATES = [
@@ -67,8 +61,8 @@ export const WRITES = [
   "update_app_setting",
   "update_member_role",
   "update_my_profile",
-  "update_workspace_name",
   "update_user_app_role",
+  "update_workspace_name",
   "withdraw_app_invitation",
 ] as const;
 export type WriteName = (typeof WRITES)[number];

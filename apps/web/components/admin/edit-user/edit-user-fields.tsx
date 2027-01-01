@@ -2,7 +2,7 @@ import { useController, useFormContext } from "react-hook-form";
 import type { AdminUser } from "@repo/hooks";
 import { isSameEmail, type AdminEditUserInput } from "@repo/validators";
 import { AppRoleField } from "@/components/admin/app-role-field";
-import { NameFields } from "@/components/admin/name-fields";
+import { NameFields } from "@/components/name-fields";
 import { AvatarUploader } from "@/components/avatar-uploader";
 import { TextField } from "@/components/text-field";
 import type { useStagedAvatar } from "@/lib/hooks/use-staged-avatar";

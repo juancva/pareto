@@ -220,6 +220,35 @@ CREATE TRIGGER need_active_owner_to_return BEFORE UPDATE OF deactivated_at ON pu
   FOR EACH ROW WHEN (OLD.deactivated_at IS NOT NULL AND NEW.deactivated_at IS NULL AND NEW.deleted_at IS NULL)
   EXECUTE FUNCTION private.need_active_owner_to_return();
 
+CREATE FUNCTION private.first_workspace_name(p_first_name text)
+RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = ''
+AS $$
+  SELECT LEFT(p_first_name, 88) || '''s workspace'
+$$;
+
+CREATE FUNCTION private.rename_first_workspace_with_its_owner()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+BEGIN
+  UPDATE public.workspaces w
+  SET name = private.first_workspace_name(NEW.first_name)
+  FROM public.workspace_members m
+  WHERE w.created_by = NEW.id
+    AND w.name = private.first_workspace_name(OLD.first_name)
+    AND w.deleted_at IS NULL
+    AND m.workspace_id = w.id
+    AND m.user_id = NEW.id
+    AND m.workspace_role = 'owner'
+    AND m.deleted_at IS NULL;
+  RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER rename_first_workspace_with_its_owner AFTER UPDATE OF first_name ON public.profiles
+  FOR EACH ROW WHEN (OLD.first_name <> NEW.first_name) EXECUTE FUNCTION private.rename_first_workspace_with_its_owner();
+
 CREATE FUNCTION public.open_my_workspace(p_last_visited text DEFAULT NULL)
 RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
@@ -234,10 +263,7 @@ BEGIN
 
     IF NOT EXISTS (SELECT 1 FROM public.workspace_members WHERE user_id = v_uid) THEN
       INSERT INTO public.workspaces (name, created_by, updated_by)
-      SELECT
-        LEFT(COALESCE(NULLIF(TRIM(first_name), ''), split_part(email, '@', 1)), 85) || '''s workspace',
-        id,
-        id
+      SELECT private.first_workspace_name(first_name), id, id
       FROM public.profiles
       WHERE id = v_uid
       RETURNING id INTO v_workspace_id;
@@ -354,8 +380,9 @@ RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_pattern text := private.search_pattern(p_search);
-  v_manages boolean := private.is_workspace_admin(p_workspace_id);
+  v_caller_id uuid := (SELECT public.get_my_actor_id());
+  v_pattern   text := private.search_pattern(p_search);
+  v_manages   boolean := private.is_workspace_admin(p_workspace_id);
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.my_memberships() WHERE workspace_id = p_workspace_id) THEN
     RAISE EXCEPTION 'Access denied'
@@ -363,16 +390,17 @@ BEGIN
   END IF;
 
   RETURN (WITH matching AS (
-    SELECT pr.id, m.workspace_role
+    SELECT pr.id, m.workspace_role, seen.email
     FROM public.workspace_members m
     JOIN public.profiles pr ON pr.id = m.user_id
+    CROSS JOIN LATERAL (SELECT CASE WHEN v_manages OR pr.id = v_caller_id THEN pr.email END AS email) seen
     WHERE m.workspace_id = p_workspace_id
       AND m.deleted_at IS NULL
       AND pr.deleted_at IS NULL
       AND (pr.is_active OR v_manages)
       AND (
         v_pattern IS NULL
-        OR private.person_search_text(pr.first_name, pr.last_name, pr.email) ILIKE v_pattern
+        OR private.person_search_text(pr.first_name, pr.last_name, COALESCE(seen.email, '')) ILIKE v_pattern
       )
   ),
   offset_page AS (
@@ -381,7 +409,7 @@ BEGIN
   page_rows AS (
     SELECT
       pr.id,
-      pr.email,
+      matching.email,
       pr.first_name,
       pr.last_name,
       pr.avatar_url,
@@ -389,12 +417,12 @@ BEGIN
       matching.workspace_role
     FROM matching
     JOIN public.profiles pr ON pr.id = matching.id
-    ORDER BY pr.email
+    ORDER BY lower(pr.first_name), lower(pr.last_name), pr.id
     LIMIT (SELECT page_size FROM offset_page)
     OFFSET (SELECT row_offset FROM offset_page)
   )
   SELECT reply || jsonb_build_object(
-    'data', (SELECT COALESCE(jsonb_agg(to_jsonb(page_rows) ORDER BY page_rows.email), '[]'::jsonb) FROM page_rows)
+    'data', (SELECT COALESCE(jsonb_agg(to_jsonb(page_rows) ORDER BY lower(page_rows.first_name), lower(page_rows.last_name), page_rows.id), '[]'::jsonb) FROM page_rows)
   )
   FROM offset_page);
 END;

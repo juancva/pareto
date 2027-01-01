@@ -11,6 +11,7 @@ import {
 } from "./helpers/agent-browser";
 import { getEmailLink } from "./helpers/mailpit";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { giveName } from "@/tests/utils/test-person";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 import { serviceClient } from "@/tests/utils/suite-clients";
@@ -36,6 +37,7 @@ describe.skipIf(!RUN)("sign-in from a page that needs a session", () => {
     });
     if (error) throw error;
     userId = data.user.id;
+    await giveName(admin, userId);
 
     await open(`${APP_URL}${REQUESTED_PAGE}`);
     await waitForUrlContains("/login?");

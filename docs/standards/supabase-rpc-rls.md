@@ -16,7 +16,7 @@ In a `userEndpoint()`, when the person should see why the database said no, answ
 
 ## RLS policy rules
 
-- **A policy names its operation**, never `FOR ALL`, and an operation has one policy unless two groups of people need different rules. Postgres joins them with `OR`, so each one opens the table alone. Look at the existing ones first: `SELECT policyname, cmd, qual, with_check FROM pg_policies WHERE tablename = '<table>'`.
+- **A policy names its operation**, never `FOR ALL`, and an operation has one policy unless two groups of people need different rules. Postgres joins them with `OR`, so each one opens the table alone.
 - In a policy, wrap each helper call in a `SELECT`, such as `(SELECT public.get_my_actor_id())`, so it runs once for each statement and not for each row.
 
 ### Workspaces
@@ -28,7 +28,6 @@ In a `userEndpoint()`, when the person should see why the database said no, answ
 ### Profiles and files
 
 - Nothing is stored in the `files` bucket without a `user_files` row, or the daily cleanup job deletes it after a day. A `CHECK` keeps that row inside the folder of its owner.
-- In `avatars`, the cleanup deletes after a day each photo in a user's folder that is not their current one.
 
 ### Accepted risks
 

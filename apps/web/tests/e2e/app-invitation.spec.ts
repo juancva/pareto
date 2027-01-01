@@ -16,6 +16,7 @@ import {
 } from "./auth/helpers/agent-browser";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
 import { getEmailCode, getEmailLink } from "./auth/helpers/mailpit";
+import { sayWhoYouAre } from "./auth/helpers/welcome";
 import { brand } from "@/lib/brand";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -102,6 +103,7 @@ describe.skipIf(!RUN)("An invitation to the app by email (E2E)", () => {
       await waitForText(`Join ${brand.appName}`);
       await waitForText("invited you to be an Admin");
       await clickButton("Accept invitation");
+      await sayWhoYouAre();
       expect(await waitForUrlContains("/admin/", 20_000)).toBe("/admin/dashboard");
 
       await open(`${APP_URL}/admin/users`);

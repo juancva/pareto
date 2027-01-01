@@ -25,6 +25,7 @@ const PAGES_LEFT_OUT: Record<string, string> = {
   "/legal": "it only redirects to the terms",
   "/logout": "it ends the session as soon as it opens",
   "/portal": "it redirects to a workspace, and creates one for a person who never had any",
+  "/welcome": "it sends away everyone who has a name, and every test user has one",
   "/update-password": "it needs the session that the link of an email opens",
 };
 

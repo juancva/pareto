@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { click, close, open, waitForSelector, waitForUrlContains } from "./helpers/agent-browser";
+import { sayWhoYouAre } from "./helpers/welcome";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
@@ -40,6 +41,7 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
       await open(link);
       await waitForSelector("button[type=submit]");
       await click("button[type=submit]");
+      await sayWhoYouAre();
       const location = await waitForUrlContains("/portal/w/", 20_000);
       expect(location.startsWith("/portal/w/")).toBe(true);
     },

@@ -6,10 +6,12 @@ import { SESSION_ENDED } from "@repo/db/errors";
 import type { DbClient } from "@repo/db/types";
 import { failPage } from "@/lib/errors/fail-page";
 import { authPageHref } from "@/lib/auth/auth-page-href";
+import { hasFullName } from "@/lib/auth/has-full-name";
 import { isOutage } from "../../../../supabase/functions/_shared/is-outage.ts";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { DEFAULT_AUTHENTICATED_ROUTE, validateRedirectUrl } from "@/lib/auth/redirect";
 import { REQUESTED_PAGE_HEADER } from "@/lib/auth/routes";
+import { WELCOME_ROUTE } from "@/lib/routes";
 import type { UserProfile } from "@repo/hooks";
 import type { AppRole } from "@repo/types/auth";
 
@@ -37,7 +39,7 @@ async function refuseWithoutProfile(cause: unknown): Promise<never> {
   throw failure;
 }
 
-export const requireActiveUser = cache(async (): Promise<AuthGuardResult> => {
+export const requireActiveUserEvenUnnamed = cache(async (): Promise<AuthGuardResult> => {
   const supabase = await createClient();
 
   const result = await loadMyProfile(supabase);
@@ -53,6 +55,12 @@ export const requireActiveUser = cache(async (): Promise<AuthGuardResult> => {
 
   return { profile: result.profile };
 });
+
+export async function requireActiveUser(): Promise<AuthGuardResult> {
+  const result = await requireActiveUserEvenUnnamed();
+  if (!hasFullName(result.profile)) redirect(authPageHref(WELCOME_ROUTE, await requestedPage()));
+  return result;
+}
 
 export async function requireRole(role: AppRole): Promise<AuthGuardResult> {
   const result = await requireActiveUser();

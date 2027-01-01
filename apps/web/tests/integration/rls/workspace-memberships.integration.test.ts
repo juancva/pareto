@@ -115,6 +115,28 @@ describe.skipIf(!RUN)("one person in several workspaces (integration)", () => {
     expect((await remove(ana, benWorkspace, ben)).error?.code).toBe(DENIED);
   });
 
+  it("gives the emails of a workspace only to who manages it", async () => {
+    await setMembership(service, benWorkspace, ana.id, "member");
+    const emailsFor = async ({ client }: TestPerson, p_search?: string) => {
+      const { data, error } = await client.rpc("get_workspace_members", {
+        p_workspace_id: benWorkspace,
+        p_search,
+      });
+      expect(error).toBeNull();
+      return Object.fromEntries(
+        data.data.map(({ id, email }: { id: string; email: string | null }) => [id, email]),
+      );
+    };
+
+    expect(await emailsFor(ana)).toEqual({ [ana.id]: ana.email, [ben.id]: null });
+    expect(await emailsFor(ana, ben.email)).toEqual({});
+    expect(await emailsFor(ana, ana.email)).toEqual({ [ana.id]: ana.email });
+
+    await setMembership(service, benWorkspace, ana.id, "admin");
+    expect(await emailsFor(ana)).toEqual({ [ana.id]: ana.email, [ben.id]: ben.email });
+    expect(await emailsFor(ana, ben.email)).toEqual({ [ben.id]: ben.email });
+  });
+
   it("closes access at once for a removed person whose session is still valid", async () => {
     await setMembership(service, benWorkspace, ana.id, "admin");
     expect((await remove(ben, benWorkspace, ana)).error).toBeNull();

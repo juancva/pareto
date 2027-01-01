@@ -402,6 +402,25 @@ describe("managing the people of a workspace", () => {
     expect(screen.getByRole("button", { name: "Save role" })).toBeDisabled();
   });
 
+  it("opens the role of a person from their row, only where the viewer may change it", async () => {
+    await openPageAs("admin");
+    expect(screen.queryByRole("button", { name: "owner@example.test" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "other-member@example.test" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Change role");
+  });
+
+  it("shows a member the names of the others, and searches only by name", async () => {
+    const ada = { ...person("owner", "owner"), first_name: "Ada", last_name: "Lovelace" };
+    await openPageAs("member", {
+      get_workspace_members: {
+        data: page([{ ...ada, email: null }, person("other-member", "member")]),
+        error: null,
+      },
+    });
+    expect(await screen.findByText("Ada Lovelace")).toBeVisible();
+    expect(screen.getByLabelText("Search members")).toHaveAttribute("placeholder", "Name...");
+  });
+
   it("keeps the focus on the name while it saves", async () => {
     await openPageAs("admin", { update_workspace_name: new Promise(() => {}) });
     const name = screen.getByLabelText("Name");

@@ -31,6 +31,8 @@ export function openWorkspace(pathname: string): OpenWorkspace | null {
   return root && isWorkspaceId(publicId) ? { root, publicId } : null;
 }
 
+export const WELCOME_ROUTE = "/welcome";
+
 export const INVITATION_ROUTE = "/invitation";
 
 export const invitationPath = (code: string) =>

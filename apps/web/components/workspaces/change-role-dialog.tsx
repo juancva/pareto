@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { MyWorkspace, WorkspaceMember } from "@repo/hooks";
 import type { WorkspaceRole } from "@repo/types/auth";
+import { personName } from "@repo/utils";
 
 import { ConflictDialog } from "@/components/conflict-dialog";
 import { RolePicker } from "@/components/workspaces/role-picker";
@@ -38,7 +39,7 @@ export function ChangeRoleDialog({ workspace, member, onClose }: ChangeRoleDialo
         title="Change role"
         description={
           <>
-            Role of <span className="text-foreground font-medium">{member.email}</span> in{" "}
+            Role of <span className="text-foreground font-medium">{personName(member)}</span> in{" "}
             {workspace.name}.
           </>
         }
@@ -69,7 +70,7 @@ export function ChangeRoleDialog({ workspace, member, onClose }: ChangeRoleDialo
         </TaskFooter>
       </TaskDialog>
       <ConflictDialog
-        title={`Someone else changed the role of ${member.email}`}
+        title={`Someone else changed the role of ${personName(member)}`}
         {...conflict}
         onLoadLatest={() => setDraft(null)}
       />

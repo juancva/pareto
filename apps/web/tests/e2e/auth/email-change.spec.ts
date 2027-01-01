@@ -10,6 +10,7 @@ import {
 } from "./helpers/agent-browser";
 import { getEmailLink } from "./helpers/mailpit";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { giveName } from "@/tests/utils/test-person";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 import { serviceClient } from "@/tests/utils/suite-clients";
@@ -52,6 +53,7 @@ describe.skipIf(!RUN)("Account email-change E2E", () => {
         );
       }
       createdUserId = createRes.data.user.id;
+      await giveName(adminClient, createdUserId);
 
       const startedAt = new Date();
 

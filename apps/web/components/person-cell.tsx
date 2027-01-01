@@ -19,7 +19,7 @@ export function PersonName({ person, isViewer, onOpen, children }: PersonNamePro
         {onOpen ? <RowButton onClick={onOpen}>{name}</RowButton> : name}
         {isViewer && <span className="text-muted-foreground font-normal"> (you)</span>}
       </span>
-      {name !== email && (
+      {email && name !== email && (
         <span className="text-muted-foreground text-xs wrap-anywhere">{email}</span>
       )}
       {children}

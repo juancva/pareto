@@ -75,6 +75,46 @@ describe.skipIf(!RUN)("the workspace a person lands on (integration)", () => {
     expect(audited).toEqual([{ action: "workspace.created", entity_id: await publicId(own) }]);
   });
 
+  it("creates nothing for a person without a name, whom the app asks for it first", async () => {
+    await setProfile(service, userId, { first_name: null });
+    const { error } = await client.rpc("open_my_workspace");
+    expect(error?.code).toBe("23502");
+    expect(await membershipCount()).toBe(0);
+  });
+
+  describe("the name of the first workspace", () => {
+    const nameOf = async (id: string) =>
+      (await service.from("workspaces").select("name").eq("id", id).single()).data?.name;
+    const callThemselves = (first_name: string) => setProfile(service, userId, { first_name });
+
+    it("follows the first name of its owner until someone writes another", async () => {
+      const own = await ownWorkspaceId(client);
+      await callThemselves("Augusta");
+      expect(await nameOf(own)).toBe("Augusta's workspace");
+
+      await service.from("workspaces").update({ name: "Engines" }).eq("id", own).throwOnError();
+      await callThemselves("Ada");
+      expect(await nameOf(own)).toBe("Engines");
+    });
+
+    it("stays when who created it no longer owns it, or when it is of someone else", async () => {
+      const own = await ownWorkspaceId(client);
+      const shared = await createWorkspace(service, "Ada's workspace");
+      workspaceIds.push(shared);
+      await setMembership(service, shared, userId, "owner");
+      await service
+        .from("workspace_members")
+        .insert({ workspace_id: own, user_id: userIds[0], workspace_role: "owner" })
+        .throwOnError();
+      await setMembership(service, own, userId, "member");
+      await callThemselves("Augusta");
+      expect([await nameOf(own), await nameOf(shared)]).toEqual([
+        "Ada's workspace",
+        "Ada's workspace",
+      ]);
+    });
+  });
+
   it("creates only one when two first visits happen at once", async () => {
     const id = randomUUID();
     workspaceIds.push(id);

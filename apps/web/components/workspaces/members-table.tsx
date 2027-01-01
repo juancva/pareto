@@ -5,6 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { UsersIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useWorkspaceMembers, type MyWorkspace, type WorkspaceMember } from "@repo/hooks";
+import { personName } from "@repo/utils";
 
 import {
   membersSearchParams,
@@ -44,6 +45,7 @@ export function MembersTable({ workspace, viewerId }: MembersTableProps) {
     () => memberColumns(workspace.workspaceRole, viewerId, setTarget),
     [workspace.workspaceRole, viewerId],
   );
+  const searchableBy = managesWorkspace(workspace.workspaceRole) ? "name or email" : "name";
   const Dialog = target?.action === "remove" ? RemoveMemberDialog : ChangeRoleDialog;
 
   return (
@@ -56,7 +58,7 @@ export function MembersTable({ workspace, viewerId }: MembersTableProps) {
               changeSearch(text);
               void setFilters({ page: null }, REPLACE_ENTRY);
             }}
-            placeholder="Search members"
+            placeholder={searchableBy === "name" ? "Name..." : "Name or email..."}
             aria-label="Search members"
             className={MEMBERS_TOOLBAR.slots.search}
           />
@@ -71,7 +73,7 @@ export function MembersTable({ workspace, viewerId }: MembersTableProps) {
           emptyStates={{
             filtered: {
               title: "No matching members",
-              description: "Try another name or email.",
+              description: `Try another ${searchableBy}, or clear the search.`,
               onClear: clearSearch,
             },
             empty: {
@@ -130,7 +132,15 @@ export function memberColumns(
       id: "member",
       header: "Member",
       cell: ({ row: { original } }) => (
-        <PersonCell person={original} isViewer={original.id === viewerId}>
+        <PersonCell
+          person={original}
+          isViewer={original.id === viewerId}
+          onOpen={
+            canManage(viewerRole, viewerId, original)
+              ? () => onAction({ action: "change-role", member: original })
+              : undefined
+          }
+        >
           <ListDetails>
             <MemberBadges member={original} />
           </ListDetails>
@@ -153,7 +163,7 @@ export function memberColumns(
       header: () => <span className="sr-only">Actions</span>,
       cell: ({ row: { original: member } }) =>
         canManage(viewerRole, viewerId, member) && (
-          <RowMenu about={member.email}>
+          <RowMenu about={personName(member)}>
             <DropdownMenuItem onSelect={() => onAction({ action: "change-role", member })}>
               Change role
             </DropdownMenuItem>

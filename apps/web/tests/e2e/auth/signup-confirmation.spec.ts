@@ -14,6 +14,7 @@ import {
 import { getEmailCode, subjectsSentTo, waitForEmailTo } from "./helpers/mailpit";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
 import { countRecordedSignups } from "./helpers/recorded-signups";
+import { sayWhoYouAre } from "./helpers/welcome";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
@@ -81,6 +82,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E", () => {
 
       await fill("input[name=code]", code);
       await clickButton("Confirm email");
+      await sayWhoYouAre();
       const location = await waitForUrlContains("/portal/w/");
 
       expect(location.startsWith("/portal/w/")).toBe(true);

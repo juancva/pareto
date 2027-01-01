@@ -9,6 +9,7 @@ import {
   setMembership,
 } from "@/tests/utils/memberships";
 import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
+import { giveName } from "@/tests/utils/test-person";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { changeMemberRole, renameWorkspace, updateMyProfile } from "@/tests/utils/versioned-edits";
 import { suiteAddress } from "@/tests/utils/suite-address";
@@ -59,6 +60,7 @@ it.skipIf(!run)(
     const userId = data.user!.id;
     const token = data.session!.access_token;
     const retired = withToken(token);
+    await giveName(service, userId);
     const workspaceId = await ownWorkspaceId(first);
     const peer = await remainingOwner.auth.signUp({
       email: `remaining-owner-${randomUUID()}@example.test`,
@@ -167,6 +169,7 @@ it.skipIf(!run)(
       runSqlLocally(`SELECT public_id FROM public.profiles WHERE id = '${actorId}'`);
     const publicIdBefore = publicId();
     const nextSubject = randomUUID();
+    await giveName(service, actorId);
     const workspaceId = await ownWorkspaceId(original);
     const path = `${actorId}/${randomUUID()}.webp`;
     const newPath = `${actorId}/${randomUUID()}.webp`;

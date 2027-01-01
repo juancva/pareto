@@ -2,6 +2,7 @@ import type { Session } from "@supabase/supabase-js";
 import { MAX_CHUNK_SIZE, createChunks } from "@supabase/ssr";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { suiteAddress } from "@/tests/utils/suite-address";
+import { giveName } from "@/tests/utils/test-person";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const FIXTURE_PASSWORD = "Password123!";
@@ -52,6 +53,7 @@ export async function provisionOAuthFixture(opts: FixtureOptions = {}): Promise<
     );
   }
   const userId = createRes.data.user.id;
+  await giveName(admin, userId);
 
   const cleanup = async () => {
     await deleteTestUser(admin, userId);
