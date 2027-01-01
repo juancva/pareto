@@ -16,3 +16,4 @@
 - `apps/web/lib/env.ts` validates every variable at build. Read them from there, because a missing one in `process.env` fails only when the code runs. Only `next.config.ts` and the modules it imports, and the two package files named above, read `process.env` directly, besides what Next.js and Vercel set, such as `NODE_ENV`.
 - A new variable goes in `env.ts` and `apps/web/.env.example`; if the server reads it during the build, also in `passThroughEnv` in `turbo.json`, or Turborepo hides it.
 - `enable_confirmations = false` in `supabase/config.toml` is for local only; production turns it on ([fork guide](../fork-guide.md#production)).
+- Never name `seed.sql` in `supabase/config.toml`: Supabase Branching would run it in every preview branch, and its passwords are public.

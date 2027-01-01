@@ -101,6 +101,7 @@ const ownersOfSharedScreens = [
   "apps/web/components/data-table/**",
   "apps/web/components/empty-state.tsx",
   "apps/web/components/task-dialog.tsx",
+  "apps/web/components/dev-toolbar/device-frame.tsx",
   "apps/web/components/admin/emails/email-history.tsx",
   ...vendoredUi,
   "{apps,packages}/*/tests/**",

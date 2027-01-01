@@ -10,6 +10,8 @@ SUPABASE_INTEGRATION=1 pnpm turbo test:integration --filter=@repo/web
 
 Without that flag, on your machine, every integration test is skipped and the run passes. Run E2E before the integration suite, which publishes new terms: for five minutes the sign-up page keeps the old ones, and then asks to accept them again.
 
+CI skips most of `dev-toolbar.spec.ts`, which needs `pnpm dev:start`: run it by hand when you touch the Dev Toolbar.
+
 ## What earns a test
 
 - A test names a break: a line of the product whose removal turns it red and leaves the others green. Break that line once and see it.

@@ -5,28 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { REPO_ROOT } from "../../utils/checkout-addresses";
-import { fakeCommand, git, pathWith } from "../../utils/script-sandbox";
+import { fakeCommand, git, inATerminal, pathWith } from "../../utils/script-sandbox";
 
 vi.setConfig({ testTimeout: 30_000 });
 
 const SCRIPT = "scripts/setup-security.sh";
-const ANSWER_IN_A_TERMINAL = `
-import os, pty, re, sys
-yes_to, *command = sys.argv[1:]
-pid, terminal = pty.fork()
-if pid == 0: os.execvp(command[0], command)
-question = ""
-while True:
-    try: shown = os.read(terminal, 1024).decode(errors="replace")
-    except OSError: break
-    if not shown: break
-    sys.stdout.write(shown)
-    question += shown
-    if question.endswith("[y/N] "):
-        os.write(terminal, b"y\\n" if re.search(yes_to, question.splitlines()[-1]) else b"n\\n")
-        question = ""
-sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
-`;
 const FAKE_GH = `api=repos/tester/new-app
 case "$*" in
   "repo view"*) echo tester/new-app ;;
@@ -98,7 +81,7 @@ function setup(given: Setup) {
   writeFileSync(join(sandbox, "rules"), JSON.stringify([rules]));
   const script = ["bash", join(sandbox, SCRIPT)];
   const [command = "", ...args] = terminal
-    ? ["python3", "-c", ANSWER_IN_A_TERMINAL, yesTo, ...script]
+    ? inATerminal({ question: "[y/N] ", yesTo, yes: "y", no: "n" }, script)
     : script;
   const { status, stdout, stderr } = spawnSync(command, args, {
     env: {

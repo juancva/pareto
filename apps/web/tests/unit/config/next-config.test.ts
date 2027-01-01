@@ -4,6 +4,32 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { unstable_getResponseFromNextConfig as responseFor } from "next/experimental/testing/server";
 import nextConfig from "@/next.config";
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.doUnmock("node:fs");
+  vi.resetModules();
+});
+
+const PRODUCTION = '[remotes.production]\nproject_id = "prodref"\n';
+
+async function build(
+  environment: string,
+  supabaseUrl: string,
+  remotes = PRODUCTION,
+  packageName = "pareto",
+) {
+  vi.stubEnv("VERCEL_ENV", environment);
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", supabaseUrl);
+  const readFileSync = (path: string) =>
+    path.endsWith("package.json")
+      ? JSON.stringify({ name: packageName })
+      : `project_id = "app"\n\n${remotes}`;
+  const fs = { readFileSync, existsSync: () => true };
+  vi.doMock("node:fs", () => ({ ...fs, default: fs }));
+  vi.resetModules();
+  return import("@/next.config");
+}
+
 describe("next.config redirects", () => {
   it("sends the short address of each legal page to its page", async () => {
     expect(await nextConfig.redirects!()).toEqual(
@@ -15,17 +41,41 @@ describe("next.config redirects", () => {
   });
 });
 
-async function securityHeader(name: string): Promise<string> {
-  const [everyRoute] = await nextConfig.headers!();
+async function securityHeader(name: string, config = nextConfig): Promise<string> {
+  const [everyRoute] = await config.headers!();
   const header = everyRoute?.headers.find(({ key }) => key === name);
   if (!header) throw new Error(`next.config does not send ${name}`);
   return header.value;
 }
 
 describe("next.config security headers", () => {
-  it("forbids framing in both the old and the new header", async () => {
-    expect(await securityHeader("Content-Security-Policy")).toContain("frame-ancestors 'none'");
-    expect(await securityHeader("X-Frame-Options")).toBe("DENY");
+  const CONFIG = `${PRODUCTION}\n[studio]\nport = 54373\n\n[local_smtp]\nport = 54374\n`;
+  const framing = async (vercel: string, node: string, supabaseUrl: string) => {
+    vi.stubEnv("NODE_ENV", node);
+    const { default: config } = await build(vercel, supabaseUrl, CONFIG);
+    const policy = await securityHeader("Content-Security-Policy", config);
+    return [
+      await securityHeader("X-Frame-Options", config),
+      policy.split("; ").find((rule) => rule.startsWith("frame-ancestors")),
+    ];
+  };
+
+  it.each([
+    ["production on Vercel", "production", "production", "https://prodref.supabase.co"],
+    ["a production build outside Vercel", "", "production", "http://127.0.0.1:54371"],
+    ["a dev server with a hosted database", "", "development", "https://testref.supabase.co"],
+  ])("refuses every frame in %s", async (_place, vercel, node, supabaseUrl) => {
+    expect(await framing(vercel, node, supabaseUrl)).toEqual(["DENY", "frame-ancestors 'none'"]);
+  });
+
+  it.each([
+    ["a local copy", "", "development", "http://127.0.0.1:54371"],
+    ["a Vercel Preview", "preview", "production", "https://testref.supabase.co"],
+  ])("lets only the app frame itself in %s", async (_place, vercel, node, supabaseUrl) => {
+    expect(await framing(vercel, node, supabaseUrl)).toEqual([
+      "SAMEORIGIN",
+      "frame-ancestors 'self'",
+    ]);
   });
 
   it("forces HTTPS on this host only, because a fork's other subdomains may still need HTTP", async () => {
@@ -163,32 +213,6 @@ describe("the Turnstile permission in the Content-Security-Policy", () => {
 });
 
 describe("the setup that a hosted build needs", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.doUnmock("node:fs");
-    vi.resetModules();
-  });
-
-  const PRODUCTION = '[remotes.production]\nproject_id = "prodref"\n';
-
-  async function build(
-    environment: string,
-    supabaseUrl: string,
-    remotes = PRODUCTION,
-    packageName = "pareto",
-  ) {
-    vi.stubEnv("VERCEL_ENV", environment);
-    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", supabaseUrl);
-    const readFileSync = (path: string) =>
-      path.endsWith("package.json")
-        ? JSON.stringify({ name: packageName })
-        : `project_id = "app"\n\n${remotes}`;
-    const fs = { readFileSync, existsSync: () => true };
-    vi.doMock("node:fs", () => ({ ...fs, default: fs }));
-    vi.resetModules();
-    return import("@/next.config");
-  }
-
   it("cannot be the production one", async () => {
     await expect(build("preview", "https://prodref.supabase.co")).rejects.toThrow("prodref");
   });
@@ -253,6 +277,47 @@ describe("the setup that a hosted build needs", () => {
   it("writes the Vercel environment in the browser code, which cannot read it otherwise", async () => {
     const { default: config } = await build("production", "https://prodref.supabase.co");
     expect(config.env?.VERCEL_ENV).toBe("production");
+  });
+});
+
+describe("next.config dev toolbar", () => {
+  const LOCAL_TOOLS = "[studio]\nport = 54373\n\n[local_smtp]\nport = 54374\nsmtp_port = 54375\n";
+  const load = (settings: Record<string, string>) => {
+    for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
+    return build("", "http://127.0.0.1:54371", LOCAL_TOOLS);
+  };
+
+  it("is on in a local copy, with the Mailpit and the Studio of its own ports", async () => {
+    const { default: config } = await load({ NODE_ENV: "development" });
+    expect(config.env).toMatchObject({
+      DEV_TOOLBAR_PLACE: "local",
+      DEV_TOOLBAR_EMAILS_URL: "http://127.0.0.1:54374",
+      DEV_TOOLBAR_DATABASE_URL: "http://127.0.0.1:54373",
+    });
+  });
+
+  it("is on in a preview that turned it on, with no address of a local tool", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("TEST_USER_SIGN_IN", "true");
+    const { default: config } = await build("preview", "https://testref.supabase.co", LOCAL_TOOLS);
+    expect(config.env?.DEV_TOOLBAR_PLACE).toBe("preview");
+    expect(config.env).not.toHaveProperty("DEV_TOOLBAR_EMAILS_URL");
+    expect(config.env).not.toHaveProperty("DEV_TOOLBAR_DATABASE_URL");
+  });
+
+  it("is off in a production build, and a variable of the shell does not turn it on", async () => {
+    const { default: config } = await load({ NODE_ENV: "production", DEV_TOOLBAR_PLACE: "local" });
+    expect(config.env?.DEV_TOOLBAR_PLACE).toBe("");
+  });
+
+  it.each([
+    ["production", "false"],
+    ["production", ""],
+    ["", "false"],
+  ])("stops a production build on Vercel %j with TEST_USER_SIGN_IN as %j", async (vercel, flag) => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("TEST_USER_SIGN_IN", flag);
+    await expect(build(vercel, "https://prodref.supabase.co")).rejects.toThrow("TEST_USER_SIGN_IN");
   });
 });
 

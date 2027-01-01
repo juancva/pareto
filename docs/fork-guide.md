@@ -65,6 +65,25 @@ The supported Preview address is the one of the `dev` branch. To support another
 
 Follow [email-resend.md](operations-sop/email-resend.md).
 
+### Test users in the Preview
+
+Optional. **Whoever can open that Preview can become its App Admin**: accept it only while its Supabase project holds no real data.
+
+1. Declare the [production project](#production) in `supabase/config.toml` and keep Deployment Protection on in Vercel, or the command below stops.
+2. Create the users, and again when `test-users.ts` gets a new one. An agent cannot run it for you.
+
+   ```bash
+   pnpm test-users:create <ref of the Preview project> https://<address of the dev branch>
+   ```
+
+3. Turn it on, and deploy `dev` again:
+
+   ```bash
+   vercel env add TEST_USER_SIGN_IN preview dev --value true --no-sensitive --yes
+   ```
+
+Deleting that variable closes only the button: open sessions, new App Admins and earlier deployments stay. Before real data arrives, delete those deployments and use a new Supabase project.
+
 ## Production
 
 Add this to `supabase/config.toml` [before the import in Vercel](#vercel). It changes nothing in the hosted project by itself. Run `pnpm -w run supabase config diff --remote=<ref>`, which only reads. Then, in the dashboard, make the hosted project match `[remotes.production]`, and leave its send-email hook as it is. Never run `config push` with this file: it replaces that hook with the local one, and no auth email goes out.

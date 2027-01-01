@@ -38,6 +38,24 @@ const config = {
       to: { path: "^apps/web/components/rich-text/" },
     },
     {
+      name: "dev-toolbar-by-its-entry",
+      severity: "error",
+      comment:
+        "Import dev-toolbar-slot.tsx: a direct import ships the toolbar or the list of test users in production.",
+      from: {
+        path: "^apps/web/",
+        pathNot: [
+          TESTS,
+          "^apps/web/(components|lib)/dev-toolbar/",
+          "^apps/web/(next\\.config\\.ts|app/api/test-user-sign-in/)",
+        ],
+      },
+      to: {
+        path: "^apps/web/(components|lib)/dev-toolbar/",
+        pathNot: "/dev-toolbar-slot\\.tsx$",
+      },
+    },
+    {
       name: "entrypoint-boundary-from-app",
       severity: "error",
       comment: "Import only the files at the root of a package: its folders are private.",
@@ -83,6 +101,7 @@ const config = {
           TESTS,
           "^apps/web/lib/(admin|legal)/server-actions\\.ts$",
           "^apps/web/lib/auth/record-consent\\.ts$",
+          "^apps/web/app/api/test-user-sign-in/route\\.ts$",
           "^apps/web/lib/logging/index\\.ts$",
         ],
       },
@@ -95,7 +114,11 @@ const config = {
         "Use the clients of apps/web/lib/supabase: another one can carry a secret key that no rule watches.",
       from: {
         path: "^(apps|packages)/",
-        pathNot: [TESTS, "^apps/web/lib/supabase/(service|anon)\\.ts$"],
+        pathNot: [
+          TESTS,
+          "^apps/web/lib/supabase/(service|anon)\\.ts$",
+          "^apps/web/lib/dev-toolbar/sign-in-as-test-user\\.ts$",
+        ],
       },
       to: { path: "(^|/)@supabase/supabase-js(/|$)", dependencyTypesNot: ["type-only"] },
     },

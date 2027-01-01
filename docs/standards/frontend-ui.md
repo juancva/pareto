@@ -59,6 +59,7 @@ Tabs of settings are routes, with `route-tabs.tsx`; only tabs nested inside one 
 - Never redirect between areas with `permanent: true`: browsers keep it for good, and the route may need a page later.
 - A `TabsList` that can overflow is `justify-start`: centered, its first tab is out of reach.
 - URL state uses nuqs, with `shallow: false` when the server reads it. Never put a token, a session id or personal data there.
+- No test notices a state that is missing in `apps/web/lib/dev-toolbar/screens.ts`: add one that has an address.
 
 ## Accessibility
 

@@ -14,6 +14,8 @@ Simple enough for a person who never uses technical software. The reference is a
 
 The palette is neutral with one accent: blue for primary actions. Everything else that has color carries a meaning (error, success, warning).
 
+The greys are the neutral theme of shadcn and the blue is its blue theme. shadcn has a token only for errors: success is ours, and warning is the amber of its [theming guide](https://ui.shadcn.com/docs/theming), brighter in dark so that it reads as text. On a surface, a warning is `bg-warning/15` with `text-warning-foreground`, or `text-warning` in dark.
+
 ## Tokens
 
 A color with no token gets one first, with its `-foreground` pair, in three places of `globals.css`: `:root`, `.dark` and `@theme inline`.

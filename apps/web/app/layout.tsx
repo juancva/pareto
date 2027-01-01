@@ -5,6 +5,7 @@ import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
+import { DevToolbarSlot } from "@/components/dev-toolbar/dev-toolbar-slot";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { brand } from "@/lib/brand";
 import { env } from "@/lib/env";
@@ -57,6 +58,7 @@ export default function RootLayout({
             >
               <NuqsAdapter>{children}</NuqsAdapter>
               <CookieConsentBanner />
+              <DevToolbarSlot />
               <Toaster
                 richColors
                 closeButton

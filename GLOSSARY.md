@@ -43,6 +43,14 @@ _Avoid_: Deleted user, banned user
 The time in which a Login refuses every password after too many wrong ones. Other ways to log in and open sessions keep working.
 _Avoid_: Lockout, blocked user, ban, Deactivated User
 
+**Test User**:
+An invented person, for one case, whose session the Dev Toolbar opens without a password.
+_Avoid_: Seed user, demo account, fake user
+
+**Dev Toolbar**:
+The buttons that open any screen as a Test User or at the size of a device, never in production.
+_Avoid_: Debug bar, admin toolbar
+
 ## Organizations
 
 **Organization**:
