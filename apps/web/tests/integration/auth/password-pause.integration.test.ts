@@ -550,7 +550,7 @@ describe.skipIf(!RUN)("the password pause of an account (integration)", () => {
         });
         expect(lastRequest()).toBe(lastRequestBefore + 1);
         expect(
-          runSqlLocally("select private.report_failure('another source', 'it broke', 'X')"),
+          runSqlLocally(`select private.report_failure('${userId}', '${UNCOUNTED}', 'X')`),
         ).toBe("t");
       } finally {
         await release();

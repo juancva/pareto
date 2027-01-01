@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { logAudit, logError } from "@/lib/logging";
 import { logVisitorError } from "@/lib/logging/log-visitor-error";
+import { logFailure } from "@/lib/errors/log-failure";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 
 function originOf(address: string | null): string | null {
@@ -14,7 +15,7 @@ async function endSession(): Promise<void> {
   const supabase = await createClient();
   const result = await loadMyProfile(supabase);
   if (!result.ok && !["42501", "28000"].includes(result.error.code ?? "")) {
-    void logError("auth.logout", result.error.message, { code: result.error.code });
+    logFailure("auth.logout", result.error);
   }
 
   const { error } = await supabase.auth.signOut({ scope: "local" });

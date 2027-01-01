@@ -93,7 +93,7 @@ BEGIN
     WHERE answer.status_code IS NULL OR answer.status_code NOT BETWEEN 200 AND 299
   LOOP
     IF v_call.name = 'send-security-notice' THEN
-      RAISE WARNING 'Nobody was told of a failure, because send-security-notice failed: %', to_jsonb(v_call);
+      RAISE WARNING 'send-security-notice failed, and nobody is told of it: %', to_jsonb(v_call);
     ELSE
       PERFORM private.report_failure(
         'background.edge_function', 'The database called ' || v_call.name || ' and it failed',
@@ -103,7 +103,7 @@ BEGIN
   END LOOP;
 
   FOR v_job IN
-    SELECT COALESCE(job.jobname, run.command) AS name,
+    SELECT COALESCE(job.jobname, run.jobid::text) AS name,
       array_agg('cron:' || run.runid) AS keys,
       jsonb_agg(jsonb_build_object('run_id', run.runid, 'error', run.return_message)) AS runs
     FROM cron.job_run_details run

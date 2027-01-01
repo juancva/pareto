@@ -15,6 +15,7 @@ const clientThatAnswers = (reply: object) =>
 it.each([
   ["only logs a refusal", "42501", "forbidden", false],
   ["alerts of a failure", "XX000", "unexpected", true],
+  ["alerts of a lost connection", "", "unavailable", true],
 ])("%s of a prefetch, which the page itself never sees", async (_what, code, shown, alert) => {
   const error = { code, message: "raw detail" };
   const queryClient = getQueryClient();
@@ -28,7 +29,7 @@ it.each([
     {
       read: "get_app_settings",
       code: shown,
-      providerCode: code,
+      providerCode: code || undefined,
     },
     { alert },
   );

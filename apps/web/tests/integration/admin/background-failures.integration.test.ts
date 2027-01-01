@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { runSqlLocally } from "@/tests/utils/run-sql";
+import { databaseTime, runSqlLocally, warningsSince } from "@/tests/utils/run-sql";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
 const CALLED = "insert into private.edge_function_calls (request_id, name, called_at) values";
 const ANSWERED = "insert into net._http_response (id, status_code, error_msg) values";
-const FAILED_JOBS = `insert into cron.job_run_details (runid, status, command, return_message, start_time)
-  values (-1, 'failed', 'select planted()', 'it broke', now()),
-    (-2, 'failed', 'select planted()', 'it broke again', now()),
-    (-3, 'failed', 'select restarted()', 'server restarted', null)`;
+const FAILED_JOBS = `insert into cron.job_run_details (runid, jobid, status, command, return_message, start_time)
+  values (-1, -7, 'failed', 'select 1', 'it broke', now()),
+    (-2, -7, 'failed', 'select 1', 'it broke again', now()),
+    (-3, -8, 'failed', 'select 1', 'server restarted', null)`;
 const FILLED_VAULT = `do $$ begin
   perform vault.create_secret('http://nowhere.test', 'project_url');
   perform vault.create_secret('planted', 'secret_key');
@@ -18,9 +18,9 @@ const REPORT = "select private.report_background_failures()";
 const A_MINUTE_LATER =
   "update private.sent_alerts set sent_at = sent_at - interval '1 minute' where key not like 'cron:%'";
 
-const ofJob = (command: string) => ({
+const ofJob = (name: string) => ({
   source: "background.cron",
-  message: `The scheduled job ${command} failed`,
+  message: `The scheduled job ${name} failed`,
   cause: "job failed",
 });
 const ofFunction = (name: string, cause: string) => ({
@@ -52,6 +52,7 @@ function alertsAfter(...statements: string[]) {
 
 describe.skipIf(!RUN)("work that fails in the background (integration)", () => {
   it("alerts once for each function and each job that failed, by its name", () => {
+    const start = databaseTime();
     const { alerts } = alertsAfter(
       FILLED_VAULT,
       `${CALLED} (-1, 'send-welcome-email', now() - interval '3 minutes'),
@@ -68,10 +69,11 @@ describe.skipIf(!RUN)("work that fails in the background (integration)", () => {
       expect.arrayContaining([
         ofFunction("send-welcome-email", "500"),
         ofFunction("storage-remove-leftovers", "no answer"),
-        ofJob("select planted()"),
-        ofJob("select restarted()"),
+        ofJob("-7"),
+        ofJob("-8"),
       ]),
     );
+    expect(warningsSince(start)).toContainEqual(expect.stringContaining("it broke again"));
   });
 
   it("tries again in the next run when the Vault was empty, and then only once", () => {
@@ -105,22 +107,32 @@ describe.skipIf(!RUN)("work that fails in the background (integration)", () => {
     ]);
   });
 
+  it("cuts what it sends to a size that the function takes", () => {
+    const { alerts } = alertsAfter(
+      FILLED_VAULT,
+      "select private.report_failure(repeat('s', 3000), repeat('m', 3000), repeat('c', 3000))",
+    );
+    expect(alerts).toHaveLength(1);
+    expect(JSON.stringify(alerts[0]).length).toBeLessThan(1_000);
+  });
+
   it("alerts of the job that a restart cut before the purge deletes its record", () => {
     const { alerts } = alertsAfter(
       FILLED_VAULT,
       FAILED_JOBS,
       "do $$ begin perform private.purge_expired_rows(); end $$",
     );
-    expect(alerts).toContainEqual(ofJob("select restarted()"));
+    expect(alerts).toContainEqual(ofJob("-8"));
   });
 
-  it("forgets an alert after two days", () => {
+  it("forgets the run of a job after two days, and keeps the key that a login may be reporting", () => {
     const { remembered } = alertsAfter(
       `insert into private.sent_alerts (key, sent_at) values
-        ('old', now() - interval '49 hours'), ('recent', now() - interval '47 hours')`,
+        ('cron:-1', now() - interval '49 hours'), ('cron:-2', now() - interval '47 hours'),
+        ('auth.password_pause: it broke', now() - interval '49 hours')`,
       "do $$ begin perform private.purge_expired_rows(); end $$",
     );
-    expect(remembered).toBe(1);
+    expect(remembered).toBe(2);
   });
 
   it("waits for a call that may still be answered", () => {
@@ -129,6 +141,7 @@ describe.skipIf(!RUN)("work that fails in the background (integration)", () => {
   });
 
   it("sends no alert of an alert that failed", () => {
+    const start = databaseTime();
     const report = alertsAfter(
       FILLED_VAULT,
       `${CALLED} (-1, 'send-security-notice', now() - interval '3 minutes')`,
@@ -136,5 +149,8 @@ describe.skipIf(!RUN)("work that fails in the background (integration)", () => {
       REPORT,
     );
     expect(report).toEqual({ alerts: [], calls: [], remembered: 0 });
+    expect(warningsSince(start)).toContainEqual(
+      expect.stringMatching(/^send-security-notice failed/),
+    );
   });
 });

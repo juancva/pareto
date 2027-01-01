@@ -2,18 +2,17 @@
 
 ## Who hears of it
 
-- Every error goes to PostHog, which alerts a person; the server also writes it in its log.
+- Every error goes to PostHog, which alerts a person; the server also logs it. An expected one takes `{ alert: false }`.
 - A mutation hook with its own `onError` calls `reportFailure()` there, or nobody hears of the failure.
 
 ## Logging on the server
 
 - Outside `apps/web/lib/logging/`, pass a PostHog promise to `keepServerAliveUntil()`, or the response can end first and lose the event.
 - An error that a visitor can cause at will goes through `logVisitorError`: `logError` has no limit on lines.
-- Pass `{ alert: false }` only for a failure that is expected.
 
 ## Personal data
 
-Never send PostHog a name or a phone: the cleaning finds emails, not those. Name a person by UUID.
+Never send PostHog a name or a phone: the cleaning finds emails, not those. Name a person by UUID, which only the server log keeps.
 
 - The query of a URL is removed from a message, not from a string in the context: do not put a full URL there.
 - Session replay hides every text and input, but a photo still shows: put `ph-no-capture` on an image that must not.

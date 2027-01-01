@@ -31,4 +31,4 @@ Delete the test account when you finish, as [Erasing the account](portable-ident
 
 ## First day
 
-Watch PostHog, failed deliveries in Resend and 429 responses. There is no health endpoint or uptime check: add the ones your product needs.
+Watch PostHog, failed deliveries in Resend and 429 responses. Resolve an issue once it is fixed, or nobody hears when it returns. There is no health endpoint or uptime check: add the ones your product needs.

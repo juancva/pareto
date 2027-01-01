@@ -108,6 +108,15 @@ describe("POST /api/auth/logout — audit attribution", () => {
     expect(mockSignOut).toHaveBeenCalledTimes(1);
     expect(mockLogError).not.toHaveBeenCalled();
   });
+
+  it("alerts nobody of a person over the limit of calls", async () => {
+    const error = { message: "rate_limit_exceeded", code: "rate_limit_exceeded" };
+    mockActor.mockResolvedValue({ ok: false, error });
+    await POST(makeRequest({ origin: "https://example.test" }));
+    expect(mockLogError.mock.calls).toMatchObject([
+      ["auth.logout", "rate_limit_exceeded", { code: "rate_limited" }, { alert: false }],
+    ]);
+  });
 });
 
 describe("POST /api/auth/logout — fail-safe (always 200)", () => {

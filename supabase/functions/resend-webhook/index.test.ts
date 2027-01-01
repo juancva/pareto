@@ -99,7 +99,7 @@ async function deliver(event: unknown, postHogAnswers?: () => Response) {
   return { status, alerts, logged };
 }
 
-const ADDRESS = ["person", "x.test"].join("@");
+const ADDRESS = ["person", "example.test"].join("@");
 const accepted = () => Response.json({ status: 1 });
 const eventOf = (type: string) => ({
   type: `email.${type}`,

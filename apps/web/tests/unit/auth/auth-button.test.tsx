@@ -108,7 +108,18 @@ it("falls back to the email and the standard role when the profile does not load
     user: { firstName: null, lastName: null, email: "ada@example.test", avatarUrl: null },
     role: "standard",
   });
-  expect(logError).toHaveBeenCalledOnce();
+  expect(logError.mock.calls).toMatchObject([["auth/auth-button", "down", {}, { alert: true }]]);
+});
+
+it("alerts nobody of a person over the limit of calls", async () => {
+  rpc.mockResolvedValue({
+    data: null,
+    error: { message: "rate_limit_exceeded", code: "rate_limit_exceeded" },
+  });
+  await openPage();
+  expect(logError.mock.calls).toMatchObject([
+    ["auth/auth-button", "rate_limit_exceeded", { code: "rate_limited" }, { alert: false }],
+  ]);
 });
 
 it("offers to log in when the session ended elsewhere, without an error report", async () => {

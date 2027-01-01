@@ -209,12 +209,12 @@ const callers = {
     code: `${CLIENT}export const load = () => createClient().rpc("get_my_profile");`,
   },
   inVariable: {
-    path: "apps/web/lib/logging/index.ts",
-    code: `${CLIENT}type Log = "log_audit_event";
-export const write = (name: Log) => createClient().rpc(name);`,
+    path: "apps/web/lib/auth/record-oauth-consent.ts",
+    code: `${CLIENT}type Check = "check_user_consent" | "get_my_actor_id";
+export const check = (name: Check) => createClient().rpc(name);`,
   },
   anotherFunction: {
-    path: "apps/web/lib/auth/record-oauth-consent.ts",
+    path: "apps/web/components/activity-heartbeat.tsx",
     code: `${CLIENT}export const load = () => createClient().rpc("get_my_profile");`,
   },
   widerVariable: {
