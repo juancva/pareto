@@ -49,7 +49,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     expect(consentError).toBeNull();
     const audit = await service
       .from("audit_logs")
-      .insert({ user_id: leaving.id, action: "lifecycle.test", entity_type: "user" })
+      .insert({ actor_id: leaving.id, action: "lifecycle.test", entity_type: "user" })
       .select()
       .single();
     expect(audit.error).toBeNull();
@@ -57,7 +57,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
 
     const whileUserExists = await service
       .from("audit_logs")
-      .update({ user_id: null })
+      .update({ actor_id: null })
       .eq("id", audit.data.id);
     expect(whileUserExists.error?.code).toBe(DENIED);
 
@@ -73,7 +73,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       .single();
     expect(consentAfter.data).toEqual({ ...consent.data, user_id: null });
 
-    for (const change of [{ action: "tampered" }, { user_id: null }]) {
+    for (const change of [{ action: "tampered" }, { actor_id: null }]) {
       const editAfter = await service.from("audit_logs").update(change).eq("id", audit.data.id);
       expect(editAfter.error?.code).toBe(DENIED);
     }

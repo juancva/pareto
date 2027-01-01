@@ -58,7 +58,7 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
     const renames = async () => {
       const { data } = await service
         .from("audit_logs")
-        .select("user_id, entity_type, before_data, after_data")
+        .select("actor_id, entity_type, before_data, after_data")
         .match({
           action: "workspace.renamed",
           entity_id: await publicIdOf(service, "workspaces", workspaceId),
@@ -82,7 +82,7 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
       expect(repeated.error).toBeNull();
       expect(await renames()).toEqual([
         {
-          user_id: ada.id,
+          actor_id: ada.id,
           entity_type: "workspace",
           before_data: null,
           after_data: { changed_fields: ["name"] },

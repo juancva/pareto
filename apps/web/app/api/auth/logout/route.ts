@@ -4,14 +4,13 @@ import { env } from "@/lib/env";
 import { logAudit, logError } from "@/lib/logging";
 import { logVisitorError } from "@/lib/logging/log-visitor-error";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
-import { getClientIp } from "@/lib/security/client-ip";
 
 function originOf(address: string | null): string | null {
   if (!address) return null;
   return URL.canParse(address) ? new URL(address).origin : "unreadable";
 }
 
-async function endSession(requestHeaders: Headers): Promise<void> {
+async function endSession(): Promise<void> {
   const supabase = await createClient();
   const result = await loadMyProfile(supabase);
   if (!result.ok && !["42501", "28000"].includes(result.error.code ?? "")) {
@@ -23,10 +22,10 @@ async function endSession(requestHeaders: Headers): Promise<void> {
     void logError("auth.logout", "signOut returned error", { message: error.message });
   } else if (result.ok) {
     void logAudit({
-      userId: result.profile.id,
-      action: "logout",
-      entityType: "auth",
-      ipAddress: getClientIp(requestHeaders) ?? undefined,
+      actorId: result.profile.id,
+      action: "user.logged_out",
+      entityType: "user",
+      entityId: result.profile.id,
     });
   }
 }
@@ -45,7 +44,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    await endSession(request.headers);
+    await endSession();
   } catch (err) {
     void logError("auth.logout", "signOut threw", {
       message: err instanceof Error ? err.message : String(err),

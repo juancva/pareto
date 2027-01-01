@@ -720,7 +720,7 @@ const APP_CASES: ViewerCase[] = [
     name: "the Audit Log only grows",
     steps: [
       {
-        do: `insert into public.audit_logs (user_id, action) values (${id("member")}, 'viewer.more')`,
+        do: `insert into public.audit_logs (actor_id, action) values (${id("member")}, 'viewer.more')`,
         hears: { audit_logs: ADMINS },
       },
       {

@@ -30,7 +30,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   async function latestAudit(action: string) {
     const { data, error } = await admin
       .from("audit_logs")
-      .select("user_id, entity_id, entity_type, before_data, after_data")
+      .select("actor_id, entity_id, entity_type, before_data, after_data")
       .eq("action", action)
       .eq("entity_id", memberPublicId)
       .order("created_at", { ascending: false })
@@ -93,13 +93,10 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
     expect(await auditCount()).toBe(before + 1);
     const row = await latestAudit("workspace.member_role_changed");
-    expect(row.user_id).toBe(owner.id);
+    expect(row.actor_id).toBe(owner.id);
     expect(row.entity_type).toBe("user");
     expect(row.entity_id).toBe(memberPublicId);
-    expect(row.before_data).toEqual({
-      workspace_role: "member",
-      workspace_id: await publicIdOf(admin, "workspaces", workspaceId),
-    });
+    expect(row.before_data).toEqual({ workspace_role: "member" });
   });
 
   it("records the caller, not the target, when an app role changes", async () => {
@@ -109,7 +106,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
     expect(await auditCount()).toBe(before + 1);
     const row = await latestAudit("user.role_changed");
-    expect(row.user_id).toBe(owner.id);
+    expect(row.actor_id).toBe(owner.id);
     expect(row.entity_id).toBe(memberPublicId);
     expect(row.before_data).toEqual({ app_role: "standard" });
     expect(row.after_data).toEqual({ app_role: "admin" });
@@ -217,11 +214,11 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       await changeRole("admin");
       const { data: withdrawals } = await admin
         .from("audit_logs")
-        .select("user_id, action, before_data")
+        .select("actor_id, action, before_data")
         .eq("entity_id", invitationId);
       expect(withdrawals).toEqual([
         {
-          user_id: owner.id,
+          actor_id: owner.id,
           action: "app_invitation.withdrawn",
           before_data: { app_role: "admin" },
         },
@@ -279,7 +276,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       const { data } = await admin
         .from("audit_logs")
         .select("entity_id, after_data")
-        .eq("user_id", person.id)
+        .eq("actor_id", person.id)
         .eq("action", "access.refused")
         .order("created_at");
       return data;
@@ -377,7 +374,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
     it("counts each kind of refusal apart", async () => {
       const others = Array.from({ length: 11 }, () => ({
-        user_id: person.id,
+        actor_id: person.id,
         action: "access.refused",
         entity_type: "user",
         after_data: { attempted_action: "admin-users.reset-password" },
@@ -460,7 +457,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       expect(await appRole(member.id)).toBe("admin");
       expect(await auditCount()).toBe(before + 1);
       expect(await latestAudit("user.role_changed")).toMatchObject({
-        user_id: null,
+        actor_id: null,
         before_data: { app_role: "standard" },
         after_data: { app_role: "admin" },
       });

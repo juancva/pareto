@@ -86,22 +86,23 @@ END;
 $$;
 
 CREATE TABLE public.audit_logs (
-  id             uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id        uuid,
-  user_public_id text,
-  action         text        NOT NULL,
-  entity_type    text,
-  entity_id      text,
-  before_data    jsonb,
-  after_data     jsonb,
-  ip_address     text,
-  created_at     timestamptz NOT NULL DEFAULT now()
+  id                     uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor_id               uuid,
+  actor_public_id        text,
+  action                 text        NOT NULL,
+  entity_type            text,
+  entity_id              text,
+  workspace_public_id text,
+  before_data            jsonb,
+  after_data             jsonb,
+  created_at             timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE INDEX idx_audit_logs_created_at_id ON public.audit_logs (created_at DESC, id DESC);
 CREATE INDEX idx_audit_logs_entity ON public.audit_logs (entity_type, entity_id);
-CREATE INDEX idx_audit_logs_user_id_created_at ON public.audit_logs (user_id, created_at);
-CREATE INDEX idx_audit_logs_user_public_id_created_at ON public.audit_logs (user_public_id, created_at);
+CREATE INDEX idx_audit_logs_actor_id_created_at ON public.audit_logs (actor_id, created_at);
+CREATE INDEX idx_audit_logs_actor_public_id_created_at ON public.audit_logs (actor_public_id, created_at);
+CREATE INDEX idx_audit_logs_workspace_public_id_created_at ON public.audit_logs (workspace_public_id, created_at);
 CREATE INDEX idx_audit_logs_action_trgm ON public.audit_logs USING gin (private.immutable_unaccent(action) extensions.gin_trgm_ops);
 CREATE INDEX idx_audit_logs_entity_id_trgm ON public.audit_logs USING gin (private.immutable_unaccent(entity_id) extensions.gin_trgm_ops);
 CREATE INDEX idx_audit_logs_entity_type_trgm ON public.audit_logs USING gin (private.immutable_unaccent(entity_type) extensions.gin_trgm_ops);
@@ -113,7 +114,7 @@ AS $$
 DECLARE
   v_entity_id uuid := CASE WHEN pg_input_is_valid(NEW.entity_id, 'uuid') THEN NEW.entity_id::uuid END;
 BEGIN
-  NEW.user_public_id := (SELECT public_id FROM public.profiles WHERE id = NEW.user_id);
+  NEW.actor_public_id := (SELECT public_id FROM public.profiles WHERE id = NEW.actor_id);
   NEW.entity_id := COALESCE(
     CASE NEW.entity_type
       WHEN 'user' THEN (SELECT public_id FROM public.profiles WHERE id = v_entity_id)
@@ -121,6 +122,9 @@ BEGIN
     END,
     NEW.entity_id
   );
+  IF NEW.entity_type = 'workspace' THEN
+    NEW.workspace_public_id := NEW.entity_id;
+  END IF;
   RETURN NEW;
 END;
 $$;
@@ -134,13 +138,12 @@ ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT ON public.audit_logs TO service_role;
 
 CREATE FUNCTION public.log_audit_event(
-  p_user_id uuid,
+  p_actor_id uuid,
   p_action text,
   p_entity_type text DEFAULT NULL,
   p_entity_id text DEFAULT NULL,
   p_before_data jsonb DEFAULT NULL,
-  p_after_data jsonb DEFAULT NULL,
-  p_ip_address text DEFAULT NULL
+  p_after_data jsonb DEFAULT NULL
 )
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
@@ -148,13 +151,19 @@ AS $$
 BEGIN
   PERFORM private.assert_internal_role();
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data, ip_address)
-  VALUES (p_user_id, p_action, p_entity_type, p_entity_id, p_before_data, p_after_data, p_ip_address);
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, before_data, after_data)
+  VALUES (p_actor_id, p_action, p_entity_type, p_entity_id, p_before_data, p_after_data);
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.log_audit_event(uuid, text, text, text, jsonb, jsonb, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.log_audit_event(uuid, text, text, text, jsonb, jsonb) TO service_role;
 
-CREATE FUNCTION private.answer_recorded_refusal(p_code text, p_message text, p_attempted_action text, p_user_id uuid)
+CREATE FUNCTION private.answer_recorded_refusal(
+  p_code text,
+  p_message text,
+  p_attempted_action text,
+  p_user_id uuid,
+  p_workspace_id uuid DEFAULT NULL
+)
 RETURNS json
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
@@ -171,16 +180,17 @@ BEGIN
 
   SELECT count(*) INTO v_recorded_last_minute
   FROM public.audit_logs
-  WHERE user_id = v_actor_id AND action = 'access.refused' AND created_at > now() - interval '1 minute'
+  WHERE actor_id = v_actor_id AND action = 'access.refused' AND created_at > now() - interval '1 minute'
     AND after_data ->> 'attempted_action' = p_attempted_action;
 
   IF v_recorded_last_minute <= c_recorded_per_minute THEN
-    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+    INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, workspace_public_id, after_data)
     VALUES (
       v_actor_id,
       'access.refused',
       'user',
       p_user_id::text,
+      (SELECT public_id FROM public.workspaces WHERE id = p_workspace_id),
       jsonb_build_object('attempted_action', p_attempted_action, 'reason', c_reasons ->> p_code)
         || CASE WHEN v_recorded_last_minute = c_recorded_per_minute THEN '{"further_refusals_suppressed": true}' ELSE '{}' END::jsonb
     );
@@ -208,6 +218,7 @@ DECLARE
   v_page_size   int := GREATEST(LEAST(p_page_size, 100), 1);
   v_pattern     text := private.search_pattern(p_search);
   v_people      uuid[];
+  v_public_ids  text[];
   v_cursor_ts   timestamptz;
   v_cursor_id   uuid;
   v_logs        json;
@@ -231,11 +242,9 @@ BEGIN
   END IF;
 
   IF v_pattern IS NOT NULL THEN
-    v_people := ARRAY(
-      SELECT p.id
-      FROM public.profiles p
-      WHERE private.person_search_text(p.first_name, p.last_name, p.email) ILIKE v_pattern
-    );
+    SELECT array_agg(p.id), array_agg(p.public_id) INTO v_people, v_public_ids
+    FROM public.profiles p
+    WHERE private.person_search_text(p.first_name, p.last_name, p.email) ILIKE v_pattern;
   ELSIF num_nonnulls(p_cursor, p_action, p_entity_type, p_date_from, p_date_to) = 0 THEN
     SELECT NULLIF(reltuples, -1)::int INTO v_total_count
     FROM pg_catalog.pg_class WHERE oid = 'public.audit_logs'::regclass;
@@ -246,11 +255,13 @@ BEGIN
     FROM public.audit_logs al
     WHERE (
         v_pattern IS NULL
-        OR private.immutable_unaccent(al.action) ILIKE v_pattern
+        OR private.immutable_unaccent(al.action) ILIKE replace(v_pattern, ' ', '\_')
         OR private.immutable_unaccent(al.entity_type) ILIKE v_pattern
         OR private.immutable_unaccent(al.entity_id) ILIKE v_pattern
-        OR al.user_public_id = TRIM(p_search)
-        OR al.user_id = ANY (v_people)
+        OR al.actor_public_id = TRIM(p_search)
+        OR al.workspace_public_id = TRIM(p_search)
+        OR al.actor_id = ANY (v_people)
+        OR (al.entity_type = 'user' AND al.entity_id = ANY (v_public_ids))
       )
       AND (p_action IS NULL OR al.action = p_action)
       AND (p_entity_type IS NULL OR al.entity_type = p_entity_type)
@@ -266,21 +277,19 @@ BEGIN
   page AS (
     SELECT
       m.id,
-      m.user_id,
-      m.user_public_id,
-      p.first_name AS user_first_name,
-      p.last_name  AS user_last_name,
-      p.email      AS user_email,
-      p.avatar_url AS user_avatar_url,
+      m.actor_public_id,
+      p.first_name AS actor_first_name,
+      p.last_name  AS actor_last_name,
+      p.email      AS actor_email,
       m.action,
       m.entity_type,
       m.entity_id,
+      m.workspace_public_id,
       m.before_data,
       m.after_data,
-      m.ip_address,
       m.created_at
     FROM with_one_more m
-    LEFT JOIN public.profiles p ON p.id = m.user_id
+    LEFT JOIN public.profiles p ON p.id = m.actor_id
     ORDER BY m.created_at DESC, m.id DESC
     LIMIT v_page_size
   )
@@ -315,13 +324,13 @@ DECLARE
   v_action     text := TG_ARGV[0];
   v_subject_id uuid := to_jsonb(NEW) ->> TG_ARGV[1];
 BEGIN
-  INSERT INTO public.audit_logs (user_id, action, entity_type)
-  SELECT account.user_id, v_action, 'auth'
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id)
+  SELECT account.user_id, v_action, 'user', account.user_id::text
   FROM private.user_for_supabase_subject(v_subject_id) AS account(user_id)
   WHERE account.user_id IS NOT NULL
-    AND (v_action <> 'signup' OR NOT EXISTS (
+    AND (v_action <> 'user.signed_up' OR NOT EXISTS (
       SELECT 1 FROM public.audit_logs earlier
-      WHERE earlier.user_id = account.user_id AND earlier.action = 'signup'
+      WHERE earlier.actor_id = account.user_id AND earlier.action = 'user.signed_up'
     ));
   RETURN NULL;
 EXCEPTION WHEN OTHERS THEN
@@ -334,11 +343,11 @@ END;
 $$;
 
 CREATE TRIGGER on_auth_session_created AFTER INSERT ON auth.sessions
-  FOR EACH ROW EXECUTE FUNCTION private.record_auth_event('login', 'user_id');
+  FOR EACH ROW EXECUTE FUNCTION private.record_auth_event('user.logged_in', 'user_id');
 CREATE TRIGGER on_auth_user_created_confirmed AFTER INSERT ON auth.users
-  FOR EACH ROW WHEN (NEW.email_confirmed_at IS NOT NULL) EXECUTE FUNCTION private.record_auth_event('signup', 'id');
+  FOR EACH ROW WHEN (NEW.email_confirmed_at IS NOT NULL) EXECUTE FUNCTION private.record_auth_event('user.signed_up', 'id');
 CREATE TRIGGER on_auth_user_first_confirmed AFTER UPDATE OF email_confirmed_at ON auth.users
-  FOR EACH ROW WHEN (OLD.email_confirmed_at IS NULL AND NEW.email_confirmed_at IS NOT NULL) EXECUTE FUNCTION private.record_auth_event('signup', 'id');
+  FOR EACH ROW WHEN (OLD.email_confirmed_at IS NULL AND NEW.email_confirmed_at IS NOT NULL) EXECUTE FUNCTION private.record_auth_event('user.signed_up', 'id');
 CREATE TRIGGER on_auth_user_password_changed AFTER UPDATE OF recovery_token ON auth.users
   FOR EACH ROW WHEN (
     OLD.encrypted_password IS DISTINCT FROM NEW.encrypted_password
@@ -348,12 +357,12 @@ CREATE TRIGGER on_auth_user_password_changed AFTER UPDATE OF recovery_token ON a
       OR (OLD.encrypted_password IS NULL AND OLD.invited_at IS NULL AND OLD.confirmation_sent_at IS NULL)
       OR (OLD.encrypted_password IS NULL AND OLD.email_confirmed_at < now() - interval '1 hour')
     )
-  ) EXECUTE FUNCTION private.record_auth_event('password_changed', 'id');
+  ) EXECUTE FUNCTION private.record_auth_event('user.password_changed', 'id');
 CREATE TRIGGER on_auth_user_email_change_requested AFTER UPDATE OF email_change ON auth.users
   FOR EACH ROW WHEN (COALESCE(NEW.email_change, '') <> '' AND OLD.email_change IS DISTINCT FROM NEW.email_change)
-  EXECUTE FUNCTION private.record_auth_event('email_change_requested', 'id');
+  EXECUTE FUNCTION private.record_auth_event('user.email_change_requested', 'id');
 CREATE TRIGGER on_auth_user_email_confirmed AFTER UPDATE OF email_change ON auth.users
-  FOR EACH ROW WHEN (OLD.email IS DISTINCT FROM NEW.email) EXECUTE FUNCTION private.record_auth_event('email_changed', 'id');
+  FOR EACH ROW WHEN (OLD.email IS DISTINCT FROM NEW.email) EXECUTE FUNCTION private.record_auth_event('user.email_changed', 'id');
 
 CREATE FUNCTION public.is_awaiting_first_password(p_subject uuid)
 RETURNS boolean

@@ -70,7 +70,7 @@ describe.skipIf(!RUN)("the workspace a person lands on (integration)", () => {
     const { data: audited } = await service
       .from("audit_logs")
       .select("action, entity_id")
-      .eq("user_id", userId)
+      .eq("actor_id", userId)
       .eq("entity_type", "workspace");
     expect(audited).toEqual([{ action: "workspace.created", entity_id: await publicId(own) }]);
   });

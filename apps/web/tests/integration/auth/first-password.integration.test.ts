@@ -62,8 +62,8 @@ describe.skipIf(!RUN)(
       const { data, error } = await service
         .from("audit_logs")
         .select("action")
-        .eq("user_id", userId)
-        .eq("action", "password_changed");
+        .eq("actor_id", userId)
+        .eq("action", "user.password_changed");
       expect(error).toBeNull();
       return data?.length;
     }

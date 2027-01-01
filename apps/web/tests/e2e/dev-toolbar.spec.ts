@@ -422,14 +422,14 @@ describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
     async () => {
       await openAs(MAYA, "/portal/account");
       await waitForUrlContains("/portal/account/profile");
-      await openScreen("/admin/audit-logs");
-      expect(await explained()).toContain("Audit logs,Maya has no access to Admin › Audit logs.");
+      await openScreen("/admin/audit-log");
+      expect(await explained()).toContain("Audit log,Maya has no access to Admin › Audit log.");
       expect(await evalJs("location.pathname")).toBe("/portal/account/profile");
       await click(INSTEAD);
-      await waitForUrlContains("/admin/audit-logs");
+      await waitForUrlContains("/admin/audit-log");
       await expect
         .poll(labelOfTheToolbar, { timeout: 20_000 })
-        .toMatch(/Rachel .*Admin › Audit logs/);
+        .toMatch(/Rachel .*Admin › Audit log/);
     },
     TEST_TIMEOUT_MS,
   );

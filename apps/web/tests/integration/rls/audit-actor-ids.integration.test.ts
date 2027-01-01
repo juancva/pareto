@@ -16,10 +16,10 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
   const publicIds = {} as Record<(typeof NAMES)[number], string>;
   let returned: TestPerson;
 
-  const record = async (user_id: string, entity_id: string) => {
+  const record = async (actor_id: string, entity_id: string) => {
     const { data, error } = await service
       .from("audit_logs")
-      .insert({ user_id, action, entity_type: "user", entity_id })
+      .insert({ actor_id, action, entity_type: "user", entity_id })
       .select("id")
       .single();
     if (error) throw new Error(`audit fixture failed: ${error.message}`);
@@ -72,9 +72,10 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
         total_count: 2,
         data: [
           { entity_type: "user", entity_id: publicIds.actor },
-          { user_id: people.actor.id, user_public_id: publicIds.actor },
+          { actor_public_id: publicIds.actor },
         ],
       });
+      expect(JSON.stringify(both.page)).not.toContain(people.actor.id);
     }
   });
 
@@ -95,10 +96,9 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
     const { ids, page } = await find(publicIds.erased);
     expect(ids).toEqual([entries.byErased]);
     expect(page.data[0]).toMatchObject({
-      user_id: people.erased.id,
-      user_public_id: publicIds.erased,
-      user_first_name: null,
-      user_email: null,
+      actor_public_id: publicIds.erased,
+      actor_first_name: null,
+      actor_email: null,
     });
     const again = await publicIdOf(service, "profiles", returned.id);
     expect(again).not.toBe(publicIds.erased);

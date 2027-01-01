@@ -108,7 +108,7 @@ describe.skipIf(!RUN)("versions of the emails (integration)", () => {
     const { data } = await service.from("audit_logs").select().eq("entity_id", key);
     expect(data).toEqual([
       expect.objectContaining({
-        user_id: admin.id,
+        actor_id: admin.id,
         action: "email_template.saved",
         entity_type: "email_template",
         before_data: null,

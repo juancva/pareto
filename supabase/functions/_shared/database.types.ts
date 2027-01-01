@@ -125,40 +125,40 @@ export type Database = {
       audit_logs: {
         Row: {
           action: string;
+          actor_id: string | null;
+          actor_public_id: string | null;
           after_data: Json | null;
           before_data: Json | null;
           created_at: string;
           entity_id: string | null;
           entity_type: string | null;
           id: string;
-          ip_address: string | null;
-          user_id: string | null;
-          user_public_id: string | null;
+          workspace_public_id: string | null;
         };
         ComputedFields: never;
         Insert: {
           action: string;
+          actor_id?: string | null;
+          actor_public_id?: string | null;
           after_data?: Json | null;
           before_data?: Json | null;
           created_at?: string;
           entity_id?: string | null;
           entity_type?: string | null;
           id?: string;
-          ip_address?: string | null;
-          user_id?: string | null;
-          user_public_id?: string | null;
+          workspace_public_id?: string | null;
         };
         Update: {
           action?: string;
+          actor_id?: string | null;
+          actor_public_id?: string | null;
           after_data?: Json | null;
           before_data?: Json | null;
           created_at?: string;
           entity_id?: string | null;
           entity_type?: string | null;
           id?: string;
-          ip_address?: string | null;
-          user_id?: string | null;
-          user_public_id?: string | null;
+          workspace_public_id?: string | null;
         };
         Relationships: [];
       };
@@ -387,6 +387,7 @@ export type Database = {
       profiles: {
         Row: {
           app_role: string;
+          app_role_changed_at: string | null;
           avatar_url: string | null;
           created_at: string;
           created_by: string | null;
@@ -408,6 +409,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           app_role?: string;
+          app_role_changed_at?: string | null;
           avatar_url?: string | null;
           created_at?: string;
           created_by?: string | null;
@@ -428,6 +430,7 @@ export type Database = {
         };
         Update: {
           app_role?: string;
+          app_role_changed_at?: string | null;
           avatar_url?: string | null;
           created_at?: string;
           created_by?: string | null;
@@ -995,12 +998,11 @@ export type Database = {
       log_audit_event: {
         Args: {
           p_action: string;
+          p_actor_id: string;
           p_after_data?: Json;
           p_before_data?: Json;
           p_entity_id?: string;
           p_entity_type?: string;
-          p_ip_address?: string;
-          p_user_id: string;
         };
         Returns: undefined;
       };

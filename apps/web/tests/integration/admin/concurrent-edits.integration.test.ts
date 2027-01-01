@@ -85,11 +85,12 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
 
       const { data: audit } = await service
         .from("audit_logs")
-        .select("user_id, action, before_data, after_data")
-        .eq("entity_id", await publicIdOf(service, "profiles", target.id));
+        .select("actor_id, action, before_data, after_data")
+        .eq("entity_id", await publicIdOf(service, "profiles", target.id))
+        .eq("action", "user.profile_updated");
       expect(audit).toEqual([
         {
-          user_id: first.id,
+          actor_id: first.id,
           action: "user.profile_updated",
           before_data: null,
           after_data: { changed_fields: ["first_name", "last_name"] },

@@ -271,7 +271,7 @@ BEGIN
       INSERT INTO public.workspace_members (workspace_id, user_id, workspace_role)
       VALUES (v_workspace_id, v_uid, 'owner');
 
-      INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+      INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, after_data)
       VALUES (v_uid, 'workspace.created', 'workspace', v_workspace_id::text, jsonb_build_object('workspace_role', 'owner'));
     END IF;
   END IF;
@@ -342,7 +342,7 @@ BEGIN
     WHERE id = p_workspace_id
     RETURNING updated_at INTO v_updated_at;
 
-    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
+    INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, after_data)
     VALUES (
       v_caller_id,
       'workspace.renamed',
@@ -478,20 +478,21 @@ BEGIN
       AND user_id = p_user_id
       AND deleted_at IS NULL;
 
-    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+    INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, workspace_public_id, before_data, after_data)
     VALUES (
       v_caller_id,
       'workspace.member_role_changed',
       'user',
       p_user_id::text,
-      jsonb_build_object('workspace_role', v_target_role, 'workspace_id', (SELECT public_id FROM public.workspaces WHERE id = p_workspace_id)),
-      jsonb_build_object('workspace_role', p_new_role, 'workspace_id', (SELECT public_id FROM public.workspaces WHERE id = p_workspace_id))
+      (SELECT public_id FROM public.workspaces WHERE id = p_workspace_id),
+      jsonb_build_object('workspace_role', v_target_role),
+      jsonb_build_object('workspace_role', p_new_role)
     );
   END IF;
 
   RETURN json_build_object('id', p_user_id, 'workspace_role', p_new_role, 'workspace_id', p_workspace_id);
 EXCEPTION WHEN insufficient_privilege OR no_data_found THEN
-  RETURN private.answer_recorded_refusal(SQLSTATE, SQLERRM, 'workspace.change-role', p_user_id);
+  RETURN private.answer_recorded_refusal(SQLSTATE, SQLERRM, 'workspace.change-role', p_user_id, p_workspace_id);
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.update_member_role(uuid, text, uuid, text) TO authenticated;
@@ -536,14 +537,14 @@ BEGIN
     AND user_id = p_user_id
     AND deleted_at IS NULL;
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, workspace_public_id, before_data)
   VALUES (
     v_caller_id,
     CASE WHEN v_leaves THEN 'workspace.member_left' ELSE 'workspace.member_removed' END,
     'user',
     p_user_id::text,
-    jsonb_build_object('workspace_role', v_target_role, 'workspace_id', (SELECT public_id FROM public.workspaces WHERE id = p_workspace_id)),
-    NULL
+    (SELECT public_id FROM public.workspaces WHERE id = p_workspace_id),
+    jsonb_build_object('workspace_role', v_target_role)
   );
 
   RETURN json_build_object('id', p_user_id, 'workspace_id', p_workspace_id);

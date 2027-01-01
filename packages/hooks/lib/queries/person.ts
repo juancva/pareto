@@ -11,7 +11,7 @@ export const personSchema = z.object({
   is_active: z.boolean(),
 });
 
-export function avatarUrlOf(path: string | null, client: DbClient): string | null {
+function avatarUrlOf(path: string | null, client: DbClient): string | null {
   return path ? getAvatarUrl(client, path) : null;
 }
 

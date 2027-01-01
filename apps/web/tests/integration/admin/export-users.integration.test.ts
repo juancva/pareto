@@ -76,7 +76,7 @@ describe.skipIf(!RUN)("export_admin_users (integration)", () => {
     const { data, error } = await service
       .from("audit_logs")
       .select("action, entity_type, entity_id, before_data, after_data")
-      .eq("user_id", admin.id)
+      .eq("actor_id", admin.id)
       .eq("action", "user.list_exported")
       .order("created_at");
     if (error) throw new Error(error.message);

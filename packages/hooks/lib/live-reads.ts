@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 
-import { adminAuditLogsQueryOptions, type AuditLogParams } from "./queries/admin-audit-logs";
+import { adminAuditLogQueryOptions, type AuditLogParams } from "./queries/admin-audit-log";
 import { adminUsersQueryOptions, type AdminUsersParams } from "./queries/admin-users";
 import { appInvitationsQueryOptions, type AppInvitationsParams } from "./queries/app-invitations";
 import { appSettingsQueryOptions } from "./queries/app-settings";
@@ -21,8 +21,8 @@ import {
 import { myInvitationQueryOptions, myWorkspacesQueryOptions } from "./queries/workspaces";
 import { profileQueryOptions } from "./queries/profile";
 
-export function useAdminAuditLogs(params: AuditLogParams) {
-  return useQuery(adminAuditLogsQueryOptions(createClient(), params));
+export function useAdminAuditLog(params: AuditLogParams) {
+  return useQuery(adminAuditLogQueryOptions(createClient(), params));
 }
 
 export function useAdminUsers(params: AdminUsersParams) {

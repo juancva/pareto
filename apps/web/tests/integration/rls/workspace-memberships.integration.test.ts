@@ -177,18 +177,18 @@ describe.skipIf(!RUN)("one person in several workspaces (integration)", () => {
 
     const { data } = await service
       .from("audit_logs")
-      .select("user_id, action, before_data")
+      .select("actor_id, action, workspace_public_id, before_data")
       .eq("entity_id", await publicIdOf(service, "profiles", ana.id))
       .in("action", ["workspace.member_removed", "workspace.member_left"])
       .order("created_at", { ascending: false })
       .limit(2);
-    const before_data = {
-      workspace_role: "member",
-      workspace_id: await publicIdOf(service, "workspaces", benWorkspace),
+    const membership = {
+      workspace_public_id: await publicIdOf(service, "workspaces", benWorkspace),
+      before_data: { workspace_role: "member" },
     };
     expect(data).toEqual([
-      { user_id: ana.id, action: "workspace.member_left", before_data },
-      { user_id: ben.id, action: "workspace.member_removed", before_data },
+      { actor_id: ana.id, action: "workspace.member_left", ...membership },
+      { actor_id: ben.id, action: "workspace.member_removed", ...membership },
     ]);
   });
 

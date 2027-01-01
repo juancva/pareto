@@ -6,7 +6,7 @@
 
 Check the plan of Resend before you invite many people: every email shares its daily limit, so a hundred invitations on the free plan leave none for a sign-up code or a password reset.
 
-In a hosted project set the auth emails per hour in the dashboard, Authentication, Rate Limits, and raise them with your traffic: it does not read `email_sent` from the file.
+In a hosted project set the auth emails per hour in the dashboard, Authentication, Rate Limits: it does not read `email_sent` from the file.
 
 ## Set it up
 
@@ -25,7 +25,7 @@ In a hosted project set the auth emails per hour in the dashboard, Authenticatio
    "${EDITOR:-vi}" "$SECRETS"
    ```
 
-   Fill the file in the editor. `NEXT_PUBLIC_SITE_URL` is the address of the app. Keep it and `supportEmail` of `supabase/functions/_shared/brand.ts` on the domain that sends: with another domain in the button, Gmail marked an email as suspicious. `ALLOWED_ORIGINS` lists the origins of the app, separated by commas, with no path and never `*`.
+   Fill the file in the editor. `NEXT_PUBLIC_SITE_URL` is the address of the app. Keep it and `supportEmail` of `supabase/functions/_shared/brand.ts` on the domain that sends: with another domain in the button, Gmail marked an email as suspicious. `ALLOWED_ORIGINS` lists the origins of the app, separated by commas, with no path and never `*`. A protected Preview needs `EMAIL_ASSETS_URL` (`.env.example`).
 
    Nothing is sent until you add a line that says who receives it. In Preview, `EMAIL_REDIRECT_TO=<your inbox>` sends every email there. In Production only, `ENV=production` sends each one to its real recipient. Without one of the two the log says `Nothing was sent`. Then, in the same terminal:
 

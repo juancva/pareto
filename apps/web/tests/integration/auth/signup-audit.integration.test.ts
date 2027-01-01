@@ -7,7 +7,7 @@ import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const PASSWORD = "Password123!";
-const ONE_SIGNUP = [{ action: "signup", entity_type: "auth" }];
+const ONE_SIGNUP = [{ action: "user.signed_up", entity_type: "user" }];
 
 describe.skipIf(!RUN)("sign-ups recorded by the database (integration)", () => {
   const service = serviceClient();
@@ -17,8 +17,8 @@ describe.skipIf(!RUN)("sign-ups recorded by the database (integration)", () => {
     const { data, error } = await service
       .from("audit_logs")
       .select("action, entity_type")
-      .eq("user_id", userId)
-      .eq("action", "signup");
+      .eq("actor_id", userId)
+      .eq("action", "user.signed_up");
     expect(error).toBeNull();
     return data;
   };

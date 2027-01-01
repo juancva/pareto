@@ -20,7 +20,7 @@ vi.mock("@/lib/observability", () => ({
   reportError: mockReportError,
 }));
 
-import { logError, logAudit } from "@/lib/logging/index";
+import { logError, logAudit, requireAudit } from "@/lib/logging/index";
 
 describe("logError", () => {
   beforeEach(() => {
@@ -154,28 +154,26 @@ describe("logAudit", () => {
 
   it("calls log_audit_event RPC with correct mapped params", async () => {
     await logAudit({
-      userId: "user-789",
+      actorId: "user-789",
       action: "user.profile_updated",
       entityType: "user",
       entityId: "user-789",
       beforeData: { first_name: "Old" },
       afterData: { first_name: "New" },
-      ipAddress: "192.168.1.1",
     });
 
     expect(mockRpc).toHaveBeenCalledWith("log_audit_event", {
-      p_user_id: "user-789",
+      p_actor_id: "user-789",
       p_action: "user.profile_updated",
       p_entity_type: "user",
       p_entity_id: "user-789",
       p_before_data: { first_name: "Old" },
       p_after_data: { first_name: "New" },
-      p_ip_address: "192.168.1.1",
     });
   });
 
   it("maps optional fields to null when omitted", async () => {
-    await logAudit({ userId: "user-789", action: "login" });
+    await logAudit({ actorId: "user-789", action: "user.logged_in" });
 
     expect(mockRpc).toHaveBeenCalledWith(
       "log_audit_event",
@@ -184,9 +182,30 @@ describe("logAudit", () => {
         p_entity_id: null,
         p_before_data: null,
         p_after_data: null,
-        p_ip_address: null,
       }),
     );
+  });
+});
+
+describe("requireAudit", () => {
+  const row = {
+    actorId: "admin-1",
+    action: "user.email_changed_by_admin",
+    afterData: { changed_fields: ["email"], old_access_removed: false },
+  } as const;
+
+  it("writes the same row as logAudit", async () => {
+    vi.clearAllMocks();
+    await requireAudit(row);
+    await logAudit(row);
+    const [strict, usual] = mockRpc.mock.calls;
+    expect(strict).toEqual(usual);
+    expect(strict?.[1].p_after_data).toEqual(row.afterData);
+  });
+
+  it("throws when the database refuses the row", async () => {
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "down", code: "42501" } });
+    await expect(requireAudit(row)).rejects.toThrow("The audit row was not written: down");
   });
 });
 
@@ -197,8 +216,8 @@ describe("logAudit — email fidelity (S4)", () => {
 
   it("removes the email by default", async () => {
     await logAudit({
-      userId: "admin-1",
-      action: "email_changed",
+      actorId: "admin-1",
+      action: "user.email_changed",
       beforeData: { email: "juancamilo@example.test" },
       afterData: { email: "new@example.test" },
     });
@@ -224,7 +243,7 @@ describe("swallow boundary — throwing-getter payload (C2 regression guard)", (
     });
 
     await expect(
-      logAudit({ userId: "user-1", action: "logout", beforeData: badData }),
+      logAudit({ actorId: "user-1", action: "user.logged_out", beforeData: badData }),
     ).resolves.toBeUndefined();
     expect(mockReportError).toHaveBeenCalledOnce();
   });
@@ -238,7 +257,7 @@ describe("a write that nobody waits for", () => {
   it.each([
     ["logError", () => logError("source", "message")],
     ["logError with alert", () => logError("source", "message", {}, { alert: true })],
-    ["logAudit", () => logAudit({ userId: "u1", action: "logout" })],
+    ["logAudit", () => logAudit({ actorId: "u1", action: "user.logged_out" })],
   ])("%s keeps the server alive until its row is written", async (_name, write) => {
     let finishWrite!: (result: { error: null }) => void;
     mockRpc.mockReturnValueOnce(new Promise((resolve) => (finishWrite = resolve)));

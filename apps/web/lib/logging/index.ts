@@ -108,23 +108,35 @@ export function logError(
 }
 
 type AuditEventPayload = {
-  userId: string | null;
+  actorId: string | null;
   action: AuditAction;
   entityType?: AuditEntityType;
   entityId?: string;
   beforeData?: Record<string, unknown>;
   afterData?: Record<string, unknown>;
-  ipAddress?: string;
 };
 
-export function logAudit(payload: AuditEventPayload): Promise<void> {
-  return callRpc("log_audit_event", (): AuditArgs => ({
-    p_user_id: payload.userId,
+function auditParams(payload: AuditEventPayload): AuditArgs {
+  return {
+    p_actor_id: payload.actorId,
     p_action: payload.action,
     p_entity_type: payload.entityType ?? null,
     p_entity_id: payload.entityId ?? null,
     p_before_data: sanitize(payload.beforeData) ?? null,
     p_after_data: sanitize(payload.afterData) ?? null,
-    p_ip_address: payload.ipAddress ?? null,
-  }));
+  };
+}
+
+export function logAudit(payload: AuditEventPayload): Promise<void> {
+  return callRpc("log_audit_event", () => auditParams(payload));
+}
+
+export async function requireAudit(payload: AuditEventPayload): Promise<void> {
+  const supabase: LoggingClient = createServiceClient();
+  const { error } = await supabase.rpc("log_audit_event", auditParams(payload));
+  if (error) {
+    throw new Error(`The audit row was not written: ${errorDetail(error).message}`, {
+      cause: error,
+    });
+  }
 }

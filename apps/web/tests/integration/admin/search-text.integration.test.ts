@@ -92,7 +92,7 @@ describe.skipIf(!RUN)("the text of a search (integration)", () => {
   const rowsOfTheAdmin = {
     get_admin_users: async () => [admin.id],
     get_workspace_members: async () => [admin.id],
-    get_admin_audit_logs: () => firstPageOf(logs().eq("user_id", admin.id)),
+    get_admin_audit_logs: () => firstPageOf(logs().eq("actor_id", admin.id)),
   };
   const names = ["get_admin_users", "get_workspace_members", "get_admin_audit_logs"] as const;
 
