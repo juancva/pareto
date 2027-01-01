@@ -22,6 +22,7 @@ import { RowMenu } from "@/components/row-menu";
 import { PersonCell } from "@/components/person-cell";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { statusLabel } from "@/lib/admin/utils";
+import { REPLACE_ENTRY } from "@/lib/data-table/replace-entry";
 import { MEMBERS_TOOLBAR } from "@/lib/data-table/toolbar-shapes";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 import { managesOrganization, rolesManagedBy } from "@/lib/organizations/org-roles";
@@ -34,7 +35,7 @@ interface MembersTableProps {
 type DialogTarget = { action: "change-role" | "remove"; member: OrganizationMember };
 
 export function MembersTable({ organization, viewerId }: MembersTableProps) {
-  const [filters, setFilters] = useQueryStates(membersSearchParams, { history: "replace" });
+  const [filters, setFilters] = useQueryStates(membersSearchParams);
   const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
   const [target, setTarget] = useState<DialogTarget | null>(null);
   const query = useOrganizationMembers(organization.id, toMembersParams(filters, search));
@@ -53,7 +54,7 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
             key={searchBoxKey}
             onChange={(text) => {
               changeSearch(text);
-              void setFilters({ page: null });
+              void setFilters({ page: null }, REPLACE_ENTRY);
             }}
             placeholder="Search members"
             aria-label="Search members"
@@ -83,8 +84,8 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
           pageCount={data?.totalPages ?? 0}
           totalCount={data?.total}
           pagination={{ pageIndex: filters.page - 1, pageSize: filters["page-size"] }}
-          onPaginationChange={({ pageIndex, pageSize }) =>
-            void setFilters({ page: pageIndex + 1, "page-size": pageSize })
+          onPaginationChange={({ pageIndex, pageSize }, options) =>
+            void setFilters({ page: pageIndex + 1, "page-size": pageSize }, options)
           }
         />
       </LoadedContent>

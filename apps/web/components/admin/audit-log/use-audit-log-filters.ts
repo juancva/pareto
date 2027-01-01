@@ -5,6 +5,7 @@ import {
   adminAuditLogsSearchParams,
   toAdminAuditLogsParams,
 } from "@/app/(app)/admin/audit-logs/search-params";
+import { REPLACE_ENTRY } from "@/lib/data-table/replace-entry";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 
 const NO_FILTERS = {
@@ -27,16 +28,18 @@ function toDateRange(from: Date | null, endsBefore: Date | null): DateRange | un
 }
 
 export function useAuditLogFilters() {
-  const [filters, setFilters] = useQueryStates(adminAuditLogsSearchParams, { history: "replace" });
+  const [filters, setFilters] = useQueryStates(adminAuditLogsSearchParams);
   const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
   const { "page-size": _pageSize, ...narrowingFilters } = filters;
+
+  const hasChoices = Object.values(narrowingFilters).some(Boolean);
 
   return {
     filters,
     params: toAdminAuditLogsParams(filters, search || null),
     searchBoxKey,
     dateRange: toDateRange(filters["date-from"], filters["date-to"]),
-    hasActiveFilters: search !== "" || Object.values(narrowingFilters).some(Boolean),
+    hasActiveFilters: search !== "" || hasChoices,
     changeSearch,
     changeAction: (action: typeof filters.action) => void setFilters({ action }),
     changeEntityType: (entityType: (typeof filters)["entity-type"]) =>
@@ -49,7 +52,7 @@ export function useAuditLogFilters() {
     changePageSize: (pageSize: number) => void setFilters({ "page-size": pageSize }),
     clearFilters: () => {
       clearSearch();
-      void setFilters(NO_FILTERS);
+      void setFilters(NO_FILTERS, hasChoices ? undefined : REPLACE_ENTRY);
     },
   };
 }

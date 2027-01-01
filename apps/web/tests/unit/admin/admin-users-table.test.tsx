@@ -66,7 +66,12 @@ const readAgain = () => act(() => queryClient.invalidateQueries());
 
 function open(searchParams = "", beside: ReactNode = null) {
   render(
-    <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate} hasMemory>
+    <NuqsTestingAdapter
+      searchParams={searchParams}
+      onUrlUpdate={onUrlUpdate}
+      hasMemory
+      defaultOptions={{ history: "push" }}
+    >
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <ManagedUsers currentUserId="me" />
@@ -196,6 +201,19 @@ describe("AdminUsersTable", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(searchBox()).toHaveValue("");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull());
+  });
+
+  it("adds a step to the browser history for a page, not for a search or a corrected page", async () => {
+    const steps = () => onUrlUpdate.mock.calls.map(([{ options }]) => options.history);
+    open("?page=9");
+    await screen.findByText("Showing 41 to 42 of 42 results");
+    expect(steps()).toEqual(["replace"]);
+    fireEvent.click(screen.getByRole("button", { name: "Go to previous page" }));
+    await waitFor(() => expect(steps()).toEqual(["replace", "push"]));
+    searchFor("zoe");
+    await waitFor(() => expect(steps()).toEqual(["replace", "push", "replace"]));
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(steps()).toEqual(["replace", "push", "replace", "replace"]));
   });
 
   it.each(["zo", "zoe"])(
