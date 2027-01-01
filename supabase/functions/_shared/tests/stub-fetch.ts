@@ -16,6 +16,11 @@ function whenAborted(signal: AbortSignal): Promise<never> {
   });
 }
 
+const { setTimeout: realSetTimeout } = globalThis;
+
+const letPostHogCloseTheSourceFilesItRead = () =>
+  new Promise<void>((resolve) => realSetTimeout(resolve, 0));
+
 export async function withStubbedFetch(
   routes: FetchRoutes,
   run: (requests: CapturedRequest[], backgroundWork: () => Promise<void>) => Promise<void>,
@@ -50,6 +55,7 @@ export async function withStubbedFetch(
   } finally {
     clearInterval(keepsTheTestAlive);
     await backgroundWork();
+    await letPostHogCloseTheSourceFilesItRead();
     globalThis.fetch = originalFetch;
     Reflect.deleteProperty(globalThis, "EdgeRuntime");
   }
