@@ -95,12 +95,12 @@ export async function prepareEmail<K extends EmailKey>(
   return async (values) => {
     const filling: EmailFilling = values;
     try {
-      if (edited) return await renderEmail(template, edited, filling);
+      if (edited) return renderEmail(template, edited, filling);
     } catch (err) {
       reportOriginal(err, filling.secret);
     }
     try {
-      return await renderEmail(template, template.original, filling);
+      return renderEmail(template, template.original, filling);
     } catch (err) {
       if (template.action !== "own" || !(err instanceof UnsafeLinkError)) throw err;
       trackError("the original email went out without its button", {
@@ -121,7 +121,7 @@ export async function composeEmail<K extends EmailKey>(
   return fill(values);
 }
 
-export const composeDashboardInvitation = (secret: string): Promise<RenderedEmail> =>
+export const composeDashboardInvitation = async (secret: string): Promise<RenderedEmail> =>
   renderEmail(DASHBOARD_INVITATION, DASHBOARD_INVITATION.original, { secret });
 
 export async function previewEmail(
@@ -133,7 +133,7 @@ export async function previewEmail(
   const template: EmailTemplate = EMAIL_CATALOG[key];
   const example = { ...SAMPLES_OF_WRITTEN_BY_PEOPLE, ...EXAMPLES[template.action] };
   try {
-    const { html } = await renderEmail(template, check.content, example);
+    const { html } = renderEmail(template, check.content, example);
     return { ok: true, content: { html } };
   } catch (err) {
     if (!(err instanceof UnsafeLinkError)) throw err;

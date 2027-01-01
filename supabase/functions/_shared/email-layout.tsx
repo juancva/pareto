@@ -1,17 +1,6 @@
-import {
-  Body,
-  Container,
-  Head,
-  Heading,
-  Hr,
-  Html,
-  Img,
-  Link,
-  Preview,
-  Text,
-} from "npm:@react-email/components@1.0.12";
 import React from "npm:react@19.3.1";
 
+import { Column, Link, Page } from "./email-elements.tsx";
 import { emailCss, looks } from "./email-styles.ts";
 import type { EmailBrand } from "./email-brand.ts";
 
@@ -21,6 +10,27 @@ export type EmailLayoutProps = EmailBrand & {
   privateLink?: string;
   children?: React.ReactNode;
 };
+
+const footerStart = ({ appName, postalAddress }: Pick<EmailBrand, "appName" | "postalAddress">) =>
+  `${appName}${postalAddress ? `, ${postalAddress}` : ""} · Need help? `;
+
+const PARAGRAPH_BREAK = "\n\n";
+const LINE = "-".repeat(40);
+
+export function layoutText(
+  { appName, title, supportEmail, postalAddress, privateLink }: Omit<EmailLayoutProps, "preview">,
+  body: string,
+): string {
+  return [
+    title.toUpperCase(),
+    body,
+    LINE,
+    privateLink && `Button not working? Open this link: ${privateLink}`,
+    footerStart({ appName, postalAddress }) + supportEmail,
+  ]
+    .filter(Boolean)
+    .join(PARAGRAPH_BREAK);
+}
 
 export function EmailLayout({
   appName,
@@ -34,41 +44,40 @@ export function EmailLayout({
   children,
 }: EmailLayoutProps) {
   return (
-    <Html lang="en">
-      <Head>
-        {React.createElement("meta", { name: "color-scheme", content: "light dark" })}
-        {React.createElement("meta", { name: "supported-color-schemes", content: "light dark" })}
-        {React.createElement("style", null, emailCss(fontUrl))}
-      </Head>
-      <Preview>{preview}</Preview>
-      <Body {...looks.body}>
-        <Container {...looks.container}>
+    <html dir="ltr" lang="en">
+      <head>
+        <meta httpEquiv="Content-Type" content="text/html; charset=UTF-8" />
+        <meta name="x-apple-disable-message-reformatting" />
+        <meta name="color-scheme" content="light dark" />
+        <meta name="supported-color-schemes" content="light dark" />
+        <style>{emailCss(fontUrl)}</style>
+      </head>
+      <Page look={looks.body} preview={preview}>
+        <Column look={looks.container}>
           {logoUrl ? (
-            <Img src={logoUrl} height={40} alt={appName} {...looks.logo} />
+            <img src={logoUrl} height={40} alt={appName} {...looks.logo} />
           ) : (
-            <Text {...looks.nameInPlaceOfLogo}>{appName}</Text>
+            <p {...looks.nameInPlaceOfLogo}>{appName}</p>
           )}
-          <Heading {...looks.heading}>{title}</Heading>
+          <h1 {...looks.heading}>{title}</h1>
           {children}
-          <Hr {...looks.hr} />
+          <hr {...looks.hr} />
           {privateLink && (
-            <Text {...looks.footer}>
+            <p {...looks.footer}>
               {"Button not working? Open this link: "}
-              <Link href={privateLink} {...looks.footerLink}>
+              <Link href={privateLink} look={looks.footerLink}>
                 {privateLink}
               </Link>
-            </Text>
+            </p>
           )}
-          <Text {...looks.footer}>
-            {appName}
-            {postalAddress ? `, ${postalAddress}` : null}
-            {" · Need help? "}
-            <Link href={`mailto:${supportEmail}`} {...looks.footerLink}>
+          <p {...looks.footer}>
+            {footerStart({ appName, postalAddress })}
+            <Link href={`mailto:${supportEmail}`} look={looks.footerLink}>
               {supportEmail}
             </Link>
-          </Text>
-        </Container>
-      </Body>
-    </Html>
+          </p>
+        </Column>
+      </Page>
+    </html>
   );
 }

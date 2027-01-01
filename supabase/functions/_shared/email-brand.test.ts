@@ -1,10 +1,10 @@
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { render } from "npm:@react-email/components@1.0.12";
 import React from "npm:react@19.3.1";
+import { renderToStaticMarkup } from "npm:react-dom@19.3.1/server";
 
 import { brand } from "./brand.ts";
 import { emailBrand } from "./email-brand.ts";
-import { EmailLayout } from "./email-layout.tsx";
+import { EmailLayout, layoutText } from "./email-layout.tsx";
 import { EMAIL_FONT } from "./email-styles.ts";
 import { withoutLinks } from "./without-links.ts";
 
@@ -15,18 +15,16 @@ function brandOnSite(siteUrl: string) {
 
 const PRIVATE_LINK = "https://app.example.com/confirm?token_hash=abc";
 
-async function textOfEmailWith(postalAddress: string, privateLink?: string) {
-  const text = await render(
-    React.createElement(EmailLayout, {
-      ...brandOnSite("https://app.example.com"),
-      postalAddress,
-      privateLink,
-      title: "Title",
-      preview: "Preview",
-    }),
-    { plainText: true, htmlToTextOptions: { whitespaceCharacters: " \n" } },
-  );
-  return text.replace(/\s+/g, " ");
+function partsOfEmailWith(postalAddress: string, privateLink?: string): string[] {
+  const layout = {
+    ...brandOnSite("https://app.example.com"),
+    postalAddress,
+    privateLink,
+    title: "Title",
+    preview: "Preview",
+  };
+  const html = renderToStaticMarkup(React.createElement(EmailLayout, layout));
+  return [html, layoutText(layout, "Body")];
 }
 
 Deno.test("the logo and the font come from the site", () => {
@@ -35,11 +33,11 @@ Deno.test("the logo and the font come from the site", () => {
   assertEquals(fontUrl, `https://app.example.com${EMAIL_FONT.path}`);
 });
 
-Deno.test("an environment without a site URL shows the name in place of the logo", async () => {
+Deno.test("an environment without a site URL shows the name in place of the logo", () => {
   for (const siteUrl of ["", "not an address"]) {
     const withoutLogo = brandOnSite(siteUrl);
     assertEquals(withoutLogo.logoUrl, undefined);
-    const html = await render(
+    const html = renderToStaticMarkup(
       React.createElement(EmailLayout, { ...withoutLogo, title: "Title", preview: "Preview" }),
     );
     assertEquals(/<img|@font-face/.test(html), false);
@@ -47,12 +45,16 @@ Deno.test("an environment without a site URL shows the name in place of the logo
   }
 });
 
-Deno.test("the footer leaves an empty postal address out", async () => {
-  assertStringIncludes(await textOfEmailWith(""), `${withoutLinks(brand.appName)} · Need help?`);
+Deno.test("the footer leaves an empty postal address out, in both parts", () => {
+  for (const part of partsOfEmailWith("")) {
+    assertStringIncludes(part, `${withoutLinks(brand.appName)} · Need help?`);
+  }
 });
 
-Deno.test("an email with a private link prints it, and the postal address too", async () => {
-  const text = await textOfEmailWith("123 Main St", PRIVATE_LINK);
-  assertStringIncludes(text, PRIVATE_LINK);
-  assertStringIncludes(text, `${withoutLinks(brand.appName)}, 123 Main St ·`);
+Deno.test("an email with a private link prints it and the postal address, in both parts", () => {
+  for (const part of partsOfEmailWith("123 Main St", PRIVATE_LINK)) {
+    assertStringIncludes(part, `Button not working? Open this link: `);
+    assertStringIncludes(part, PRIVATE_LINK);
+    assertStringIncludes(part, `${withoutLinks(brand.appName)}, 123 Main St ·`);
+  }
 });

@@ -257,6 +257,14 @@ export default defineConfig({
       ]),
     },
     { files: ["apps/web/components/html-renderer.tsx"], rules: { "react/no-danger": "off" } },
+    {
+      files: ["supabase/functions/_shared/email-elements.tsx"],
+      rules: { "react/no-danger": "off" },
+    },
+    {
+      files: ["supabase/functions/_shared/email-layout.tsx"],
+      rules: { "nextjs/no-head-element": "off", "nextjs/no-img-element": "off" },
+    },
     { files: vendoredUi, rules: { "local/no-comments": ["error", { onlyDisables: true }] } },
     { files: appScripts, excludeFiles: tests, rules: { "local/live-reads": "error" } },
     { files: testSuites, rules: { "max-lines-per-function": "off" } },

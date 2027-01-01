@@ -1,13 +1,14 @@
-import { Button, Heading, Link, render, Text } from "npm:@react-email/components@1.0.12";
 import React from "npm:react@19.3.1";
-import "npm:react-dom@19.3.1";
+import { renderToStaticMarkup } from "npm:react-dom@19.3.1/server";
 
 import { emailBrand } from "../../email-brand.ts";
-import { EmailLayout } from "../../email-layout.tsx";
+import { Button, Link } from "../../email-elements.tsx";
+import { EmailLayout, layoutText } from "../../email-layout.tsx";
 import { looks } from "../../email-styles.ts";
 import type { EmailContent, EmailTemplate } from "../catalog.ts";
 import type { EmailBlock, EmailInline, EmailMark } from "./document.ts";
 import { fillLink } from "./links.ts";
+import { type Filling, onOneLine, textOfBlocks } from "./text.ts";
 import { type EmailFilling, fillSubject, valuesOfSubject, valuesOfText } from "./values.ts";
 import { fillVariables } from "./variables.ts";
 
@@ -17,22 +18,16 @@ export interface RenderedEmail {
   text: string;
 }
 
-interface Filling {
-  ofLink: Parameters<typeof fillLink>[1];
-  secret: string;
-  button: { label: string; href: string };
-  fill: (text: string) => string;
-}
-
 const NON_BREAKING_SPACE = "\u00a0";
-const ONLY_VISIBLE_SPACES = " \t\r\n\f";
+const DOCTYPE =
+  '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">';
 
 const TAG_OF_MARK = { bold: "strong", italic: "em", underline: "u" } as const;
 
 function renderMark(mark: EmailMark, children: React.ReactNode, { ofLink }: Filling) {
   if (mark.type !== "link") return React.createElement(TAG_OF_MARK[mark.type], null, children);
   return (
-    <Link href={fillLink(mark.attrs.href, ofLink)} {...looks.writtenLink}>
+    <Link href={fillLink(mark.attrs.href, ofLink)} look={looks.writtenLink}>
       {children}
     </Link>
   );
@@ -56,16 +51,14 @@ function renderBlock(block: EmailBlock, filling: Filling, isAfterAction = false)
   switch (block.type) {
     case "paragraph":
       return (
-        <Text {...(isAfterAction ? looks.small : looks.paragraph)}>
+        <p {...(isAfterAction ? looks.small : looks.paragraph)}>
           {renderInlines(block.content, filling)}
-        </Text>
+        </p>
       );
-    case "heading":
-      return (
-        <Heading as={block.attrs.level < 3 ? "h2" : "h3"} {...looks.subheading}>
-          {renderInlines(block.content, filling)}
-        </Heading>
-      );
+    case "heading": {
+      const Heading = block.attrs.level < 3 ? "h2" : "h3";
+      return <Heading {...looks.subheading}>{renderInlines(block.content, filling)}</Heading>;
+    }
     case "bulletList":
     case "orderedList":
       return React.createElement(
@@ -79,12 +72,12 @@ function renderBlock(block: EmailBlock, filling: Filling, isAfterAction = false)
       return React.createElement("blockquote", looks.quote, renderBlocks(block.content, filling));
     case "emailButton":
       return (
-        <Button href={filling.button.href} {...looks.button}>
+        <Button href={filling.button.href} look={looks.button}>
           {filling.fill(filling.button.label)}
         </Button>
       );
     case "emailCode":
-      return <Text {...looks.code}>{filling.secret}</Text>;
+      return <p {...looks.code}>{filling.secret}</p>;
   }
 }
 
@@ -97,38 +90,35 @@ function renderBlocks(blocks: EmailBlock[], filling: Filling): React.ReactNode {
   ));
 }
 
-export async function renderEmail(
+export function renderEmail(
   template: EmailTemplate,
   content: EmailContent,
   values: EmailFilling,
-): Promise<RenderedEmail> {
+): RenderedEmail {
   const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
   const ofSubject = valuesOfSubject(template, siteUrl);
   const ofText = valuesOfText(template, siteUrl, values);
   const fill = (text: string) => fillVariables(text, ofText);
   const { secret = "" } = values;
   const href = content.button_url ? fillLink(content.button_url, ofSubject) : secret;
-  const email = (
-    <EmailLayout
-      {...emailBrand()}
-      title={fill(content.subject)}
-      preview={fill(template.preheader)}
-      privateLink={template.action === "link" ? secret : undefined}
-    >
-      {renderBlocks(content.body.content, {
-        ofLink: ofSubject,
-        secret,
-        button: { label: content.button_label ?? "", href },
-        fill,
-      })}
-    </EmailLayout>
-  );
+  const filling: Filling = {
+    ofLink: ofSubject,
+    secret,
+    button: { label: content.button_label ?? "", href },
+    fill,
+  };
+  const layout = {
+    ...emailBrand(),
+    title: fill(content.subject),
+    preview: fill(template.preheader),
+    privateLink: template.action === "link" ? secret : undefined,
+  };
+  const blocks = content.body.content;
   return {
     subject: fillSubject(content.subject, template, siteUrl),
-    html: await render(email),
-    text: await render(email, {
-      plainText: true,
-      htmlToTextOptions: { whitespaceCharacters: ONLY_VISIBLE_SPACES },
-    }),
+    html:
+      DOCTYPE +
+      renderToStaticMarkup(<EmailLayout {...layout}>{renderBlocks(blocks, filling)}</EmailLayout>),
+    text: layoutText({ ...layout, title: onOneLine(layout.title) }, textOfBlocks(blocks, filling)),
   };
 }
