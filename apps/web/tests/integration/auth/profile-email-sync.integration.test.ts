@@ -134,7 +134,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
   it("removes the password, records no change by the user, and records the next one", async () => {
     const recorded = () =>
       runSqlLocally(
-        `select count(*) from public.audit_logs where user_id = '${userId}' and action = 'password_changed'`,
+        `select count(*) from public.audit_logs where actor_id = '${userId}' and action = 'user.password_changed'`,
       );
     await setPassword();
     expect((await signIn()).error).toBeNull();

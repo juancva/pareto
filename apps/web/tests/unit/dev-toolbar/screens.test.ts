@@ -114,7 +114,7 @@ describe("the screens that a user may open", () => {
     expect(namesFor(RACHEL).filter((name) => name.startsWith("Admin"))).toEqual([
       "Admin: Dashboard",
       "Admin: Users",
-      "Admin: Audit logs",
+      "Admin: Audit log",
       "Admin: Emails",
       "Admin: Email editor",
       "Admin: Settings",
@@ -147,7 +147,7 @@ describe("the screens that a user may open", () => {
     expect(lockedFor(MAYA)).toEqual([
       "Admin: Dashboard /admin/dashboard",
       "Admin: Users /admin/users",
-      "Admin: Audit logs /admin/audit-logs",
+      "Admin: Audit log /admin/audit-log",
       "Admin: Emails /admin/emails",
       "Admin: Email editor /admin/emails/confirm_email",
       "Admin: Settings /admin/settings",
@@ -216,7 +216,7 @@ describe("search", () => {
 
   it("finds a screen that the user may not open, with its lock", () => {
     expect(screensFor(MAYA, { search: "audit" })).toMatchObject([
-      { label: "Audit logs", isLocked: true },
+      { label: "Audit log", isLocked: true },
     ]);
   });
 });

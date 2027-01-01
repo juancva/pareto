@@ -6,10 +6,10 @@
 
 ## Audit
 
-Server code logs a change with `logAudit()` after it. If the server fails in between, the row is lost: accepted. A person's change to their own profile is not logged: a project that needs full coverage, such as SOC 2, adds it.
+Server code logs a change with `logAudit()` after it: a crash between loses the row. A person's own profile changes are unlogged. Opening or redirecting another person's account awaits `requireAudit()` first.
 
 - Never write an audit row from what a browser reports.
-- A `login` audit row means a new session, not a visit: entering the current password again also creates one.
+- A `user.logged_in` audit row means a new session, not a visit: entering the current password again also creates one.
 
 ## Webhooks
 

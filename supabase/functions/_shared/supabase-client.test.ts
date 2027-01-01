@@ -14,7 +14,7 @@ Deno.test("calls Supabase with the default key when the project has more than on
   const { createServiceClient } = await moduleWith('{"next":"second-key","default":"first-key"}');
   const admin = createServiceClient();
   await withStubbedFetch({ "/rest/v1/": () => Response.json(null) }, async (requests) => {
-    await admin.rpc("log_event");
+    await admin.rpc("has_welcome_email");
     assertEquals(requests[0]?.headers.get("apikey"), "first-key");
   });
 });

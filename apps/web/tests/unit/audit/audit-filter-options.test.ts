@@ -10,7 +10,7 @@ const AUDIT_INSERT =
   /INSERT INTO "?public"?\."?audit_logs"?[^;]*?('[a-z_.]+'|\bCASE\b[^;]*?\bEND)\s*,\s*'([a-z_]+)'/g;
 const ACTION_WRITTEN = /(?:^|\bTHEN\s+|\bELSE\s+)'([a-z_.]+)'/g;
 
-const AUTH_EVENT = /record_auth_event\('([a-z_]+)'/g;
+const AUTH_EVENT = /record_auth_event\('([a-z_.]+)'/g;
 
 function newestFunctionBodies(): Map<string, string> {
   const bodies = new Map<string, string>();
@@ -27,7 +27,7 @@ const auditRowsWrittenBySql = [...newestFunctionBodies()].flatMap(([name, body])
   ...[...body.matchAll(AUDIT_INSERT)].flatMap(([, written = "", entityType]) =>
     [...written.matchAll(ACTION_WRITTEN)].map(([, action]) => ({ name, action, entityType })),
   ),
-  ...[...body.matchAll(AUTH_EVENT)].map(([, action]) => ({ name, action, entityType: "auth" })),
+  ...[...body.matchAll(AUTH_EVENT)].map(([, action]) => ({ name, action, entityType: "user" })),
 ]);
 
 describe("audit log filters", () => {
@@ -40,7 +40,12 @@ describe("audit log filters", () => {
   it("finds the actions that the triggers of Auth record", () => {
     const events = auditRowsWrittenBySql.filter(({ name }) => name === "record_auth_event");
     expect(events.map(({ action }) => action)).toEqual(
-      expect.arrayContaining(["login", "signup", "password_changed", "email_changed"]),
+      expect.arrayContaining([
+        "user.logged_in",
+        "user.signed_up",
+        "user.password_changed",
+        "user.email_changed",
+      ]),
     );
   });
 

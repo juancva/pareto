@@ -92,14 +92,14 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
 
     const { data: audit } = await service
       .from("audit_logs")
-      .select("user_id, action, entity_type, entity_id, before_data, after_data")
+      .select("actor_id, action, entity_type, entity_id, before_data, after_data")
       .eq("action", "user.deactivated")
       .eq("entity_id", await publicIdOf(service, "profiles", adminBId))
       .order("created_at", { ascending: false })
       .limit(1);
     expect(audit?.length ?? 0).toBe(1);
     expect(audit?.[0]).toMatchObject({
-      user_id: adminAId,
+      actor_id: adminAId,
       entity_type: "user",
       after_data: { is_active: false },
     });
@@ -122,14 +122,14 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
 
     const { data: audit } = await service
       .from("audit_logs")
-      .select("user_id, action, entity_type, entity_id, after_data")
+      .select("actor_id, action, entity_type, entity_id, after_data")
       .eq("action", "user.reactivated")
       .eq("entity_id", await publicIdOf(service, "profiles", adminBId))
       .order("created_at", { ascending: false })
       .limit(1);
     expect(audit?.length ?? 0).toBe(1);
     expect(audit?.[0]).toMatchObject({
-      user_id: adminAId,
+      actor_id: adminAId,
       entity_type: "user",
       after_data: { is_active: true },
     });

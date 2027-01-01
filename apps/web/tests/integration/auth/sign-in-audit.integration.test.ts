@@ -16,8 +16,8 @@ describe.skipIf(!RUN)("sign-ins recorded by the database (integration)", () => {
     const { data, error } = await service
       .from("audit_logs")
       .select("action, entity_type")
-      .eq("user_id", userId)
-      .eq("action", "login");
+      .eq("actor_id", userId)
+      .eq("action", "user.logged_in");
     expect(error).toBeNull();
     return data;
   };
@@ -44,6 +44,6 @@ describe.skipIf(!RUN)("sign-ins recorded by the database (integration)", () => {
 
     expect((await client.auth.signInWithPassword({ email, password: PASSWORD })).error).toBeNull();
     expect((await client.auth.refreshSession()).error).toBeNull();
-    expect(await recordedLogins()).toEqual([{ action: "login", entity_type: "auth" }]);
+    expect(await recordedLogins()).toEqual([{ action: "user.logged_in", entity_type: "user" }]);
   });
 });

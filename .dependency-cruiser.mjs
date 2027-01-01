@@ -126,12 +126,12 @@ const config = {
       name: "posthog-by-observability",
       severity: "error",
       comment:
-        "Use the functions of apps/web/lib/observability: a direct import sends events without cleaning them. In an Edge Function, use trackError.",
+        "Use the functions of apps/web/lib/observability: a direct import sends events without cleaning them. In an Edge Function, use logError.",
       from: {
         pathNot: [
           TESTS,
           "^apps/web/lib/observability/",
-          "^supabase/functions/_shared/alert-in-background\\.ts$",
+          "^supabase/functions/_shared/send-alert\\.ts$",
         ],
       },
       to: { path: "(^|/|^npm:)posthog-(js|node)(@|/|$)" },

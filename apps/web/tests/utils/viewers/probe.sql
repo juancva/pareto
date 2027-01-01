@@ -71,7 +71,7 @@ SELECT probe.id('invitation of ' || person.name), probe.id('south'), person.emai
 FROM (VALUES ('invited', 'orgAdmin'), ('otherInvited', 'southOwner')) invitation (name, inviter)
 JOIN probe.person USING (name);
 
-INSERT INTO public.audit_logs (user_id, action)
+INSERT INTO public.audit_logs (actor_id, action)
 VALUES (probe.id('member'), 'viewer.test'), (probe.id('outsider'), 'viewer.test');
 DELETE FROM public.legal_pages;
 INSERT INTO public.legal_pages (slug, title, content_html, is_published, updated_by)
@@ -317,6 +317,9 @@ DECLARE
   v_start timestamptz := clock_timestamp();
   v_saved jsonb;
 BEGIN
+  CREATE TEMP TABLE alerted (body jsonb) ON COMMIT DROP;
+  CREATE OR REPLACE FUNCTION private.call_edge_function(p_name text, p_body jsonb DEFAULT '{}') RETURNS void
+    LANGUAGE sql SECURITY DEFINER AS 'INSERT INTO pg_temp.alerted VALUES (p_body)';
   EXECUTE p_plant;
   PERFORM probe.become('member');
   PERFORM public.update_my_profile(now(), p_first_name => 'Zed');
@@ -324,10 +327,7 @@ BEGIN
   v_saved := jsonb_build_object(
     'name', (SELECT first_name FROM public.profiles WHERE id = probe.id('member')),
     'notices', jsonb_array_length(probe.notices_since(v_start)),
-    'logged', (
-      SELECT coalesce(jsonb_agg(context), '[]') FROM public.system_logs
-      WHERE source = 'trigger.announce_change' AND created_at >= now()
-    )
+    'alerted', (SELECT coalesce(jsonb_agg(body->'failure'), '[]') FROM pg_temp.alerted)
   );
   RAISE EXCEPTION 'undo' USING ERRCODE = 'ZZ001';
 EXCEPTION WHEN SQLSTATE 'ZZ001' THEN

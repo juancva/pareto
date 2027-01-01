@@ -3,7 +3,7 @@ import { envelopeOk, envelopeUnexpected } from "../_shared/envelope.ts";
 
 const MAX_BATCHES = 10;
 
-async function removeLeftovers({ admin, trackError }: DatabaseCall): Promise<Response> {
+async function removeLeftovers({ admin, logError }: DatabaseCall): Promise<Response> {
   const failedBuckets = new Set<string>();
   let last: { bucket: string; storage_path: string } | undefined;
   for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
@@ -12,7 +12,7 @@ async function removeLeftovers({ admin, trackError }: DatabaseCall): Promise<Res
       p_after_path: last?.storage_path,
     });
     if (error) {
-      trackError("get_leftover_uploads RPC failed", { error: error.message, code: error.code });
+      logError("get_leftover_uploads RPC failed", { error: error.message, code: error.code });
       return envelopeUnexpected();
     }
 
@@ -24,7 +24,7 @@ async function removeLeftovers({ admin, trackError }: DatabaseCall): Promise<Res
         .remove(files.map((file) => file.storage_path));
       if (!removeError) continue;
       failedBuckets.add(bucket);
-      trackError("leftover files were not removed", { bucket, error: removeError.message });
+      logError("leftover files were not removed", { bucket, error: removeError.message });
     }
   }
   return envelopeOk({ failed_buckets: [...failedBuckets] });

@@ -44,7 +44,7 @@ export const ADMIN_ROUTES = {
   root: ADMIN_BASE,
   dashboard: `${ADMIN_BASE}/dashboard`,
   users: `${ADMIN_BASE}/users`,
-  auditLogs: `${ADMIN_BASE}/audit-logs`,
+  auditLog: `${ADMIN_BASE}/audit-log`,
   emails: `${ADMIN_BASE}/emails`,
   settings: `${ADMIN_BASE}/settings`,
   account: `${ADMIN_BASE}/account`,

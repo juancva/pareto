@@ -19,7 +19,7 @@ describe("buildCrumbs", () => {
   it.each([
     ["/portal/account", "Account"],
     ["/admin/users", "Users"],
-    ["/admin/audit-logs", "Audit logs"],
+    ["/admin/audit-log", "Audit log"],
     ["/admin/account", "Account"],
     ["/portal/some-unknown-page", "some-unknown-page"],
   ])("leaves the area root out of %s and shows only %s", (href, label) => {

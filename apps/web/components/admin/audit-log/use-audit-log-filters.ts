@@ -2,9 +2,9 @@ import type { DateRange } from "react-day-picker";
 import { useQueryStates } from "nuqs";
 
 import {
-  adminAuditLogsSearchParams,
-  toAdminAuditLogsParams,
-} from "@/app/(app)/admin/audit-logs/search-params";
+  adminAuditLogSearchParams,
+  toAdminAuditLogParams,
+} from "@/app/(app)/admin/audit-log/search-params";
 import { REPLACE_ENTRY, type UrlEntryOptions } from "@/lib/data-table/replace-entry";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 
@@ -29,7 +29,7 @@ function toDateRange(from: Date | null, endsBefore: Date | null): DateRange | un
 }
 
 export function useAuditLogFilters() {
-  const [filters, setFilters] = useQueryStates(adminAuditLogsSearchParams);
+  const [filters, setFilters] = useQueryStates(adminAuditLogSearchParams);
   const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
   const { page, "page-size": _pageSize, ...narrowingFilters } = filters;
 
@@ -40,7 +40,7 @@ export function useAuditLogFilters() {
     page,
     changePage: (wanted: number, options?: UrlEntryOptions) =>
       void setFilters({ page: wanted }, options),
-    params: toAdminAuditLogsParams(filters, search || null),
+    params: toAdminAuditLogParams(filters, search || null),
     searchBoxKey,
     dateRange: toDateRange(filters["date-from"], filters["date-to"]),
     hasActiveFilters: search !== "" || hasChoices,

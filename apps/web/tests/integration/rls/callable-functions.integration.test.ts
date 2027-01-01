@@ -192,6 +192,23 @@ const RECORD_OF_ANOTHER: Record<string, (records: ForeignRecords) => Record<stri
   }),
 };
 
+const WITHOUT_A_RECORD_OF_ANOTHER = {
+  namesNoRecord: [
+    "check_user_consent(p_slug, p_version)",
+    "get_legal_page(p_slug)",
+    "get_organization_members(p_page, p_page_size, p_search)",
+    "invite_to_organization(p_email, p_org_role)",
+    "update_organization_name(p_name, p_expected_updated_at)",
+  ],
+  provenByTheTestOfItsFeature: [
+    "answer_my_invitation(p_code, p_accept)",
+    "find_my_organization(p_public_id)",
+    "get_my_invitation(p_code)",
+    "open_my_organization(p_last_visited)",
+    "update_my_profile(p_expected_updated_at, p_first_name, p_last_name, p_avatar_url, p_theme_preference, p_clear_avatar_url)",
+  ],
+};
+
 describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)", () => {
   const service = serviceClient();
   const clients = {} as Record<Persona, SupabaseClient>;
@@ -341,20 +358,26 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
       expect(storedRecords()).toHaveLength(3);
     });
 
-    it("has a case for every function that takes its id and is not only for an App Admin", () => {
-      const takeAnId = runSqlLocally(`
-        select distinct p.proname
+    it("has a case for every function that could name one, whatever the type of its id", () => {
+      const signatures = runSqlLocally(`
+        select p.proname || '(' || string_agg(arg.name, ', ' order by arg.position) || ')'
         from pg_proc p
-        cross join lateral unnest(p.proargtypes::oid[], p.proargnames[1:p.pronargs]) arg(type, name)
+        cross join lateral unnest(p.proargnames[1:p.pronargs]) with ordinality arg(name, position)
         where p.pronamespace = 'public'::regnamespace
           and has_function_privilege('authenticated', p.oid, 'EXECUTE')
-          and arg.type in ('uuid'::regtype, 'uuid[]'::regtype)
           and arg.name <> 'p_org_id'
-        order by 1
+        group by p.oid
       `).split("\n");
+      const reviewed = Object.values(WITHOUT_A_RECORD_OF_ANOTHER).flat();
+      const nameOf = (signature: string) => signature.slice(0, signature.indexOf("("));
+      expect(signatures).toEqual(expect.arrayContaining(reviewed));
       expect(
-        takeAnId.filter((name) => FUNCTIONS[name]?.allowed !== ADMIN),
-        "Add the function to RECORD_OF_ANOTHER, with a real record that the caller does not own",
+        signatures
+          .filter((signature) => !reviewed.includes(signature))
+          .map(nameOf)
+          .filter((name) => FUNCTIONS[name]?.allowed !== ADMIN)
+          .sort(),
+        "Add the function to RECORD_OF_ANOTHER, with a real record that the caller does not own. Only a function whose arguments name no stored record goes in namesNoRecord. One goes in provenByTheTestOfItsFeature when that test calls it with a real record of another person or organization.",
       ).toEqual(Object.keys(RECORD_OF_ANOTHER).sort());
     });
 

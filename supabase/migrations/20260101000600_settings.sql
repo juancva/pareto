@@ -92,7 +92,7 @@ BEGIN
   UPDATE public.app_settings a SET value = p_value WHERE a.id = v_before.id
   RETURNING a.key, a.value, a.description, a.updated_at;
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, before_data, after_data)
   VALUES (
     v_actor_id, 'setting.updated', 'setting', p_key,
     jsonb_build_object('value', v_before.value), jsonb_build_object('value', p_value)

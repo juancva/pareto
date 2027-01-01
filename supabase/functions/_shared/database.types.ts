@@ -125,109 +125,42 @@ export type Database = {
       audit_logs: {
         Row: {
           action: string;
+          actor_id: string | null;
+          actor_public_id: string | null;
           after_data: Json | null;
           before_data: Json | null;
           created_at: string;
           entity_id: string | null;
           entity_type: string | null;
           id: string;
-          ip_address: string | null;
-          user_id: string | null;
-          user_public_id: string | null;
+          organization_public_id: string | null;
         };
         ComputedFields: never;
         Insert: {
           action: string;
+          actor_id?: string | null;
+          actor_public_id?: string | null;
           after_data?: Json | null;
           before_data?: Json | null;
           created_at?: string;
           entity_id?: string | null;
           entity_type?: string | null;
           id?: string;
-          ip_address?: string | null;
-          user_id?: string | null;
-          user_public_id?: string | null;
+          organization_public_id?: string | null;
         };
         Update: {
           action?: string;
+          actor_id?: string | null;
+          actor_public_id?: string | null;
           after_data?: Json | null;
           before_data?: Json | null;
           created_at?: string;
           entity_id?: string | null;
           entity_type?: string | null;
           id?: string;
-          ip_address?: string | null;
-          user_id?: string | null;
-          user_public_id?: string | null;
+          organization_public_id?: string | null;
         };
         Relationships: [];
-      };
-      email_events: {
-        Row: {
-          created_at: string;
-          email_id: string;
-          event_type: string;
-          id: number;
-          occurred_at: string;
-          svix_id: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          created_at?: string;
-          email_id: string;
-          event_type: string;
-          id?: never;
-          occurred_at: string;
-          svix_id: string;
-        };
-        Update: {
-          created_at?: string;
-          email_id?: string;
-          event_type?: string;
-          id?: never;
-          occurred_at?: string;
-          svix_id?: string;
-        };
-        Relationships: [];
-      };
-      email_logs: {
-        Row: {
-          created_at: string;
-          id: number;
-          provider_id: string | null;
-          subject: string;
-          template: string;
-          to_email: string;
-          user_id: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          created_at?: string;
-          id?: never;
-          provider_id?: string | null;
-          subject: string;
-          template: string;
-          to_email: string;
-          user_id?: string | null;
-        };
-        Update: {
-          created_at?: string;
-          id?: never;
-          provider_id?: string | null;
-          subject?: string;
-          template?: string;
-          to_email?: string;
-          user_id?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "email_logs_user_id_fkey";
-            columns: ["user_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
       };
       email_template_versions: {
         Row: {
@@ -554,6 +487,7 @@ export type Database = {
       profiles: {
         Row: {
           app_role: string;
+          app_role_changed_at: string | null;
           avatar_url: string | null;
           created_at: string;
           created_by: string | null;
@@ -575,6 +509,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           app_role?: string;
+          app_role_changed_at?: string | null;
           avatar_url?: string | null;
           created_at?: string;
           created_by?: string | null;
@@ -595,6 +530,7 @@ export type Database = {
         };
         Update: {
           app_role?: string;
+          app_role_changed_at?: string | null;
           avatar_url?: string | null;
           created_at?: string;
           created_by?: string | null;
@@ -666,34 +602,6 @@ export type Database = {
           created_at?: string;
           failed_attempts?: number;
           token_hash?: string;
-        };
-        Relationships: [];
-      };
-      system_logs: {
-        Row: {
-          context: NonNullable<Json>;
-          created_at: string;
-          id: number;
-          level: string;
-          message: string;
-          source: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          context?: NonNullable<Json>;
-          created_at?: string;
-          id?: never;
-          level: string;
-          message: string;
-          source: string;
-        };
-        Update: {
-          context?: NonNullable<Json>;
-          created_at?: string;
-          id?: never;
-          level?: string;
-          message?: string;
-          source?: string;
         };
         Relationships: [];
       };
@@ -995,29 +903,15 @@ export type Database = {
       log_audit_event: {
         Args: {
           p_action: string;
+          p_actor_id: string;
           p_after_data?: Json;
           p_before_data?: Json;
           p_entity_id?: string;
           p_entity_type?: string;
-          p_ip_address?: string;
-          p_user_id: string;
         };
         Returns: undefined;
       };
-      log_email: {
-        Args: {
-          p_provider_id?: string;
-          p_subject: string;
-          p_template: string;
-          p_to_email: string;
-          p_user_id?: string;
-        };
-        Returns: undefined;
-      };
-      log_event: {
-        Args: { p_context?: Json; p_level: string; p_message: string; p_source: string };
-        Returns: undefined;
-      };
+      mark_welcome_sent: { Args: { p_user_id: string }; Returns: undefined };
       my_memberships: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -1037,15 +931,6 @@ export type Database = {
           p_version: number;
         };
         Returns: undefined;
-      };
-      record_email_event: {
-        Args: {
-          p_email_id: string;
-          p_event_type: string;
-          p_occurred_at: string;
-          p_svix_id: string;
-        };
-        Returns: boolean;
       };
       redeem_sign_up_code: {
         Args: { p_code: string; p_email: string };

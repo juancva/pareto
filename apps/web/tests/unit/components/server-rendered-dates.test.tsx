@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AuditLogEntry, AuditLogParams } from "@repo/hooks";
-import { columnsFor as auditColumnsFor } from "@/app/(app)/admin/audit-logs/columns";
+import { columnsFor as auditColumnsFor } from "@/app/(app)/admin/audit-log/columns";
 import { columnsFor } from "@/app/(app)/admin/users/columns";
 import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
 import { AuditLogFilters } from "@/components/admin/audit-log/filters";

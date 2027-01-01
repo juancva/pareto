@@ -75,7 +75,8 @@ Deno.test("the log keeps what a diagnosis needs", async () => {
     user_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
     fileId: "7c9e6679-7425-40de-944b-e07fc1f90ae8",
     storage_path: "7c9e6679-7425-40de-944b-e07fc1f90ae7/report.pdf",
-    error: 'permission denied for table "user_files" at https://db.test/rest/v1/rpc/log_event',
+    error:
+      'permission denied for table "user_files" at https://db.test/rest/v1/rpc/log_audit_event',
     template_key: "sign_up",
     body: 'said 400: {"token":null,"status":400}',
   };

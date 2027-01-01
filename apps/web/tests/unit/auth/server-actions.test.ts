@@ -82,7 +82,6 @@ describe("recordConsent", () => {
       "action.auth.record_consent",
       "The consent was not recorded",
       expect.objectContaining({ hasSession: true }),
-      { alert: true },
     );
   });
 

@@ -202,7 +202,7 @@ BEGIN
     (p_org_id, v_email, p_org_role, v_caller_id, sha256(convert_to(v_code, 'UTF8')), now() + interval '7 days', clock_timestamp())
   RETURNING * INTO v_invitation;
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, before_data, after_data)
   VALUES (
     v_caller_id,
     'organization.invitation_created',
@@ -281,7 +281,7 @@ BEGIN
 
   UPDATE public.organization_invitations SET revoked_at = now() WHERE id = p_invitation_id;
 
-  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+  INSERT INTO public.audit_logs (actor_id, action, entity_type, entity_id, before_data, after_data)
   VALUES (
     v_caller_id,
     'organization.invitation_revoked',
