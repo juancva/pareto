@@ -109,6 +109,30 @@ const PROFILE_CASES: ViewerCase[] = [
     ],
   },
   {
+    name: "a person changes only their theme",
+    steps: [
+      {
+        as: "member",
+        do: "select public.update_my_profile(now(), p_theme_preference => 'dark')",
+        hears: { profiles: ["member", ...ADMINS] },
+        alters: { get_my_profile: ["member"] },
+      },
+    ],
+  },
+  {
+    name: "one statement changes the theme of a person and the name of another",
+    steps: [
+      {
+        as: "service",
+        do: `update public.profiles set
+               theme_preference = case when id = ${id("outsider")} then 'dark' else theme_preference end,
+               last_name = case when id = ${id("southMember")} then 'Zed' else last_name end
+             where id in (${id("southMember")}, ${id("outsider")})`,
+        hears: { profiles: ["outsider", ...SOUTH, ...ADMINS] },
+      },
+    ],
+  },
+  {
     name: "several people change in one statement",
     steps: [
       {

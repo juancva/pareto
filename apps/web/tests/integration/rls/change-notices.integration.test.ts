@@ -9,7 +9,7 @@ const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
 const readsOf = (scan: ClientFunctionScan) => buildReadMap(scan, READ_EXCEPTIONS).reads;
 
-const BREAK_RECIPIENTS = `select probe.rewrite('who_hears_about_profiles', 'SELECT changed.id, false', 'SELECT (1 / 0)::text::uuid, false')`;
+const BREAK_RECIPIENTS = `select probe.rewrite('who_hears_about_profiles', 'SELECT id, false FROM changed', 'SELECT (1 / 0)::text::uuid, false FROM changed')`;
 const BREAK_LOG = `alter table public.system_logs add constraint planted check (false) not valid`;
 const DROP_MESSAGES = `select probe.rewrite('announce_change', 'c_event, topic, true', 'c_event, NULL, true')`;
 
@@ -17,6 +17,7 @@ const STAMP_WITH_TRANSACTION_START = `
   create function probe.stamp() returns trigger language plpgsql
     as $body$ begin new.inserted_at := timezone('utc', now()); return new; end $body$;
   create trigger stamp before insert on realtime.messages for each row execute function probe.stamp()`;
+const LOSE_PARTITION_OF_TODAY = `select probe.rewrite('announce_change', 'realtime.messages_', 'realtime.missing_')`;
 const SAVE_ONCE = `update public.profiles set first_name = 'Yan' where id = probe.id('member')`;
 
 const SENDERS = `(select jsonb_agg(p.oid::regprocedure::text order by p.oid::regprocedure::text)
@@ -31,6 +32,7 @@ const QUESTIONS = {
   saveWithDroppedMessages: `probe.save_with($plant$${DROP_MESSAGES}$plant$)`,
   saveStampedWithTransactionStart: `probe.save_with($plant$${STAMP_WITH_TRANSACTION_START}$plant$)`,
   saveDroppedAfterAnother: `probe.save_with($plant$${STAMP_WITH_TRANSACTION_START}; ${SAVE_ONCE}; ${DROP_MESSAGES}$plant$)`,
+  saveWithNobodyConnected: `probe.save_with($plant$${DROP_MESSAGES}; ${LOSE_PARTITION_OF_TODAY}$plant$)`,
   saveWithBrokenRecipientsAndLog: `probe.save_with($plant$${BREAK_RECIPIENTS}; ${BREAK_LOG}$plant$)`,
   payloads: `(select jsonb_agg(distinct payload - 'id') from realtime.messages
               where event = 'table_changed' and inserted_at >= timezone('utc', now())
@@ -63,6 +65,7 @@ interface Answers {
   saveWithDroppedMessages: Save;
   saveStampedWithTransactionStart: Save;
   saveDroppedAfterAnother: Save;
+  saveWithNobodyConnected: Save;
   saveWithBrokenRecipientsAndLog: Save;
   payloads: unknown[];
   announced: Record<string, string[]>;
@@ -141,6 +144,10 @@ describe.skipIf(!RUN)("how a change is announced (integration)", () => {
     expect(answers.saveDroppedAfterAnother.logged).toMatchObject([
       { error: "realtime.send dropped 7 of 7 notices" },
     ]);
+  });
+
+  it("logs nothing when Supabase has no place for the notices, because nobody connected for days", () => {
+    expect(answers.saveWithNobodyConnected).toEqual({ name: "Zed", notices: 0, logged: [] });
   });
 
   it("keeps the save when the log fails too", () => {
